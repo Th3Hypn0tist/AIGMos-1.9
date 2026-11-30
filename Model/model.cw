@@ -5,18 +5,19 @@
   },
   "identity": {
     "id": "AIGMOS19_CW_MODEL",
-    "name": "AIGMos 1.9 canonical CW model — #CTRCT first",
+    "name": "AIGMos 1.9 canonical CW model",
     "type": "system_architecture",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "specification_ref": "git-blob:Th3Hypn0tist/CW/spec_sets/CW_CORE_v1.6.0.json@3b712798e8a21a15c4981119188f340a335334b7",
   "status": "unlocked",
-  "purpose": "Real sharded CW canonical model, with each #CTRCT responsibility in its own .cw Entity shard, four earlier #LOGIC code-node skeletons and explicitly traceable source decisions. These replace the previous non-sharded developer/canonical JSON drafts as the working CW surface.",
+  "purpose": "Sharded CW canonical model with source-traced #CTRCT responsibilities, existing #LOGIC skeletons, and explicit #ABS architecture and contract-navigation topologies. Historical developer/canonical JSON drafts remain evidence only.",
   "scope": {
     "owns": [
       "AIGMos 1.9 #CTRCT contract identity, scope and source-traced normative requirement inventory",
       "Explicit CW #LOGIC skeleton identities for Error/Logging/HC.CS/BOOT",
-      "Canonical shard closure for the first active AIGMos 1.9 CW package"
+      "Canonical shard closure for the first active AIGMos 1.9 CW package",
+      "Explicit architecture and contract-navigation abstraction topologies over canonical identities"
     ],
     "does_not_own": [
       "Unapproved behavioral decisions",
@@ -296,6 +297,70 @@
     {
       "entity_ref": "#LOGIC:AIGMOS19:BOOT",
       "artifact_ref": "LOGIC/BOOT.cw"
+    },
+    {
+      "entity_ref": "#ABS:AIGMOS19",
+      "artifact_ref": "ABS/AIGMos.cw"
+    },
+    {
+      "entity_ref": "#ABS:AIGMOS19:HARDCORE",
+      "artifact_ref": "ABS/Hardcore.cw"
+    },
+    {
+      "entity_ref": "#ABS:AIGMOS19:HARDCORE:INPUT",
+      "artifact_ref": "ABS/Hardcore/INPUT.cw"
+    },
+    {
+      "entity_ref": "#ABS:AIGMOS19:HARDCORE:STATE",
+      "artifact_ref": "ABS/Hardcore/STATE.cw"
+    },
+    {
+      "entity_ref": "#ABS:AIGMOS19:HARDCORE:TER",
+      "artifact_ref": "ABS/Hardcore/TER.cw"
+    },
+    {
+      "entity_ref": "#ABS:AIGMOS19:HARDCORE:TER:TRIGGER",
+      "artifact_ref": "ABS/Hardcore/TER/Trigger.cw"
+    },
+    {
+      "entity_ref": "#ABS:AIGMOS19:HARDCORE:TER:EVENT",
+      "artifact_ref": "ABS/Hardcore/TER/Event.cw"
+    },
+    {
+      "entity_ref": "#ABS:AIGMOS19:HARDCORE:TER:RUNNER",
+      "artifact_ref": "ABS/Hardcore/TER/Runner.cw"
+    },
+    {
+      "entity_ref": "#ABS:AIGMOS19:HARDCORE:EXPOSE",
+      "artifact_ref": "ABS/Hardcore/EXPOSE.cw"
+    },
+    {
+      "entity_ref": "#ABS:AIGMOS19:CORE_MODULES",
+      "artifact_ref": "ABS/CoreModules.cw"
+    },
+    {
+      "entity_ref": "#ABS:AIGMOS19:SYSTEM_LIBRARIES",
+      "artifact_ref": "ABS/SystemLibraries.cw"
+    },
+    {
+      "entity_ref": "#ABS:AIGMOS19:SYSTEM_LIBRARIES:EXP",
+      "artifact_ref": "ABS/SystemLibraries/EXP.cw"
+    },
+    {
+      "entity_ref": "#ABS:AIGMOS19:SYSTEM_MODULES",
+      "artifact_ref": "ABS/SystemModules.cw"
+    },
+    {
+      "entity_ref": "#ABS:AIGMOS19:USER_MODULES",
+      "artifact_ref": "ABS/UserModules.cw"
+    },
+    {
+      "entity_ref": "#ABS:AIGMOS19:BUILD_TOOL",
+      "artifact_ref": "ABS/BuildTool.cw"
+    },
+    {
+      "entity_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+      "artifact_ref": "ABS/ContractNavigation.cw"
     }
   ],
   "constraints": {
@@ -319,6 +384,10 @@
       {
         "id": "CW-005",
         "rule": "Real Error means hard fail; the exact machine-level abort representation remains a formalization Gap."
+      },
+      {
+        "id": "CW-006",
+        "rule": "One truth. Many topologies. Hierarchy Links select their topology explicitly; topology navigation does not imply dependency, authority, execution, normative contract membership or implementation identity."
       }
     ]
   },
@@ -396,8 +465,8 @@
     }
   ],
   "prose": {
-    "summary": "63 actual #CTRCT .cw Entity shards and 4 #LOGIC .cw Entity shards; 110 traced candidate requirements and 7 explicit exclusions. This is the first AIGMos 1.9 filesystem CW model, distinct from older developer JSON drafts.",
-    "notes": "UNLOCKED development evidence; canonical CW representation is real but no formal CW validator or runtime acceptance has been run. The same JSON syntax is used within .cw because CW is a canonical data model, not a different textual encoding."
+    "summary": "63 #CTRCT, 4 #LOGIC and 16 #ABS Entity shards; 110 traced candidate requirements and 7 explicit exclusions. Architecture and partial contract-navigation topology links reuse canonical identities.",
+    "notes": "UNLOCKED development candidate; no official CW validator or runtime acceptance run. The architecture topology uses #ABS nodes for known architecture concepts without established #LOGIC identity. Contract navigation links are not contract.members. Build Tool placement is navigational, not a separate mandatory architecture layer."
   },
   "metadata": {
     "created_date": "2026-11-27",
@@ -447,6 +516,7 @@
     ],
     "prior_draft": "developer/canonical/AIGMos_1.9_Errors_Logging_CTRCT_First_v0.1.0.json",
     "source_classification_status": "COMPLETE",
-    "selected_specification_set": "CW_CORE_v1.6.0 (UNLOCKED opt-in)"
+    "selected_specification_set": "CW_CORE_v1.6.0 (UNLOCKED opt-in)",
+    "updated_date": "2026-11-30"
   }
 }

@@ -6,13 +6,20 @@ This is the first **actual sharded CW project** in the AIGMos-1.9 repository. Be
 
 ## Canonical entry point
 
-`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `63` `#CTRCT` Nodes in `Model/CTRCT/<category>/` and `4` `#LOGIC` skeleton Nodes in `Model/LOGIC/`.
+`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `63` `#CTRCT` Nodes in `Model/CTRCT/<category>/`, `4` `#LOGIC` skeleton Nodes in `Model/LOGIC/`, and `16` `#ABS` Nodes in `Model/ABS/` (candidate 0.2.0).
 
 - Contract Ruleset semantics live in CCF/Core: `contract.members` lists canonical scope; it is not source-code implementation correspondence.
 - A Contract without established #LOGIC member has `members: []` rather than a guessed implementation.
 - Every normative source decision is preserved as an ID + exact development decision text in one Contract's RULESET_DATA Property. This **does not mean** that the generic RULESET_DATA validator proves the behavior; direct behavioral Ruleset/Function formalization is a follow-up.
 - Earlier `developer/canonical/*.json` snapshots remain for audit/history, but **do not import or compose them alongside Model/model.cw**.
 - `Model/model.cw` is the source for StructureTree and validator projections once supported tooling validates the model; no parallel hand-maintained Node inventory is authoritative.
+
+## Abstraction topologies
+
+- `#ABS:AIGMOS19` selects the architecture hierarchy. Existing CS, Error, Logging and BOOT logic nodes are reused; the other architecture abstractions are not fabricated implementation identities.
+- `#ABS:AIGMOS19:CONTRACT_NAVIGATION` selects a partial contract-navigation topology (20/63 contracts). Links do not change normative membership or establish dependencies. Complete coverage is a later source-audit task.
+- Both use `abs` / `RULESET_LINK` with explicit topology selectors. No duplicate semantic entities. Build Tool is a System View, not a mandatory independent layer.
+- The 0.1.0 inventory preflight is historical. New topology edges have only a limited structural preflight, not official CW validation.
 
 ## Source coverage
 

@@ -4,6 +4,8 @@ Päivitetty 2026-11-30. Tilat: `[ ]` avoin · `[x]` todennettu kyseisessä rajat
 
 ## Aktiivinen vaihe — CW-first / UNLOCKED
 
+Nykyinen mallikandidaatti 0.2.0: 63 #CTRCT + 4 #LOGIC + 16 #ABS, 83 shardia + root. Aiemmat inventaarioluvut alla kuvaavat 0.1.0-lähtötilaa.
+
 SSOT: [Model/model.cw](../Model/model.cw). Lähtötilanne: [CW-handover 2026-11-28](../developer/handovers/AIGMos_1.9_CW_Handoff_2026-11-28_v0.1.0.md). Malli tarkastettu revision `9f82a8985fce0f41ba55bbf708ca1445c9d545cf` pohjalta.
 
 **CW-perussääntö: One truth. Many topologies.** Hyödynnä rekursiivisia abstraktioita kaikessa CW-mallinnuksessa; ei entiteettien tai semantiikan kopiointia, ei piilotettuja riippuvuuksia eikä katkennutta jäljitettävyyttä. Arkkitehtuurihierarkia on yksi olennainen topologia, ei ainoa. Pinned CW Core 1.6.0 määrittelee `#ABS` / `abs` -topologian sekä eksplisiittiset topologiakohtaiset hierarkia-Linkit. Älä päättele semantiikkaa hakemistosta tai piirroksesta.
@@ -17,13 +19,15 @@ SSOT: [Model/model.cw](../Model/model.cw). Lähtötilanne: [CW-handover 2026-11-
 - [ ] Suorita virallinen cw_validate.py koko Model-sulkeumalle; tallenna komennot, tool-versio, commit, tulos ja löydökset.
 - [ ] Korjaa tai raportoi erikseen specification/model/implementation-ongelmat; ei READY-väitettä ennen virallista arviointia.
 
-Blocker 2026-11-30: suoritusympäristön GitHub DNS-resoluutio epäonnistui (git ls-remote). GitHub-connectorilla lähteiden luku onnistui. Virallista validaattoria ei ajettu. Koko shard-inventaarion connector-ajo osui työkalukutsurajaan; alla oleva tarkastus on rajattu otos.
+Validointiraja: virallista validaattoria ei ajettu tässä projektissa. CW-linterin kehitys kuuluu erilliseen CW-projektiin. Tämä ei estä mallinnusta, ainoastaan validaatioon perustuvan hyväksynnän. Käytä ajantasaisena referenssinä CW:n [fix/linter-pinned-spec-resolution](https://github.com/Th3Hypn0tist/CW/tree/fix/linter-pinned-spec-resolution) -branchia ja Modelin pinnattua CW_CORE 1.6.0 -spec-settiä. Aiempi koko shard-inventaarion connector-ajo osui työkalukutsurajaan.
 
 ### CW-01 — Abstraktiot, sopimukset ja kattavuus
 
 - [x] Varmista pinnatusta Rulesets 4.4.0:sta #ABS-topologian mekanismi; topologia-Linkin link_type_ref on eksplisiittinen kanoninen topologiaidentiteetti.
 - [x] Lue ensimmäinen Hardcore-otos: 6 #CTRCT ja kaikki 4 #LOGIC-shardia. Hardcore-joukon sopimus nimeää täsmälleen INPUT, STATE, TER, CS, EXPOSE. Vain CS Execution -sopimuksella on näistä kuudesta jäsenviite; INPUT/STATE/TER/EXPOSE-logiikkaidentiteetit eivät vielä ole rootissa.
-- [ ] Mallinna arkkitehtuurinen #ABS-hierarkia: AIGMos, Hardcore (INPUT, STATE, TER, CS, EXPOSE; TER:n Trigger/Event/Runner), System Libraries (Error, Logging, EXP), System Modules, User Modules ja Build Tool. Tarkasta myös Core Modules / structured -sijoitus lähdesopimuksista. Käytä olemassa olevia entiteettejä, kun niiden identiteetti vastaa tarkastelukohdetta; älä keksi toteutusidentiteettejä. Hierarkian tarkka Entity/Link-jako on vielä mallinnettava.
+- [x] Mallinna ensimmäinen arkkitehtuurinen #ABS-hierarkia ja osittainen sopimusnavigaatio: 16 #ABS, 18 arkkitehtuurilinkkiä ja 43 sopimusnavigaatiolinkkiä. Olemassa olevat CS, Error, Logging ja BOOT LOGIC-identiteetit käytössä sellaisinaan. Build Tool on navigaation System View, ei uusi pakollinen kerros. Core Modules mukana; yksittäisen structured-moduulin LOGIC-identiteetti vielä avoin. Rajattu paikallinen rakennepreflight: uniikit Entity- ja owner-local Property-ID:t, sulkeutuvat uudet Link-viitteet, ei syklejä tai duplikaattilinkkejä kummassakaan topologiassa. Virallinen validointi edelleen avoin.
+- [ ] Täydennä sopimusnavigaatio koko 63 sopimuksen aineiston tarkastamisen yhteydessä; nykyinen kattavuus 20/63 sopimusta.
+- [ ] Priorisoi ESP32-C6:n seuraavan noden edellyttämä INPUT–STATE–TER–CS–EXPOSE-ketju, MP-minimal ja tarvittavat valinnaiset featuret. Varmista tarvittavat toiminnallisuudet lähdesopimuksista; älä muuta platform-, config- tai transport-päätöksiä pelkän kiireen vuoksi.
 - [ ] Käytä sopimus-, dependency-, causality-, data-, security- ja build-topologioita silloin, kun ne selkeyttävät mallia. Ei rinnakkaista SSOT:ia tai automaattista yksi-näkymä-yksi-entiteetti -kopiointia.
 - [ ] Tarkasta kaikki 63 #CTRCT atomisuuden, vastuurajojen, päällekkäisyyksien, puuttuvien featureiden ja primitiivien osalta; luokittele 1.8-pariteetti erikseen.
 - [ ] Tarkasta Hardcore-jakoehdokkaat: TER_EXECUTION (TER-rakenne, STATE/CS-raja, trigger-predikaatti), EXPOSE_BOUNDARY (binding/transport, OSC-omistajuus, fyysinen karsinta). Nämä ovat tarkastuskohteita, eivät hyväksyttyjä uusia sopimusjakoja.
