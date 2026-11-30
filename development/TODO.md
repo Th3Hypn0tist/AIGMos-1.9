@@ -4,7 +4,7 @@ Päivitetty 2026-11-30. Tilat: `[ ]` avoin · `[x]` todennettu kyseisessä rajat
 
 ## Aktiivinen vaihe — CW-first / UNLOCKED
 
-Nykyinen mallikandidaatti 0.2.0: 63 #CTRCT + 4 #LOGIC + 16 #ABS, 83 shardia + root. Aiemmat inventaarioluvut alla kuvaavat 0.1.0-lähtötilaa.
+Nykyinen mallikandidaatti 0.3.0: 67 #CTRCT + 10 #LOGIC + 10 #ABS, 87 shardia + root. Aiemmat inventaarioluvut kuvaavat historiallisia lähtötiloja.
 
 SSOT: [Model/model.cw](../Model/model.cw). Lähtötilanne: [CW-handover 2026-11-28](../developer/handovers/AIGMos_1.9_CW_Handoff_2026-11-28_v0.1.0.md). Malli tarkastettu revision `9f82a8985fce0f41ba55bbf708ca1445c9d545cf` pohjalta.
 
@@ -33,6 +33,11 @@ Validointiraja: virallista validaattoria ei ajettu tässä projektissa. CW-linte
 - [ ] Tarkasta Hardcore-jakoehdokkaat: TER_EXECUTION (TER-rakenne, STATE/CS-raja, trigger-predikaatti), EXPOSE_BOUNDARY (binding/transport, OSC-omistajuus, fyysinen karsinta). Nämä ovat tarkastuskohteita, eivät hyväksyttyjä uusia sopimusjakoja.
 - [ ] Tarkasta 110 sijoitettua lähdevaatimusta ja 7 eksplisiittistä poissulkemista suhteessa täyteen lähdeaineistoon. Luokittelukattavuus ei tarkoita feature-pariteettia.
 - [ ] Formalisoi normatiiviset vaatimukset Ruleset/Profile/Link/Property-semanttiikaksi siellä, missä vaatimuksen pitää olla koneellisesti arvioitavissa. Inertti vaatimusproosa ei todista käyttäytymistä.
+
+- [x] Atomisoi TER_EXECUTION ja EXPOSE_BOUNDARY neljäksi lisävastuuksi: TER_CS_BOUNDARY, TRIGGER_PREDICATES, EXPOSE_OSC_OWNERSHIP, EXPOSE_TRANSPORT_PRUNING. Säilytä kaikki kuusi alkuperäistä vaatimustietuetta täsmälleen kerran ja alkuperäiset sopimusidentiteetit jäljelle jääville vastuille.
+- [x] Lisää kuusi lähdeperusteista Hardcore #LOGIC -roolia: INPUT, STATE, Trigger, Event, Runner, EXPOSE. Korvaa vastaavat abstraktioiden leaf-placeholderit; TER-abstraktio säilyy. 16 tarkastetun sopimuksen normatiivinen jäsenkartta; ei toteutusvastaavuusväitettä.
+- [x] Rajattu preflight: uusien LOGIC-funktioiden owner-local I/O, topology closure, unique IDs, syklittömyys, tarkastettujen sopimusten lähde-ID:t. Virallinen validointi suorittamatta.
+- [ ] Seuraavaksi formalisoidaan MP-kriittisen ketjun käyttäytyminen lähdevaatimuksista, tarkat tietoskeemat ja sallitut CS-kutsut; ei arvattuja funktiobodyja tai importteja. Sopimusnavigaation kattavuus nyt 27/67.
 
 ### CW-02 — Logic ja jäljitettävyys
 

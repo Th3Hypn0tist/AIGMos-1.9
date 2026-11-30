@@ -3,7 +3,11 @@
   "name": "HARDCORE / STATE ACCESS",
   "entity_type_ref": "contract",
   "status": "unlocked",
-  "members": [],
+  "members": [
+    "#LOGIC:AIGMOS19:HC.STATE",
+    "#LOGIC:AIGMOS19:HC.INPUT",
+    "#LOGIC:AIGMOS19:HC.CS"
+  ],
   "properties": [
     {
       "id": "REQUIREMENTS",
@@ -41,7 +45,7 @@
         "value": {
           "category": "HARDCORE",
           "logical_role": "STATE_ACCESS",
-          "implementation_member_status": "unmapped_no_identity_invented"
+          "implementation_member_status": "candidate_CW_LOGIC_no_code_validation"
         },
         "properties": {}
       }

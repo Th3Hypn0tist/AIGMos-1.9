@@ -7,15 +7,15 @@
     "id": "AIGMOS19_CW_MODEL",
     "name": "AIGMos 1.9 canonical CW model",
     "type": "system_architecture",
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "specification_ref": "git-blob:Th3Hypn0tist/CW/spec_sets/CW_CORE_v1.6.0.json@3b712798e8a21a15c4981119188f340a335334b7",
   "status": "unlocked",
-  "purpose": "Sharded CW canonical model with source-traced #CTRCT responsibilities, existing #LOGIC skeletons, and explicit #ABS architecture and contract-navigation topologies. Historical developer/canonical JSON drafts remain evidence only.",
+  "purpose": "Sharded source-traced CW contract, functional-role skeleton and explicit abstraction topology model.",
   "scope": {
     "owns": [
       "AIGMos 1.9 #CTRCT contract identity, scope and source-traced normative requirement inventory",
-      "Explicit CW #LOGIC skeleton identities for Error/Logging/HC.CS/BOOT",
+      "Source-derived CW #LOGIC skeletons for Hardcore mechanisms, Error, Logging and BOOT",
       "Canonical shard closure for the first active AIGMos 1.9 CW package",
       "Explicit architecture and contract-navigation abstraction topologies over canonical identities"
     ],
@@ -307,32 +307,8 @@
       "artifact_ref": "ABS/Hardcore.cw"
     },
     {
-      "entity_ref": "#ABS:AIGMOS19:HARDCORE:INPUT",
-      "artifact_ref": "ABS/Hardcore/INPUT.cw"
-    },
-    {
-      "entity_ref": "#ABS:AIGMOS19:HARDCORE:STATE",
-      "artifact_ref": "ABS/Hardcore/STATE.cw"
-    },
-    {
       "entity_ref": "#ABS:AIGMOS19:HARDCORE:TER",
       "artifact_ref": "ABS/Hardcore/TER.cw"
-    },
-    {
-      "entity_ref": "#ABS:AIGMOS19:HARDCORE:TER:TRIGGER",
-      "artifact_ref": "ABS/Hardcore/TER/Trigger.cw"
-    },
-    {
-      "entity_ref": "#ABS:AIGMOS19:HARDCORE:TER:EVENT",
-      "artifact_ref": "ABS/Hardcore/TER/Event.cw"
-    },
-    {
-      "entity_ref": "#ABS:AIGMOS19:HARDCORE:TER:RUNNER",
-      "artifact_ref": "ABS/Hardcore/TER/Runner.cw"
-    },
-    {
-      "entity_ref": "#ABS:AIGMOS19:HARDCORE:EXPOSE",
-      "artifact_ref": "ABS/Hardcore/EXPOSE.cw"
     },
     {
       "entity_ref": "#ABS:AIGMOS19:CORE_MODULES",
@@ -361,6 +337,46 @@
     {
       "entity_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
       "artifact_ref": "ABS/ContractNavigation.cw"
+    },
+    {
+      "entity_ref": "#LOGIC:AIGMOS19:HC.INPUT",
+      "artifact_ref": "LOGIC/HC_INPUT.cw"
+    },
+    {
+      "entity_ref": "#LOGIC:AIGMOS19:HC.STATE",
+      "artifact_ref": "LOGIC/HC_STATE.cw"
+    },
+    {
+      "entity_ref": "#LOGIC:AIGMOS19:HC.TER.TRIGGER",
+      "artifact_ref": "LOGIC/HC_TER_TRIGGER.cw"
+    },
+    {
+      "entity_ref": "#LOGIC:AIGMOS19:HC.TER.EVENT",
+      "artifact_ref": "LOGIC/HC_TER_EVENT.cw"
+    },
+    {
+      "entity_ref": "#LOGIC:AIGMOS19:HC.TER.RUNNER",
+      "artifact_ref": "LOGIC/HC_TER_RUNNER.cw"
+    },
+    {
+      "entity_ref": "#LOGIC:AIGMOS19:HC.EXPOSE",
+      "artifact_ref": "LOGIC/HC_EXPOSE.cw"
+    },
+    {
+      "entity_ref": "#CTRCT:AIGMOS19:HARDCORE:TER_CS_BOUNDARY",
+      "artifact_ref": "CTRCT/HARDCORE/TER_CS_BOUNDARY.cw"
+    },
+    {
+      "entity_ref": "#CTRCT:AIGMOS19:HARDCORE:TRIGGER_PREDICATES",
+      "artifact_ref": "CTRCT/HARDCORE/TRIGGER_PREDICATES.cw"
+    },
+    {
+      "entity_ref": "#CTRCT:AIGMOS19:HARDCORE:EXPOSE_OSC_OWNERSHIP",
+      "artifact_ref": "CTRCT/HARDCORE/EXPOSE_OSC_OWNERSHIP.cw"
+    },
+    {
+      "entity_ref": "#CTRCT:AIGMOS19:HARDCORE:EXPOSE_TRANSPORT_PRUNING",
+      "artifact_ref": "CTRCT/HARDCORE/EXPOSE_TRANSPORT_PRUNING.cw"
     }
   ],
   "constraints": {
@@ -465,8 +481,8 @@
     }
   ],
   "prose": {
-    "summary": "63 #CTRCT, 4 #LOGIC and 16 #ABS Entity shards; 110 traced candidate requirements and 7 explicit exclusions. Architecture and partial contract-navigation topology links reuse canonical identities.",
-    "notes": "UNLOCKED development candidate; no official CW validator or runtime acceptance run. The architecture topology uses #ABS nodes for known architecture concepts without established #LOGIC identity. Contract navigation links are not contract.members. Build Tool placement is navigational, not a separate mandatory architecture layer."
+    "summary": "67 #CTRCT, 10 #LOGIC, 10 #ABS; 110 traced candidate requirements and 7 explicit exclusions. Four responsibility splits preserve original source records.",
+    "notes": "UNLOCKED. No official validation or implementation correspondence. Six former leaf abstraction placeholders are replaced by source-derived functional-role code identities; TER remains a grouping abstraction. Function properties describe roles and owner-local I/O, not executable normalized logic. Historical 0.1.0/0.2.0 inventory counts are not current."
   },
   "metadata": {
     "created_date": "2026-11-27",

@@ -3,7 +3,9 @@
   "name": "TER / RUNNER QUEUE",
   "entity_type_ref": "contract",
   "status": "unlocked",
-  "members": [],
+  "members": [
+    "#LOGIC:AIGMOS19:HC.TER.RUNNER"
+  ],
   "properties": [
     {
       "id": "REQUIREMENTS",
@@ -41,7 +43,7 @@
         "value": {
           "category": "TER",
           "logical_role": "RUNNER_QUEUE",
-          "implementation_member_status": "unmapped_no_identity_invented"
+          "implementation_member_status": "candidate_CW_LOGIC_no_code_validation"
         },
         "properties": {}
       }

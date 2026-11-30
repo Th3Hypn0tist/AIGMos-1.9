@@ -96,7 +96,7 @@
       "value": {
         "link_type_ref": "#ABS:AIGMOS19",
         "parent_ref": "#ABS:AIGMOS19:HARDCORE",
-        "child_ref": "#ABS:AIGMOS19:HARDCORE:INPUT",
+        "child_ref": "#LOGIC:AIGMOS19:HC.INPUT",
         "properties": {}
       }
     },
@@ -108,7 +108,7 @@
       "value": {
         "link_type_ref": "#ABS:AIGMOS19",
         "parent_ref": "#ABS:AIGMOS19:HARDCORE",
-        "child_ref": "#ABS:AIGMOS19:HARDCORE:STATE",
+        "child_ref": "#LOGIC:AIGMOS19:HC.STATE",
         "properties": {}
       }
     },
@@ -132,7 +132,7 @@
       "value": {
         "link_type_ref": "#ABS:AIGMOS19",
         "parent_ref": "#ABS:AIGMOS19:HARDCORE",
-        "child_ref": "#ABS:AIGMOS19:HARDCORE:EXPOSE",
+        "child_ref": "#LOGIC:AIGMOS19:HC.EXPOSE",
         "properties": {}
       }
     },
@@ -156,7 +156,7 @@
       "value": {
         "link_type_ref": "#ABS:AIGMOS19",
         "parent_ref": "#ABS:AIGMOS19:HARDCORE:TER",
-        "child_ref": "#ABS:AIGMOS19:HARDCORE:TER:TRIGGER",
+        "child_ref": "#LOGIC:AIGMOS19:HC.TER.TRIGGER",
         "properties": {}
       }
     },
@@ -168,7 +168,7 @@
       "value": {
         "link_type_ref": "#ABS:AIGMOS19",
         "parent_ref": "#ABS:AIGMOS19:HARDCORE:TER",
-        "child_ref": "#ABS:AIGMOS19:HARDCORE:TER:EVENT",
+        "child_ref": "#LOGIC:AIGMOS19:HC.TER.EVENT",
         "properties": {}
       }
     },
@@ -180,7 +180,7 @@
       "value": {
         "link_type_ref": "#ABS:AIGMOS19",
         "parent_ref": "#ABS:AIGMOS19:HARDCORE:TER",
-        "child_ref": "#ABS:AIGMOS19:HARDCORE:TER:RUNNER",
+        "child_ref": "#LOGIC:AIGMOS19:HC.TER.RUNNER",
         "properties": {}
       }
     },

@@ -36,7 +36,7 @@
       "value": {
         "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
         "parent_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
-        "child_ref": "#ABS:AIGMOS19:HARDCORE:INPUT",
+        "child_ref": "#LOGIC:AIGMOS19:HC.INPUT",
         "properties": {}
       }
     },
@@ -47,7 +47,7 @@
       "status": "unlocked",
       "value": {
         "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
-        "parent_ref": "#ABS:AIGMOS19:HARDCORE:INPUT",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.INPUT",
         "child_ref": "#CTRCT:AIGMOS19:HARDCORE:INPUT_STATE_GATE",
         "properties": {}
       }
@@ -60,7 +60,7 @@
       "value": {
         "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
         "parent_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
-        "child_ref": "#ABS:AIGMOS19:HARDCORE:STATE",
+        "child_ref": "#LOGIC:AIGMOS19:HC.STATE",
         "properties": {}
       }
     },
@@ -71,7 +71,7 @@
       "status": "unlocked",
       "value": {
         "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
-        "parent_ref": "#ABS:AIGMOS19:HARDCORE:STATE",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.STATE",
         "child_ref": "#CTRCT:AIGMOS19:HARDCORE:STATE_ACCESS",
         "properties": {}
       }
@@ -120,7 +120,7 @@
       "value": {
         "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
         "parent_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
-        "child_ref": "#ABS:AIGMOS19:HARDCORE:TER:TRIGGER",
+        "child_ref": "#LOGIC:AIGMOS19:HC.TER.TRIGGER",
         "properties": {}
       }
     },
@@ -131,7 +131,7 @@
       "status": "unlocked",
       "value": {
         "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
-        "parent_ref": "#ABS:AIGMOS19:HARDCORE:TER:TRIGGER",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.TER.TRIGGER",
         "child_ref": "#CTRCT:AIGMOS19:HARDCORE:TER_EXECUTION",
         "properties": {}
       }
@@ -144,7 +144,7 @@
       "value": {
         "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
         "parent_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
-        "child_ref": "#ABS:AIGMOS19:HARDCORE:TER:EVENT",
+        "child_ref": "#LOGIC:AIGMOS19:HC.TER.EVENT",
         "properties": {}
       }
     },
@@ -155,7 +155,7 @@
       "status": "unlocked",
       "value": {
         "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
-        "parent_ref": "#ABS:AIGMOS19:HARDCORE:TER:EVENT",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.TER.EVENT",
         "child_ref": "#CTRCT:AIGMOS19:TER:EVENT_QUEUE",
         "properties": {}
       }
@@ -168,7 +168,7 @@
       "value": {
         "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
         "parent_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
-        "child_ref": "#ABS:AIGMOS19:HARDCORE:TER:RUNNER",
+        "child_ref": "#LOGIC:AIGMOS19:HC.TER.RUNNER",
         "properties": {}
       }
     },
@@ -179,7 +179,7 @@
       "status": "unlocked",
       "value": {
         "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
-        "parent_ref": "#ABS:AIGMOS19:HARDCORE:TER:RUNNER",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.TER.RUNNER",
         "child_ref": "#CTRCT:AIGMOS19:TER:RUNNER_QUEUE",
         "properties": {}
       }
@@ -191,7 +191,7 @@
       "status": "unlocked",
       "value": {
         "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
-        "parent_ref": "#ABS:AIGMOS19:HARDCORE:TER:RUNNER",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.TER.RUNNER",
         "child_ref": "#CTRCT:AIGMOS19:TER:RUNNER_CONTROL",
         "properties": {}
       }
@@ -203,7 +203,7 @@
       "status": "unlocked",
       "value": {
         "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
-        "parent_ref": "#ABS:AIGMOS19:HARDCORE:TER:RUNNER",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.TER.RUNNER",
         "child_ref": "#CTRCT:AIGMOS19:TER:RUNNER_TARGET_MODES",
         "properties": {}
       }
@@ -240,7 +240,7 @@
       "value": {
         "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
         "parent_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
-        "child_ref": "#ABS:AIGMOS19:HARDCORE:EXPOSE",
+        "child_ref": "#LOGIC:AIGMOS19:HC.EXPOSE",
         "properties": {}
       }
     },
@@ -251,7 +251,7 @@
       "status": "unlocked",
       "value": {
         "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
-        "parent_ref": "#ABS:AIGMOS19:HARDCORE:EXPOSE",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.EXPOSE",
         "child_ref": "#CTRCT:AIGMOS19:HARDCORE:EXPOSE_BOUNDARY",
         "properties": {}
       }
@@ -517,6 +517,270 @@
         "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
         "parent_ref": "#LOGIC:AIGMOS19:BOOT",
         "child_ref": "#CTRCT:AIGMOS19:BOOT:EARLY_BOOT_ERROR",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_HARDCORE_INPUT_STATE_GATE__FROM__LOGIC_AIGMOS19_HC_STATE",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.STATE",
+        "child_ref": "#CTRCT:AIGMOS19:HARDCORE:INPUT_STATE_GATE",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_HARDCORE_STATE_ACCESS__FROM__LOGIC_AIGMOS19_HC_INPUT",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.INPUT",
+        "child_ref": "#CTRCT:AIGMOS19:HARDCORE:STATE_ACCESS",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_HARDCORE_STATE_ACCESS__FROM__LOGIC_AIGMOS19_HC_CS",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.CS",
+        "child_ref": "#CTRCT:AIGMOS19:HARDCORE:STATE_ACCESS",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_HARDCORE_TER_EXECUTION__FROM__LOGIC_AIGMOS19_HC_TER_EVENT",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.TER.EVENT",
+        "child_ref": "#CTRCT:AIGMOS19:HARDCORE:TER_EXECUTION",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_HARDCORE_TER_EXECUTION__FROM__LOGIC_AIGMOS19_HC_TER_RUNNER",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.TER.RUNNER",
+        "child_ref": "#CTRCT:AIGMOS19:HARDCORE:TER_EXECUTION",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_HARDCORE_TER_CS_BOUNDARY__FROM__LOGIC_AIGMOS19_HC_TER_TRIGGER",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.TER.TRIGGER",
+        "child_ref": "#CTRCT:AIGMOS19:HARDCORE:TER_CS_BOUNDARY",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_HARDCORE_TER_CS_BOUNDARY__FROM__LOGIC_AIGMOS19_HC_TER_RUNNER",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.TER.RUNNER",
+        "child_ref": "#CTRCT:AIGMOS19:HARDCORE:TER_CS_BOUNDARY",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_HARDCORE_TER_CS_BOUNDARY__FROM__LOGIC_AIGMOS19_HC_CS",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.CS",
+        "child_ref": "#CTRCT:AIGMOS19:HARDCORE:TER_CS_BOUNDARY",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_HARDCORE_TRIGGER_PREDICATES__FROM__LOGIC_AIGMOS19_HC_TER_TRIGGER",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.TER.TRIGGER",
+        "child_ref": "#CTRCT:AIGMOS19:HARDCORE:TRIGGER_PREDICATES",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_HARDCORE_EXPOSE_OSC_OWNERSHIP__FROM__LOGIC_AIGMOS19_HC_EXPOSE",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.EXPOSE",
+        "child_ref": "#CTRCT:AIGMOS19:HARDCORE:EXPOSE_OSC_OWNERSHIP",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_HARDCORE_EXPOSE_TRANSPORT_PRUNING__FROM__LOGIC_AIGMOS19_HC_EXPOSE",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.EXPOSE",
+        "child_ref": "#CTRCT:AIGMOS19:HARDCORE:EXPOSE_TRANSPORT_PRUNING",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_TER_RELOAD_ATOMICITY__FROM__LOGIC_AIGMOS19_HC_TER_TRIGGER",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.TER.TRIGGER",
+        "child_ref": "#CTRCT:AIGMOS19:TER:RELOAD_ATOMICITY",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_TER_RELOAD_ATOMICITY__FROM__LOGIC_AIGMOS19_HC_TER_EVENT",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.TER.EVENT",
+        "child_ref": "#CTRCT:AIGMOS19:TER:RELOAD_ATOMICITY",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_TER_RELOAD_ATOMICITY__FROM__LOGIC_AIGMOS19_HC_TER_RUNNER",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.TER.RUNNER",
+        "child_ref": "#CTRCT:AIGMOS19:TER:RELOAD_ATOMICITY",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_TER_TER_PERSISTENCE_CLOSURE__FROM__LOGIC_AIGMOS19_HC_TER_TRIGGER",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.TER.TRIGGER",
+        "child_ref": "#CTRCT:AIGMOS19:TER:TER_PERSISTENCE_CLOSURE",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_TER_TER_PERSISTENCE_CLOSURE__FROM__LOGIC_AIGMOS19_HC_TER_EVENT",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.TER.EVENT",
+        "child_ref": "#CTRCT:AIGMOS19:TER:TER_PERSISTENCE_CLOSURE",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_TER_TER_PERSISTENCE_CLOSURE__FROM__LOGIC_AIGMOS19_HC_TER_RUNNER",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.TER.RUNNER",
+        "child_ref": "#CTRCT:AIGMOS19:TER:TER_PERSISTENCE_CLOSURE",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_STATE_KV_SYMBOL_ROOT__FROM__LOGIC_AIGMOS19_HC_STATE",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.STATE",
+        "child_ref": "#CTRCT:AIGMOS19:STATE:KV_SYMBOL_ROOT",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_STORAGE_MEM_FILE_DEFINITIONS__FROM__LOGIC_AIGMOS19_HC_STATE",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.STATE",
+        "child_ref": "#CTRCT:AIGMOS19:STORAGE:MEM_FILE_DEFINITIONS",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_STORAGE_MEM_FILE_DEFINITIONS__FROM__LOGIC_AIGMOS19_HC_TER_TRIGGER",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.TER.TRIGGER",
+        "child_ref": "#CTRCT:AIGMOS19:STORAGE:MEM_FILE_DEFINITIONS",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_STORAGE_MEM_FILE_DEFINITIONS__FROM__LOGIC_AIGMOS19_HC_TER_EVENT",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.TER.EVENT",
+        "child_ref": "#CTRCT:AIGMOS19:STORAGE:MEM_FILE_DEFINITIONS",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_STORAGE_MEM_FILE_DEFINITIONS__FROM__LOGIC_AIGMOS19_HC_TER_RUNNER",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.TER.RUNNER",
+        "child_ref": "#CTRCT:AIGMOS19:STORAGE:MEM_FILE_DEFINITIONS",
         "properties": {}
       }
     }

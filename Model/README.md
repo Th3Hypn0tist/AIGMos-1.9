@@ -6,7 +6,7 @@ This is the first **actual sharded CW project** in the AIGMos-1.9 repository. Be
 
 ## Canonical entry point
 
-`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `63` `#CTRCT` Nodes in `Model/CTRCT/<category>/`, `4` `#LOGIC` skeleton Nodes in `Model/LOGIC/`, and `16` `#ABS` Nodes in `Model/ABS/` (candidate 0.2.0).
+`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `67` `#CTRCT` Nodes, `10` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.3.0).
 
 - Contract Ruleset semantics live in CCF/Core: `contract.members` lists canonical scope; it is not source-code implementation correspondence.
 - A Contract without established #LOGIC member has `members: []` rather than a guessed implementation.
@@ -16,8 +16,8 @@ This is the first **actual sharded CW project** in the AIGMos-1.9 repository. Be
 
 ## Abstraction topologies
 
-- `#ABS:AIGMOS19` selects the architecture hierarchy. Existing CS, Error, Logging and BOOT logic nodes are reused; the other architecture abstractions are not fabricated implementation identities.
-- `#ABS:AIGMOS19:CONTRACT_NAVIGATION` selects a partial contract-navigation topology (20/63 contracts). Links do not change normative membership or establish dependencies. Complete coverage is a later source-audit task.
+- `#ABS:AIGMOS19` selects the architecture hierarchy. Existing CS, Error, Logging and BOOT logic nodes are reused. INPUT, STATE, Trigger, Event, Runner and EXPOSE are new source-derived functional-role skeletons, replacing former leaf abstraction placeholders. No source-file or runtime correspondence is claimed.
+- `#ABS:AIGMOS19:CONTRACT_NAVIGATION` selects a partial contract-navigation topology (27/67 contracts). Links do not change normative membership or establish dependencies. Complete coverage is a later source-audit task.
 - Both use `abs` / `RULESET_LINK` with explicit topology selectors. No duplicate semantic entities. Build Tool is a System View, not a mandatory independent layer.
 - The 0.1.0 inventory preflight is historical. New topology edges have only a limited structural preflight, not official CW validation.
 
