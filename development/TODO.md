@@ -1,10 +1,55 @@
 # AIGMos 1.9 — TODO
 
-Tilat: `[ ]` avoin · `[x]` toteutettu ja todennettu. Tehtäviä ei kuitata valmiiksi pelkän suunnitelman perusteella.
+Päivitetty 2026-11-30. Tilat: `[ ]` avoin · `[x]` todennettu kyseisessä rajatussa tehtävässä. Työlista ei ole kanoninen semanttinen auktoriteetti eikä validaattoriraportti.
 
-## Aktiivinen työ: AIGMos 1.8:n optimointi ja modularisointi
+## Aktiivinen vaihe — CW-first / UNLOCKED
 
-P0 on ainoa aktiivinen toteutusvaihe. P1 ja P2 säilyvät 1.9-roadmapissa myöhempinä vaiheina.
+SSOT: [Model/model.cw](../Model/model.cw). Lähtötilanne: [CW-handover 2026-11-28](../developer/handovers/AIGMos_1.9_CW_Handoff_2026-11-28_v0.1.0.md). Malli tarkastettu revision `9f82a8985fce0f41ba55bbf708ca1445c9d545cf` pohjalta.
+
+**CW-perussääntö: One truth. Many topologies.** Hyödynnä rekursiivisia abstraktioita kaikessa CW-mallinnuksessa; ei entiteettien tai semantiikan kopiointia, ei piilotettuja riippuvuuksia eikä katkennutta jäljitettävyyttä. Arkkitehtuurihierarkia on yksi olennainen topologia, ei ainoa. Pinned CW Core 1.6.0 määrittelee `#ABS` / `abs` -topologian sekä eksplisiittiset topologiakohtaiset hierarkia-Linkit. Älä päättele semantiikkaa hakemistosta tai piirroksesta.
+
+### CW-00 — Lähtötila ja validointi
+
+- [x] Lue handover, Model README, root ja inventaarion preflight.
+- [x] Varmista pinnattu spesifikaatiobundle blob-identiteetillä: CW_CORE 1.6.0 / CCF 2.6.0 / NodeTypes 1.19.0 / Rulesets 4.4.0.
+- [x] Tarkasta rootin ilmoittama laajuus: 63 #CTRCT, 4 #LOGIC, 0 #ABS, 67 shard-viitettä; repositoryssa 68 .cw-tiedostoa.
+- [ ] Suorita virallinen cw_spec_lint.py täsmälleen pinnatulla spec-setillä.
+- [ ] Suorita virallinen cw_validate.py koko Model-sulkeumalle; tallenna komennot, tool-versio, commit, tulos ja löydökset.
+- [ ] Korjaa tai raportoi erikseen specification/model/implementation-ongelmat; ei READY-väitettä ennen virallista arviointia.
+
+Blocker 2026-11-30: suoritusympäristön GitHub DNS-resoluutio epäonnistui (git ls-remote). GitHub-connectorilla lähteiden luku onnistui. Virallista validaattoria ei ajettu. Koko shard-inventaarion connector-ajo osui työkalukutsurajaan; alla oleva tarkastus on rajattu otos.
+
+### CW-01 — Abstraktiot, sopimukset ja kattavuus
+
+- [x] Varmista pinnatusta Rulesets 4.4.0:sta #ABS-topologian mekanismi; topologia-Linkin link_type_ref on eksplisiittinen kanoninen topologiaidentiteetti.
+- [x] Lue ensimmäinen Hardcore-otos: 6 #CTRCT ja kaikki 4 #LOGIC-shardia. Hardcore-joukon sopimus nimeää täsmälleen INPUT, STATE, TER, CS, EXPOSE. Vain CS Execution -sopimuksella on näistä kuudesta jäsenviite; INPUT/STATE/TER/EXPOSE-logiikkaidentiteetit eivät vielä ole rootissa.
+- [ ] Mallinna arkkitehtuurinen #ABS-hierarkia: AIGMos, Hardcore (INPUT, STATE, TER, CS, EXPOSE; TER:n Trigger/Event/Runner), System Libraries (Error, Logging, EXP), System Modules, User Modules ja Build Tool. Tarkasta myös Core Modules / structured -sijoitus lähdesopimuksista. Käytä olemassa olevia entiteettejä, kun niiden identiteetti vastaa tarkastelukohdetta; älä keksi toteutusidentiteettejä. Hierarkian tarkka Entity/Link-jako on vielä mallinnettava.
+- [ ] Käytä sopimus-, dependency-, causality-, data-, security- ja build-topologioita silloin, kun ne selkeyttävät mallia. Ei rinnakkaista SSOT:ia tai automaattista yksi-näkymä-yksi-entiteetti -kopiointia.
+- [ ] Tarkasta kaikki 63 #CTRCT atomisuuden, vastuurajojen, päällekkäisyyksien, puuttuvien featureiden ja primitiivien osalta; luokittele 1.8-pariteetti erikseen.
+- [ ] Tarkasta Hardcore-jakoehdokkaat: TER_EXECUTION (TER-rakenne, STATE/CS-raja, trigger-predikaatti), EXPOSE_BOUNDARY (binding/transport, OSC-omistajuus, fyysinen karsinta). Nämä ovat tarkastuskohteita, eivät hyväksyttyjä uusia sopimusjakoja.
+- [ ] Tarkasta 110 sijoitettua lähdevaatimusta ja 7 eksplisiittistä poissulkemista suhteessa täyteen lähdeaineistoon. Luokittelukattavuus ei tarkoita feature-pariteettia.
+- [ ] Formalisoi normatiiviset vaatimukset Ruleset/Profile/Link/Property-semanttiikaksi siellä, missä vaatimuksen pitää olla koneellisesti arvioitavissa. Inertti vaatimusproosa ei todista käyttäytymistä.
+
+### CW-02 — Logic ja jäljitettävyys
+
+- [x] Inventoi olemassa olevat LOGIC-shardit: ERROR, LOGGING, HC.CS, BOOT; yhteensä 5 Function Propertya ja 3 eksplisiittistä Link Propertya. Kyseessä ovat skeletonit, ei toteutusnäyttö.
+- [ ] Johda lähteisiin perustuvat #LOGIC-jäsenet ja Function/Data/Link-semanttiikka sopimuksista; erottele Contract.members ja contract_affiliation.
+- [ ] Mallinna riippuvuudet, authority, I/O ja kausaalireitit ilman arvailua tai päällekkäisiä derived dependency -totuuksia.
+- [ ] Varmista StructureTree-projektio ja edestakainen navigointi kaikilla abstraktiotasoilla.
+- [x] Varmista G-003:n spesifikaatiopuute: CW_LOGIC_PRIMITIVES 1.0.0:ssa ei ole fail/abort/raise-primitiiviä.
+- [ ] Tee versionoitu CW-muutosesitys HARD FAIL -semantiikalle; älä muuta pinnattua spec-settiä tai käytä tavallista returnia abortin korvikkeena.
+- [ ] Ratkaise rootin G-001–G-010 eksplisiittisillä päätöksillä ja todennuksella. Uudet löydökset kirjataan erikseen.
+
+### CW-03 — Toteutus ja hyväksyntä
+
+- [ ] Varmista 1.8:n source/feature-pariteetti validien 1.9-buildien unionissa.
+- [ ] Kytke toteutuksen lähdeidentiteetit, CodeMarkup ja importit kanonisiin identiteetteihin; todenna mallin ja toteutuksen vastaavuus erikseen.
+- [ ] Suorita Error/Loggingin 65 määriteltyä testiskenaariota, regressio-, MP/CP-, build/pruning- ja C6-laitetestit.
+- [ ] Arvioi LOCKED-kelpoisuus vasta virallisen validaation ja sovellettavien readiness-ehtojen jälkeen. Runtime-todennus on erillinen väite.
+
+## Aiempi toteutustyölista — säilytetty vertailu- ja migraatioaineistona
+
+Alla olevat tehtävät eivät ole nykyisen CW-vaiheen toteutusjärjestys. Niiden yksityiskohdat on sovitettava aktiivisiin 1.9-päätöksiin ja Modeliin ennen toteutusta. Vanhoja ehdotuksia ei tulkita uusiksi päätöksiksi. Roadmapin vaiheistus on edelleen toteutusvaiheen lähtöaineisto.
 
 ## P0 — Minimal Core, ensin
 
