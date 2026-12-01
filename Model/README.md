@@ -6,7 +6,7 @@ This is the first **actual sharded CW project** in the AIGMos-1.9 repository. Be
 
 ## Canonical entry point
 
-`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `67` `#CTRCT` Nodes, `11` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.4.0).
+`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `67` `#CTRCT` Nodes, `11` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.4.1).
 
 - Contract Ruleset semantics live in CCF/Core: `contract.members` lists canonical scope; it is not source-code implementation correspondence.
 - A Contract without established #LOGIC member has `members: []` rather than a guessed implementation.
@@ -42,3 +42,7 @@ python3 linter/cw_validate.py ../AIGMos-1.9/Model --spec-set spec_sets/CW_CORE_v
 ## 0.4.0 increment
 
 The ESP8266 is the immediate deployment priority, not a replacement for the existing C6-N16 reference target contract. Scheduler, dependency and TER causal boundaries are source-derived roles; no executable runtime or exact API is claimed. CSo success projection has a normalized pure function body. See the incremental audit for reference evaluation and unresolved CW representation limits.
+
+## 0.4.1 event classification correction
+
+Emit and abort are Event semantics, not missing Function.logic primitives (user clarification 2026-12-01). CS and BOOT have owner-local abort Events and handler roles. G-003 remains open for actual execution termination, conditional causality and propagation, not a request for new logic primitives. No official validation or runtime verification has been performed.

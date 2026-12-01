@@ -7,7 +7,7 @@
     "id": "AIGMOS19_CW_MODEL",
     "name": "AIGMos 1.9 canonical CW model",
     "type": "system_architecture",
-    "version": "0.4.0"
+    "version": "0.4.1"
   },
   "specification_ref": "git-blob:Th3Hypn0tist/CW/spec_sets/CW_CORE_v1.6.0.json@3b712798e8a21a15c4981119188f340a335334b7",
   "status": "unlocked",
@@ -403,7 +403,7 @@
       },
       {
         "id": "CW-005",
-        "rule": "Real Error means hard fail; the exact machine-level abort representation remains a formalization Gap."
+        "rule": "Real Error means hard fail. Emit and abort are Event semantics, not new Function.logic primitives; the originating execution's abort and propagation semantics must be explicitly modeled and verified."
       },
       {
         "id": "CW-006",
@@ -432,7 +432,7 @@
       "type": "unresolved_semantics",
       "status": "open",
       "entity_ref": "#CTRCT:AIGMOS19:ERROR:HARD_FAIL",
-      "description": "CW_LOGIC_PRIMITIVES 1.0 under Rulesets 4.4.0 lacks an explicit hard-fail/abort/raise primitive; no Function.logic body is fabricated."
+      "description": "HARD FAIL is modeled as an abort Event, not a missing Function.logic primitive. CS and BOOT own abort Events and handler roles. Exact causal conditions, active execution termination and failure propagation per operation remain unresolved; Event existence alone does not prove execution stops."
     },
     {
       "gap_id": "G-004",
@@ -485,8 +485,8 @@
     }
   ],
   "prose": {
-    "summary": "67 #CTRCT, 11 #LOGIC, 10 #ABS; 110 traced candidate requirements and 7 explicit exclusions. Adds MP cooperative scheduler role, TER causal boundary links and pure success CSo projection.",
-    "notes": "UNLOCKED. No official validation or implementation correspondence. Source-derived functional roles are not runtime APIs. CW causal boundary links describe semantic handoffs, not additional runtime queues. Only the pure OK CSo projection has a normalized body in this increment; actual failure/abort, event emission, data extraction and device-specific implementation remain open."
+    "summary": "67 #CTRCT, 11 #LOGIC, 10 #ABS; 110 traced candidate requirements and 7 explicit exclusions. Increment 0.4.1 corrects emit/abort classification and introduces CS and BOOT abort Event/handler roles.",
+    "notes": "UNLOCKED. No official validation or implementation correspondence. Source-derived functional roles are not runtime APIs. CW causal boundary links describe semantic handoffs, not additional runtime queues. Actual abort execution, causal conditions, event dispatch, data extraction and device-specific implementation remain open."
   },
   "metadata": {
     "created_date": "2026-11-27",

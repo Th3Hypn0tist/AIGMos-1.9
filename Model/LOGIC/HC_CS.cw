@@ -256,6 +256,72 @@
         ],
         "authority": "source_derived_semantic_relation_not_runtime_import"
       }
+    },
+    {
+      "id": "EVENT_CS_ABORT",
+      "property_type_ref": "event",
+      "ruleset_ref": "RULESET_EVENT",
+      "status": "unlocked",
+      "value": {
+        "event_type_ref": "a19:cs_abort",
+        "properties": {
+          "semantic_role": "Abort only the originating CS command execution on actual ERROR; preserve failure outcome."
+        }
+      },
+      "metadata": {
+        "authority": "user_event_semantics_clarification_2026-12-01",
+        "source_requirement_ids": [
+          "CSO-04",
+          "ERROR-01",
+          "ERROR-06"
+        ]
+      }
+    },
+    {
+      "id": "FUNCTION_CS_ABORT",
+      "property_type_ref": "function",
+      "ruleset_ref": "RULESET_FUNCTION",
+      "status": "unlocked",
+      "value": {
+        "function_type_ref": "a19:abort_cs_execution",
+        "input_refs": [
+          "DATA_EXECUTION_OUTCOME"
+        ],
+        "output_refs": [],
+        "properties": {
+          "normalized_logic_body": "UNRESOLVED",
+          "runtime_symbol": "UNRESOLVED",
+          "semantic_role": "Abort only the originating CS command execution on actual ERROR; preserve failure outcome."
+        }
+      },
+      "metadata": {
+        "authority": "user_event_semantics_clarification_2026-12-01",
+        "source_requirement_ids": [
+          "CSO-04",
+          "ERROR-01",
+          "ERROR-06"
+        ]
+      }
+    },
+    {
+      "id": "LINK_CS_ABORT_HANDLER",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK_EVENT_HANDLER",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "event_handler",
+        "parent_ref": "EVENT_CS_ABORT",
+        "child_ref": "FUNCTION_CS_ABORT",
+        "properties": {}
+      },
+      "metadata": {
+        "authority": "user_event_semantics_clarification_2026-12-01",
+        "source_requirement_ids": [
+          "CSO-04",
+          "ERROR-01",
+          "ERROR-06"
+        ]
+      }
     }
   ],
   "required_links": []

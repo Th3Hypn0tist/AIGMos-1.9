@@ -4,7 +4,7 @@ Päivitetty 2026-12-01. Tilat: `[ ]` avoin · `[x]` todennettu kyseisessä rajat
 
 ## Aktiivinen vaihe — CW-first / UNLOCKED
 
-Nykyinen mallikandidaatti 0.4.0: 67 #CTRCT + 11 #LOGIC + 10 #ABS, 88 shardia + root. Aiemmat inventaarioluvut kuvaavat historiallisia lähtötiloja.
+Nykyinen mallikandidaatti 0.4.1: 67 #CTRCT + 11 #LOGIC + 10 #ABS, 88 shardia + root. Aiemmat inventaarioluvut kuvaavat historiallisia lähtötiloja.
 
 SSOT: [Model/model.cw](../Model/model.cw). Lähtötilanne: [CW-handover 2026-11-28](../developer/handovers/AIGMos_1.9_CW_Handoff_2026-11-28_v0.1.0.md). Malli tarkastettu revision `9f82a8985fce0f41ba55bbf708ca1445c9d545cf` pohjalta.
 
@@ -45,15 +45,16 @@ Validointiraja: virallista validaattoria ei ajettu tässä projektissa. CW-linte
 - [ ] Johda lähteisiin perustuvat #LOGIC-jäsenet ja Function/Data/Link-semanttiikka sopimuksista; erottele Contract.members ja contract_affiliation.
 - [ ] Mallinna riippuvuudet, authority, I/O ja kausaalireitit ilman arvailua tai päällekkäisiä derived dependency -totuuksia.
 - [ ] Varmista StructureTree-projektio ja edestakainen navigointi kaikilla abstraktiotasoilla.
-- [x] Varmista G-003:n spesifikaatiopuute: CW_LOGIC_PRIMITIVES 1.0.0:ssa ei ole fail/abort/raise-primitiiviä.
-- [ ] Tee versionoitu CW-muutosesitys HARD FAIL -semantiikalle; älä muuta pinnattua spec-settiä tai käytä tavallista returnia abortin korvikkeena.
+- [x] Korjaa G-003:n luokittelu käyttäjän 2026-12-01 täsmennyksen perusteella: emit ja abort ovat Event-semanttiikkaa, eivät puuttuvia logiikkaprimitiivejä. Ei primitive-muutosesitystä.
+- [x] Mallinna CS- ja BOOT-abort Eventit sekä niiden owner-local event_handler-Linkit ja handler-roolit.
+- [ ] Formalisoi abortin ehdollinen kausaaliketju, käynnissä olevan operaation keskeytys ja failure propagation; Eventin olemassaolo ei vielä todenna hard fail -käyttäytymistä. G-003 säilyy avoimena mallinnusgapina.
 - [ ] Ratkaise rootin G-001–G-010 eksplisiittisillä päätöksillä ja todennuksella. Uudet löydökset kirjataan erikseen.
 
 - [x] Lisää MP cooperative schedulerin lähdeperusteinen LOGIC-rooli (A19-068); ei kuudetta Hardcore-mekanismia eikä lukittua scheduler API:a.
 - [x] Lisää neljä vahvistettua capability dependency -Linkkiä (INPUT→STATE, CS→STATE, Trigger→CS, Runner→CS) ja kolme eksplisiittistä semanttista rajapintalinkkiä; ei väitteitä Python-importtisuunnista.
 - [x] TER:n ensimmäinen CW-kausaalinen rajaus: Trigger activation → Event admission request → Event handler; Event dispatch → Runner request → Runner handler. CW Event ei ole ylimääräinen runtime Event-jono. Event emission ja dispatch-to-admission onnistumisen tarkka logiikka avoinna.
 - [x] Normalisoi onnistuneen CSo:n puhdas projektio (CSO-02/03). Owner-local syötteet ovat tagged outcome -kenttien näkymiä, eivät itsenäistä tilaa. Rajatun JS-viiteevaluoinnin 7/7 tapausta PASS; ei virallista CW-validaatiota eikä runtime-testiä.
-- [ ] Täydennä queue/admission/reload/scheduler/ERROR -suoritussemantiikka; CW 1.6.0:ssa emit, abort ja FIFO-operaatioiden tarkka esitys eivät ole valmiina. Älä keksi korvaavia primitiivejä tai event-emission toteutusta. Cross-owner function_call kielletty.
+- [ ] Täydennä queue/admission/reload/scheduler/ERROR -suoritussemantiikka; Emit ja abort mallinnetaan Event/Link-semanttiikalla; FIFO-operaatioiden ja Event-dispatchin tarkka suoritusmalli säilyy avoimena. Älä keksi korvaavia primitiivejä. Cross-owner function_call kielletty.
 - [ ] ESP8266 node: selvitä todellinen laitevariantti, käytettävä firmware/runtime, flash/RAM-budjetti, sensorit ja kuljetusadapteri, sekä mahdollinen provisioning ja crypto-tarve. MP-profiili ei itsessään takaa ESP8266-yhteensopivuutta. ESP32-C6-N16 säilyy hyväksyttynä constrained reference targetina.
 - [ ] ESP8266 node: kokoa rajattu target closure ja todenna INPUT→STATE→TER→CS→EXPOSE, valittu transport, persistointi ja boot, todellinen laitemuisti ja regressiot. Ei rinnakkaista Hardcorea. Ei automaattista #I/structured-vaatimusta.
 
