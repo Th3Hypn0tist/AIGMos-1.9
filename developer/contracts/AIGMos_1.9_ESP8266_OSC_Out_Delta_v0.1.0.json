@@ -1,0 +1,27 @@
+{
+  "document_type": "AIGMOS_1_9_CONFIRMED_DECISION_DELTA",
+  "identity": {
+    "id": "AIGMOS19_ESP8266_OSC_OUT",
+    "version": "0.1.0",
+    "date": "2026-12-01"
+  },
+  "status": "UNLOCKED",
+  "authority": "User deployment-scope clarification 2026-12-01: 8266 ei tartte ku osc outin",
+  "confirmed": [
+    {
+      "id": "ESP8266-001",
+      "rule": "For the immediate ESP8266 node deployment, OSC out is the only required EXPOSE transport capability. OSC in and other EXPOSE transports are not selected for this deployment. This does not change general EXPOSE capabilities or the ESP32-C6 reference target."
+    }
+  ],
+  "boundaries": {
+    "scope": "immediate ESP8266 deployment; EXPOSE selection only",
+    "general_reference_target_unchanged": true,
+    "other_core_features_not_decided_by_this_delta": true
+  },
+  "open": [
+    "Exact OSC output command signature and encoding",
+    "Network configuration and destination",
+    "Selected firmware and actual source dependency closure",
+    "Hardware budget and implementation tests"
+  ]
+}

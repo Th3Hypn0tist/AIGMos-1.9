@@ -1131,6 +1131,18 @@
         "child_ref": "#CTRCT:AIGMOS19:TER:TER_PERSISTENCE_CLOSURE",
         "properties": {}
       }
+    },
+    {
+      "id": "LINK_ESP8266_OSC_OUT_ONLY__FROM__EXPOSE",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.EXPOSE",
+        "child_ref": "#CTRCT:AIGMOS19:PLATFORM:ESP8266_OSC_OUT_ONLY",
+        "properties": {}
+      }
     }
   ]
 }

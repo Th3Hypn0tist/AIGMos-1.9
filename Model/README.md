@@ -6,7 +6,7 @@ This is the first **actual sharded CW project** in the AIGMos-1.9 repository. Be
 
 ## Canonical entry point
 
-`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `70` `#CTRCT` Nodes, `14` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.6.0).
+`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `71` `#CTRCT` Nodes, `14` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.6.1).
 
 - Contract Ruleset semantics live in CCF/Core: `contract.members` lists canonical scope; it is not source-code implementation correspondence.
 - A Contract without established #LOGIC member has `members: []` rather than a guessed implementation.
@@ -17,7 +17,7 @@ This is the first **actual sharded CW project** in the AIGMos-1.9 repository. Be
 ## Abstraction topologies
 
 - `#ABS:AIGMOS19` selects the architecture hierarchy. Existing CS, Error, Logging and BOOT logic nodes are reused. INPUT, STATE, Trigger, Event, Runner and EXPOSE are new source-derived functional-role skeletons, replacing former leaf abstraction placeholders. No source-file or runtime correspondence is claimed.
-- `#ABS:AIGMOS19:CONTRACT_NAVIGATION` selects a partial contract-navigation topology (34/70 contracts). Links do not change normative membership or establish dependencies. Complete coverage is a later source-audit task.
+- `#ABS:AIGMOS19:CONTRACT_NAVIGATION` selects a partial contract-navigation topology (35/71 contracts). Links do not change normative membership or establish dependencies. Complete coverage is a later source-audit task.
 - Both use `abs` / `RULESET_LINK` with explicit topology selectors. No duplicate semantic entities. Build Tool is a System View, not a mandatory independent layer.
 - The 0.1.0 inventory preflight is historical. New topology edges have only a limited structural preflight, not official CW validation.
 
@@ -54,3 +54,7 @@ MEM and FILE adapter roles are navigable under STATE. TER owns its definitions, 
 ## 0.6.0 reload and admission increment
 
 TER reload is modeled as a shared responsibility with candidate/active selection, validation, commit/reject Events and trigger priming. Component-owned definitions are not duplicated. Admission and internal CS failure predicates have pure normalized bodies; the reload commit has one logical write. Neither establishes actual runtime atomicity or failure handling. G-011 tracks open synchronization, validation schemas and lifecycle details. ESP8266 remains the deployment priority.
+
+## 0.6.1 ESP8266 deployment scope
+
+The immediate ESP8266 deployment selects only OSC out within EXPOSE. Other EXPOSE capabilities remain in the common architecture and are not selected for this target. See the target contract and source decision delta. The exact OSC command, runtime configuration, firmware and derived source closure remain unverified.

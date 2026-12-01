@@ -4,7 +4,7 @@ Päivitetty 2026-12-01. Tilat: `[ ]` avoin · `[x]` todennettu kyseisessä rajat
 
 ## Aktiivinen vaihe — CW-first / UNLOCKED
 
-Nykyinen mallikandidaatti 0.6.0: 70 #CTRCT + 14 #LOGIC + 10 #ABS, 94 shardia + root. Aiemmat inventaarioluvut kuvaavat historiallisia lähtötiloja.
+Nykyinen mallikandidaatti 0.6.1: 71 #CTRCT + 14 #LOGIC + 10 #ABS, 95 shardia + root. Aiemmat inventaarioluvut kuvaavat historiallisia lähtötiloja.
 
 SSOT: [Model/model.cw](../Model/model.cw). Lähtötilanne: [CW-handover 2026-11-28](../developer/handovers/AIGMos_1.9_CW_Handoff_2026-11-28_v0.1.0.md). Malli tarkastettu revision `9f82a8985fce0f41ba55bbf708ca1445c9d545cf` pohjalta.
 
@@ -71,6 +71,9 @@ Validointiraja: virallista validaattoria ei ajettu tässä projektissa. CW-linte
 - [x] Kytke CS:n ja BOOTin failure cause → abort Event. Tarkasta owner-local handlerit ja Event-viittaukset. G-003 edelleen avoin toteutettavan keskeytyksen osalta.
 - [ ] G-011: varmista reloadin validointiskeemat, yhden loogisen vaihdon todellinen atomisuus, vanhojen snapshotien elinkaari, trigger priming/quiescence ja virheen propagaatio. Event condition expected_value on tässä AIGMos-mallin metadataa, ei todennettu CW-suoritussääntö.
 - [ ] Seuraavaksi ESP8266:n OSC/EXPOSE ja build closure; tarkasta actual firmware/source evidence ennen toteutuksen väittämistä. Exact STATE/TER/config-skeemat ja Runner 1.8-pariteetti avoinna.
+
+- [x] ESP8266: käyttäjän vahvistama EXPOSE-valinta vain OSC out. Mallinnettu kohdekohtaisena sopimuksena ja EXPOSE-funktioroolina, ei yleisen EXPOSE-kyvykkyysjoukon muutoksena.
+- [ ] ESP8266: todenna OSC out -komento, encoder, verkkoadapteri ja niiden todellinen riippuvuussulkeuma. Karsi OSC in, muut EXPOSE-transportit ja niiden yksinomaiset riippuvuudet; älä karsi yhteisiä tarvittavia riippuvuuksia. Muut feature-valinnat ja laiteprofiili edelleen avoinna.
 
 ### CW-03 — Toteutus ja hyväksyntä
 

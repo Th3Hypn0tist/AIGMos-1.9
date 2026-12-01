@@ -7,7 +7,7 @@
     "id": "AIGMOS19_CW_MODEL",
     "name": "AIGMos 1.9 canonical CW model",
     "type": "system_architecture",
-    "version": "0.6.0"
+    "version": "0.6.1"
   },
   "specification_ref": "git-blob:Th3Hypn0tist/CW/spec_sets/CW_CORE_v1.6.0.json@3b712798e8a21a15c4981119188f340a335334b7",
   "status": "unlocked",
@@ -405,6 +405,10 @@
     {
       "entity_ref": "#LOGIC:AIGMOS19:HC.TER.RELOAD",
       "artifact_ref": "LOGIC/HC_TER_RELOAD.cw"
+    },
+    {
+      "entity_ref": "#CTRCT:AIGMOS19:PLATFORM:ESP8266_OSC_OUT_ONLY",
+      "artifact_ref": "CTRCT/PLATFORM/ESP8266_OSC_OUT_ONLY.cw"
     }
   ],
   "constraints": {
@@ -516,8 +520,8 @@
     }
   ],
   "prose": {
-    "summary": "70 #CTRCT, 14 #LOGIC, 10 #ABS; 110 traced candidate requirements and 7 explicit exclusions. Adds reload coordination, admission predicates and abort causal links.",
-    "notes": "UNLOCKED. No official validation or implementation correspondence. Reload is a source-derived cross-component responsibility, not a new Hardcore mechanism. A single logical replacement does not prove atomic execution. Event condition expected_value is explicit candidate project metadata, not a proven executable CW rule. Existing per-owner definitions remain semantic authority."
+    "summary": "71 #CTRCT, 14 #LOGIC, 10 #ABS; 111 traced candidate requirements and 7 explicit exclusions. ESP8266 deployment EXPOSE selection restricted to OSC out.",
+    "notes": "UNLOCKED. No official validation or implementation correspondence. Reload is a source-derived cross-component responsibility, not a new Hardcore mechanism. A single logical replacement does not prove atomic execution. Event condition expected_value is explicit candidate project metadata, not a proven executable CW rule. Existing per-owner definitions remain semantic authority. ESP8266 OSC out-only selection is a deployment contract; other EXPOSE capabilities remain available in the common model."
   },
   "metadata": {
     "created_date": "2026-11-27",
@@ -525,9 +529,10 @@
       "developer/canonical/AIGMos_1.9_Errors_Logging_CTRCT_First_v0.1.0.json",
       "developer/contracts/AIGMos_1.9_Decision_Baseline_v0.3.0.json",
       "developer/contracts/AIGMos_1.9_Config_Ownership_Parity_Delta_v0.1.0.json",
-      "developer/contracts/AIGMos_1.9_Build_CodeMarkup_Integration_v0.1.0.json"
+      "developer/contracts/AIGMos_1.9_Build_CodeMarkup_Integration_v0.1.0.json",
+      "developer/contracts/AIGMos_1.9_ESP8266_OSC_Out_Delta_v0.1.0.json"
     ],
-    "source_requirements": 110,
+    "source_requirements": 111,
     "excluded_source_decisions": [
       {
         "id": "A19-046",
