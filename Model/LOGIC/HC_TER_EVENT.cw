@@ -136,6 +136,71 @@
         ],
         "authority": "source_derived_semantic_relation_not_runtime_import"
       }
+    },
+    {
+      "id": "DATA_EVENT_DEFINITION",
+      "property_type_ref": "data",
+      "ruleset_ref": "RULESET_DATA",
+      "status": "unlocked",
+      "value": {
+        "data_type_ref": "a19:event_definition",
+        "value": null,
+        "properties": {
+          "semantic_role": "EVENT definition owned by TER; exact schema open"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-056",
+          "CLEAN-002"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "FUNCTION_VALIDATE_DEFINITION",
+      "property_type_ref": "function",
+      "ruleset_ref": "RULESET_FUNCTION",
+      "status": "unlocked",
+      "value": {
+        "function_type_ref": "a19:validate_event_definition",
+        "input_refs": [
+          "DATA_EVENT_DEFINITION"
+        ],
+        "output_refs": [],
+        "properties": {
+          "semantic_role": "Component validates its own definition document; schema not yet settled",
+          "runtime_symbol": "UNRESOLVED"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-056"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "LINK_EVENT_DEFINITION_FILE",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "explicit_definition_persistence",
+        "parent_ref": {
+          "entity_ref": "#LOGIC:AIGMOS19:HC.TER.EVENT",
+          "property_ref": "DATA_EVENT_DEFINITION"
+        },
+        "child_ref": "#LOGIC:AIGMOS19:HC.STATE.FILE",
+        "properties": {}
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-056",
+          "A19-044"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
     }
   ],
   "required_links": [],

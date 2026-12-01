@@ -7,7 +7,7 @@
     "id": "AIGMOS19_CW_MODEL",
     "name": "AIGMos 1.9 canonical CW model",
     "type": "system_architecture",
-    "version": "0.4.1"
+    "version": "0.5.0"
   },
   "specification_ref": "git-blob:Th3Hypn0tist/CW/spec_sets/CW_CORE_v1.6.0.json@3b712798e8a21a15c4981119188f340a335334b7",
   "status": "unlocked",
@@ -381,6 +381,26 @@
     {
       "entity_ref": "#LOGIC:AIGMOS19:MP.SCHEDULER",
       "artifact_ref": "LOGIC/MP_SCHEDULER.cw"
+    },
+    {
+      "entity_ref": "#CTRCT:AIGMOS19:STORAGE:TER_DEFINITION_DOCUMENTS",
+      "artifact_ref": "CTRCT/STORAGE/TER_DEFINITION_DOCUMENTS.cw"
+    },
+    {
+      "entity_ref": "#CTRCT:AIGMOS19:STORAGE:ATOMIC_FILE_SAVE",
+      "artifact_ref": "CTRCT/STORAGE/ATOMIC_FILE_SAVE.cw"
+    },
+    {
+      "entity_ref": "#CTRCT:AIGMOS19:TER:PERSISTED_REFERENCE_CLOSURE",
+      "artifact_ref": "CTRCT/TER/PERSISTED_REFERENCE_CLOSURE.cw"
+    },
+    {
+      "entity_ref": "#LOGIC:AIGMOS19:HC.STATE.MEM",
+      "artifact_ref": "LOGIC/HC_STATE_MEM.cw"
+    },
+    {
+      "entity_ref": "#LOGIC:AIGMOS19:HC.STATE.FILE",
+      "artifact_ref": "LOGIC/HC_STATE_FILE.cw"
     }
   ],
   "constraints": {
@@ -485,8 +505,8 @@
     }
   ],
   "prose": {
-    "summary": "67 #CTRCT, 11 #LOGIC, 10 #ABS; 110 traced candidate requirements and 7 explicit exclusions. Increment 0.4.1 corrects emit/abort classification and introduces CS and BOOT abort Event/handler roles.",
-    "notes": "UNLOCKED. No official validation or implementation correspondence. Source-derived functional roles are not runtime APIs. CW causal boundary links describe semantic handoffs, not additional runtime queues. Actual abort execution, causal conditions, event dispatch, data extraction and device-specific implementation remain open."
+    "summary": "70 #CTRCT, 13 #LOGIC, 10 #ABS; 110 traced candidate requirements and 7 explicit exclusions. Storage responsibility splits, MEM/FILE roles, TER definition ownership and BOOT roles.",
+    "notes": "UNLOCKED. No official validation or implementation correspondence. MEM/FILE adapter roles do not own component definitions; persistence relations are explicit, not claims of unconditional import dependencies. Emit and abort are Event semantics. Exact schemas, privileged APIs, atomic file failure behavior and device execution remain open."
   },
   "metadata": {
     "created_date": "2026-11-27",

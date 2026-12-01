@@ -3,7 +3,12 @@
   "name": "SYSTEM / DATA OWNER ISOLATION",
   "entity_type_ref": "contract",
   "status": "unlocked",
-  "members": [],
+  "members": [
+    "#LOGIC:AIGMOS19:HC.STATE",
+    "#LOGIC:AIGMOS19:HC.TER.TRIGGER",
+    "#LOGIC:AIGMOS19:HC.TER.EVENT",
+    "#LOGIC:AIGMOS19:HC.TER.RUNNER"
+  ],
   "properties": [
     {
       "id": "REQUIREMENTS",
@@ -41,7 +46,7 @@
         "value": {
           "category": "SYSTEM",
           "logical_role": "DATA_OWNER_ISOLATION",
-          "implementation_member_status": "unmapped_no_identity_invented"
+          "implementation_member_status": "candidate_CW_LOGIC_no_code_validation"
         },
         "properties": {}
       }

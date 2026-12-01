@@ -4,7 +4,7 @@ Päivitetty 2026-12-01. Tilat: `[ ]` avoin · `[x]` todennettu kyseisessä rajat
 
 ## Aktiivinen vaihe — CW-first / UNLOCKED
 
-Nykyinen mallikandidaatti 0.4.1: 67 #CTRCT + 11 #LOGIC + 10 #ABS, 88 shardia + root. Aiemmat inventaarioluvut kuvaavat historiallisia lähtötiloja.
+Nykyinen mallikandidaatti 0.5.0: 70 #CTRCT + 13 #LOGIC + 10 #ABS, 93 shardia + root. Aiemmat inventaarioluvut kuvaavat historiallisia lähtötiloja.
 
 SSOT: [Model/model.cw](../Model/model.cw). Lähtötilanne: [CW-handover 2026-11-28](../developer/handovers/AIGMos_1.9_CW_Handoff_2026-11-28_v0.1.0.md). Malli tarkastettu revision `9f82a8985fce0f41ba55bbf708ca1445c9d545cf` pohjalta.
 
@@ -57,6 +57,14 @@ Validointiraja: virallista validaattoria ei ajettu tässä projektissa. CW-linte
 - [ ] Täydennä queue/admission/reload/scheduler/ERROR -suoritussemantiikka; Emit ja abort mallinnetaan Event/Link-semanttiikalla; FIFO-operaatioiden ja Event-dispatchin tarkka suoritusmalli säilyy avoimena. Älä keksi korvaavia primitiivejä. Cross-owner function_call kielletty.
 - [ ] ESP8266 node: selvitä todellinen laitevariantti, käytettävä firmware/runtime, flash/RAM-budjetti, sensorit ja kuljetusadapteri, sekä mahdollinen provisioning ja crypto-tarve. MP-profiili ei itsessään takaa ESP8266-yhteensopivuutta. ESP32-C6-N16 säilyy hyväksyttynä constrained reference targetina.
 - [ ] ESP8266 node: kokoa rajattu target closure ja todenna INPUT→STATE→TER→CS→EXPOSE, valittu transport, persistointi ja boot, todellinen laitemuisti ja regressiot. Ei rinnakkaista Hardcorea. Ei automaattista #I/structured-vaatimusta.
+
+- [x] Erottele STORAGE/TER-vastuut: TER_DEFINITION_DOCUMENTS, ATOMIC_FILE_SAVE ja PERSISTED_REFERENCE_CLOSURE. Viisi alkuperäistä vaatimustietuetta säilyivät muuttumattomina täsmälleen kerran tarkastetussa joukossa.
+- [x] Mallinna MEM ja FILE omiksi lähdeperusteisiksi adapterirooleiksi STATE:n alle. MEM oletus, FILE eksplisiittinen; ei automaattista peilausta. TER omistaa omat määrittelynsä, STATE ei ole semanttinen omistaja.
+- [x] Mallinna TER-kohtaiset definition-data ja validointifunktiot, trigger priming ilman Eventiä sekä BOOTin protected config, mount validation, restore ja boot.cs -funktioroolit. Ei lukittuja toteutusrajapintoja.
+- [x] Rajattu preflight: uusien ja muutettujen identiteettien ja viittausten tarkastus, lähdetietueiden säilyminen, topologioiden syklittömyys. Sopimusnavigaation kattavuus 34/70.
+- [ ] Täsmennä STATE-osoiteskeema, MEM/FILE-adapterien konkreettiset rajapinnat, config.json/mount-skeema ja TER-definition schema. Ratkaise avoimet lähdepäätökset ennen toteutusta.
+- [ ] Formalisoi reloadin atominen vaihto ja BOOT/CS abort -kausaalisuus tapahtumina; virheellistä dataa ei hyväksytä, aiempi tiedosto/aktiivinen määritelmä säilytetään.
+- [ ] Toteutuksen ensisijainen ESP8266-polku: rajattu ajastus, syötteet, STATE, CS, TER ja valittu EXPOSE-transport. Todellinen laiteprofiili ja lähdekoodipohja puuttuvat tästä mallinnusvaiheesta.
 
 ### CW-03 — Toteutus ja hyväksyntä
 

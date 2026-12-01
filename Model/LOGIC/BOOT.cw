@@ -121,6 +121,91 @@
           "ERROR-06"
         ]
       }
+    },
+    {
+      "id": "FUNCTION_LOAD_PROTECTED_CONFIG",
+      "property_type_ref": "function",
+      "ruleset_ref": "RULESET_FUNCTION",
+      "status": "unlocked",
+      "value": {
+        "function_type_ref": "a19:load_protected_config",
+        "input_refs": [],
+        "output_refs": [],
+        "properties": {
+          "semantic_role": "Privileged BOOT config loader; no ordinary CS raw access and no wholesale STATE mirror",
+          "runtime_symbol": "UNRESOLVED"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "CLEAN-005"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "FUNCTION_VALIDATE_MOUNT_BINDINGS",
+      "property_type_ref": "function",
+      "ruleset_ref": "RULESET_FUNCTION",
+      "status": "unlocked",
+      "value": {
+        "function_type_ref": "a19:validate_mount_bindings",
+        "input_refs": [],
+        "output_refs": [],
+        "properties": {
+          "semantic_role": "Validate required bindings/dependencies before active module initialization; unbound optional module inactive, missing required active binding fails BOOT",
+          "runtime_symbol": "UNRESOLVED"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-058"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "FUNCTION_RESTORE_TER_DEFINITIONS",
+      "property_type_ref": "function",
+      "ruleset_ref": "RULESET_FUNCTION",
+      "status": "unlocked",
+      "value": {
+        "function_type_ref": "a19:restore_ter_definitions",
+        "input_refs": [],
+        "output_refs": [],
+        "properties": {
+          "semantic_role": "Restore persisted definitions deterministically before enabling trigger execution; no accidental firing",
+          "runtime_symbol": "UNRESOLVED"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-044",
+          "A19-056"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "FUNCTION_EXECUTE_BOOT_CS",
+      "property_type_ref": "function",
+      "ruleset_ref": "RULESET_FUNCTION",
+      "status": "unlocked",
+      "value": {
+        "function_type_ref": "a19:execute_boot_cs",
+        "input_refs": [],
+        "output_refs": [],
+        "properties": {
+          "semantic_role": "Optional boot.cs via CS; failure aborts boot without rollback or retry",
+          "runtime_symbol": "UNRESOLVED"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-066"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
     }
   ],
   "required_links": []

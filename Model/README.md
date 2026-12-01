@@ -6,7 +6,7 @@ This is the first **actual sharded CW project** in the AIGMos-1.9 repository. Be
 
 ## Canonical entry point
 
-`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `67` `#CTRCT` Nodes, `11` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.4.1).
+`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `70` `#CTRCT` Nodes, `13` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.5.0).
 
 - Contract Ruleset semantics live in CCF/Core: `contract.members` lists canonical scope; it is not source-code implementation correspondence.
 - A Contract without established #LOGIC member has `members: []` rather than a guessed implementation.
@@ -17,7 +17,7 @@ This is the first **actual sharded CW project** in the AIGMos-1.9 repository. Be
 ## Abstraction topologies
 
 - `#ABS:AIGMOS19` selects the architecture hierarchy. Existing CS, Error, Logging and BOOT logic nodes are reused. INPUT, STATE, Trigger, Event, Runner and EXPOSE are new source-derived functional-role skeletons, replacing former leaf abstraction placeholders. No source-file or runtime correspondence is claimed.
-- `#ABS:AIGMOS19:CONTRACT_NAVIGATION` selects a partial contract-navigation topology (28/67 contracts). Links do not change normative membership or establish dependencies. Complete coverage is a later source-audit task.
+- `#ABS:AIGMOS19:CONTRACT_NAVIGATION` selects a partial contract-navigation topology (34/70 contracts). Links do not change normative membership or establish dependencies. Complete coverage is a later source-audit task.
 - Both use `abs` / `RULESET_LINK` with explicit topology selectors. No duplicate semantic entities. Build Tool is a System View, not a mandatory independent layer.
 - The 0.1.0 inventory preflight is historical. New topology edges have only a limited structural preflight, not official CW validation.
 
@@ -46,3 +46,7 @@ The ESP8266 is the immediate deployment priority, not a replacement for the exis
 ## 0.4.1 event classification correction
 
 Emit and abort are Event semantics, not missing Function.logic primitives (user clarification 2026-12-01). CS and BOOT have owner-local abort Events and handler roles. G-003 remains open for actual execution termination, conditional causality and propagation, not a request for new logic primitives. No official validation or runtime verification has been performed.
+
+## 0.5.0 storage and initialization increment
+
+MEM and FILE adapter roles are navigable under STATE. TER owns its definitions, not the storage adapter. Three responsibility splits retain their original source records. BOOT initialization roles are derived from existing contracts; no concrete schema, firmware, source API or runtime acceptance is claimed.

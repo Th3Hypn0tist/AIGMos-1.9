@@ -231,6 +231,30 @@
         "child_ref": "#LOGIC:AIGMOS19:MP.SCHEDULER",
         "properties": {}
       }
+    },
+    {
+      "id": "LINK_LOGIC_AIGMOS19_HC_STATE_MEM__FROM__LOGIC_AIGMOS19_HC_STATE",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.STATE",
+        "child_ref": "#LOGIC:AIGMOS19:HC.STATE.MEM",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_LOGIC_AIGMOS19_HC_STATE_FILE__FROM__LOGIC_AIGMOS19_HC_STATE",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.STATE",
+        "child_ref": "#LOGIC:AIGMOS19:HC.STATE.FILE",
+        "properties": {}
+      }
     }
   ]
 }

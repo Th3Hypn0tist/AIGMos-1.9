@@ -6,7 +6,9 @@
   "members": [
     "#LOGIC:AIGMOS19:HC.TER.TRIGGER",
     "#LOGIC:AIGMOS19:HC.TER.EVENT",
-    "#LOGIC:AIGMOS19:HC.TER.RUNNER"
+    "#LOGIC:AIGMOS19:HC.TER.RUNNER",
+    "#LOGIC:AIGMOS19:BOOT",
+    "#LOGIC:AIGMOS19:HC.STATE.FILE"
   ],
   "properties": [
     {
@@ -23,14 +25,6 @@
               "requirement": "Persist TER definitions written during PC configuration via FILE and restore them deterministically before enabling trigger execution on-device. Restore must not create accidental trigger firing.",
               "source_file": "developer/contracts/AIGMos_1.9_Decision_Baseline_v0.3.0.json",
               "source_record_ref": "A19-044",
-              "provenance_class": "registered_development_decision",
-              "status": "unlocked"
-            },
-            {
-              "id": "A19-045",
-              "requirement": "Validate dependencies from persisted TER/CS command references, adapters and capabilities in addition to direct manifest imports and target compatibility.",
-              "source_file": "developer/contracts/AIGMos_1.9_Decision_Baseline_v0.3.0.json",
-              "source_record_ref": "A19-045",
               "provenance_class": "registered_development_decision",
               "status": "unlocked"
             }
@@ -62,8 +56,7 @@
   "metadata": {
     "source_document": "developer/contracts/AIGMos_1.9_Decision_Baseline_v0.3.0.json",
     "source_requirement_ids": [
-      "A19-044",
-      "A19-045"
+      "A19-044"
     ],
     "review_status": "UNLOCKED"
   }

@@ -140,6 +140,75 @@
         ],
         "authority": "source_derived_semantic_relation_not_runtime_import"
       }
+    },
+    {
+      "id": "FUNCTION_VALIDATE_DEFINITION",
+      "property_type_ref": "function",
+      "ruleset_ref": "RULESET_FUNCTION",
+      "status": "unlocked",
+      "value": {
+        "function_type_ref": "a19:validate_trigger_definition",
+        "input_refs": [
+          "DATA_TRIGGER_DEFINITION"
+        ],
+        "output_refs": [],
+        "properties": {
+          "semantic_role": "Component validates its own definition document; schema not yet settled",
+          "runtime_symbol": "UNRESOLVED"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-056"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "LINK_TRIGGER_DEFINITION_FILE",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "explicit_definition_persistence",
+        "parent_ref": {
+          "entity_ref": "#LOGIC:AIGMOS19:HC.TER.TRIGGER",
+          "property_ref": "DATA_TRIGGER_DEFINITION"
+        },
+        "child_ref": "#LOGIC:AIGMOS19:HC.STATE.FILE",
+        "properties": {}
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-056",
+          "A19-044"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "FUNCTION_PRIME_TRIGGER",
+      "property_type_ref": "function",
+      "ruleset_ref": "RULESET_FUNCTION",
+      "status": "unlocked",
+      "value": {
+        "function_type_ref": "a19:prime_trigger",
+        "input_refs": [
+          "DATA_TRIGGER_DEFINITION"
+        ],
+        "output_refs": [],
+        "properties": {
+          "semantic_role": "Re-prime trigger from current STATE via CS without emitting TER Events",
+          "runtime_symbol": "UNRESOLVED"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-060",
+          "A19-009"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
     }
   ],
   "required_links": [],

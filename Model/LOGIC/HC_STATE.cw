@@ -77,6 +77,42 @@
       "metadata": {
         "authority": "source_derived_functional_role_not_exact_API"
       }
+    },
+    {
+      "id": "LINK_STATE_MEM_ROUTE",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "default_storage_route",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.STATE",
+        "child_ref": "#LOGIC:AIGMOS19:HC.STATE.MEM",
+        "properties": {}
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-055"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "LINK_STATE_FILE_ROUTE",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "explicit_storage_route",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.STATE",
+        "child_ref": "#LOGIC:AIGMOS19:HC.STATE.FILE",
+        "properties": {}
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-055"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
     }
   ],
   "required_links": [],

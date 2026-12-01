@@ -3,7 +3,10 @@
   "name": "CONFIG / PROTECTED CONFIG ACCESS",
   "entity_type_ref": "contract",
   "status": "unlocked",
-  "members": [],
+  "members": [
+    "#LOGIC:AIGMOS19:BOOT",
+    "#LOGIC:AIGMOS19:HC.CS"
+  ],
   "properties": [
     {
       "id": "REQUIREMENTS",
@@ -41,7 +44,7 @@
         "value": {
           "category": "CONFIG",
           "logical_role": "PROTECTED_CONFIG_ACCESS",
-          "implementation_member_status": "unmapped_no_identity_invented"
+          "implementation_member_status": "candidate_CW_LOGIC_no_code_validation"
         },
         "properties": {}
       }

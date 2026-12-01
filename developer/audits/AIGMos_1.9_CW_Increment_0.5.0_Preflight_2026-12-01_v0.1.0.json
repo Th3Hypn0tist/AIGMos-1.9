@@ -1,0 +1,32 @@
+{
+  "type": "AIGMOS19_CW_INCREMENTAL_PREFLIGHT",
+  "version": "0.1.0",
+  "date": "2026-12-01",
+  "model_version": "0.5.0",
+  "base_commit": "277d77f6c7198addbfc870ac50c647b0749f5c55",
+  "status": "UNLOCKED",
+  "counts": {
+    "ctrct": 70,
+    "logic": 13,
+    "abs": 10,
+    "architecture": 21,
+    "navigation": 90,
+    "coverage": 34
+  },
+  "checks": {
+    "source_record_multiset_preserved": "PASS",
+    "root_identity_uniqueness": "PASS",
+    "modified_owner_local_IO": "PASS",
+    "modified_link_endpoints": "PASS",
+    "modified_contract_members": "PASS",
+    "topology_duplicates_and_cycles": "PASS"
+  },
+  "limitations": [
+    "No official CW validation",
+    "No full-model re-audit",
+    "No runtime execution",
+    "No new exact configuration, address, adapter or definition schema",
+    "Source-derived role identities are not code-file identities",
+    "ESP8266 hardware and firmware profile unverified"
+  ]
+}
