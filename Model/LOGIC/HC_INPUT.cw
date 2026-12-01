@@ -57,6 +57,50 @@
       "metadata": {
         "authority": "source_derived_functional_role_not_exact_API"
       }
+    },
+    {
+      "id": "LINK_INPUT_REQUIRES_STATE_GATE",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK_DEPENDENCY",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "dependency",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.STATE",
+        "child_ref": "#LOGIC:AIGMOS19:HC.INPUT",
+        "properties": {}
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-006",
+          "A19-054"
+        ],
+        "authority": "source_derived_semantic_relation_not_runtime_import"
+      }
+    },
+    {
+      "id": "LINK_INPUT_RESTRICTED_WRITE",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "restricted_input_write",
+        "parent_ref": {
+          "entity_ref": "#LOGIC:AIGMOS19:HC.INPUT",
+          "property_ref": "FUNCTION_WRITE_INPUT"
+        },
+        "child_ref": {
+          "entity_ref": "#LOGIC:AIGMOS19:HC.STATE",
+          "property_ref": "FUNCTION_WRITE_STATE"
+        },
+        "properties": {}
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-006",
+          "A19-007"
+        ],
+        "authority": "source_derived_semantic_relation_not_runtime_import"
+      }
     }
   ],
   "required_links": [],

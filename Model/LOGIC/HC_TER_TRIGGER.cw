@@ -53,6 +53,93 @@
       "metadata": {
         "authority": "source_derived_functional_role_not_exact_API"
       }
+    },
+    {
+      "id": "LINK_TRIGGER_REQUIRES_CS",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK_DEPENDENCY",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "dependency",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.CS",
+        "child_ref": "#LOGIC:AIGMOS19:HC.TER.TRIGGER",
+        "properties": {}
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-009"
+        ],
+        "authority": "source_derived_semantic_relation_not_runtime_import"
+      }
+    },
+    {
+      "id": "LINK_TRIGGER_CS_MEDIATED_READ",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "cs_mediated_state_read",
+        "parent_ref": {
+          "entity_ref": "#LOGIC:AIGMOS19:HC.TER.TRIGGER",
+          "property_ref": "FUNCTION_EVALUATE_PREDICATE"
+        },
+        "child_ref": "#LOGIC:AIGMOS19:HC.CS",
+        "properties": {}
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-009"
+        ],
+        "authority": "source_derived_semantic_relation_not_runtime_import"
+      }
+    },
+    {
+      "id": "FUNCTION_ACTIVATE_TRIGGER",
+      "property_type_ref": "function",
+      "ruleset_ref": "RULESET_FUNCTION",
+      "status": "unlocked",
+      "value": {
+        "function_type_ref": "a19:activate_trigger",
+        "input_refs": [
+          "DATA_TRIGGER_DEFINITION",
+          "DATA_PREDICATE_RESULT"
+        ],
+        "output_refs": [],
+        "properties": {
+          "scope": "actual trigger activation only, not every evaluation; condition/timing/edge semantics unresolved",
+          "source_requirement_ids": [
+            "A19-008",
+            "A19-010",
+            "A19-060"
+          ],
+          "runtime_symbol": "UNRESOLVED",
+          "normalized_logic_body": "UNRESOLVED"
+        }
+      },
+      "metadata": {
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "LINK_TRIGGER_ACTIVATION_CAUSES_EVENT_REQUEST",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK_EVENT_CAUSE",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "event_cause",
+        "parent_ref": "FUNCTION_ACTIVATE_TRIGGER",
+        "child_ref": {
+          "entity_ref": "#LOGIC:AIGMOS19:HC.TER.EVENT",
+          "property_ref": "EVENT_ADMISSION_REQUEST"
+        },
+        "properties": {}
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-008"
+        ],
+        "authority": "source_derived_semantic_relation_not_runtime_import"
+      }
     }
   ],
   "required_links": [],

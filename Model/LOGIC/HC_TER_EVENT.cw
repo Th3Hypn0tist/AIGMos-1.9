@@ -77,6 +77,65 @@
       "metadata": {
         "authority": "source_derived_functional_role_not_exact_API"
       }
+    },
+    {
+      "id": "EVENT_ADMISSION_REQUEST",
+      "property_type_ref": "event",
+      "ruleset_ref": "RULESET_EVENT",
+      "status": "unlocked",
+      "value": {
+        "event_type_ref": "a19:ter_event_admission_request",
+        "properties": {
+          "semantic_role": "CW boundary for actual trigger activation requesting Event admission; not an already admitted TER Event"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-008",
+          "A19-061"
+        ],
+        "authority": "CW_causal_boundary_not_runtime_queue_or_API"
+      }
+    },
+    {
+      "id": "LINK_EVENT_ADMISSION_REQUEST_HANDLER",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK_EVENT_HANDLER",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "event_handler",
+        "parent_ref": "EVENT_ADMISSION_REQUEST",
+        "child_ref": "FUNCTION_ADMIT_EVENT",
+        "properties": {}
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-008",
+          "A19-061"
+        ],
+        "authority": "source_derived_semantic_relation_not_runtime_import"
+      }
+    },
+    {
+      "id": "LINK_EVENT_DISPATCH_CAUSES_RUNNER_REQUEST",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK_EVENT_CAUSE",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "event_cause",
+        "parent_ref": "FUNCTION_DISPATCH_EVENT",
+        "child_ref": {
+          "entity_ref": "#LOGIC:AIGMOS19:HC.TER.RUNNER",
+          "property_ref": "EVENT_RUNNER_REQUEST"
+        },
+        "properties": {}
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-008"
+        ],
+        "authority": "source_derived_semantic_relation_not_runtime_import"
+      }
     }
   ],
   "required_links": [],

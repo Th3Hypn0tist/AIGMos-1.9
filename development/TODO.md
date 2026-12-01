@@ -1,10 +1,10 @@
 # AIGMos 1.9 — TODO
 
-Päivitetty 2026-11-30. Tilat: `[ ]` avoin · `[x]` todennettu kyseisessä rajatussa tehtävässä. Työlista ei ole kanoninen semanttinen auktoriteetti eikä validaattoriraportti.
+Päivitetty 2026-12-01. Tilat: `[ ]` avoin · `[x]` todennettu kyseisessä rajatussa tehtävässä. Työlista ei ole kanoninen semanttinen auktoriteetti eikä validaattoriraportti.
 
 ## Aktiivinen vaihe — CW-first / UNLOCKED
 
-Nykyinen mallikandidaatti 0.3.0: 67 #CTRCT + 10 #LOGIC + 10 #ABS, 87 shardia + root. Aiemmat inventaarioluvut kuvaavat historiallisia lähtötiloja.
+Nykyinen mallikandidaatti 0.4.0: 67 #CTRCT + 11 #LOGIC + 10 #ABS, 88 shardia + root. Aiemmat inventaarioluvut kuvaavat historiallisia lähtötiloja.
 
 SSOT: [Model/model.cw](../Model/model.cw). Lähtötilanne: [CW-handover 2026-11-28](../developer/handovers/AIGMos_1.9_CW_Handoff_2026-11-28_v0.1.0.md). Malli tarkastettu revision `9f82a8985fce0f41ba55bbf708ca1445c9d545cf` pohjalta.
 
@@ -27,7 +27,7 @@ Validointiraja: virallista validaattoria ei ajettu tässä projektissa. CW-linte
 - [x] Lue ensimmäinen Hardcore-otos: 6 #CTRCT ja kaikki 4 #LOGIC-shardia. Hardcore-joukon sopimus nimeää täsmälleen INPUT, STATE, TER, CS, EXPOSE. Vain CS Execution -sopimuksella on näistä kuudesta jäsenviite; INPUT/STATE/TER/EXPOSE-logiikkaidentiteetit eivät vielä ole rootissa.
 - [x] Mallinna ensimmäinen arkkitehtuurinen #ABS-hierarkia ja osittainen sopimusnavigaatio: 16 #ABS, 18 arkkitehtuurilinkkiä ja 43 sopimusnavigaatiolinkkiä. Olemassa olevat CS, Error, Logging ja BOOT LOGIC-identiteetit käytössä sellaisinaan. Build Tool on navigaation System View, ei uusi pakollinen kerros. Core Modules mukana; yksittäisen structured-moduulin LOGIC-identiteetti vielä avoin. Rajattu paikallinen rakennepreflight: uniikit Entity- ja owner-local Property-ID:t, sulkeutuvat uudet Link-viitteet, ei syklejä tai duplikaattilinkkejä kummassakaan topologiassa. Virallinen validointi edelleen avoin.
 - [ ] Täydennä sopimusnavigaatio koko 63 sopimuksen aineiston tarkastamisen yhteydessä; nykyinen kattavuus 20/63 sopimusta.
-- [ ] Priorisoi ESP32-C6:n seuraavan noden edellyttämä INPUT–STATE–TER–CS–EXPOSE-ketju, MP-minimal ja tarvittavat valinnaiset featuret. Varmista tarvittavat toiminnallisuudet lähdesopimuksista; älä muuta platform-, config- tai transport-päätöksiä pelkän kiireen vuoksi.
+- [ ] Priorisoi ESP8266:n seuraavan noden edellyttämä INPUT–STATE–TER–CS–EXPOSE-ketju, MP-minimal ja tarvittavat valinnaiset featuret. Varmista tarvittavat toiminnallisuudet lähdesopimuksista; älä muuta platform-, config- tai transport-päätöksiä pelkän kiireen vuoksi.
 - [ ] Käytä sopimus-, dependency-, causality-, data-, security- ja build-topologioita silloin, kun ne selkeyttävät mallia. Ei rinnakkaista SSOT:ia tai automaattista yksi-näkymä-yksi-entiteetti -kopiointia.
 - [ ] Tarkasta kaikki 63 #CTRCT atomisuuden, vastuurajojen, päällekkäisyyksien, puuttuvien featureiden ja primitiivien osalta; luokittele 1.8-pariteetti erikseen.
 - [ ] Tarkasta Hardcore-jakoehdokkaat: TER_EXECUTION (TER-rakenne, STATE/CS-raja, trigger-predikaatti), EXPOSE_BOUNDARY (binding/transport, OSC-omistajuus, fyysinen karsinta). Nämä ovat tarkastuskohteita, eivät hyväksyttyjä uusia sopimusjakoja.
@@ -48,6 +48,14 @@ Validointiraja: virallista validaattoria ei ajettu tässä projektissa. CW-linte
 - [x] Varmista G-003:n spesifikaatiopuute: CW_LOGIC_PRIMITIVES 1.0.0:ssa ei ole fail/abort/raise-primitiiviä.
 - [ ] Tee versionoitu CW-muutosesitys HARD FAIL -semantiikalle; älä muuta pinnattua spec-settiä tai käytä tavallista returnia abortin korvikkeena.
 - [ ] Ratkaise rootin G-001–G-010 eksplisiittisillä päätöksillä ja todennuksella. Uudet löydökset kirjataan erikseen.
+
+- [x] Lisää MP cooperative schedulerin lähdeperusteinen LOGIC-rooli (A19-068); ei kuudetta Hardcore-mekanismia eikä lukittua scheduler API:a.
+- [x] Lisää neljä vahvistettua capability dependency -Linkkiä (INPUT→STATE, CS→STATE, Trigger→CS, Runner→CS) ja kolme eksplisiittistä semanttista rajapintalinkkiä; ei väitteitä Python-importtisuunnista.
+- [x] TER:n ensimmäinen CW-kausaalinen rajaus: Trigger activation → Event admission request → Event handler; Event dispatch → Runner request → Runner handler. CW Event ei ole ylimääräinen runtime Event-jono. Event emission ja dispatch-to-admission onnistumisen tarkka logiikka avoinna.
+- [x] Normalisoi onnistuneen CSo:n puhdas projektio (CSO-02/03). Owner-local syötteet ovat tagged outcome -kenttien näkymiä, eivät itsenäistä tilaa. Rajatun JS-viiteevaluoinnin 7/7 tapausta PASS; ei virallista CW-validaatiota eikä runtime-testiä.
+- [ ] Täydennä queue/admission/reload/scheduler/ERROR -suoritussemantiikka; CW 1.6.0:ssa emit, abort ja FIFO-operaatioiden tarkka esitys eivät ole valmiina. Älä keksi korvaavia primitiivejä tai event-emission toteutusta. Cross-owner function_call kielletty.
+- [ ] ESP8266 node: selvitä todellinen laitevariantti, käytettävä firmware/runtime, flash/RAM-budjetti, sensorit ja kuljetusadapteri, sekä mahdollinen provisioning ja crypto-tarve. MP-profiili ei itsessään takaa ESP8266-yhteensopivuutta. ESP32-C6-N16 säilyy hyväksyttynä constrained reference targetina.
+- [ ] ESP8266 node: kokoa rajattu target closure ja todenna INPUT→STATE→TER→CS→EXPOSE, valittu transport, persistointi ja boot, todellinen laitemuisti ja regressiot. Ei rinnakkaista Hardcorea. Ei automaattista #I/structured-vaatimusta.
 
 ### CW-03 — Toteutus ja hyväksyntä
 

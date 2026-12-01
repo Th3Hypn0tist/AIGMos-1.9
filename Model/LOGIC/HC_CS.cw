@@ -137,6 +137,125 @@
       "metadata": {
         "authority": "confirmed_dependency"
       }
+    },
+    {
+      "id": "DATA_SUCCESS_PAYLOAD_PRESENT",
+      "property_type_ref": "data",
+      "ruleset_ref": "RULESET_DATA",
+      "status": "unlocked",
+      "value": {
+        "data_type_ref": "a19:cso_payload_present",
+        "value": null,
+        "properties": {
+          "semantic_role": "Owner-local input view of the existing tagged OK outcome; not independent persisted state",
+          "value_domain": [
+            true,
+            false
+          ],
+          "precondition": "status OK"
+        }
+      }
+    },
+    {
+      "id": "DATA_SUCCESS_PAYLOAD_VALUE",
+      "property_type_ref": "data",
+      "ruleset_ref": "RULESET_DATA",
+      "status": "unlocked",
+      "value": {
+        "data_type_ref": "a19:cso_payload_value",
+        "value": null,
+        "properties": {
+          "semantic_role": "Owner-local input view of the existing tagged OK outcome value; may be any valid payload including null",
+          "precondition": "status OK and payload_present=true"
+        }
+      }
+    },
+    {
+      "id": "FUNCTION_PROJECT_SUCCESS_CSO",
+      "property_type_ref": "function",
+      "ruleset_ref": "RULESET_FUNCTION",
+      "status": "unlocked",
+      "value": {
+        "function_type_ref": "a19:project_success_cso",
+        "input_refs": [
+          "DATA_SUCCESS_PAYLOAD_PRESENT",
+          "DATA_SUCCESS_PAYLOAD_VALUE"
+        ],
+        "output_refs": [
+          "DATA_CSO_OUTPUT"
+        ],
+        "properties": {
+          "precondition": "already classified internal status OK",
+          "source_requirement_ids": [
+            "CSO-02",
+            "CSO-03"
+          ],
+          "scope": "pure projection only; field extraction and outer dispatch remain unresolved",
+          "runtime_symbol": "UNRESOLVED",
+          "normalized_logic_body": "DEFINED_FOR_PURE_ROLE"
+        },
+        "logic": {
+          "primitive_set_ref": "CW_LOGIC_PRIMITIVES",
+          "body": [
+            {
+              "op": "if",
+              "condition": {
+                "op": "eq",
+                "left": {
+                  "op": "read",
+                  "source": {
+                    "ref": "DATA_SUCCESS_PAYLOAD_PRESENT"
+                  }
+                },
+                "right": {
+                  "literal": true
+                }
+              },
+              "then": [
+                {
+                  "op": "return",
+                  "value": {
+                    "op": "read",
+                    "source": {
+                      "ref": "DATA_SUCCESS_PAYLOAD_VALUE"
+                    }
+                  }
+                }
+              ],
+              "else": [
+                {
+                  "op": "return",
+                  "value": {
+                    "literal": "OK"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "LINK_CS_REQUIRES_STATE",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK_DEPENDENCY",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "dependency",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.STATE",
+        "child_ref": "#LOGIC:AIGMOS19:HC.CS",
+        "properties": {}
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-007",
+          "A19-011"
+        ],
+        "authority": "source_derived_semantic_relation_not_runtime_import"
+      }
     }
   ],
   "required_links": []

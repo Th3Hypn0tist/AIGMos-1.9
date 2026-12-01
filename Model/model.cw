@@ -7,7 +7,7 @@
     "id": "AIGMOS19_CW_MODEL",
     "name": "AIGMos 1.9 canonical CW model",
     "type": "system_architecture",
-    "version": "0.3.0"
+    "version": "0.4.0"
   },
   "specification_ref": "git-blob:Th3Hypn0tist/CW/spec_sets/CW_CORE_v1.6.0.json@3b712798e8a21a15c4981119188f340a335334b7",
   "status": "unlocked",
@@ -377,6 +377,10 @@
     {
       "entity_ref": "#CTRCT:AIGMOS19:HARDCORE:EXPOSE_TRANSPORT_PRUNING",
       "artifact_ref": "CTRCT/HARDCORE/EXPOSE_TRANSPORT_PRUNING.cw"
+    },
+    {
+      "entity_ref": "#LOGIC:AIGMOS19:MP.SCHEDULER",
+      "artifact_ref": "LOGIC/MP_SCHEDULER.cw"
     }
   ],
   "constraints": {
@@ -481,8 +485,8 @@
     }
   ],
   "prose": {
-    "summary": "67 #CTRCT, 10 #LOGIC, 10 #ABS; 110 traced candidate requirements and 7 explicit exclusions. Four responsibility splits preserve original source records.",
-    "notes": "UNLOCKED. No official validation or implementation correspondence. Six former leaf abstraction placeholders are replaced by source-derived functional-role code identities; TER remains a grouping abstraction. Function properties describe roles and owner-local I/O, not executable normalized logic. Historical 0.1.0/0.2.0 inventory counts are not current."
+    "summary": "67 #CTRCT, 11 #LOGIC, 10 #ABS; 110 traced candidate requirements and 7 explicit exclusions. Adds MP cooperative scheduler role, TER causal boundary links and pure success CSo projection.",
+    "notes": "UNLOCKED. No official validation or implementation correspondence. Source-derived functional roles are not runtime APIs. CW causal boundary links describe semantic handoffs, not additional runtime queues. Only the pure OK CSo projection has a normalized body in this increment; actual failure/abort, event emission, data extraction and device-specific implementation remain open."
   },
   "metadata": {
     "created_date": "2026-11-27",
@@ -533,6 +537,6 @@
     "prior_draft": "developer/canonical/AIGMos_1.9_Errors_Logging_CTRCT_First_v0.1.0.json",
     "source_classification_status": "COMPLETE",
     "selected_specification_set": "CW_CORE_v1.6.0 (UNLOCKED opt-in)",
-    "updated_date": "2026-11-30"
+    "updated_date": "2026-12-01"
   }
 }

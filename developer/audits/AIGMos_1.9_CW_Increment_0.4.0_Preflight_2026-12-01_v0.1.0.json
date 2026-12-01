@@ -1,0 +1,114 @@
+{
+  "type": "AIGMOS19_CW_INCREMENTAL_PREFLIGHT",
+  "version": "0.1.0",
+  "date": "2026-12-01",
+  "model_version": "0.4.0",
+  "base_commit": "96aa0ffc96f6e47868eefc710a7d5053b7fdb510",
+  "status": "UNLOCKED",
+  "validation_scope": "Incremental structural assertions and independent JS evaluation of one pure function body. Not official CW validation or runtime acceptance.",
+  "counts": {
+    "ctrct": 67,
+    "logic": 11,
+    "abs": 10,
+    "architecture": 19,
+    "navigation": 67,
+    "coverage": 28
+  },
+  "checks": {
+    "new_and_modified_entity_property_ids": "PASS",
+    "root_shard_identity_uniqueness": "PASS",
+    "modified_link_endpoint_resolution": "PASS",
+    "new_causal_owner_and_endpoint_types": "PASS",
+    "modified_function_owner_local_IO": "PASS",
+    "architecture_contract_topology_cycles_and_duplicates": "PASS",
+    "cso_pure_success_projection": [
+      {
+        "name": "absent",
+        "present": false,
+        "value": null,
+        "expected": "OK",
+        "actual": "OK",
+        "pass": true
+      },
+      {
+        "name": "present_0",
+        "present": true,
+        "value": "ERROR",
+        "expected": "ERROR",
+        "actual": "ERROR",
+        "pass": true
+      },
+      {
+        "name": "present_1",
+        "present": true,
+        "value": "OK",
+        "expected": "OK",
+        "actual": "OK",
+        "pass": true
+      },
+      {
+        "name": "present_2",
+        "present": true,
+        "value": null,
+        "expected": null,
+        "actual": null,
+        "pass": true
+      },
+      {
+        "name": "present_3",
+        "present": true,
+        "value": false,
+        "expected": false,
+        "actual": false,
+        "pass": true
+      },
+      {
+        "name": "present_4",
+        "present": true,
+        "value": 0,
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "name": "present_5",
+        "present": true,
+        "value": "",
+        "expected": "",
+        "actual": "",
+        "pass": true
+      }
+    ]
+  },
+  "source_requirements": [
+    "A19-006",
+    "A19-007",
+    "A19-008",
+    "A19-009",
+    "A19-010",
+    "A19-011",
+    "A19-054",
+    "A19-060",
+    "A19-061",
+    "A19-063",
+    "A19-068",
+    "CSO-02",
+    "CSO-03"
+  ],
+  "limitations": [
+    "No official validator execution",
+    "No full shard re-audit",
+    "No runtime execution",
+    "No ESP8266 hardware verification",
+    "No new target policy",
+    "No normalized failure or queue behavior",
+    "CW event_cause does not imply actual runtime emission or scheduling; no emit primitive in pinned set",
+    "No duplicated dependency edges for event_cause-derived relations"
+  ],
+  "deployment_priority": {
+    "target": "ESP8266",
+    "authority": "user priority correction in conversation",
+    "reference_target_unchanged": "ESP32-C6-N16",
+    "profile_status": "unverified"
+  }
+}

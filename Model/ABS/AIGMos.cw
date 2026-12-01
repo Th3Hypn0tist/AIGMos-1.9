@@ -219,6 +219,18 @@
         "child_ref": "#ABS:AIGMOS19:SYSTEM_LIBRARIES:EXP",
         "properties": {}
       }
+    },
+    {
+      "id": "LINK_LOGIC_AIGMOS19_MP_SCHEDULER__FROM__ABS_AIGMOS19",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19",
+        "parent_ref": "#ABS:AIGMOS19",
+        "child_ref": "#LOGIC:AIGMOS19:MP.SCHEDULER",
+        "properties": {}
+      }
     }
   ]
 }

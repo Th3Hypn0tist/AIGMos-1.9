@@ -783,6 +783,30 @@
         "child_ref": "#CTRCT:AIGMOS19:STORAGE:MEM_FILE_DEFINITIONS",
         "properties": {}
       }
+    },
+    {
+      "id": "LINK_LOGIC_AIGMOS19_MP_SCHEDULER__FROM__ABS_AIGMOS19_CONTRACT_NAVIGATION",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "child_ref": "#LOGIC:AIGMOS19:MP.SCHEDULER",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_PLATFORM_COOPERATIVE_SCHEDULER__FROM__LOGIC_AIGMOS19_MP_SCHEDULER",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:MP.SCHEDULER",
+        "child_ref": "#CTRCT:AIGMOS19:PLATFORM:COOPERATIVE_SCHEDULER",
+        "properties": {}
+      }
     }
   ]
 }

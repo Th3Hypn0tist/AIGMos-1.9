@@ -93,6 +93,88 @@
       "metadata": {
         "authority": "source_derived_functional_role_not_exact_API"
       }
+    },
+    {
+      "id": "LINK_RUNNER_REQUIRES_CS",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK_DEPENDENCY",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "dependency",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.CS",
+        "child_ref": "#LOGIC:AIGMOS19:HC.TER.RUNNER",
+        "properties": {}
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-008",
+          "A19-009"
+        ],
+        "authority": "source_derived_semantic_relation_not_runtime_import"
+      }
+    },
+    {
+      "id": "LINK_RUNNER_CSI_INVOCATION",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "invokes_csi",
+        "parent_ref": {
+          "entity_ref": "#LOGIC:AIGMOS19:HC.TER.RUNNER",
+          "property_ref": "FUNCTION_EXECUTE_ROUTINE"
+        },
+        "child_ref": {
+          "entity_ref": "#LOGIC:AIGMOS19:HC.CS",
+          "property_ref": "DATA_CS_INPUT"
+        },
+        "properties": {}
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-008",
+          "A19-009"
+        ],
+        "authority": "source_derived_semantic_relation_not_runtime_import"
+      }
+    },
+    {
+      "id": "EVENT_RUNNER_REQUEST",
+      "property_type_ref": "event",
+      "ruleset_ref": "RULESET_EVENT",
+      "status": "unlocked",
+      "value": {
+        "event_type_ref": "a19:ter_runner_request",
+        "properties": {
+          "semantic_role": "CW boundary for a dispatched TER Event requesting named Runner work; not automatic acceptance"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-008",
+          "A19-063"
+        ],
+        "authority": "CW_causal_boundary_not_runtime_queue_or_API"
+      }
+    },
+    {
+      "id": "LINK_EVENT_RUNNER_REQUEST_HANDLER",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK_EVENT_HANDLER",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "event_handler",
+        "parent_ref": "EVENT_RUNNER_REQUEST",
+        "child_ref": "FUNCTION_ADMIT_RUNNER",
+        "properties": {}
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-008",
+          "A19-063"
+        ],
+        "authority": "source_derived_semantic_relation_not_runtime_import"
+      }
     }
   ],
   "required_links": [],
