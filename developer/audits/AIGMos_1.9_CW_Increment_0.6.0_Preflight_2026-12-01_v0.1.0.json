@@ -1,0 +1,152 @@
+{
+  "type": "AIGMOS19_CW_INCREMENTAL_PREFLIGHT",
+  "version": "0.1.0",
+  "date": "2026-12-01",
+  "model_version": "0.6.0",
+  "base_commit": "ee5e63b10b5f0aba7560d278940e26efe2b5e1eb",
+  "status": "UNLOCKED",
+  "counts": {
+    "ctrct": 70,
+    "logic": 14,
+    "abs": 10,
+    "architecture": 22,
+    "navigation": 94,
+    "coverage": 34
+  },
+  "checks": {
+    "root_identity_uniqueness": "PASS",
+    "modified_owner_local_IO": "PASS",
+    "modified_link_endpoints": "PASS",
+    "modified_event_owner_and_endpoint_types": "PASS",
+    "modified_contract_members": "PASS",
+    "topology_duplicates_and_cycles": "PASS",
+    "pure_predicate_reference_evaluation": [
+      {
+        "name": "event admission",
+        "inputs": {
+          "DATA_EVENT_QUEUE_FULL": false
+        },
+        "expected": true,
+        "actual": true,
+        "pass": true
+      },
+      {
+        "name": "event admission",
+        "inputs": {
+          "DATA_EVENT_QUEUE_FULL": true
+        },
+        "expected": false,
+        "actual": false,
+        "pass": true
+      },
+      {
+        "name": "runner admission",
+        "inputs": {
+          "DATA_RUNNER_QUEUE_FULL": false,
+          "DATA_RUNNER_STOPPED": false
+        },
+        "expected": true,
+        "actual": true,
+        "pass": true
+      },
+      {
+        "name": "runner admission",
+        "inputs": {
+          "DATA_RUNNER_QUEUE_FULL": false,
+          "DATA_RUNNER_STOPPED": true
+        },
+        "expected": false,
+        "actual": false,
+        "pass": true
+      },
+      {
+        "name": "runner admission",
+        "inputs": {
+          "DATA_RUNNER_QUEUE_FULL": true,
+          "DATA_RUNNER_STOPPED": false
+        },
+        "expected": false,
+        "actual": false,
+        "pass": true
+      },
+      {
+        "name": "runner admission",
+        "inputs": {
+          "DATA_RUNNER_QUEUE_FULL": true,
+          "DATA_RUNNER_STOPPED": true
+        },
+        "expected": false,
+        "actual": false,
+        "pass": true
+      },
+      {
+        "name": "tagged CS failure",
+        "inputs": {
+          "DATA_INTERNAL_STATUS": "OK",
+          "CSo": "OK"
+        },
+        "expected": false,
+        "actual": false,
+        "pass": true
+      },
+      {
+        "name": "tagged CS failure",
+        "inputs": {
+          "DATA_INTERNAL_STATUS": "OK",
+          "CSo": "ERROR"
+        },
+        "expected": false,
+        "actual": false,
+        "pass": true
+      },
+      {
+        "name": "tagged CS failure",
+        "inputs": {
+          "DATA_INTERNAL_STATUS": "OK",
+          "CSo": null
+        },
+        "expected": false,
+        "actual": false,
+        "pass": true
+      },
+      {
+        "name": "tagged CS failure",
+        "inputs": {
+          "DATA_INTERNAL_STATUS": "ERROR",
+          "CSo": "OK"
+        },
+        "expected": true,
+        "actual": true,
+        "pass": true
+      },
+      {
+        "name": "tagged CS failure",
+        "inputs": {
+          "DATA_INTERNAL_STATUS": "ERROR",
+          "CSo": "ERROR"
+        },
+        "expected": true,
+        "actual": true,
+        "pass": true
+      },
+      {
+        "name": "tagged CS failure",
+        "inputs": {
+          "DATA_INTERNAL_STATUS": "ERROR",
+          "CSo": null
+        },
+        "expected": true,
+        "actual": true,
+        "pass": true
+      }
+    ]
+  },
+  "limitations": [
+    "No official CW validation",
+    "No full-model re-audit",
+    "No runtime execution",
+    "No verified atomic reload, condition scheduling or abort",
+    "No concrete data schema invented",
+    "No ESP8266 hardware verification"
+  ]
+}

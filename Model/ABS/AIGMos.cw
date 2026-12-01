@@ -255,6 +255,18 @@
         "child_ref": "#LOGIC:AIGMOS19:HC.STATE.FILE",
         "properties": {}
       }
+    },
+    {
+      "id": "LINK_LOGIC_AIGMOS19_HC_TER_RELOAD__FROM__ABS_AIGMOS19_HARDCORE_TER",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19",
+        "parent_ref": "#ABS:AIGMOS19:HARDCORE:TER",
+        "child_ref": "#LOGIC:AIGMOS19:HC.TER.RELOAD",
+        "properties": {}
+      }
     }
   ]
 }

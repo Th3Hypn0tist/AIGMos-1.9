@@ -7,7 +7,7 @@
     "id": "AIGMOS19_CW_MODEL",
     "name": "AIGMos 1.9 canonical CW model",
     "type": "system_architecture",
-    "version": "0.5.0"
+    "version": "0.6.0"
   },
   "specification_ref": "git-blob:Th3Hypn0tist/CW/spec_sets/CW_CORE_v1.6.0.json@3b712798e8a21a15c4981119188f340a335334b7",
   "status": "unlocked",
@@ -401,6 +401,10 @@
     {
       "entity_ref": "#LOGIC:AIGMOS19:HC.STATE.FILE",
       "artifact_ref": "LOGIC/HC_STATE_FILE.cw"
+    },
+    {
+      "entity_ref": "#LOGIC:AIGMOS19:HC.TER.RELOAD",
+      "artifact_ref": "LOGIC/HC_TER_RELOAD.cw"
     }
   ],
   "constraints": {
@@ -452,7 +456,7 @@
       "type": "unresolved_semantics",
       "status": "open",
       "entity_ref": "#CTRCT:AIGMOS19:ERROR:HARD_FAIL",
-      "description": "HARD FAIL is modeled as an abort Event, not a missing Function.logic primitive. CS and BOOT own abort Events and handler roles. Exact causal conditions, active execution termination and failure propagation per operation remain unresolved; Event existence alone does not prove execution stops."
+      "description": "CS and BOOT abort Events, handlers, actual failure cause links and CS internal-status predicate modeled. Conditional event evaluation, actual termination, and failure propagation per operation remain unresolved."
     },
     {
       "gap_id": "G-004",
@@ -502,11 +506,18 @@
       "status": "open",
       "entity_ref": "#CTRCT:AIGMOS19:MODULES:MODULE_DEPENDENCY_CLASSES",
       "description": "System→System imports/dependency authorization, lifecycle and module registry not yet final."
+    },
+    {
+      "gap_id": "G-011",
+      "type": "unresolved_semantics",
+      "status": "open",
+      "entity_ref": "#CTRCT:AIGMOS19:TER:RELOAD_ATOMICITY",
+      "description": "Atomic reload selection is modeled, but candidate validation schemas, synchronization/publication and trigger priming/quiescence ordering, acquired selection lifetime, and exact failure propagation require formalization and verification. Event expected_value properties are candidate AIGMos metadata, not an asserted executable rule."
     }
   ],
   "prose": {
-    "summary": "70 #CTRCT, 13 #LOGIC, 10 #ABS; 110 traced candidate requirements and 7 explicit exclusions. Storage responsibility splits, MEM/FILE roles, TER definition ownership and BOOT roles.",
-    "notes": "UNLOCKED. No official validation or implementation correspondence. MEM/FILE adapter roles do not own component definitions; persistence relations are explicit, not claims of unconditional import dependencies. Emit and abort are Event semantics. Exact schemas, privileged APIs, atomic file failure behavior and device execution remain open."
+    "summary": "70 #CTRCT, 14 #LOGIC, 10 #ABS; 110 traced candidate requirements and 7 explicit exclusions. Adds reload coordination, admission predicates and abort causal links.",
+    "notes": "UNLOCKED. No official validation or implementation correspondence. Reload is a source-derived cross-component responsibility, not a new Hardcore mechanism. A single logical replacement does not prove atomic execution. Event condition expected_value is explicit candidate project metadata, not a proven executable CW rule. Existing per-owner definitions remain semantic authority."
   },
   "metadata": {
     "created_date": "2026-11-27",

@@ -6,7 +6,9 @@
   "members": [
     "#LOGIC:AIGMOS19:HC.TER.TRIGGER",
     "#LOGIC:AIGMOS19:HC.TER.EVENT",
-    "#LOGIC:AIGMOS19:HC.TER.RUNNER"
+    "#LOGIC:AIGMOS19:HC.TER.RUNNER",
+    "#LOGIC:AIGMOS19:HC.TER.RELOAD",
+    "#LOGIC:AIGMOS19:HC.CS"
   ],
   "properties": [
     {

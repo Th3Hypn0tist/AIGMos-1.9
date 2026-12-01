@@ -4,7 +4,7 @@ Päivitetty 2026-12-01. Tilat: `[ ]` avoin · `[x]` todennettu kyseisessä rajat
 
 ## Aktiivinen vaihe — CW-first / UNLOCKED
 
-Nykyinen mallikandidaatti 0.5.0: 70 #CTRCT + 13 #LOGIC + 10 #ABS, 93 shardia + root. Aiemmat inventaarioluvut kuvaavat historiallisia lähtötiloja.
+Nykyinen mallikandidaatti 0.6.0: 70 #CTRCT + 14 #LOGIC + 10 #ABS, 94 shardia + root. Aiemmat inventaarioluvut kuvaavat historiallisia lähtötiloja.
 
 SSOT: [Model/model.cw](../Model/model.cw). Lähtötilanne: [CW-handover 2026-11-28](../developer/handovers/AIGMos_1.9_CW_Handoff_2026-11-28_v0.1.0.md). Malli tarkastettu revision `9f82a8985fce0f41ba55bbf708ca1445c9d545cf` pohjalta.
 
@@ -65,6 +65,12 @@ Validointiraja: virallista validaattoria ei ajettu tässä projektissa. CW-linte
 - [ ] Täsmennä STATE-osoiteskeema, MEM/FILE-adapterien konkreettiset rajapinnat, config.json/mount-skeema ja TER-definition schema. Ratkaise avoimet lähdepäätökset ennen toteutusta.
 - [ ] Formalisoi reloadin atominen vaihto ja BOOT/CS abort -kausaalisuus tapahtumina; virheellistä dataa ei hyväksytä, aiempi tiedosto/aktiivinen määritelmä säilytetään.
 - [ ] Toteutuksen ensisijainen ESP8266-polku: rajattu ajastus, syötteet, STATE, CS, TER ja valittu EXPOSE-transport. Todellinen laiteprofiili ja lähdekoodipohja puuttuvat tästä mallinnusvaiheesta.
+
+- [x] Mallinna TER atomic reload -vastuu: candidate, active selection, validointi, commit/reject Eventit, onnistuneen reloadin trigger priming sekä enqueue-time snapshotin säilytys. Ei uutta pakollista Hardcore-mekanismia tai rinnakkaista definition registryä.
+- [x] Mallinna Event- ja Runner-admission-predikaatit sekä CS:n tagged ERROR -predikaatti. Rajattu JS-viiteevaluointi 12/12 PASS; ei jono-operaatioiden eikä runtime-käyttäytymisen hyväksyntä.
+- [x] Kytke CS:n ja BOOTin failure cause → abort Event. Tarkasta owner-local handlerit ja Event-viittaukset. G-003 edelleen avoin toteutettavan keskeytyksen osalta.
+- [ ] G-011: varmista reloadin validointiskeemat, yhden loogisen vaihdon todellinen atomisuus, vanhojen snapshotien elinkaari, trigger priming/quiescence ja virheen propagaatio. Event condition expected_value on tässä AIGMos-mallin metadataa, ei todennettu CW-suoritussääntö.
+- [ ] Seuraavaksi ESP8266:n OSC/EXPOSE ja build closure; tarkasta actual firmware/source evidence ennen toteutuksen väittämistä. Exact STATE/TER/config-skeemat ja Runner 1.8-pariteetti avoinna.
 
 ### CW-03 — Toteutus ja hyväksyntä
 

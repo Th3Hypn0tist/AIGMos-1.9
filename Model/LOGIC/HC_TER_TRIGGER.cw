@@ -209,6 +209,42 @@
         ],
         "authority": "source_derived_functional_role_not_exact_API"
       }
+    },
+    {
+      "id": "EVENT_RELOAD_PRIME",
+      "property_type_ref": "event",
+      "ruleset_ref": "RULESET_EVENT",
+      "status": "unlocked",
+      "value": {
+        "event_type_ref": "a19:ter_reload_prime",
+        "properties": {
+          "semantic_role": "Successful reload requires trigger re-priming from current STATE without TER event emission"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-060"
+        ],
+        "authority": "CW_semantic_event_not_additional_runtime_queue"
+      }
+    },
+    {
+      "id": "LINK_RELOAD_PRIME_HANDLER",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK_EVENT_HANDLER",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "event_handler",
+        "parent_ref": "EVENT_RELOAD_PRIME",
+        "child_ref": "FUNCTION_PRIME_TRIGGER",
+        "properties": {}
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-060"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
     }
   ],
   "required_links": [],

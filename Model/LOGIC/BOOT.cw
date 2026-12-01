@@ -206,6 +206,27 @@
         ],
         "authority": "source_derived_functional_role_not_exact_API"
       }
+    },
+    {
+      "id": "LINK_BOOT_FAILURE_CAUSES_ABORT",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK_EVENT_CAUSE",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "event_cause",
+        "parent_ref": "FUNCTION_BOOT_FAILURE_REPORT",
+        "child_ref": "EVENT_BOOT_ABORT",
+        "properties": {
+          "semantic_scope": "actual BOOT failure; not ordinary successful boot"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "BOOT-02",
+          "ERROR-01"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
     }
   ],
   "required_links": []

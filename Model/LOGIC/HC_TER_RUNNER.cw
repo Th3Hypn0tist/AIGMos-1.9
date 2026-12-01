@@ -240,6 +240,157 @@
         ],
         "authority": "source_derived_functional_role_not_exact_API"
       }
+    },
+    {
+      "id": "DATA_RUNNER_QUEUE_FULL",
+      "property_type_ref": "data",
+      "ruleset_ref": "RULESET_DATA",
+      "status": "unlocked",
+      "value": {
+        "data_type_ref": "a19:queue_full",
+        "value": null,
+        "properties": {
+          "semantic_role": "Derived view of selected named Runner queue capacity",
+          "value_domain": [
+            true,
+            false
+          ],
+          "storage": "derived_invocation_view_not_independent_runtime_state"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-063"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "DATA_RUNNER_STOPPED",
+      "property_type_ref": "data",
+      "ruleset_ref": "RULESET_DATA",
+      "status": "unlocked",
+      "value": {
+        "data_type_ref": "a19:runner_stopped",
+        "value": null,
+        "properties": {
+          "semantic_role": "Derived view of selected named Runner stopped state",
+          "value_domain": [
+            true,
+            false
+          ],
+          "storage": "derived_invocation_view_not_independent_runtime_state"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-065"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "DATA_RUNNER_ADMISSIBLE",
+      "property_type_ref": "data",
+      "ruleset_ref": "RULESET_DATA",
+      "status": "unlocked",
+      "value": {
+        "data_type_ref": "a19:admission_predicate",
+        "value": null,
+        "properties": {
+          "semantic_role": "Pure stopped/capacity predicate output; not admission itself",
+          "value_domain": [
+            true,
+            false
+          ],
+          "storage": "derived_invocation_view_not_independent_runtime_state"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-063",
+          "A19-065"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "FUNCTION_CAN_ADMIT_RUNNER",
+      "property_type_ref": "function",
+      "ruleset_ref": "RULESET_FUNCTION",
+      "status": "unlocked",
+      "value": {
+        "function_type_ref": "a19:can_admit_runner",
+        "input_refs": [
+          "DATA_RUNNER_QUEUE_FULL",
+          "DATA_RUNNER_STOPPED"
+        ],
+        "output_refs": [
+          "DATA_RUNNER_ADMISSIBLE"
+        ],
+        "properties": {
+          "semantic_role": "Named Runner accepts work only when neither stopped nor full; caller fails rejected request.",
+          "scope": "pure predicate; atomic admission and stop transition remain open",
+          "runtime_symbol": "UNRESOLVED"
+        },
+        "logic": {
+          "primitive_set_ref": "CW_LOGIC_PRIMITIVES",
+          "body": [
+            {
+              "op": "return",
+              "value": {
+                "op": "and",
+                "args": [
+                  {
+                    "op": "not",
+                    "arg": {
+                      "op": "read",
+                      "source": {
+                        "ref": "DATA_RUNNER_QUEUE_FULL"
+                      }
+                    }
+                  },
+                  {
+                    "op": "not",
+                    "arg": {
+                      "op": "read",
+                      "source": {
+                        "ref": "DATA_RUNNER_STOPPED"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-063",
+          "A19-065"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "LINK_RUNNER_ADMISSION_GATE",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "admission_guard",
+        "parent_ref": "DATA_RUNNER_ADMISSIBLE",
+        "child_ref": "FUNCTION_ADMIT_RUNNER",
+        "properties": {}
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-063",
+          "A19-065"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
     }
   ],
   "required_links": [],

@@ -6,7 +6,7 @@ This is the first **actual sharded CW project** in the AIGMos-1.9 repository. Be
 
 ## Canonical entry point
 
-`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `70` `#CTRCT` Nodes, `13` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.5.0).
+`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `70` `#CTRCT` Nodes, `14` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.6.0).
 
 - Contract Ruleset semantics live in CCF/Core: `contract.members` lists canonical scope; it is not source-code implementation correspondence.
 - A Contract without established #LOGIC member has `members: []` rather than a guessed implementation.
@@ -50,3 +50,7 @@ Emit and abort are Event semantics, not missing Function.logic primitives (user 
 ## 0.5.0 storage and initialization increment
 
 MEM and FILE adapter roles are navigable under STATE. TER owns its definitions, not the storage adapter. Three responsibility splits retain their original source records. BOOT initialization roles are derived from existing contracts; no concrete schema, firmware, source API or runtime acceptance is claimed.
+
+## 0.6.0 reload and admission increment
+
+TER reload is modeled as a shared responsibility with candidate/active selection, validation, commit/reject Events and trigger priming. Component-owned definitions are not duplicated. Admission and internal CS failure predicates have pure normalized bodies; the reload commit has one logical write. Neither establishes actual runtime atomicity or failure handling. G-011 tracks open synchronization, validation schemas and lifecycle details. ESP8266 remains the deployment priority.

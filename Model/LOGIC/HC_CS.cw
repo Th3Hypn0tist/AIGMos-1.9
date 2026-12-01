@@ -322,6 +322,143 @@
           "ERROR-06"
         ]
       }
+    },
+    {
+      "id": "DATA_INTERNAL_STATUS",
+      "property_type_ref": "data",
+      "ruleset_ref": "RULESET_DATA",
+      "status": "unlocked",
+      "value": {
+        "data_type_ref": "a19:cs_internal_status",
+        "value": null,
+        "properties": {
+          "semantic_role": "Owner-local field view of DATA_EXECUTION_OUTCOME.status; never derived from CSo text",
+          "value_domain": [
+            "OK",
+            "ERROR"
+          ],
+          "storage": "derived_invocation_view_not_independent_runtime_state"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "CSO-01",
+          "CSO-04"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "DATA_CS_FAILED",
+      "property_type_ref": "data",
+      "ruleset_ref": "RULESET_DATA",
+      "status": "unlocked",
+      "value": {
+        "data_type_ref": "a19:cs_failed_predicate",
+        "value": null,
+        "properties": {
+          "semantic_role": "Pure internal-status failure predicate output",
+          "value_domain": [
+            true,
+            false
+          ],
+          "storage": "derived_invocation_view_not_independent_runtime_state"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "CSO-01",
+          "CSO-04"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "FUNCTION_IS_CS_FAILURE",
+      "property_type_ref": "function",
+      "ruleset_ref": "RULESET_FUNCTION",
+      "status": "unlocked",
+      "value": {
+        "function_type_ref": "a19:is_cs_failure",
+        "input_refs": [
+          "DATA_INTERNAL_STATUS"
+        ],
+        "output_refs": [
+          "DATA_CS_FAILED"
+        ],
+        "properties": {
+          "semantic_role": "Classify actual failure from tagged internal status only",
+          "scope": "pure classification; does not report or abort execution itself",
+          "runtime_symbol": "UNRESOLVED"
+        },
+        "logic": {
+          "primitive_set_ref": "CW_LOGIC_PRIMITIVES",
+          "body": [
+            {
+              "op": "return",
+              "value": {
+                "op": "eq",
+                "left": {
+                  "op": "read",
+                  "source": {
+                    "ref": "DATA_INTERNAL_STATUS"
+                  }
+                },
+                "right": {
+                  "literal": "ERROR"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "CSO-01",
+          "CSO-04"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "LINK_CS_FAILURE_CAUSES_ABORT",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK_EVENT_CAUSE",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "event_cause",
+        "parent_ref": "FUNCTION_EXECUTE_CS",
+        "child_ref": "EVENT_CS_ABORT",
+        "properties": {
+          "semantic_scope": "actual ERROR outcome only; not unconditional emission"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "CSO-04"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "LINK_CS_ABORT_CONDITION",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK_EVENT_CONDITION",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "event_condition",
+        "parent_ref": "DATA_CS_FAILED",
+        "child_ref": "EVENT_CS_ABORT",
+        "properties": {
+          "expected_value": true
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "CSO-04"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
     }
   ],
   "required_links": []

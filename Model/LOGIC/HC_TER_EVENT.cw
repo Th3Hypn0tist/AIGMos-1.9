@@ -201,6 +201,115 @@
         ],
         "authority": "source_derived_functional_role_not_exact_API"
       }
+    },
+    {
+      "id": "DATA_EVENT_QUEUE_FULL",
+      "property_type_ref": "data",
+      "ruleset_ref": "RULESET_DATA",
+      "status": "unlocked",
+      "value": {
+        "data_type_ref": "a19:queue_full",
+        "value": null,
+        "properties": {
+          "semantic_role": "Derived view of actual Event queue capacity/admission state",
+          "value_domain": [
+            true,
+            false
+          ],
+          "storage": "derived_invocation_view_not_independent_runtime_state"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-061"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "DATA_EVENT_ADMISSIBLE",
+      "property_type_ref": "data",
+      "ruleset_ref": "RULESET_DATA",
+      "status": "unlocked",
+      "value": {
+        "data_type_ref": "a19:admission_predicate",
+        "value": null,
+        "properties": {
+          "semantic_role": "Pure capacity predicate output; not admission itself",
+          "value_domain": [
+            true,
+            false
+          ],
+          "storage": "derived_invocation_view_not_independent_runtime_state"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-061"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "FUNCTION_CAN_ADMIT_EVENT",
+      "property_type_ref": "function",
+      "ruleset_ref": "RULESET_FUNCTION",
+      "status": "unlocked",
+      "value": {
+        "function_type_ref": "a19:can_admit_event",
+        "input_refs": [
+          "DATA_EVENT_QUEUE_FULL"
+        ],
+        "output_refs": [
+          "DATA_EVENT_ADMISSIBLE"
+        ],
+        "properties": {
+          "semantic_role": "Acceptability from capacity only; caller must preserve admitted work and fail new request when full.",
+          "scope": "pure predicate; atomic check/enqueue remains open",
+          "runtime_symbol": "UNRESOLVED"
+        },
+        "logic": {
+          "primitive_set_ref": "CW_LOGIC_PRIMITIVES",
+          "body": [
+            {
+              "op": "return",
+              "value": {
+                "op": "not",
+                "arg": {
+                  "op": "read",
+                  "source": {
+                    "ref": "DATA_EVENT_QUEUE_FULL"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-061"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "LINK_EVENT_ADMISSION_GATE",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "admission_guard",
+        "parent_ref": "DATA_EVENT_ADMISSIBLE",
+        "child_ref": "FUNCTION_ADMIT_EVENT",
+        "properties": {}
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "A19-061"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
     }
   ],
   "required_links": [],
