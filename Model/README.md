@@ -6,7 +6,7 @@ This is the first **actual sharded CW project** in the AIGMos-1.9 repository. Be
 
 ## Canonical entry point
 
-`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `71` `#CTRCT` Nodes, `15` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.6.2).
+`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `71` `#CTRCT` Nodes, `15` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.6.3).
 
 - Contract Ruleset semantics live in CCF/Core: `contract.members` lists canonical scope; it is not source-code implementation correspondence.
 - A Contract without established #LOGIC member has `members: []` rather than a guessed implementation.
@@ -61,4 +61,8 @@ Superseded by 0.6.2: the original deployment scope was incorrectly classified as
 
 ## 0.6.2 OSC direction correction
 
-OSC in belongs to EXPOSE; OSC out does not. ESP8266 selects the outbound capability and no incoming EXPOSE transports. The OSC out functional role is independent and visible in contract navigation pending the exact architectural owner. The common Hardcore mechanisms and C6 reference target remain unchanged. Two earlier source decisions are superseded by the versioned correction delta. No runtime configuration, module classification, firmware or source closure is inferred.
+OSC in belongs to EXPOSE; OSC out does not. The empty EXPOSE selection in 0.6.2 is superseded by 0.6.3. The OSC out functional role is independent and visible in contract navigation pending the exact architectural owner. The common Hardcore mechanisms and C6 reference target remain unchanged. Two earlier source decisions are superseded by the versioned correction delta. No runtime configuration, module classification, firmware or source closure is inferred.
+
+## 0.6.3 ESP8266 configuration access
+
+OSC out remains outside EXPOSE. At least one EXPOSE interface is required for configuring control on the ESP8266 node. Interface choice, exact command surface and retention after configuration are open (G-013). The existing platform contract identity is preserved. No generic access to protected configuration is granted.

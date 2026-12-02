@@ -7,7 +7,7 @@
     "id": "AIGMOS19_CW_MODEL",
     "name": "AIGMos 1.9 canonical CW model",
     "type": "system_architecture",
-    "version": "0.6.2"
+    "version": "0.6.3"
   },
   "specification_ref": "git-blob:Th3Hypn0tist/CW/spec_sets/CW_CORE_v1.6.0.json@3b712798e8a21a15c4981119188f340a335334b7",
   "status": "unlocked",
@@ -527,11 +527,18 @@
       "type": "unresolved_semantics",
       "status": "open",
       "entity_ref": "#LOGIC:AIGMOS19:OSC.OUT",
-      "description": "OSC out is outside EXPOSE. Exact architectural owner/module or library classification, configuration location, runtime command signature, encoder and network adapter dependency closure remain open. No incoming EXPOSE transport is selected for immediate ESP8266 deployment."
+      "description": "OSC out is outside EXPOSE. Exact architectural owner/module or library classification, configuration location, runtime command signature, encoder and network adapter dependency closure remain open. "
+    },
+    {
+      "gap_id": "G-013",
+      "type": "unresolved_semantics",
+      "status": "open",
+      "entity_ref": "#CTRCT:AIGMOS19:PLATFORM:ESP8266_OSC_OUT_ONLY",
+      "description": "At least one ESP8266 configuration EXPOSE interface is required. Exact transport selection, control command set and post-configuration retention are open; actual source closure and device budget are unverified."
     }
   ],
   "prose": {
-    "summary": "71 #CTRCT, 15 #LOGIC, 10 #ABS; 111 active traced candidate requirements and 9 explicit exclusions. OSC in belongs to EXPOSE; OSC out is an independent outbound role, with architectural owner open. ESP8266 selects OSC out and no incoming EXPOSE transports.",
+    "summary": "71 #CTRCT, 15 #LOGIC, 10 #ABS; 111 active traced candidate requirements and 10 explicit exclusions. ESP8266 requires OSC out outside EXPOSE and at least one configuration EXPOSE interface.",
     "notes": "UNLOCKED. No official validation or implementation correspondence. Reload is a source-derived cross-component responsibility, not a new Hardcore mechanism. A single logical replacement does not prove atomic execution. Event condition expected_value is explicit candidate project metadata, not a proven executable CW rule. Existing per-owner definitions remain semantic authority. OSC direction correction supersedes the earlier mixed ownership and selection. OSC out has a role identity in contract navigation only pending exact architectural placement; not a new mandatory mechanism."
   },
   "metadata": {
@@ -542,7 +549,8 @@
       "developer/contracts/AIGMos_1.9_Config_Ownership_Parity_Delta_v0.1.0.json",
       "developer/contracts/AIGMos_1.9_Build_CodeMarkup_Integration_v0.1.0.json",
       "developer/contracts/AIGMos_1.9_ESP8266_OSC_Out_Delta_v0.1.0.json",
-      "developer/contracts/AIGMos_1.9_OSC_Direction_Boundary_Delta_v0.1.0.json"
+      "developer/contracts/AIGMos_1.9_OSC_Direction_Boundary_Delta_v0.1.0.json",
+      "developer/contracts/AIGMos_1.9_ESP8266_Configuration_Expose_Delta_v0.1.0.json"
     ],
     "source_requirements": 111,
     "excluded_source_decisions": [
@@ -590,6 +598,11 @@
         "id": "ESP8266-001",
         "status": "superseded",
         "reason": "Superseded by ESP8266-002: OSC out-only deployment is not an EXPOSE selection."
+      },
+      {
+        "id": "ESP8266-002",
+        "status": "superseded",
+        "reason": "Superseded by ESP8266-003: at least one EXPOSE configuration interface is required; exact selection remains open."
       }
     ],
     "prior_draft": "developer/canonical/AIGMos_1.9_Errors_Logging_CTRCT_First_v0.1.0.json",

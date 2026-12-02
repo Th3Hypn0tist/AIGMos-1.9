@@ -1,0 +1,33 @@
+{
+  "document_type": "AIGMOS_1_9_CONFIRMED_DECISION_DELTA",
+  "identity": {
+    "id": "AIGMOS19_ESP8266_CONFIGURATION_EXPOSE",
+    "version": "0.1.0",
+    "date": "2026-12-02"
+  },
+  "status": "UNLOCKED",
+  "authority": "User clarification 2026-12-02: 8266 tarttee jonkun exposen ohjauksen konffaukseen",
+  "confirmed": [
+    {
+      "id": "ESP8266-003",
+      "rule": "The immediate ESP8266 node requires OSC out for outbound communication and at least one EXPOSE interface for control configuration on the node. OSC out is not EXPOSE. The exact configuration interface and its retention or removal after configuration are not yet selected. The common Hardcore mechanism set and ESP32-C6 reference target remain unchanged."
+    }
+  ],
+  "supersedes": [
+    {
+      "source_file": "developer/contracts/AIGMos_1.9_OSC_Direction_Boundary_Delta_v0.1.0.json",
+      "source_record_ref": "ESP8266-002",
+      "reason": "The previous empty EXPOSE selection overlooked node configuration control."
+    }
+  ],
+  "preserved": [
+    "OSC-DIR-001 remains active: OSC in belongs to EXPOSE; OSC out does not.",
+    "The existing general target provisioning and transport pruning rules remain applicable; no new unconditional removal requirement.",
+    "No raw protected /config access is authorized by the presence of EXPOSE."
+  ],
+  "open": [
+    "Choose the configuration EXPOSE interface and exact control commands.",
+    "Decide whether the selected interface remains available after configuration.",
+    "Validate actual dependency closure and firmware resource budget."
+  ]
+}
