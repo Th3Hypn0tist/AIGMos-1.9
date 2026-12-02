@@ -7,7 +7,7 @@
     "id": "AIGMOS19_CW_MODEL",
     "name": "AIGMos 1.9 canonical CW model",
     "type": "system_architecture",
-    "version": "0.6.1"
+    "version": "0.6.2"
   },
   "specification_ref": "git-blob:Th3Hypn0tist/CW/spec_sets/CW_CORE_v1.6.0.json@3b712798e8a21a15c4981119188f340a335334b7",
   "status": "unlocked",
@@ -409,6 +409,10 @@
     {
       "entity_ref": "#CTRCT:AIGMOS19:PLATFORM:ESP8266_OSC_OUT_ONLY",
       "artifact_ref": "CTRCT/PLATFORM/ESP8266_OSC_OUT_ONLY.cw"
+    },
+    {
+      "entity_ref": "#LOGIC:AIGMOS19:OSC.OUT",
+      "artifact_ref": "LOGIC/OSC_OUT.cw"
     }
   ],
   "constraints": {
@@ -517,11 +521,18 @@
       "status": "open",
       "entity_ref": "#CTRCT:AIGMOS19:TER:RELOAD_ATOMICITY",
       "description": "Atomic reload selection is modeled, but candidate validation schemas, synchronization/publication and trigger priming/quiescence ordering, acquired selection lifetime, and exact failure propagation require formalization and verification. Event expected_value properties are candidate AIGMos metadata, not an asserted executable rule."
+    },
+    {
+      "gap_id": "G-012",
+      "type": "unresolved_semantics",
+      "status": "open",
+      "entity_ref": "#LOGIC:AIGMOS19:OSC.OUT",
+      "description": "OSC out is outside EXPOSE. Exact architectural owner/module or library classification, configuration location, runtime command signature, encoder and network adapter dependency closure remain open. No incoming EXPOSE transport is selected for immediate ESP8266 deployment."
     }
   ],
   "prose": {
-    "summary": "71 #CTRCT, 14 #LOGIC, 10 #ABS; 111 traced candidate requirements and 7 explicit exclusions. ESP8266 deployment EXPOSE selection restricted to OSC out.",
-    "notes": "UNLOCKED. No official validation or implementation correspondence. Reload is a source-derived cross-component responsibility, not a new Hardcore mechanism. A single logical replacement does not prove atomic execution. Event condition expected_value is explicit candidate project metadata, not a proven executable CW rule. Existing per-owner definitions remain semantic authority. ESP8266 OSC out-only selection is a deployment contract; other EXPOSE capabilities remain available in the common model."
+    "summary": "71 #CTRCT, 15 #LOGIC, 10 #ABS; 111 active traced candidate requirements and 9 explicit exclusions. OSC in belongs to EXPOSE; OSC out is an independent outbound role, with architectural owner open. ESP8266 selects OSC out and no incoming EXPOSE transports.",
+    "notes": "UNLOCKED. No official validation or implementation correspondence. Reload is a source-derived cross-component responsibility, not a new Hardcore mechanism. A single logical replacement does not prove atomic execution. Event condition expected_value is explicit candidate project metadata, not a proven executable CW rule. Existing per-owner definitions remain semantic authority. OSC direction correction supersedes the earlier mixed ownership and selection. OSC out has a role identity in contract navigation only pending exact architectural placement; not a new mandatory mechanism."
   },
   "metadata": {
     "created_date": "2026-11-27",
@@ -530,7 +541,8 @@
       "developer/contracts/AIGMos_1.9_Decision_Baseline_v0.3.0.json",
       "developer/contracts/AIGMos_1.9_Config_Ownership_Parity_Delta_v0.1.0.json",
       "developer/contracts/AIGMos_1.9_Build_CodeMarkup_Integration_v0.1.0.json",
-      "developer/contracts/AIGMos_1.9_ESP8266_OSC_Out_Delta_v0.1.0.json"
+      "developer/contracts/AIGMos_1.9_ESP8266_OSC_Out_Delta_v0.1.0.json",
+      "developer/contracts/AIGMos_1.9_OSC_Direction_Boundary_Delta_v0.1.0.json"
     ],
     "source_requirements": 111,
     "excluded_source_decisions": [
@@ -568,11 +580,21 @@
         "id": "CLEAN-009",
         "status": "future_out_of_scope",
         "reason": "Encrypted direct instance link is a future concern outside current 1.9 implementation."
+      },
+      {
+        "id": "A19-014",
+        "status": "superseded",
+        "reason": "Superseded by OSC-DIR-001: only OSC in belongs to EXPOSE; output does not."
+      },
+      {
+        "id": "ESP8266-001",
+        "status": "superseded",
+        "reason": "Superseded by ESP8266-002: OSC out-only deployment is not an EXPOSE selection."
       }
     ],
     "prior_draft": "developer/canonical/AIGMos_1.9_Errors_Logging_CTRCT_First_v0.1.0.json",
     "source_classification_status": "COMPLETE",
     "selected_specification_set": "CW_CORE_v1.6.0 (UNLOCKED opt-in)",
-    "updated_date": "2026-12-01"
+    "updated_date": "2026-12-02"
   }
 }

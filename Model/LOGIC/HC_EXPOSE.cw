@@ -34,59 +34,15 @@
             "Serial",
             "Telnet",
             "HTTP/REST",
-            "OSC"
+            "OSC IN"
           ],
           "headless_allowed": true,
           "normalized_logic_body": "UNRESOLVED",
-          "runtime_symbol": "UNRESOLVED"
+          "runtime_symbol": "UNRESOLVED",
+          "semantic_role": "Configure selected externally exposed interface bindings; outbound OSC is not owned here."
         }
       },
       "metadata": {
-        "authority": "source_derived_functional_role_not_exact_API"
-      }
-    },
-    {
-      "id": "DATA_OSC_OUT_REQUEST",
-      "property_type_ref": "data",
-      "ruleset_ref": "RULESET_DATA",
-      "status": "unlocked",
-      "value": {
-        "data_type_ref": "a19:osc_out_request",
-        "value": null,
-        "properties": {
-          "semantic_role": "Outbound OSC message request; destination, address, argument encoding and exact schema open"
-        }
-      },
-      "metadata": {
-        "source_requirement_ids": [
-          "ESP8266-001",
-          "A19-014"
-        ],
-        "authority": "source_derived_functional_role_not_exact_API"
-      }
-    },
-    {
-      "id": "FUNCTION_OSC_OUT",
-      "property_type_ref": "function",
-      "ruleset_ref": "RULESET_FUNCTION",
-      "status": "unlocked",
-      "value": {
-        "function_type_ref": "a19:osc_out",
-        "input_refs": [
-          "DATA_OSC_OUT_REQUEST"
-        ],
-        "output_refs": [],
-        "properties": {
-          "semantic_role": "Send outbound OSC through selected EXPOSE binding",
-          "direction": "out",
-          "runtime_symbol": "UNRESOLVED"
-        }
-      },
-      "metadata": {
-        "source_requirement_ids": [
-          "ESP8266-001",
-          "A19-014"
-        ],
         "authority": "source_derived_functional_role_not_exact_API"
       }
     }
@@ -95,7 +51,7 @@
   "metadata": {
     "source_requirement_ids": [
       "A19-013",
-      "A19-014",
+      "OSC-DIR-001",
       "A19-015"
     ],
     "authority": "source_derived_semantic_role_no_runtime_correspondence"

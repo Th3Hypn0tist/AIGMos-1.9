@@ -1133,14 +1133,38 @@
       }
     },
     {
-      "id": "LINK_ESP8266_OSC_OUT_ONLY__FROM__EXPOSE",
+      "id": "LINK_ESP8266_OSC_OUT_ONLY__FROM__OSC_OUT",
       "property_type_ref": "link",
       "ruleset_ref": "RULESET_LINK",
       "status": "unlocked",
       "value": {
         "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
-        "parent_ref": "#LOGIC:AIGMOS19:HC.EXPOSE",
+        "parent_ref": "#LOGIC:AIGMOS19:OSC.OUT",
         "child_ref": "#CTRCT:AIGMOS19:PLATFORM:ESP8266_OSC_OUT_ONLY",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_OSC_OUT__FROM__CONTRACT_NAVIGATION",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "child_ref": "#LOGIC:AIGMOS19:OSC.OUT",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_EXPOSE_OSC_DIRECTION_BOUNDARY__FROM__OSC_OUT",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:OSC.OUT",
+        "child_ref": "#CTRCT:AIGMOS19:HARDCORE:EXPOSE_OSC_OWNERSHIP",
         "properties": {}
       }
     }

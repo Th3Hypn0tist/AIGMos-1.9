@@ -6,7 +6,7 @@ This is the first **actual sharded CW project** in the AIGMos-1.9 repository. Be
 
 ## Canonical entry point
 
-`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `71` `#CTRCT` Nodes, `14` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.6.1).
+`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `71` `#CTRCT` Nodes, `15` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.6.2).
 
 - Contract Ruleset semantics live in CCF/Core: `contract.members` lists canonical scope; it is not source-code implementation correspondence.
 - A Contract without established #LOGIC member has `members: []` rather than a guessed implementation.
@@ -57,4 +57,8 @@ TER reload is modeled as a shared responsibility with candidate/active selection
 
 ## 0.6.1 ESP8266 deployment scope
 
-The immediate ESP8266 deployment selects only OSC out within EXPOSE. Other EXPOSE capabilities remain in the common architecture and are not selected for this target. See the target contract and source decision delta. The exact OSC command, runtime configuration, firmware and derived source closure remain unverified.
+Superseded by 0.6.2: the original deployment scope was incorrectly classified as an EXPOSE selection.
+
+## 0.6.2 OSC direction correction
+
+OSC in belongs to EXPOSE; OSC out does not. ESP8266 selects the outbound capability and no incoming EXPOSE transports. The OSC out functional role is independent and visible in contract navigation pending the exact architectural owner. The common Hardcore mechanisms and C6 reference target remain unchanged. Two earlier source decisions are superseded by the versioned correction delta. No runtime configuration, module classification, firmware or source closure is inferred.

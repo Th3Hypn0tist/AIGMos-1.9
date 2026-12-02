@@ -5,7 +5,7 @@
   "status": "unlocked",
   "members": [
     {
-      "entity_ref": "#LOGIC:AIGMOS19:HC.EXPOSE",
+      "entity_ref": "#LOGIC:AIGMOS19:OSC.OUT",
       "property_ref": "FUNCTION_OSC_OUT"
     }
   ],
@@ -20,10 +20,10 @@
         "value": {
           "requirements": [
             {
-              "id": "ESP8266-001",
-              "requirement": "For the immediate ESP8266 node deployment, OSC out is the only required EXPOSE transport capability. OSC in and other EXPOSE transports are not selected for this deployment. This does not change general EXPOSE capabilities or the ESP32-C6 reference target.",
-              "source_file": "developer/contracts/AIGMos_1.9_ESP8266_OSC_Out_Delta_v0.1.0.json",
-              "source_record_ref": "ESP8266-001",
+              "id": "ESP8266-002",
+              "requirement": "The immediate ESP8266 node requires OSC out only as its communication capability; no incoming EXPOSE transport is selected. OSC out is not an EXPOSE feature. The common Hardcore mechanism set and ESP32-C6 reference target remain unchanged.",
+              "source_file": "developer/contracts/AIGMos_1.9_OSC_Direction_Boundary_Delta_v0.1.0.json",
+              "source_record_ref": "ESP8266-002",
               "provenance_class": "registered_development_decision",
               "status": "unlocked"
             }
@@ -33,33 +33,33 @@
       }
     },
     {
-      "id": "EXPOSE_SELECTION",
+      "id": "COMMUNICATION_SELECTION",
       "property_type_ref": "data",
       "ruleset_ref": "RULESET_DATA",
       "status": "unlocked",
       "value": {
-        "data_type_ref": "a19:target_expose_selection",
+        "data_type_ref": "a19:target_communication_selection",
         "value": {
           "hardware": "ESP8266",
-          "required": [
+          "required_outbound": [
             {
-              "entity_ref": "#LOGIC:AIGMOS19:HC.EXPOSE",
+              "entity_ref": "#LOGIC:AIGMOS19:OSC.OUT",
               "property_ref": "FUNCTION_OSC_OUT"
             }
           ],
-          "selection_mode": "only_listed_expose_capabilities"
+          "selected_expose_transports": []
         },
         "properties": {
-          "scope": "target desired selection, not runtime config or derived dependency closure",
+          "scope": "desired target selection, not runtime config or derived dependency closure",
           "authority": "user_confirmed_deployment_scope"
         }
       }
     }
   ],
   "metadata": {
-    "source_document": "developer/contracts/AIGMos_1.9_ESP8266_OSC_Out_Delta_v0.1.0.json",
+    "source_document": "developer/contracts/AIGMos_1.9_OSC_Direction_Boundary_Delta_v0.1.0.json",
     "source_requirement_ids": [
-      "ESP8266-001"
+      "ESP8266-002"
     ],
     "review_status": "UNLOCKED"
   }

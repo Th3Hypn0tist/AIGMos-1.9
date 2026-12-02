@@ -1,0 +1,42 @@
+{
+  "document_type": "AIGMOS_1_9_CONFIRMED_DECISION_DELTA",
+  "identity": {
+    "id": "AIGMOS19_OSC_DIRECTION_BOUNDARY",
+    "version": "0.1.0",
+    "date": "2026-12-02"
+  },
+  "status": "UNLOCKED",
+  "authority": "User correction 2026-12-02: osc out ei ole expose, vaan in on; previous ESP8266 scope clarification 2026-12-01.",
+  "confirmed": [
+    {
+      "id": "OSC-DIR-001",
+      "rule": "OSC in belongs to EXPOSE. OSC out does not belong to EXPOSE; it is an outbound capability. The exact owning module or library and its runtime configuration are not determined by this correction."
+    },
+    {
+      "id": "ESP8266-002",
+      "rule": "The immediate ESP8266 node requires OSC out only as its communication capability; no incoming EXPOSE transport is selected. OSC out is not an EXPOSE feature. The common Hardcore mechanism set and ESP32-C6 reference target remain unchanged."
+    }
+  ],
+  "supersedes": [
+    {
+      "source_file": "developer/contracts/AIGMos_1.9_Decision_Baseline_v0.3.0.json",
+      "source_record_ref": "A19-014",
+      "reason": "Incorrect joint ownership of OSC input/output under EXPOSE."
+    },
+    {
+      "source_file": "developer/contracts/AIGMos_1.9_ESP8266_OSC_Out_Delta_v0.1.0.json",
+      "source_record_ref": "ESP8266-001",
+      "reason": "Incorrect classification of OSC out as EXPOSE capability."
+    }
+  ],
+  "preserved": [
+    "Incoming OSC is EXPOSE; incoming binding configuration stays under config.json.expose.",
+    "OSC out-only target scope remains; no incoming EXPOSE transport is selected.",
+    "Mandatory Hardcore mechanisms and general build policy unchanged."
+  ],
+  "open": [
+    "Exact architectural owner of OSC out (module/library classification)",
+    "OSC out configuration, command signature, encoding and network adapter",
+    "Actual source dependency closure, firmware and hardware tests"
+  ]
+}
