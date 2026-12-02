@@ -7,7 +7,7 @@
     "id": "AIGMOS19_CW_MODEL",
     "name": "AIGMos 1.9 canonical CW model",
     "type": "system_architecture",
-    "version": "0.6.3"
+    "version": "0.6.4"
   },
   "specification_ref": "git-blob:Th3Hypn0tist/CW/spec_sets/CW_CORE_v1.6.0.json@3b712798e8a21a15c4981119188f340a335334b7",
   "status": "unlocked",
@@ -413,6 +413,14 @@
     {
       "entity_ref": "#LOGIC:AIGMOS19:OSC.OUT",
       "artifact_ref": "LOGIC/OSC_OUT.cw"
+    },
+    {
+      "entity_ref": "#LOGIC:AIGMOS19:NODEMANAGER",
+      "artifact_ref": "LOGIC/NODEMANAGER.cw"
+    },
+    {
+      "entity_ref": "#CTRCT:AIGMOS19:NODEMANAGER:SERIAL_CS",
+      "artifact_ref": "CTRCT/NODEMANAGER/SERIAL_CS.cw"
     }
   ],
   "constraints": {
@@ -534,12 +542,12 @@
       "type": "unresolved_semantics",
       "status": "open",
       "entity_ref": "#CTRCT:AIGMOS19:PLATFORM:ESP8266_OSC_OUT_ONLY",
-      "description": "At least one ESP8266 configuration EXPOSE interface is required. Exact transport selection, control command set and post-configuration retention are open; actual source closure and device budget are unverified."
+      "description": "Serial EXPOSE selected for ESP8266 configuration via NodeManager serial-cs. Exact control command surface, serial protocol/response framing, retention, implementation/source dependencies and device verification remain open."
     }
   ],
   "prose": {
-    "summary": "71 #CTRCT, 15 #LOGIC, 10 #ABS; 111 active traced candidate requirements and 10 explicit exclusions. ESP8266 requires OSC out outside EXPOSE and at least one configuration EXPOSE interface.",
-    "notes": "UNLOCKED. No official validation or implementation correspondence. Reload is a source-derived cross-component responsibility, not a new Hardcore mechanism. A single logical replacement does not prove atomic execution. Event condition expected_value is explicit candidate project metadata, not a proven executable CW rule. Existing per-owner definitions remain semantic authority. OSC direction correction supersedes the earlier mixed ownership and selection. OSC out has a role identity in contract navigation only pending exact architectural placement; not a new mandatory mechanism."
+    "summary": "72 #CTRCT, 16 #LOGIC, 10 #ABS; 112 active traced candidate requirements and 11 explicit exclusions. NodeManager serial-cs client and node-side Serial EXPOSE modeled separately; OSC out remains outside EXPOSE.",
+    "notes": "UNLOCKED. No official validation or implementation correspondence. Reload is a source-derived cross-component responsibility, not a new Hardcore mechanism. A single logical replacement does not prove atomic execution. Event condition expected_value is explicit candidate project metadata, not a proven executable CW rule. Existing per-owner definitions remain semantic authority. OSC direction correction supersedes the earlier mixed ownership and selection. OSC out has a role identity in contract navigation only pending exact architectural placement; not a new mandatory mechanism. NodeManager is a host-side role in contract navigation pending actual implementation location. No serial protocol or extra access authority is inferred."
   },
   "metadata": {
     "created_date": "2026-11-27",
@@ -550,9 +558,10 @@
       "developer/contracts/AIGMos_1.9_Build_CodeMarkup_Integration_v0.1.0.json",
       "developer/contracts/AIGMos_1.9_ESP8266_OSC_Out_Delta_v0.1.0.json",
       "developer/contracts/AIGMos_1.9_OSC_Direction_Boundary_Delta_v0.1.0.json",
-      "developer/contracts/AIGMos_1.9_ESP8266_Configuration_Expose_Delta_v0.1.0.json"
+      "developer/contracts/AIGMos_1.9_ESP8266_Configuration_Expose_Delta_v0.1.0.json",
+      "developer/contracts/AIGMos_1.9_NodeManager_Serial_CS_Delta_v0.1.0.json"
     ],
-    "source_requirements": 111,
+    "source_requirements": 112,
     "excluded_source_decisions": [
       {
         "id": "A19-046",
@@ -603,6 +612,11 @@
         "id": "ESP8266-002",
         "status": "superseded",
         "reason": "Superseded by ESP8266-003: at least one EXPOSE configuration interface is required; exact selection remains open."
+      },
+      {
+        "id": "ESP8266-003",
+        "status": "superseded",
+        "reason": "ESP8266-004 selects Serial EXPOSE for configuration."
       }
     ],
     "prior_draft": "developer/canonical/AIGMos_1.9_Errors_Logging_CTRCT_First_v0.1.0.json",

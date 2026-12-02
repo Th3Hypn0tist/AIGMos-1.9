@@ -1,0 +1,35 @@
+{
+  "document_type": "AIGMOS_1_9_CONFIRMED_DECISION_DELTA",
+  "identity": {
+    "id": "AIGMOS19_NODEMANAGER_SERIAL_CS",
+    "version": "0.1.0",
+    "date": "2026-12-02"
+  },
+  "status": "UNLOCKED",
+  "authority": "User requirement: NodeManager must contain serial-cs, following proposal for Serial EXPOSE configuration.",
+  "confirmed": [
+    {
+      "id": "NODEMANAGER-001",
+      "rule": "NodeManager must include a capability named serial-cs for sending CS commands to the node over its Serial EXPOSE interface and receiving CS feedback. NodeManager is the client side; node-side CS retains command execution and access authority."
+    },
+    {
+      "id": "ESP8266-004",
+      "rule": "The immediate ESP8266 node requires OSC out for outbound communication and Serial EXPOSE for control configuration through NodeManager serial-cs. Retention of Serial EXPOSE after configuration is open. OSC out is not EXPOSE. Other target features and the C6 reference target remain unchanged."
+    }
+  ],
+  "interpretation": "Serial EXPOSE is selected as the corresponding node-side interface; the client is not a second CS implementation.",
+  "supersedes": [
+    {
+      "source_file": "developer/contracts/AIGMos_1.9_ESP8266_Configuration_Expose_Delta_v0.1.0.json",
+      "source_record_ref": "ESP8266-003",
+      "reason": "Configuration interface selected as Serial EXPOSE."
+    }
+  ],
+  "open": [
+    "Exact serial framing, connection parameters and response-status representation",
+    "NodeManager implementation location, runtime API and source dependencies",
+    "Serial EXPOSE retention after configuration",
+    "Permitted configuration commands and target-side access policy",
+    "ESP8266 device verification"
+  ]
+}

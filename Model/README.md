@@ -6,7 +6,7 @@ This is the first **actual sharded CW project** in the AIGMos-1.9 repository. Be
 
 ## Canonical entry point
 
-`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `71` `#CTRCT` Nodes, `15` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.6.3).
+`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `72` `#CTRCT` Nodes, `16` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.6.4).
 
 - Contract Ruleset semantics live in CCF/Core: `contract.members` lists canonical scope; it is not source-code implementation correspondence.
 - A Contract without established #LOGIC member has `members: []` rather than a guessed implementation.
@@ -17,7 +17,7 @@ This is the first **actual sharded CW project** in the AIGMos-1.9 repository. Be
 ## Abstraction topologies
 
 - `#ABS:AIGMOS19` selects the architecture hierarchy. Existing CS, Error, Logging and BOOT logic nodes are reused. INPUT, STATE, Trigger, Event, Runner and EXPOSE are new source-derived functional-role skeletons, replacing former leaf abstraction placeholders. No source-file or runtime correspondence is claimed.
-- `#ABS:AIGMOS19:CONTRACT_NAVIGATION` selects a partial contract-navigation topology (35/71 contracts). Links do not change normative membership or establish dependencies. Complete coverage is a later source-audit task.
+- `#ABS:AIGMOS19:CONTRACT_NAVIGATION` selects a partial contract-navigation topology (36/72 contracts). Links do not change normative membership or establish dependencies. Complete coverage is a later source-audit task.
 - Both use `abs` / `RULESET_LINK` with explicit topology selectors. No duplicate semantic entities. Build Tool is a System View, not a mandatory independent layer.
 - The 0.1.0 inventory preflight is historical. New topology edges have only a limited structural preflight, not official CW validation.
 
@@ -66,3 +66,7 @@ OSC in belongs to EXPOSE; OSC out does not. The empty EXPOSE selection in 0.6.2 
 ## 0.6.3 ESP8266 configuration access
 
 OSC out remains outside EXPOSE. At least one EXPOSE interface is required for configuring control on the ESP8266 node. Interface choice, exact command surface and retention after configuration are open (G-013). The existing platform contract identity is preserved. No generic access to protected configuration is granted.
+
+## 0.6.4 NodeManager serial-cs
+
+NodeManager requires a host-side serial-cs client for node configuration via Serial EXPOSE. Node-side CS executes requests and retains authority; no parallel command implementation. OSC out remains independent. G-013 tracks exact framing, feedback/status, command scope, retention and verification. NodeManager's actual implementation location is not yet established in this repository.

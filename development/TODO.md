@@ -4,7 +4,7 @@ Päivitetty 2026-12-02. Tilat: `[ ]` avoin · `[x]` todennettu kyseisessä rajat
 
 ## Aktiivinen vaihe — CW-first / UNLOCKED
 
-Nykyinen mallikandidaatti 0.6.3: 71 #CTRCT + 15 #LOGIC + 10 #ABS, 96 shardia + root. Aiemmat inventaarioluvut kuvaavat historiallisia lähtötiloja.
+Nykyinen mallikandidaatti 0.6.4: 72 #CTRCT + 16 #LOGIC + 10 #ABS, 98 shardia + root. Aiemmat inventaarioluvut kuvaavat historiallisia lähtötiloja.
 
 SSOT: [Model/model.cw](../Model/model.cw). Lähtötilanne: [CW-handover 2026-11-28](../developer/handovers/AIGMos_1.9_CW_Handoff_2026-11-28_v0.1.0.md). Malli tarkastettu revision `9f82a8985fce0f41ba55bbf708ca1445c9d545cf` pohjalta.
 
@@ -74,7 +74,8 @@ Validointiraja: virallista validaattoria ei ajettu tässä projektissa. CW-linte
 
 - [x] Korjattu 2026-12-02: OSC in kuuluu EXPOSEen, OSC out ei. Siirrä OSC out -funktio ja sen data pois HC.EXPOSEsta erilliseen LOGIC-rooliin. Aiemmat A19-014 ja ESP8266-001 superseded; korvaavat lähdepäätökset OSC-DIR-001 ja ESP8266-002.
 - [x] ESP8266: OSC out on outbound-kyvykkyys; lisäksi vähintään yksi EXPOSE-rajapinta ohjauksen konfigurointiin (ESP8266-003 korvaa ESP8266-002:n).
-- [ ] G-013: valitse konfiguroinnin EXPOSE-transportti ja tarvittavat CS-komennot. Päätä säilytetäänkö rajapinta konfiguroinnin jälkeen. Ei raakaa /config-oikeutta.
+- [x] ESP8266:n konfigurointirajapinta Serial EXPOSE; NodeManager sisältää serial-cs-asiakastoiminnon. CS suoritetaan nodessa, ei NodeManagerissa.
+- [ ] G-013: toteuta serial-cs ja Serial EXPOSE, määritä serial framing/CS-status, sallitut konfigurointikomennot sekä säilytys konfiguroinnin jälkeen. Ei raakaa /config-oikeutta. Todista lähdekoodi- ja laitevastaavuus.
 - [ ] G-012: vahvista OSC outin oikea moduuli-/kirjasto-omistaja, konfiguraatio ja rajapinta. LOGIC-rooli navigoitavissa sopimustopologiassa, ei arvattua arkkitehtuurista sijoitusta.
 - [ ] ESP8266: todenna OSC out -komento, encoder, verkkoadapteri ja niiden todellinen riippuvuussulkeuma. Karsi valitsemattomat EXPOSE-transportit ja niiden yksinomaiset riippuvuudet; älä karsi yhteisiä tarvittavia riippuvuuksia. Muut feature-valinnat ja laiteprofiili edelleen avoinna.
 

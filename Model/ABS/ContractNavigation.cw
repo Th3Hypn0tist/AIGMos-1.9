@@ -1179,6 +1179,42 @@
         "child_ref": "#CTRCT:AIGMOS19:PLATFORM:ESP8266_OSC_OUT_ONLY",
         "properties": {}
       }
+    },
+    {
+      "id": "LINK_NODEMANAGER__FROM__CONTRACT_NAVIGATION",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "child_ref": "#LOGIC:AIGMOS19:NODEMANAGER",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_SERIAL_CS__FROM__NODEMANAGER",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:NODEMANAGER",
+        "child_ref": "#CTRCT:AIGMOS19:NODEMANAGER:SERIAL_CS",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_SERIAL_CS__FROM__EXPOSE",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#LOGIC:AIGMOS19:HC.EXPOSE",
+        "child_ref": "#CTRCT:AIGMOS19:NODEMANAGER:SERIAL_CS",
+        "properties": {}
+      }
     }
   ]
 }

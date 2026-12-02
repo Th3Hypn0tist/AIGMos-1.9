@@ -45,6 +45,71 @@
       "metadata": {
         "authority": "source_derived_functional_role_not_exact_API"
       }
+    },
+    {
+      "id": "DATA_SERIAL_CS_INPUT",
+      "property_type_ref": "data",
+      "ruleset_ref": "RULESET_DATA",
+      "status": "unlocked",
+      "value": {
+        "data_type_ref": "a19:serial_cs_input",
+        "value": null,
+        "properties": {
+          "semantic_role": "Incoming CS command over serial; framing open"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "ESP8266-004"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "DATA_SERIAL_CS_OUTPUT",
+      "property_type_ref": "data",
+      "ruleset_ref": "RULESET_DATA",
+      "status": "unlocked",
+      "value": {
+        "data_type_ref": "a19:serial_cs_output",
+        "value": null,
+        "properties": {
+          "semantic_role": "Feedback from node CS; wire representation open"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "ESP8266-004",
+          "CSO-06"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
+    },
+    {
+      "id": "FUNCTION_SERIAL_EXPOSE",
+      "property_type_ref": "function",
+      "ruleset_ref": "RULESET_FUNCTION",
+      "status": "unlocked",
+      "value": {
+        "function_type_ref": "a19:serial_expose",
+        "input_refs": [
+          "DATA_SERIAL_CS_INPUT"
+        ],
+        "output_refs": [
+          "DATA_SERIAL_CS_OUTPUT"
+        ],
+        "properties": {
+          "semantic_role": "Node-side Serial EXPOSE binding routes requests through CSi and returns CSo; does not bypass CS or access policy",
+          "runtime_symbol": "UNRESOLVED"
+        }
+      },
+      "metadata": {
+        "source_requirement_ids": [
+          "ESP8266-004",
+          "NODEMANAGER-001"
+        ],
+        "authority": "source_derived_functional_role_not_exact_API"
+      }
     }
   ],
   "required_links": [],

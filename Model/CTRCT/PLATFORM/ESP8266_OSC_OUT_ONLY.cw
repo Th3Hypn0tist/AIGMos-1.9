@@ -21,10 +21,10 @@
         "value": {
           "requirements": [
             {
-              "id": "ESP8266-003",
-              "requirement": "The immediate ESP8266 node requires OSC out for outbound communication and at least one EXPOSE interface for control configuration on the node. OSC out is not EXPOSE. The exact configuration interface and its retention or removal after configuration are not yet selected. The common Hardcore mechanism set and ESP32-C6 reference target remain unchanged.",
-              "source_file": "developer/contracts/AIGMos_1.9_ESP8266_Configuration_Expose_Delta_v0.1.0.json",
-              "source_record_ref": "ESP8266-003",
+              "id": "ESP8266-004",
+              "requirement": "The immediate ESP8266 node requires OSC out for outbound communication and Serial EXPOSE for control configuration through NodeManager serial-cs. Retention of Serial EXPOSE after configuration is open. OSC out is not EXPOSE. Other target features and the C6 reference target remain unchanged.",
+              "source_file": "developer/contracts/AIGMos_1.9_NodeManager_Serial_CS_Delta_v0.1.0.json",
+              "source_record_ref": "ESP8266-004",
               "provenance_class": "registered_development_decision",
               "status": "unlocked"
             }
@@ -51,8 +51,13 @@
           "configuration_expose": {
             "required": true,
             "minimum_selected_interfaces": 1,
-            "selected_interfaces": null,
-            "selection_status": "OPEN",
+            "selected_interfaces": [
+              {
+                "entity_ref": "#LOGIC:AIGMOS19:HC.EXPOSE",
+                "property_ref": "FUNCTION_SERIAL_EXPOSE"
+              }
+            ],
+            "selection_status": "SELECTED",
             "purpose": "control_configuration",
             "post_configuration_retention": "OPEN"
           }
@@ -65,9 +70,9 @@
     }
   ],
   "metadata": {
-    "source_document": "developer/contracts/AIGMos_1.9_ESP8266_Configuration_Expose_Delta_v0.1.0.json",
+    "source_document": "developer/contracts/AIGMos_1.9_NodeManager_Serial_CS_Delta_v0.1.0.json",
     "source_requirement_ids": [
-      "ESP8266-003"
+      "ESP8266-004"
     ],
     "review_status": "UNLOCKED"
   }
