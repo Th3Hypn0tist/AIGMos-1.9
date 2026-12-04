@@ -97,6 +97,26 @@ bypass these boundaries. The exact registration schema, branch matching
 semantics and policy provisioning interface remain to be resolved against
 the existing contracts; no concrete permissions are granted by this note.
 
+## AccessCore allowlist — owner clarification
+
+AccessCore is a positive registry of allowed commands and resources.
+An undefined permission does not exist. Rights use Linux-inspired
+principal categories: user, group, all. Both command and resource
+permissions must support these categories. IAM is the identity and
+group membership authority; command or resource registration does not
+grant access. Preserve the independent structural restrictions and
+ancestor ceilings.
+
+Candidate implementation interpretation (not yet locked): union of
+explicit user grants, grants for verified group memberships and explicit
+all grants, intersected with applicable ancestor ceilings. All means
+authenticated subjects, not an anonymous access bypass. This is additive
+allowlist semantics, not an assertion of POSIX owner/group precedence.
+Exact scope inheritance, operation vocabulary and persistence schema
+remain to be established. No local negative rules in the proposed positive
+registry; reconcile this simplification with historical explicit-deny
+contract language before claiming canonical conformity.
+
 ## STATE and mount registry — owner corrections (2026-12-04)
 
 Retain the existing SQLite-backed basic STATE in the CPython foundation,
