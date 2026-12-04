@@ -70,7 +70,7 @@ bypass these boundaries. The exact registration schema, branch matching
 semantics and policy provisioning interface remain to be resolved against
 the existing contracts; no concrete permissions are granted by this note.
 
-## STATE persistence — owner correction (2026-12-04)
+## STATE and mount registry — owner corrections (2026-12-04)
 
 Retain the existing SQLite-backed basic STATE in the CPython foundation,
 as in the previous runtime. Do not remove SQLite or replace it with
@@ -81,6 +81,30 @@ MEM-default proposal for this CPython development composition. Preserve
 the MicroPython-compatible HardCore boundary; SQLite is not a mandatory
 MicroPython dependency. Exact general 1.9 storage contract reconciliation
 remains open; do not silently rewrite the existing canonical model.
+
+SQLite, MEM, FILE and PostgreSQL are all adapter modules, not different
+STATE mechanisms or mandatory HardCore implementations. AIGMos must provide
+one mount registry that binds logical mount identities to configured adapter
+instances. Basic STATE in this CPython composition is bound to SQLite.
+Other mounts may select MEM, FILE, PostgreSQL or other registered adapters.
+Adapter registration and mount registration are separate: an available
+adapter does not imply a mounted instance or an access grant. Keep physical
+connection details in protected configuration; route through the resolved
+mount and enforce the user's actual resource rights. No silent fallback
+from an invalid required mount to basic STATE.
+
+Existing A19-058 / Model/CTRCT/STORAGE/MOUNT_BINDINGS.cw already requires
+fixed standard mount identities, configurable adapter bindings, custom
+mounts, inactive unbound optional modules, boot failure for missing active
+required bindings and restart for binding changes. Preserve these rules.
+Development ZIP 0.1.2 contains adapter discovery in system/adapters/registry.py,
+legacy state.routes configuration and StateRequest.register_route with
+boundary-qualified longest-prefix resolution. Reuse these where compatible;
+headless BOOT currently bypasses the common registry and uses MEM plus an
+optional FILE route. Unify that path instead of adding a parallel registry.
+Exact mount IDs, configuration schema, adapter capability contract and
+migration of legacy route definitions remain open. PostgreSQL transport is
+not yet a mounted STATE adapter.
 
 ## Execution order and acceptance
 
@@ -98,8 +122,9 @@ omit Q and its exclusive configuration/dependencies.
 - [ ] P1 — Implement the necessary Hardcore closure: INPUT, STATE, TER,
   CS, EXPOSE. Keep Hardcore MP-compatible and zero external dependencies;
   use one CS authority. No public raw STATE API or direct INPUT read/CS access.
-  Preserve existing SQLite basic STATE for this CPython composition; retain
-  MEM/FILE capabilities without forcing SQLite onto MicroPython targets.
+  Bind basic STATE to SQLite via the common mount registry for this CPython
+  composition; SQLite, MEM, FILE and PostgreSQL are adapter modules.
+  Do not force SQLite onto MicroPython targets.
   No mandatory external listener, UI, IAM or AC dependency.
 - [ ] P2 — BOOT and configuration: config.json root; protected component-owned
   config; Q configuration validated by Q. A Q-containing build fails BOOT
