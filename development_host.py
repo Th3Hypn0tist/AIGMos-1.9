@@ -1,4 +1,4 @@
-# deps: ["HC.CS", "TEST", "TEST.CS", "TEST.ADAPTERS", "TEST.FILE", "TEST.SQLITE"]
+# deps: ["HC.CS", "TEST", "TEST.CS", "TEST.ADAPTERS", "TEST.FILE", "TEST.SQLITE", "TEST.HARDCORE"]
 # libs: ["ERROR", "LOGGING"]
 # target: CP
 """Local CS-only development entrypoint, not full AIGMos BOOT.
@@ -17,13 +17,14 @@ from tests.system.test_cs import CASES
 from tests.system.test_adapters import ADAPTER_CASES, MEM_CASES
 from tests.system.test_file import FILE_CASES
 from tests.system.test_sqlite import SQLITE_CASES
+from tests.system.test_hardcore import HC_CASES
 
 
 def main():
     logging = LogSystem()
     errors = ErrorSystem(failed_cs_sink=logging.record_failure)
     registry = CommandRegistry()
-    register(registry, errors, {"cs": CASES, "adapters": ADAPTER_CASES, "mem": MEM_CASES, "file": FILE_CASES, "sqlite": SQLITE_CASES}, print)
+    register(registry, errors, {"cs": CASES, "adapters": ADAPTER_CASES, "mem": MEM_CASES, "file": FILE_CASES, "sqlite": SQLITE_CASES, "hc": HC_CASES}, print)
     registry.seal()
     cs = Dispatcher(registry, errors, logging)
 
