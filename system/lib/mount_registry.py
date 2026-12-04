@@ -129,6 +129,23 @@ class MountRegistry:
         """Exact identity lookup, private to STATE/BOOT."""
         return self._entry(identity)[1]
 
+    def match_address(self, address):
+        """Return longest declared mount identity, even when unbound.
+
+        None denotes no declaration, not a failed adapter or missing
+        binding. Private STATE can distinguish its basic symbol store
+        from an explicit mount without catching or suppressing errors.
+        """
+        self._active()
+        if not _identity(address):
+            self._fail("MOUNT_ADDRESS", "Invalid logical address")
+        selected = None
+        for identity in self._known:
+            if address == identity or address.startswith(identity + ":"):
+                if selected is None or len(identity) > len(selected):
+                    selected = identity
+        return selected
+
     def resolve_address(self, address):
         """Return (mount identity, adapter instance, remaining address).
 
@@ -142,14 +159,7 @@ class MountRegistry:
         identity denotes its root; an extra separator with no suffix is
         rejected to keep the address split reversible.
         """
-        self._active()
-        if not _identity(address):
-            self._fail("MOUNT_ADDRESS", "Invalid logical address")
-        selected = None
-        for identity in self._known:
-            if address == identity or address.startswith(identity + ":"):
-                if selected is None or len(identity) > len(selected):
-                    selected = identity
+        selected = self.match_address(address)
         if selected is None:
             self._fail("MOUNT_UNKNOWN", "No matching mount")
         instance = self.resolve(selected)
