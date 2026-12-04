@@ -47,6 +47,25 @@ verification against the actual deployment before enabling protected execution.
 The documented initial domains are iam and lmts; live KE registration and
 authenticated integration have not been verified. No offline identity fallback.
 
+## KE domain registration — owner clarification
+
+KE owns registration of its domain commands, Expose bindings and the
+domain-specific resource/action surface presented to AccessCore, including
+the branches of #KE that may be accessed. AIGMos provides the generic
+registration and enforcement mechanisms; it must not hardcode KE commands,
+Expose declarations or KE branch names into the shared runtime.
+
+Registering a command, Expose binding or resource scope is not by itself
+an access grant. IAM establishes the subject; AccessCore owns the decision
+(subject, action, resource, context) -> allow | deny. CS and the service
+performing the protected operation enforce that decision at execution.
+Check the actual resolved #KE resource and operation, not merely the
+command name or a caller-supplied resource string. Reading, writing and
+executing are separate actions as applicable. Domain handlers may not
+bypass these boundaries. The exact registration schema, branch matching
+semantics and policy provisioning interface remain to be resolved against
+the existing contracts; no concrete permissions are granted by this note.
+
 ## Execution order and acceptance
 
 P4 and the tool-specific portion of P5 are joint KE development work, not
