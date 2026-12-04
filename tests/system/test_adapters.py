@@ -483,3 +483,153 @@ ADAPTER_CASES += (
     ("ADAPTER.interface_instance_rejection", test_interface_instance_rejection),
     ("ADAPTER.interface_lookup_failure", test_interface_lookup_failure),
 )
+
+
+def typed_mount_fixture():
+    errors = ErrorSystem()
+    adapters = AdapterRegistry(errors)
+    adapters.register_interface("navigation", ("list_entries",))
+    adapters.register_interface("semantic", ("entity_get",))
+    adapters.register("semantic", SemanticFixture,
+                      interfaces=("navigation", "semantic"))
+    adapters.register("navigation_only", SemanticFixture,
+                      interfaces=("navigation",))
+    adapters.register("mem", create_adapter)
+    adapters.seal()
+    mounts = MountRegistry(errors, adapters, (
+        "#KE:index", "#KE:knowledge", "#KE:index:private",
+        "#KE:index:unbound", "#MEM"))
+    mounts.configure({
+        "#KE:index": {"adapter": "semantic", "config": {"value": "index"}},
+        "#KE:knowledge": {"adapter": "semantic", "config": {"value": "knowledge"}},
+        "#KE:index:private": {"adapter": "navigation_only", "config": {}},
+        "#MEM": mem_binding(),
+    })
+    return mounts
+
+
+def test_mount_type_metadata():
+    mounts = typed_mount_fixture()
+    try:
+        check(mounts.adapter_type("#KE:index") == "semantic",
+              "Wrong factory identity")
+        check(mounts.interfaces("#KE:index") == ("navigation", "semantic"),
+              "Wrong declared interface metadata")
+        check(mounts.interfaces("#KE:index:private") == ("navigation",),
+              "Extra methods inferred as declared profiles")
+        check(mounts.interfaces("#MEM") == ("storage",),
+              "Legacy storage profile changed")
+        for identity in ("#KE:index:cgpt", "#KE:index:unbound", "#MISSING"):
+            for lookup in (mounts.adapter_type, mounts.interfaces):
+                check(expect_error(lambda: lookup(identity), Error)
+                      .record["code"] == "MOUNT_UNKNOWN",
+                      "Metadata lookup resolved a non-bound identity")
+    finally:
+        mounts.close()
+
+
+def test_mount_typed_success():
+    mounts = typed_mount_fixture()
+    try:
+        address = "#KE:index:cgpt:chats:12345"
+        result = mounts.resolve_typed(address, "semantic", "semantic")
+        check(result == mounts.resolve_address(address),
+              "Typed resolution changed the address split")
+        identity, instance, suffix = result
+        check(identity == "#KE:index" and suffix == "cgpt:chats:12345",
+              "Incorrect typed route")
+        check(instance.entity_get(suffix) == ("index", suffix),
+              "Wrong instance or resource address")
+        other = mounts.resolve_typed("#KE:knowledge:topics:19192", "semantic")
+        check(other[1] is not instance and other[1].entity_get(other[2])
+              == ("knowledge", "topics:19192"), "Typed mounts crossed")
+        check(mounts.resolve_typed("#MEM", "storage") ==
+              ("#MEM", mounts.resolve("#MEM"), ""), "Storage route failed")
+        check(mounts.resolve_typed("#KE:index:private", "navigation")[0]
+              == "#KE:index:private", "Shared navigation profile failed")
+    finally:
+        mounts.close()
+
+
+def test_mount_typed_no_fallback():
+    mounts = typed_mount_fixture()
+    try:
+        cases = (
+            ("#KE:index:private:item", "semantic", None, "MOUNT_INTERFACE"),
+            ("#KE:index:private:item", "navigation", "semantic", "MOUNT_TYPE"),
+            ("#KE:index:unbound:item", "semantic", None, "MOUNT_UNKNOWN"),
+            ("#MEM:item", "semantic", None, "MOUNT_INTERFACE"),
+            ("#KE:index:item", "navigation", "mem", "MOUNT_TYPE"),
+            ("#MISSING:item", "semantic", None, "MOUNT_UNKNOWN"),
+        )
+        for address, profile, factory, code in cases:
+            check(expect_error(lambda: mounts.resolve_typed(
+                  address, profile, factory), Error).record["code"] == code,
+                  "Typed mismatch resolved or fell back")
+    finally:
+        mounts.close()
+
+
+def test_mount_typed_requirements():
+    mounts = typed_mount_fixture()
+    try:
+        for profile, factory in ((None, None), ("", None), ([], None),
+                                 ("semantic", ""), ("semantic", 7)):
+            check(expect_error(lambda: mounts.resolve_typed(
+                  "#KE:index", profile, factory), Error).record["code"]
+                  == "MOUNT_REQUIREMENT", "Malformed requirement accepted")
+        check(expect_error(lambda: mounts.resolve_typed(
+              "#KE:index", "unregistered"), Error).record["code"]
+              == "MOUNT_INTERFACE", "Unknown profile accepted")
+    finally:
+        mounts.close()
+    for lookup in (mounts.adapter_type, mounts.interfaces):
+        check(expect_error(lambda: lookup("#KE:index"), Error).record["code"]
+              == "MOUNT_LIFECYCLE", "Closed registry exposed metadata")
+    check(expect_error(lambda: mounts.resolve_typed("#KE:index", "semantic"),
+                       Error).record["code"] == "MOUNT_LIFECYCLE",
+          "Closed registry resolved typed route")
+
+
+def test_mount_address_preservation():
+    mounts = typed_mount_fixture()
+    try:
+        for suffix in ("", "cgpt", "cgpt:chats", "cgpt:archive:chats:000123",
+                       "CGPT:Chats:AbC", "asiakkaat:Suomi:aiheet:ääkköset",
+                       "opaque::segment", "opaque:segment:"):
+            address = "#KE:index" + (":" + suffix if suffix else "")
+            identity, instance, remainder = mounts.resolve_address(address)
+            check(identity == "#KE:index" and remainder == suffix,
+                  "Logical suffix normalized or truncated")
+            check(identity + (":" + remainder if remainder else "") == address,
+                  "Address split is not reversible")
+            check(mounts.resolve_typed(address, "semantic")
+                  == (identity, instance, remainder), "Typed split changed")
+    finally:
+        mounts.close()
+
+
+def test_mount_empty_suffix_rejection():
+    mounts = typed_mount_fixture()
+    try:
+        for address in ("#KE:index:", "#KE:index:private:", "#MEM:"):
+            check(expect_error(lambda: mounts.resolve_address(address), Error)
+                  .record["code"] == "MOUNT_ADDRESS",
+                  "Empty suffix accepted as mount root")
+        check(expect_error(lambda: mounts.resolve_typed(
+              "#KE:index:", "semantic"), Error).record["code"]
+              == "MOUNT_ADDRESS", "Typed resolution accepted empty suffix")
+        check(mounts.resolve_address("#KE:index")[2] == "",
+              "Exact mount root rejected")
+    finally:
+        mounts.close()
+
+
+ADAPTER_CASES += (
+    ("MOUNT.type_metadata", test_mount_type_metadata),
+    ("MOUNT.typed_success", test_mount_typed_success),
+    ("MOUNT.typed_no_fallback", test_mount_typed_no_fallback),
+    ("MOUNT.typed_requirements", test_mount_typed_requirements),
+    ("MOUNT.address_preservation", test_mount_address_preservation),
+    ("MOUNT.empty_suffix_rejection", test_mount_empty_suffix_rejection),
+)
