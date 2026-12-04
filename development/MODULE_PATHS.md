@@ -26,3 +26,7 @@ Tests remain under tests/. No compatibility copies or alternate module paths. De
 All executable testing takes place on the target environment, not GitHub or the assistant's execution environment.
 
 Migration: move the existing MEM adapter and native test command to System Module paths; move Adapter Registry to System Lib; update imports and the registry dependency category. Retain the same module identities and behavior. CW model remains UNLOCKED.
+
+## Expose symbol root and listing — owner clarification 2026-12-04
+
+The latest owner example selects `>` for the Expose symbol space (superseding the preceding tentative `<` suggestion). `>osc` identifies an incoming OSC Expose. `ls >` lists all registered Expose bindings and the actual IP/address and port on which each serves. Non-network transports report their own actual endpoint (e.g. serial device), rather than invented IP/port values. Registered but inactive bindings must not be presented as listening; actual bound endpoints are distinct from requested configuration. Expose instances and module factories are distinct. Listing is read-only and subject to existing CS access control. OSC OUT remains outside Expose. REST symbol mappings remain unchanged. Exact instance naming, output columns and non-network endpoint schema are implementation details pending review. No meaning is assigned to `<` by this clarification. Status: UNLOCKED.
