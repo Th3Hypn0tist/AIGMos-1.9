@@ -113,9 +113,14 @@ remains open; do not silently rewrite the existing canonical model.
 
 The older CW MEM-default statement is incorrect. The default basic STATE
 adapter is FILE on MicroPython (MP) and SQLite on CPython (CP).
-MEM remains an available volatile adapter, not either target's default.
-An explicitly selected alternative binding is distinct from the target
-default. No automatic MEM fallback or implicit mirroring is introduced.
+MEM is mandatory in every build, both MP and CP, and must never be
+pruned. It provides volatile storage but is not the normal target default.
+FILE is prunable even on MP when the selected composition does not need
+it. An explicitly selected alternative binding is distinct from the target
+default. A build that prunes its normal default must have a valid explicit
+basic STATE binding; no automatic MEM fallback or implicit mirroring.
+Mandatory MEM inclusion is distinct from default storage selection and
+does not prescribe new mount identities or permissions.
 HardCore STATE remains adapter-independent; trusted BOOT/build composition
 selects and binds the default adapter.
 
@@ -212,7 +217,10 @@ omit Q and its exclusive configuration/dependencies.
   use one CS authority. No public raw STATE API or direct INPUT read/CS access.
   Bind basic STATE to SQLite via the common mount registry for this CPython
   composition; SQLite, MEM, FILE and PostgreSQL are adapter modules.
-  Default basic STATE is FILE on MP, SQLite on CP; MEM is explicitly selected.
+  Default basic STATE is FILE on MP, SQLite on CP. MEM is mandatory in
+  every build and never pruned; FILE can be pruned if not required by the
+  selected composition. Verify mandatory MEM inclusion separately from
+  default adapter selection.
   Implement and verify the MP FILE adapter and target-specific BOOT binding.
   Do not force SQLite onto MicroPython targets.
   No mandatory external listener, UI, IAM or AC dependency.
@@ -251,7 +259,8 @@ omit Q and its exclusive configuration/dependencies.
 - [ ] P7 — Build and verify: CP development composition with Q and the
   required structured data and command facilities; compare Q-free
   composition. Verify dependency closure, zero external AIGMos package
-  dependencies, physical pruning and repeatable boot. Run CS/Q/QC tests
+  dependencies, physical pruning and repeatable boot. Verify MEM remains
+  included in every build, including FILE-free compositions. Run CS/Q/QC tests
   and report actual output with source revision and target. MP Hardcore
   compatibility and full 1.8 parity remain separate outstanding checks.
 
