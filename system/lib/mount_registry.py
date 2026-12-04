@@ -1,0 +1,125 @@
+# deps: []
+# libs: ["ERROR", "ADAPTER_REGISTRY"]
+# target: MP
+"""Private STATE mount composition. A19-058 / CLEAN-008.
+
+UNLOCKED ABI. Trusted BOOT supplies standard and required identities.
+A binding selects one factory and its private config. No public mount
+mutation, implicit fallback, adapter sharing or automatic retry.
+"""
+
+from system.lib.adapter_registry import AdapterRegistry
+
+
+def _identity(value):
+    return (type(value) is str and bool(value)
+            and not any(c.isspace() or c == "\x00" for c in value))
+
+
+class MountRegistry:
+    def __init__(self, errors, adapters, standard, required=()):
+        self._errors = errors
+        if not isinstance(adapters, AdapterRegistry):
+            self._fail("MOUNT_CONFIG", "Invalid adapter registry")
+        self._adapters = adapters
+        self._standard = self._identities(standard)
+        self._required = self._identities(required)
+        self._mounts = {}
+        self._state = "new"
+
+    def _fail(self, code, message):
+        self._errors.fail(code, message, "MOUNT_REGISTRY")
+
+    def _identities(self, values):
+        if type(values) not in (tuple, list):
+            self._fail("MOUNT_CONFIG", "Invalid mount identity list")
+        if any(not _identity(value) for value in values):
+            self._fail("MOUNT_CONFIG", "Invalid mount identity")
+        if len(set(values)) != len(values):
+            self._fail("MOUNT_CONFIG", "Duplicate mount identity")
+        return tuple(sorted(values))
+
+    def configure(self, bindings, custom=()):
+        """Open all selected mounts exactly once.
+
+        bindings: {identity: {"adapter": name, "config": {...}}}.
+        Standard identity inventory is immutable. Custom identities must
+        be explicitly declared. A required mount may not be omitted.
+        Failed composition closes opened instances, not persisted effects.
+        """
+        if self._state != "new":
+            self._fail("MOUNT_LIFECYCLE", "Mount changes require restart")
+        self._state = "opening"
+        opened = {}
+        try:
+            custom = self._identities(custom)
+            if set(custom).intersection(self._standard):
+                self._fail("MOUNT_CONFIG", "Custom identity conflicts with standard")
+            known = set(self._standard).union(custom)
+            if type(bindings) is not dict:
+                self._fail("MOUNT_CONFIG", "Invalid mount bindings")
+            if not set(bindings).issubset(known):
+                self._fail("MOUNT_CONFIG", "Undeclared mount identity")
+            if not set(self._required).issubset(bindings):
+                self._fail("MOUNT_REQUIRED", "Required mount is unbound")
+            available = self._adapters.names()
+            for identity, spec in bindings.items():
+                if (type(spec) is not dict or set(spec) != {"adapter", "config"}
+                        or type(spec["adapter"]) is not str
+                        or type(spec["config"]) is not dict
+                        or any(type(key) is not str for key in spec["config"])):
+                    self._fail("MOUNT_CONFIG", "Invalid adapter binding")
+                if spec["adapter"] not in available:
+                    self._fail("MOUNT_ADAPTER", "Selected adapter unavailable")
+            for identity in sorted(bindings):
+                spec = bindings[identity]
+                instance = self._adapters.create_adapter(spec["adapter"], **spec["config"])
+                if any(instance is entry[1] for entry in opened.values()):
+                    self._fail("MOUNT_SHARED", "Adapter instance reused across mounts")
+                opened[identity] = (spec["adapter"], instance)
+            self._mounts = opened
+            self._state = "active"
+        except BaseException:
+            self._state = "failed"
+            self._close_entries(opened)
+            raise
+
+    def _active(self):
+        if self._state != "active":
+            self._fail("MOUNT_LIFECYCLE", "Mount registry is not active")
+
+    def names(self):
+        self._active()
+        return tuple(sorted(self._mounts))
+
+    def inventory(self):
+        """Private metadata projection; no config or adapter objects."""
+        self._active()
+        return tuple((name, self._mounts[name][0])
+                     for name in sorted(self._mounts))
+
+    def resolve(self, identity):
+        """Exact identity lookup, private to STATE/BOOT."""
+        self._active()
+        if not _identity(identity) or identity not in self._mounts:
+            self._fail("MOUNT_UNKNOWN", "Mount is unbound")
+        return self._mounts[identity][1]
+
+    def _close_entries(self, entries):
+        failed = False
+        for identity in sorted(entries, reverse=True):
+            try:
+                entries[identity][1].close()
+            except Exception:
+                failed = True
+        entries.clear()
+        return failed
+
+    def close(self):
+        if self._state == "closed":
+            return
+        if self._state == "opening":
+            self._fail("MOUNT_LIFECYCLE", "Mount composition in progress")
+        self._state = "closed"
+        if self._close_entries(self._mounts):
+            self._fail("MOUNT_CLOSE", "Mount cleanup failed")
