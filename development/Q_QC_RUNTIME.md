@@ -132,6 +132,32 @@ Expose. Server transport, authenticated peer binding, instance-scoped
 policy synchronization, revocation and tests remain open. No listener
 is enabled merely by including AccessCore.
 
+## AccessCore network trust — owner clarification (2026-12-05)
+
+- [ ] AC.29: CPython decision transport: verified HTTPS + HMAC-SHA256,
+  standard library only, zero third-party package dependencies.
+- [ ] AC.30: MicroPython decision transport: verified HTTPS only in this
+  development scope; HMAC is not required on MP. Verify TLS capability on
+  the actual firmware. Never silently downgrade CP to the MP profile.
+- [ ] AC.31: provision per-parent/child binding identity and private key
+  material separately from ordinary config; no key exposure via STATE/CS.
+- [ ] AC.32: decision endpoint returns allow/deny only (plus necessary
+  protocol correlation/authentication metadata), not resource content,
+  group membership, credential or physical storage location.
+- [ ] AC.33: authenticated management/synchronization remain separate from
+  read-only decision queries. No decision is a bearer authorization token.
+- [ ] AC.34: verify source, target instance, exact query correlation,
+  freshness and fail-closed behavior; native tests on the target.
+
+Implementation interpretation (UNLOCKED): CP messages use a per-binding
+32-byte secret, direction-separated MACs and a fresh random nonce for each
+query. A response authenticates the exact request, not just its verdict.
+No decision caching or unsigned CP fallback. HTTPS is required in both
+profiles. HMAC authenticates possession of a shared secret, not a public-key
+signature. Neither transport profile changes the local CS enforcement or
+the independent IAM boundary. A parent needs no physical resource access.
+Network protocol and key rotation details remain candidate design.
+
 ## KE domain registration — owner clarification
 
 KE owns registration of its domain commands, Expose bindings and the
