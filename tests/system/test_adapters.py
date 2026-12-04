@@ -1,9 +1,10 @@
 # deps: ["MEM"]
-# libs: ["ERROR", "ADAPTER_REGISTRY"]
+# libs: ["ERROR", "ADAPTER_REGISTRY", "MOUNT_REGISTRY"]
 # target: CP
-"""Native adapter and MEM tests; isolated fixtures, no persistent data."""
+"""Native adapter, mount and MEM tests; isolated fixtures, no persistent data."""
 
 from system.lib.adapter_registry import AdapterRegistry
+from system.lib.mount_registry import MountRegistry
 from system.library.adapters.mem import MemAdapter, create_adapter
 from system.lib.contracts.errors import Error, ErrorSystem
 
@@ -136,4 +137,176 @@ MEM_CASES = (
     ("MEM.atomic_rejection", test_mem_atomic_rejection),
     ("MEM.delete_list", test_mem_delete_list),
     ("MEM.close", test_mem_close),
+)
+
+
+def mount_fixture(standard=("#KE:index", "#KE:knowledge"), required=()):
+    errors = ErrorSystem()
+    adapters = AdapterRegistry(errors)
+    adapters.register("mem", create_adapter)
+    adapters.seal()
+    return MountRegistry(errors, adapters, standard, required)
+
+
+def mem_binding():
+    return {"adapter": "mem", "config": {}}
+
+
+def test_mount_resolution():
+    mounts = mount_fixture()
+    mounts.configure({
+        "#KE:index": mem_binding(),
+        "#KE:knowledge": mem_binding(),
+        "#KE:index:cgpt": mem_binding(),
+    }, custom=("#KE:index:cgpt",))
+    try:
+        index = mounts.resolve("#KE:index")
+        knowledge = mounts.resolve("#KE:knowledge")
+        cgpt = mounts.resolve("#KE:index:cgpt")
+        check(index is not knowledge and index is not cgpt
+              and cgpt is not knowledge, "Mount instances shared")
+        check(mounts.resolve_address("#KE:index") == ("#KE:index", index, ""),
+              "Exact mount address changed")
+        check(mounts.resolve_address("#KE:index:cgpt:chats:12345")
+              == ("#KE:index:cgpt", cgpt, "chats:12345"),
+              "Longest prefix or remaining address incorrect")
+        check(mounts.resolve_address("#KE:index:cgpt2:chats:12345")
+              == ("#KE:index", index, "cgpt2:chats:12345"),
+              "Prefix matched without segment boundary")
+        check(mounts.resolve_address("#KE:knowledge:topics:19192")
+              == ("#KE:knowledge", knowledge, "topics:19192"),
+              "Entity address remainder changed")
+        check(expect_error(lambda: mounts.resolve_address("#KE:index2"), Error)
+              .record["code"] == "MOUNT_UNKNOWN", "Partial mount match accepted")
+    finally:
+        mounts.close()
+
+
+def test_mount_no_fallback():
+    mounts = mount_fixture(("#KE:index", "#KE:index:cgpt"))
+    mounts.configure({"#KE:index": mem_binding()})
+    try:
+        check(expect_error(lambda: mounts.resolve_address(
+              "#KE:index:cgpt:chats:12345"), Error)
+              .record["code"] == "MOUNT_UNKNOWN",
+              "Unbound child mount fell back to parent")
+        check(expect_error(lambda: mounts.resolve_address(""), Error)
+              .record["code"] == "MOUNT_ADDRESS", "Empty address accepted")
+    finally:
+        mounts.close()
+
+
+def test_mount_isolation_inventory():
+    mounts = mount_fixture()
+    mounts.configure({"#KE:knowledge": mem_binding(),
+                      "#KE:index": mem_binding()})
+    try:
+        check(mounts.names() == ("#KE:index", "#KE:knowledge"),
+              "Incorrect mount inventory")
+        check(mounts.inventory() == (("#KE:index", "mem"),
+                                     ("#KE:knowledge", "mem")),
+              "Inventory exposed unexpected data")
+        left = mounts.resolve("#KE:index")
+        right = mounts.resolve("#KE:knowledge")
+        left.set("cgpt:chats:12345", {"title": "source"})
+        check(right.get_entry("cgpt:chats:12345") == (False, None),
+              "Data leaked across mounts")
+    finally:
+        mounts.close()
+
+
+def test_mount_config_rejection():
+    fixtures = (
+        (mount_fixture(required=("#KE:index",)), {}, (), "MOUNT_REQUIRED"),
+        (mount_fixture(), {"#UNDECLARED": mem_binding()}, (), "MOUNT_CONFIG"),
+        (mount_fixture(), {}, ("#KE:index",), "MOUNT_CONFIG"),
+        (mount_fixture(), {"#KE:index": {"adapter": "missing", "config": {}}},
+         (), "MOUNT_ADAPTER"),
+        (mount_fixture(), {"#KE:index": {"adapter": "mem", "config": None}},
+         (), "MOUNT_CONFIG"),
+    )
+    for mounts, bindings, custom, code in fixtures:
+        try:
+            check(expect_error(lambda: mounts.configure(bindings, custom), Error)
+                  .record["code"] == code, "Wrong mount configuration error")
+            check(expect_error(mounts.names, Error).record["code"]
+                  == "MOUNT_LIFECYCLE", "Failed mount registry active")
+        finally:
+            mounts.close()
+
+
+def test_mount_cleanup_on_failure():
+    errors = ErrorSystem()
+    adapters = AdapterRegistry(errors)
+    opened = []
+
+    def tracked():
+        instance = MemAdapter()
+        opened.append(instance)
+        return instance
+
+    def broken():
+        raise ValueError("private connection detail")
+
+    adapters.register("tracked", tracked)
+    adapters.register("broken", broken)
+    adapters.seal()
+    mounts = MountRegistry(errors, adapters, ("#A", "#B"))
+    try:
+        check(expect_error(lambda: mounts.configure({
+            "#A": {"adapter": "tracked", "config": {}},
+            "#B": {"adapter": "broken", "config": {}},
+        }), Error).record["code"] == "ADAPTER_CREATE",
+              "Factory failure not propagated")
+        check(len(opened) == 1, "Unexpected number of opened mounts")
+        expect_error(opened[0].list_symbols, RuntimeError)
+    finally:
+        mounts.close()
+
+
+def test_mount_shared_instance_rejected():
+    errors = ErrorSystem()
+    adapters = AdapterRegistry(errors)
+    shared = MemAdapter()
+    adapters.register("shared", lambda: shared)
+    adapters.seal()
+    mounts = MountRegistry(errors, adapters, ("#A", "#B"))
+    try:
+        check(expect_error(lambda: mounts.configure({
+            "#A": {"adapter": "shared", "config": {}},
+            "#B": {"adapter": "shared", "config": {}},
+        }), Error).record["code"] == "MOUNT_SHARED",
+              "Shared mount instance accepted")
+        expect_error(shared.list_symbols, RuntimeError)
+    finally:
+        mounts.close()
+
+
+def test_mount_lifecycle():
+    mounts = mount_fixture()
+    check(expect_error(mounts.names, Error).record["code"]
+          == "MOUNT_LIFECYCLE", "Unconfigured mount registry active")
+    mounts.configure({"#KE:index": mem_binding()})
+    instance = mounts.resolve("#KE:index")
+    try:
+        check(expect_error(lambda: mounts.configure({}), Error).record["code"]
+              == "MOUNT_LIFECYCLE", "Live mount reconfiguration accepted")
+        check(mounts.resolve("#KE:index") is instance,
+              "Rejected configuration changed active mount")
+    finally:
+        mounts.close()
+    mounts.close()
+    expect_error(instance.list_symbols, RuntimeError)
+    check(expect_error(lambda: mounts.resolve_address("#KE:index"), Error)
+          .record["code"] == "MOUNT_LIFECYCLE", "Closed registry resolved mount")
+
+
+ADAPTER_CASES += (
+    ("MOUNT.resolution", test_mount_resolution),
+    ("MOUNT.no_fallback", test_mount_no_fallback),
+    ("MOUNT.isolation_inventory", test_mount_isolation_inventory),
+    ("MOUNT.config_rejection", test_mount_config_rejection),
+    ("MOUNT.cleanup_on_failure", test_mount_cleanup_on_failure),
+    ("MOUNT.shared_instance_rejected", test_mount_shared_instance_rejected),
+    ("MOUNT.lifecycle", test_mount_lifecycle),
 )
