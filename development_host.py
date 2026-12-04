@@ -1,0 +1,46 @@
+# deps: ["HC.CS", "TEST", "TEST.CS"]
+# libs: ["ERROR", "LOGGING"]
+# target: CP
+"""Local CS-only development entrypoint, not full AIGMos BOOT.
+
+No storage, network, AC, Q or optional feature initialization. Uses
+actual HC.CS components and native test command, not a second dispatcher.
+"""
+
+import sys
+from system.cs.command_registry import CommandRegistry
+from system.cs.dispatcher import Dispatcher
+from system.cs.commands.test import register
+from system.lib.contracts.errors import ErrorSystem
+from system.lib.contracts.logging import LogSystem
+from tests.system.test_cs import CASES
+
+
+def main():
+    logging = LogSystem()
+    errors = ErrorSystem(failed_cs_sink=logging.record_failure)
+    registry = CommandRegistry()
+    register(registry, errors, {"cs": CASES}, print)
+    registry.seal()
+    cs = Dispatcher(registry, errors, logging)
+
+    def execute(line):
+        result = cs.execute(line)
+        print(result.cso())
+        return int(result.is_failure())
+
+    if len(sys.argv) > 1:
+        return execute(" ".join(sys.argv[1:]))
+    print("AIGMos 1.9 | CS development host | Ctrl-D to exit")
+    while True:
+        try:
+            line = input("CS> ")
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return 0
+        if line.strip():
+            execute(line)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
