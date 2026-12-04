@@ -35,8 +35,8 @@ handover. No bypass of access enforcement or implicit cloud fallback.
 
 ## IAM integration target — owner clarification (2026-12-04)
 
-AIGMos includes local IAM bound to the existing IAM deployment at
-https://aigm.fi/iam. The local runtime uses the local IAM identity
+The initial KE deployment selects the existing IAM deployment at
+https://aigm.fi/iam as its local IAM parent. The local runtime uses the local IAM identity
 boundary, not a direct dependency from each CS command to the remote
 website. The binding must preserve canonical user identity; do not create
 an independent KE identity authority or conflicting user identities.
@@ -73,6 +73,38 @@ Source contracts establish behavior; exact local-to-live PHP integration,
 selected 1.9 CW Link Ruleset resolution and implementation correspondence
 still require verification. Do not equate an unlocked source with a locked
 1.9 model or claim live authentication has been tested.
+
+## IAM Expose and deployment roles — owner clarification (2026-12-05)
+
+IAM is a local identity authority and can additionally be exposed as a
+network IAM server through HC.EXPOSE. A selected IAM server binding exposes
+the canonical /iam/api namespace; it is not a second IAM implementation or
+an unrestricted CS proxy. Parent selection and server exposure are independent:
+an instance may operate standalone, bind to a parent, serve child instances,
+or both bind to a parent and serve children.
+
+At provisioning ask whether an IAM parent is used. If yes, ask for its IP
+address or DNS host, and the domain context required by the selected IAM
+protocol. The API path is fixed to /iam/api. The selected parent is not
+hardcoded to aigm.fi. Current CP adapter uses authenticated HTTPS, no redirect
+or implicit fallback. Current development authentication scope is Level 3
+only, distinct from IAM management tier.
+
+AccessCore evaluates local IAM IDs and group IDs only. A child IAM may create
+a local identity, binding to an existing verified parent identity or creating
+the counterpart in the parent as part of registration. When a parent exists,
+group management belongs to the parent; the child binds local groups to
+parent groups. Parent group/membership removal propagates downward.
+Local AccessCore grants concern its own instance only; parent grant bindings
+retain target instance identity and parent revocation propagates downward.
+Resource permissions inherit downward through the authoritative structure.
+All means authenticated local IAM subjects.
+
+Candidate server registration name: >iam. Use HC.EXPOSE lifecycle and an
+explicitly selected transport binding. No listener merely from including IAM.
+Server endpoints, enrollment, session lifecycle, group synchronization,
+revocation, TLS configuration and native tests remain implementation work;
+no server transport or live integration is claimed by this note.
 
 ## KE domain registration — owner clarification
 
@@ -112,8 +144,8 @@ explicit user grants, grants for verified group memberships and explicit
 all grants, intersected with applicable ancestor ceilings. All means
 authenticated subjects, not an anonymous access bypass. This is additive
 allowlist semantics, not an assertion of POSIX owner/group precedence.
-Exact scope inheritance, operation vocabulary and persistence schema
-remain to be established. No local negative rules in the proposed positive
+Resource grants inherit downward through the authoritative structure.
+Exact operation vocabulary and final persistence schema remain open. No local negative rules in the proposed positive
 registry; reconcile this simplification with historical explicit-deny
 contract language before claiming canonical conformity.
 
