@@ -12,6 +12,8 @@ Owner correction, 2026-12-04. Applies to runtime implementation.
 
 All other System Module types follow system/library/<type>/; User Modules follow library/<type>/.
 
+System Modules and User Modules share the same implementation model, module-type directory layout, registration ABI, discovery mechanism and lifecycle. The installation root identifies System versus User origin; do not introduce separate module base classes, loaders or execution paths merely because the root differs. Existing dependency-class restrictions and independent runtime authorization still apply. A module is not automatically eligible for relocation into the System root if its dependencies violate System Module rules.
+
 HardCore mechanisms are not command or adapter modules. HC.CS parser, dispatcher, registry and outcome remain in system/cs/. Shared System Lib infrastructure remains separate under system/lib/. Adapter Registry is infrastructure, not an adapter module; its implementation path is system/lib/adapter_registry.py.
 
 Tests remain under tests/. No compatibility copies or alternate module paths. Dependency declarations remain in source headers. Directory placement is not a permission grant and does not replace dependency-class validation. AIGM User Module classification remains distinct from ordinary User Modules; no additional path decision is inferred here.
