@@ -9,8 +9,11 @@ Owner correction, 2026-12-04. Applies to runtime implementation.
 | Input | system/library/inputs/ | library/inputs/ |
 | Output | system/library/outputs/ | library/outputs/ |
 | Panel | system/library/panels/ | library/panels/ |
+| Expose | system/library/exposes/ | library/exposes/ |
 
 All other System Module types follow system/library/<type>/; User Modules follow library/<type>/.
+
+Expose implementations use the same root-parameterized discovery and registration pattern. HC.EXPOSE owns the interface binding mechanism; transport modules such as REST, Serial, Telnet and OSC IN are optional implementations. OSC OUT is not Expose. EXP remains a System Lib, not an Expose transport. This directory correction does not by itself amend the existing five-functional-primitive contract A19-022.
 
 System Modules and User Modules share the same implementation model, module-type directory layout, registration ABI, discovery mechanism and lifecycle. The installation root identifies System versus User origin; do not introduce separate module base classes, loaders or execution paths merely because the root differs. Use one registry implementation per module type for both roots. Discovery receives the source directory as an input; the same discovery and registration logic handles system/library/<type>/ and library/<type>/. Preserve source-root provenance for dependency validation. The selected composition supplies the roots and approved modules; discovery alone does not grant execution rights. Duplicate identities must not silently override an existing registration.
 
