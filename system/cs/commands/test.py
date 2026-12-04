@@ -1,7 +1,7 @@
 # deps: ["HC.CS"]
 # libs: ["ERROR", "TEST_RUNNER"]
 # target: CP
-"""Native test command. Initial selected group: cs. UNLOCKED."""
+"""Native test command. Selected groups and all. UNLOCKED."""
 
 from system.cs.outcome import success
 from system.lib.test_runner import run_tests
@@ -9,7 +9,10 @@ from system.lib.test_runner import run_tests
 
 def register(registry, errors, groups, emit):
     def handle(arguments, context):
-        cases = groups.get(arguments)
+        if arguments == "all":
+            cases = tuple(case for name in sorted(groups) for case in groups[name])
+        else:
+            cases = groups.get(arguments)
         if not cases:
             errors.fail("TEST_GROUP", "Test group unavailable",
                         "TEST", cs=context)
@@ -20,6 +23,6 @@ def register(registry, errors, groups, emit):
         return success()
 
     def redact(arguments):
-        return arguments if arguments in groups else "[REDACTED]"
+        return arguments if arguments in groups or arguments == "all" else "[REDACTED]"
 
     registry.register("test", handle, redact=redact)
