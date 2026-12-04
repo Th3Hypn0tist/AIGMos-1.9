@@ -152,6 +152,29 @@ class MountRegistry:
         remainder = "" if address == selected else address[len(selected) + 1:]
         return selected, instance, remainder
 
+    def resolve_typed(self, address, required_interface, required_adapter=None):
+        """Resolve a logical address against explicit interface requirements.
+
+        Return the same triple as resolve_address, only if the selected
+        mount declares the required profile and, when specified, matches
+        the required factory name exactly. Longest match is selected
+        independently of the requirements; a mismatch never falls back.
+        Private STATE/BOOT boundary: this is not an authorization check.
+        """
+        self._active()
+        if (type(required_interface) is not str or not required_interface
+                or (required_adapter is not None
+                    and (type(required_adapter) is not str
+                         or not required_adapter))):
+            self._fail("MOUNT_REQUIREMENT", "Invalid adapter requirement")
+        identity, instance, remainder = self.resolve_address(address)
+        if (required_adapter is not None
+                and self.adapter_type(identity) != required_adapter):
+            self._fail("MOUNT_TYPE", "Mount adapter type mismatch")
+        if required_interface not in self.interfaces(identity):
+            self._fail("MOUNT_INTERFACE", "Required adapter interface unavailable")
+        return identity, instance, remainder
+
     def _close_entries(self, entries):
         failed = False
         for identity in sorted(entries, reverse=True):
