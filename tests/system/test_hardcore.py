@@ -1,0 +1,312 @@
+# deps: ["HC.STATE", "HC.INPUT", "HC.TER", "HC.CS", "HC.EXPOSE", "MEM", "SQLITE"]
+# libs: ["ERROR", "LOGGING", "ADAPTER_REGISTRY", "MOUNT_REGISTRY"]
+# target: CP
+"""Native cooperative HardCore integration cases; isolated local fixtures."""
+
+import os
+import tempfile
+from system.state.engine import State
+from system.input.engine import Input
+from system.ter.engine import TER
+from system.expose.engine import Expose
+from system.scheduler import Scheduler
+from system.cs.command_registry import CommandRegistry
+from system.cs.dispatcher import Dispatcher
+from system.cs.outcome import success
+from system.cs.parser import parse_line
+from system.lib.adapter_registry import AdapterRegistry
+from system.lib.mount_registry import MountRegistry
+from system.lib.contracts.errors import Error, ErrorSystem
+from system.lib.contracts.logging import LogSystem
+from system.library.adapters.mem import create_adapter as mem_factory
+from system.library.adapters.sqlite import create_adapter as sqlite_factory
+
+
+def check(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
+def rejects(operation, code):
+    try:
+        operation()
+    except Error as error:
+        check(error.record["code"] == code, "Unexpected error code")
+        return
+    raise AssertionError("Expected failure")
+
+
+def fixture(path=None, structured=True):
+    errors = ErrorSystem()
+    adapters = AdapterRegistry(errors)
+    adapters.register("mem", mem_factory, interfaces=("storage", "navigation"))
+    adapters.register("sqlite", sqlite_factory, interfaces=("storage", "navigation"))
+    adapters.seal()
+    mounts = MountRegistry(errors, adapters,
+                           ("$MEM", "#KE:index", "#I", "#I:other", "#UNBOUND"))
+    mounts.configure({
+        "$MEM": {"adapter": "sqlite" if path else "mem",
+                 "config": {"path": path} if path else {}},
+        "#KE:index": {"adapter": "mem", "config": {}},
+        "#I": {"adapter": "mem", "config": {}},
+        "#I:other": {"adapter": "mem", "config": {}},
+    })
+    return errors, mounts, State(errors, mounts, "$MEM", structured)
+
+
+def test_state_routes():
+    _, mounts, state = fixture()
+    try:
+        check(state.get_entry("$SYSTEM.boot:ready") == (False, None), "Missing")
+        state.set("$SYSTEM.boot:ready", None)
+        check(state.get_entry("$SYSTEM.boot:ready") == (True, None), "Null lost")
+        state.set("#KE:index:cgpt:chats:0001", {"x": 1})
+        check(state.list_entries("#KE:index:cgpt:chats") == ["0001"], "Listing")
+        check(mounts.resolve("$MEM").get_entry("cgpt:chats:0001") == (False, None),
+              "Cross-store write")
+        rejects(lambda: state.set("#UNBOUND:x", 1), "MOUNT_UNKNOWN")
+        rejects(lambda: state.set("#UNKNOWN:x", 1), "MOUNT_UNKNOWN")
+        rejects(lambda: state.set("#KE:index", 1), "STATE_ADDRESS")
+        state.delete("$SYSTEM.boot:ready")
+        check(state.get_entry("$SYSTEM.boot:ready") == (False, None), "Delete")
+    finally:
+        mounts.close()
+
+
+def test_state_sqlite():
+    with tempfile.TemporaryDirectory() as root:
+        path = os.path.join(root, "basic.db")
+        _, mounts, state = fixture(path)
+        try:
+            state.set("$SYSTEM.boot:ready", False)
+        finally:
+            mounts.close()
+        _, mounts, state = fixture(path)
+        try:
+            check(state.get_entry("$SYSTEM.boot:ready") == (True, False),
+                  "Basic SQLite persistence failed")
+        finally:
+            mounts.close()
+
+
+def test_state_minimal():
+    _, mounts, state = fixture(structured=False)
+    try:
+        state.set("$I:sensor:data", 3)
+        check(state.get_entry("$I:sensor:data") == (True, 3), "Minimal STATE")
+        rejects(lambda: state.get_entry("#KE:index:x"), "STATE_STRUCTURE")
+        rejects(lambda: state.input_writer("#I"), "STATE_STRUCTURE")
+    finally:
+        mounts.close()
+
+
+def test_input_gateway():
+    errors, mounts, state = fixture()
+    try:
+        inputs = Input(errors, state.input_writer("#I"))
+        inputs.register("sensor", lambda: ("data", 42))
+        inputs.register("other")
+        inputs.seal()
+        check(inputs.step(), "Input sample not written")
+        check(state.get_entry("#I:sensor:data") == (True, 42), "Input value")
+        rejects(lambda: inputs.push("other", "data", 1), "STATE_INPUT")
+        rejects(lambda: inputs.push("sensor", "#KE:index:x", 1), "STATE_INPUT")
+        rejects(lambda: inputs.push("unknown", "data", 1), "INPUT_SOURCE")
+        rejects(lambda: inputs.register("late"), "INPUT_SEALED")
+    finally:
+        mounts.close()
+
+
+def ter_fixture():
+    errors = ErrorSystem()
+    observed = []
+    flag = [False]
+    registry = CommandRegistry()
+
+    def record(args, ctx):
+        observed.append(args)
+        return success()
+
+    def fail(args, ctx):
+        errors.fail("FIXTURE_FAIL", "Fixture failure", "TEST")
+
+    registry.register("record", record)
+    registry.register("predicate", lambda args, ctx: success(flag[0]))
+    registry.register("fail", fail)
+    registry.seal()
+    cs = Dispatcher(registry, errors, LogSystem())
+
+    def validate(command, read_only):
+        try:
+            name, _ = parse_line(command)
+        except ValueError:
+            return False
+        return registry.resolve(name) is not None and (
+            not read_only or name == "predicate")
+
+    ter = TER(errors, cs.execute, 2, 2, validate)
+    ter.reload({"t": ("predicate", "e")}, {"e": "r"}, {"r": ["record a", "record b"]})
+    return ter, flag, observed
+
+
+def test_ter_chain():
+    ter, flag, observed = ter_fixture()
+    ter.start("r")
+    ter.trigger_step()
+    check(not ter.events, "False trigger fired")
+    flag[0] = True
+    ter.trigger_step()
+    ter.trigger_step()
+    check(len(ter.events) == 1, "Trigger did not fire once")
+    ter.event_step()
+    ter.runner_step()
+    ter.runner_step()
+    check(observed == ["a", "b"], "Routine order")
+
+
+def test_ter_capacity():
+    ter, _, observed = ter_fixture()
+    ter.start("r")
+    ter.emit("e")
+    ter.emit("e")
+    rejects(lambda: ter.emit("e"), "TER_EVENT_FULL")
+    check(len(ter.events) == 2, "Event overflow dropped work")
+    ter.event_step()
+    ter.event_step()
+    ter.emit("e")
+    rejects(ter.event_step, "TER_RUNNER_FULL")
+    check(len(ter.runners["r"]["queue"]) == 2, "Runner overflow dropped work")
+    for _ in range(4):
+        ter.runner_step()
+    check(observed == ["a", "b", "a", "b"], "FIFO order")
+
+
+def test_ter_reload():
+    ter, flag, observed = ter_fixture()
+    ter.start("r")
+    ter.emit("e")
+    flag[0] = True
+    ter.reload({"t": ("predicate", "e")}, {"e": "r"}, {"r": ["record new"]})
+    ter.trigger_step()
+    check(len(ter.events) == 1, "Reload caused accidental trigger")
+    rejects(lambda: ter.reload({}, {"bad": "missing"}, {}), "TER_REFERENCE")
+    ter.emit("e")
+    ter.event_step()
+    ter.event_step()
+    for _ in range(3):
+        ter.runner_step()
+    check(observed == ["a", "b", "new"], "Snapshot not preserved")
+
+
+def test_ter_stop_failure():
+    ter, _, observed = ter_fixture()
+    rejects(lambda: ter.admit("r", ("record rejected",)), "TER_STOPPED")
+    ter.start("r")
+    ter.admit("r", ("record first", "record cancelled"))
+    ter.admit("r", ("record retained",))
+    ter.runner_step()
+    ter.stop("r")
+    ter.runner_step()
+    ter.start("r")
+    ter.runner_step()
+    check(observed == ["first", "retained"], "Stop did not retain queue")
+    ter.admit("r", ("fail", "record forbidden"))
+    ter.admit("r", ("record later",))
+    rejects(ter.runner_step, "FIXTURE_FAIL")
+    ter.runner_step()
+    check(observed == ["first", "retained", "later"], "Failure blocked queue")
+    ter.admit("r", ("record flushed",))
+    ter.stop("r", flush=True)
+    ter.start("r")
+    ter.runner_step()
+    check(observed == ["first", "retained", "later"], "Flush failed")
+
+
+def test_ter_round_robin():
+    ter, _, observed = ter_fixture()
+    ter.reload({}, {"a": "a", "b": "b"},
+               {"a": ["record a1", "record a2"], "b": ["record b"]})
+    ter.start("a")
+    ter.start("b")
+    ter.emit("a")
+    ter.emit("b")
+    ter.event_step()
+    ter.event_step()
+    for _ in range(6):
+        ter.runner_step()
+    check(observed == ["a1", "b", "a2"], "Runner fairness")
+
+
+class Binding:
+    def __init__(self, fail=False):
+        self.open = False
+        self.fail = fail
+
+    def start(self):
+        self.open = True
+        if self.fail:
+            raise ValueError("fixture")
+
+    def endpoint(self):
+        return "fixture:1234" if self.open else None
+
+    def close(self):
+        self.open = False
+
+
+def test_expose_lifecycle():
+    expose = Expose(ErrorSystem())
+    binding = Binding()
+    expose.register(">serial", binding)
+    check(expose.inventory() == ((">serial", False, None),), "Inactive endpoint")
+    expose.start()
+    check(expose.inventory() == ((">serial", True, "fixture:1234"),),
+          "Actual endpoint not listed")
+    expose.close()
+    check(not binding.open, "Binding leaked")
+    check(expose.inventory() == ((">serial", False, None),), "Closed endpoint")
+
+
+def test_expose_rollback():
+    expose = Expose(ErrorSystem())
+    first, second = Binding(), Binding(True)
+    expose.register(">a", first)
+    expose.register(">b", second)
+    try:
+        expose.start()
+    except (ValueError, Error):
+        pass
+    else:
+        raise AssertionError("Invalid binding accepted")
+    check(not first.open and not second.open, "Partial startup leaked")
+
+
+def test_scheduler():
+    errors = ErrorSystem()
+    seen = []
+
+    def fail():
+        errors.fail("FIXTURE_FAIL", "Fixture failure", "TEST")
+
+    scheduler = Scheduler((lambda: seen.append(1), fail, lambda: seen.append(2)))
+    scheduler.step()
+    check(isinstance(scheduler.step(), Error), "Failure swallowed")
+    scheduler.step()
+    scheduler.step()
+    check(seen == [1, 2, 1], "Scheduler fairness")
+
+
+HC_CASES = (
+    ("HC.STATE.routes", test_state_routes),
+    ("HC.STATE.sqlite", test_state_sqlite),
+    ("HC.STATE.minimal", test_state_minimal),
+    ("HC.INPUT.gateway", test_input_gateway),
+    ("HC.TER.chain", test_ter_chain),
+    ("HC.TER.capacity", test_ter_capacity),
+    ("HC.TER.reload", test_ter_reload),
+    ("HC.TER.stop_failure", test_ter_stop_failure),
+    ("HC.TER.round_robin", test_ter_round_robin),
+    ("HC.EXPOSE.lifecycle", test_expose_lifecycle),
+    ("HC.EXPOSE.rollback", test_expose_rollback),
+    ("HC.scheduler", test_scheduler),
+)
