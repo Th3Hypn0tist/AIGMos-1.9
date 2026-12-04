@@ -30,13 +30,17 @@ class AdapterRegistry:
     close(). The default storage profile preserves get_entry(symbol)
     -> (present, value), set, delete and list_symbols. Other profiles are
     declared by trusted composition and may be combined on one factory.
+    The common navigation profile requires list_entries(relative_address),
+    returning immediate child segment names. An empty address denotes root.
+    Navigation is explicitly selected; storage alone does not grant it.
     Interface declarations describe callable methods, not permissions.
     The mount owner manages lifetimes and verifies distinct bindings.
     """
 
     def __init__(self, errors):
         self._errors = errors
-        self._interfaces = {"storage": _STORAGE_METHODS}
+        self._interfaces = {"storage": _STORAGE_METHODS,
+                            "navigation": ("list_entries",)}
         self._factories = {}
         self._sealed = False
 
