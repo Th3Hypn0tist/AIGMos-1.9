@@ -110,20 +110,43 @@ not yet a mounted STATE adapter.
 
 Defer OSC in and OSC out from the KE development composition. Preserve
 their source and contracts for other targets; omit their exclusive runtime
-dependencies from this build. HTTP/REST is the proposed initial EXPOSE
-transport for WebEngine-to-runtime integration where they are separate
-processes. Local CS is the native command surface of HardCore, NOT an
-EXPOSE binding or transport. Host-callable CS remains available independently
-of EXPOSE for local execution/testing. EXPOSE binds selected external
-interfaces to the runtime; it does not own CS. WebEngine
-Actions contract (0.4.0) requires an external domain executor but does not
-mandate HTTP; reuse an equivalent existing binding if suitable.
-KE registers its own exposed domain actions; all protected execution goes
-through CS and actual resource authorization. No unrestricted public CS,
-raw STATE or database access. IAM and AccessCore contracts remain separate
-from transport; do not invent their HTTP endpoints. HTTP/REST remains
-optional in the general AIGMos architecture (A19-013, A19-015); exact
-endpoint/framing and deployment trust boundary remain open.
+dependencies from this build. Select HTTP/REST for the KE integration.
+Local CS is the native command surface of HardCore, NOT an EXPOSE
+binding or transport. Host-callable CS remains available independently
+of EXPOSE for local execution/testing.
+
+REST is already specified. Implement the existing 1.9 contracts, not a
+new REST API or raw CS proxy:
+- Model/CTRCT/REST/REST_GET.cw (A19-032, A19-033): GET /rest/<path>
+  evaluates ?REST:<path> through EXP/CS; GET is read-only.
+- Model/CTRCT/REST/REST_MODES.cw (A19-034–036): $ mode is GET-only
+  and buildable without #; # mode supports GET and POST. POST writes
+  validated JSON to the route-derived #REST:<path> and returns
+  ?REST:<path> if a response is configured. POST response is optional in
+  1.9, intentionally diverging from the older WEB_REST contract.
+- Model/CTRCT/REST/REST_SECURITY_AND_SELECTION.cw (A19-037–038):
+  deterministic symbol mapping, no dynamic route registrar, raw parser
+  proxy, shell or body-selected command; $ mode must not pull in #.
+- Model/CTRCT/EXP/EXP_EFFECT_BOUNDARY.cw (A19-031): restricted
+  read/compute/result execution context for ordinary EXP evaluation.
+
+Reference: AIGMos_docs/canonical/json/interfaces/01_WEB_REST.json
+(locked v1, blob 6fa16536dbb603677ee7ca8df7fccf1d2f9740fe) and
+canonical/json/expose/02_Port_Editor_Contract.json (locked 0.2.0,
+blob 2c9fea05fcb392aa67d1dcb580e2939ec2a819b1). Reuse applicable
+transport validation, request isolation and lifecycle constraints; do
+not override explicit 1.9 divergences with older source material.
+
+KE uses # mode because structured state and POST are needed for its
+interaction surface. KE declares its own domain bindings, not arbitrary
+HTTP handlers; use the existing deterministic REST mapping and governed
+runtime operations. IAM establishes identity and AccessCore decides
+the user's rights at the actual protected operation. No unrestricted
+public CS, raw STATE or database access. HTTP/REST remains optional in
+the general architecture (A19-013, A19-015). Implement and test the
+existing semantics; precise configuration field names, deployment
+binding and implementation correspondence remain open. No new REST
+semantic design task is required.
 
 ## Execution order and acceptance
 
