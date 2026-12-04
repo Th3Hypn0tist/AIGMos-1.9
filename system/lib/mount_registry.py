@@ -137,6 +137,10 @@ class MountRegistry:
         database and table. Physical addressing belongs to the adapter.
         Exact and colon-boundary prefix matches only; longest wins.
         An unbound more-specific mount never falls back to a parent.
+        Preserve the suffix exactly, without case folding, integer
+        conversion or StructureTree interpretation. Only the exact mount
+        identity denotes its root; an extra separator with no suffix is
+        rejected to keep the address split reversible.
         """
         self._active()
         if not _identity(address):
@@ -150,6 +154,8 @@ class MountRegistry:
             self._fail("MOUNT_UNKNOWN", "No matching mount")
         instance = self.resolve(selected)
         remainder = "" if address == selected else address[len(selected) + 1:]
+        if address != selected and not remainder:
+            self._fail("MOUNT_ADDRESS", "Empty address after mount separator")
         return selected, instance, remainder
 
     def resolve_typed(self, address, required_interface, required_adapter=None):
