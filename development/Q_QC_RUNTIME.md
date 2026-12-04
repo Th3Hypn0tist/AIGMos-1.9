@@ -47,10 +47,32 @@ IAM establishes identity; user rights belong to the user and AccessCore
 decides authorization at the actual protected boundary. IAM membership and
 management tiers are not application permissions. Local IAM availability
 does not by itself imply an offline authentication or authorization grant.
-Local IAM storage/session model, remote binding, synchronization, revocation
-and offline behavior must follow existing contracts or explicit decisions;
-do not invent their semantics. Live KE domain registration and authenticated
-local-to-remote integration remain unverified.
+Existing architectural source contracts in AIGMos_docs (do not redesign):
+- canonical/json/universal/platform/05_IAM.json, locked,
+  blob c1dbc69eb290ff6857e49d205a589e29b5ac6078.
+- canonical/json/platform/access/00_IAM_AccessCore_Relation_Topology.json,
+  unlocked, blob f631ffe729b7eb049e086ecb370588084bf85a7a.
+- canonical/json/platform/00_IAM_AC_DWH_EXT_Master.json,
+  unlocked, blob 7cb604477854847c678b3b008f65563d49b2ef48.
+- canonical/json/security/01_Capability_Permission_Model.json,
+  locked, blob e4084f0ce2ea5b77ebbace1a158b169c551be090.
+
+Use the configured iam_parent identity mapping for the aigm.fi binding.
+The IAM topology supports local IAM without a parent, identity origin at
+either endpoint and missing counterpart materialization on first sync.
+iam.update propagates the public #HOME projection through iam_parent;
+private Identity data stays local. Parent linkage does not inherit rights.
+ac_parent is separate and optional; ancestors may narrow/veto existing
+grants but cannot create missing capabilities. Local registration is atomic
+with required local Identity and Portfolio records under the configured
+identity model. Resource-specific reauthentication does not raise global
+session assurance; successful reauthentication rotates keys and final
+rejection invalidates the current keys. Use existing operation families.
+
+Source contracts establish behavior; exact local-to-live PHP integration,
+selected 1.9 CW Link Ruleset resolution and implementation correspondence
+still require verification. Do not equate an unlocked source with a locked
+1.9 model or claim live authentication has been tested.
 
 ## KE domain registration — owner clarification
 
