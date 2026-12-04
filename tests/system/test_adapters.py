@@ -314,7 +314,6 @@ ADAPTER_CASES += (
 
 def interface_fixture():
     registry = AdapterRegistry(ErrorSystem())
-    registry.register_interface("navigation", ("list_entries",))
     registry.register_interface("semantic", ("entity_get",))
     return registry
 
@@ -488,7 +487,6 @@ ADAPTER_CASES += (
 def typed_mount_fixture():
     errors = ErrorSystem()
     adapters = AdapterRegistry(errors)
-    adapters.register_interface("navigation", ("list_entries",))
     adapters.register_interface("semantic", ("entity_get",))
     adapters.register("semantic", SemanticFixture,
                       interfaces=("navigation", "semantic"))
@@ -632,4 +630,56 @@ ADAPTER_CASES += (
     ("MOUNT.typed_requirements", test_mount_typed_requirements),
     ("MOUNT.address_preservation", test_mount_address_preservation),
     ("MOUNT.empty_suffix_rejection", test_mount_empty_suffix_rejection),
+)
+
+
+def test_navigation_mem():
+    adapter = MemAdapter()
+    try:
+        for key in ("cgpt:chats:0001", "cgpt:chats:0002",
+                    "cgpt:messages:1", "cgpt2:chats:1", "root",
+                    "opaque::key", "not addressable"):
+            adapter.set(key, 1)
+        check(adapter.list_entries("") == ["cgpt", "cgpt2", "root"],
+              "Wrong root children")
+        check(adapter.list_entries("cgpt") == ["chats", "messages"],
+              "Wrong scope children")
+        check(adapter.list_entries("cgpt:chats") == ["0001", "0002"],
+              "Entity identities changed")
+        check(adapter.list_entries("cgpt:chats:0001") == [],
+              "Leaf has unexpected children")
+        check(adapter.list_entries("unknown") == [], "Unknown scope listed")
+        check(adapter.get_entry("opaque::key") == (True, 1),
+              "Navigation changed storage semantics")
+        for bad in (None, "cgpt:", ":cgpt", "cgpt::chats", "x y", "x\x00"):
+            expect_error(lambda: adapter.list_entries(bad), ValueError)
+    finally:
+        adapter.close()
+    expect_error(lambda: adapter.list_entries(""), RuntimeError)
+
+
+def test_navigation_mount():
+    errors = ErrorSystem()
+    registry = AdapterRegistry(errors)
+    registry.register("mem", create_adapter, interfaces=("storage", "navigation"))
+    registry.seal()
+    mounts = MountRegistry(errors, registry, ("#A", "#B"))
+    mounts.configure({"#A": mem_binding(), "#B": mem_binding()})
+    try:
+        mounts.resolve("#A").set("cgpt:chats:0001", 1)
+        identity, adapter, relative = mounts.resolve_typed(
+            "#A:cgpt:chats", "navigation")
+        check(identity == "#A" and adapter.list_entries(relative) == ["0001"],
+              "Navigation routing failed")
+        check(mounts.resolve("#B").list_entries("") == [],
+              "Navigation crossed mounts")
+    finally:
+        mounts.close()
+
+
+ADAPTER_CASES += (
+    ("NAVIGATION.mount", test_navigation_mount),
+)
+MEM_CASES += (
+    ("MEM.navigation", test_navigation_mem),
 )
