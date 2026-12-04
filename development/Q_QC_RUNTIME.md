@@ -15,7 +15,32 @@ CS is the first test boundary, not the final integration architecture.
 This is a feature-selected 1.9 development build, not a new independent AI runtime. Full 1.8 parity remains a separate
 release criterion across the union of valid compositions.
 
+## Owner scope correction — 2026-12-04
+
+Deliver the usable AIGMos 1.9 foundation ASAP. Q/QC is the development
+subject, not a prerequisite for handing over the foundation. The following
+six components are to be refined jointly with the KnowledgeEngine project:
+Q/QC, Role Registry, #T Tool Registry, Ollama adapter, OpenAI adapter, and
+the new native System1 adapter. Retain existing usable implementations as
+development material; do not make completion of these six workstreams a
+blocking condition for the foundation delivery. Do not remove them merely
+because their final behavior remains unlocked.
+
+Prioritize boot, HardCore, CS/STATE/TER/Runner, trusted command and adapter
+extensions, IAM/AccessCore, DWH, PostgreSQL and Expose infrastructure.
+The six joint development targets remain within the eventual KE capability
+closure. Their detailed integration requirements and acceptance tests below
+remain applicable to the completed KE composition, not the initial foundation
+handover. No bypass of access enforcement or implicit cloud fallback.
+
 ## Execution order and acceptance
+
+P4 and the tool-specific portion of P5 are joint KE development work, not
+foundation handover gates. P6/P7 provider and full integration acceptance
+are subsequent gates. The foundation must be independently bootable and
+testable without requiring live inference. Existing Q-containing build
+configuration rules remain applicable; a Q-free foundation composition may
+omit Q and its exclusive configuration/dependencies.
 
 - [ ] P0 — Identify the exact 1.8 source revision and inventory reusable
   Q/QC, backend, state, registry and command handlers; reconcile with Model
@@ -65,7 +90,7 @@ release criterion across the union of valid compositions.
   and report actual output with source revision and target. MP Hardcore
   compatibility and full 1.8 parity remain separate outstanding checks.
 
-## First vertical acceptance scenario
+## First vertical acceptance scenario (joint KE development; not a foundation handover gate)
 
 A client submits a CS command to a configured local inference backend.
 The role declares the expected structured response. QC validates the
