@@ -1,0 +1,84 @@
+# deps: ["HC.CS"]
+# libs: ["ERROR"]
+# target: MP
+"""Selected basic commands, trusted composition receives private callbacks.
+
+UNLOCKED grammar candidate. No adapter handles, raw config, path access,
+authorization grants or command evaluation from JSON values.
+"""
+import json
+from system.cs.outcome import success
+
+
+def register(registry, errors, state, ter, expose):
+    def fail():
+        errors.fail("CS_ARGUMENT", "Invalid command arguments", "CS.BASIC")
+
+    def one(raw):
+        parts = raw.split()
+        if len(parts) != 1:
+            fail()
+        return parts[0]
+
+    def get(raw, context):
+        address = one(raw)
+        present, value = state.get_entry(address)
+        if not present:
+            errors.fail("STATE_MISSING", "State entry does not exist", "CS.BASIC")
+        return success(value)
+
+    def set_value(raw, context):
+        parts = raw.split(None, 1)
+        if len(parts) != 2:
+            fail()
+        try:
+            value = json.loads(parts[1])
+        except ValueError:
+            fail()
+        state.set(parts[0], value)
+        return success()
+
+    def delete(raw, context):
+        state.delete(one(raw))
+        return success()
+
+    def ls(raw, context):
+        address = one(raw)
+        if address == ">":
+            return success(list(expose.inventory()))
+        return success(state.list_entries(address))
+
+    def start(raw, context):
+        ter.start(one(raw))
+        return success()
+
+    def stop(raw, context):
+        ter.stop(one(raw))
+        return success()
+
+    def flush(raw, context):
+        ter.stop(one(raw), flush=True)
+        return success()
+
+    def emit(raw, context):
+        ter.emit(one(raw))
+        return success()
+
+    def compare(raw, context):
+        parts = raw.split(None, 1)
+        if len(parts) != 2:
+            fail()
+        try:
+            expected = json.loads(parts[1])
+        except ValueError:
+            fail()
+        present, actual = state.get_entry(parts[0])
+        return success(present and type(actual) is type(expected)
+                       and actual == expected)
+
+    for name, handler in (("get", get), ("set", set_value), ("delete", delete),
+                          ("ls", ls), ("run.start", start), ("run.stop", stop),
+                          ("run.flush", flush), ("event.emit", emit),
+                          ("state.eq", compare)):
+        registry.register(name, handler)
+    return ("get", "ls", "state.eq")
