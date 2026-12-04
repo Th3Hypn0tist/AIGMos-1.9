@@ -56,6 +56,20 @@ class State:
             self._fail("STATE_ADDRESS", "A storage entry is required")
         return identity, adapter, key
 
+    def resource_identity(self, address, profile):
+        """Private resolved identity for a selected authorization boundary.
+        
+        No adapter handles, physical connection details or grants returned.
+        Storage operations require an entry, navigation may use mount roots.
+        """
+        if profile == "storage":
+            identity, _, key = self._key(address)
+        elif profile == "navigation":
+            identity, _, key = self._route(address, profile)
+        else:
+            self._fail("STATE_CONFIG", "Unsupported resource profile")
+        return identity, key
+
     def _call(self, operation, *args):
         try:
             return operation(*args)
