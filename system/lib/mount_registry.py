@@ -102,12 +102,32 @@ class MountRegistry:
         return tuple((name, self._mounts[name][0])
                      for name in sorted(self._mounts))
 
-    def resolve(self, identity):
-        """Exact identity lookup, private to STATE/BOOT."""
+    def _entry(self, identity):
+        """Exact bound identity lookup; no prefix matching or fallback."""
         self._active()
         if not _identity(identity) or identity not in self._mounts:
             self._fail("MOUNT_UNKNOWN", "Mount is unbound")
-        return self._mounts[identity][1]
+        return self._mounts[identity]
+
+    def adapter_type(self, identity):
+        """Return the explicitly bound factory name for an exact mount.
+
+        The factory identity is independent of its interface profiles.
+        No inference from instance classes, address segments or config.
+        """
+        return self._entry(identity)[0]
+
+    def interfaces(self, identity):
+        """Return the bound factory's declared interface profiles.
+
+        Metadata only: does not grant authorization or expose config.
+        The adapter registry is sealed before any instance is opened.
+        """
+        return self._adapters.interfaces(self.adapter_type(identity))
+
+    def resolve(self, identity):
+        """Exact identity lookup, private to STATE/BOOT."""
+        return self._entry(identity)[1]
 
     def resolve_address(self, address):
         """Return (mount identity, adapter instance, remaining address).
