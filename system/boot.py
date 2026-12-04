@@ -1,0 +1,235 @@
+# deps: ["HC.STATE", "HC.INPUT", "HC.TER", "HC.CS", "HC.EXPOSE"]
+# libs: ["ERROR", "LOGGING", "ADAPTER_REGISTRY", "MOUNT_REGISTRY"]
+# target: MP
+"""Trusted BOOT composition; UNLOCKED development ABI.
+
+A19-016/044/045/058/065/066/067/068, BOOT-02/04.
+No concrete adapter or transport imports. Target and selected providers
+come from the build, not from config or CS. No retries or data rollback.
+The candidate config schema is not a locked 1.9 contract.
+"""
+
+from system.config import ConfigLoader
+from system.lib.contracts.errors import Error, ErrorSystem
+from system.lib.contracts.logging import LogSystem
+from system.lib.adapter_registry import AdapterRegistry
+from system.lib.mount_registry import MountRegistry
+from system.state.engine import State
+from system.input.engine import Input
+from system.ter.engine import TER
+from system.expose.engine import Expose
+from system.scheduler import Scheduler
+from system.cs.command_registry import CommandRegistry
+from system.cs.dispatcher import Dispatcher
+from system.cs.parser import parse_line
+
+
+def _boot_script(root):
+    try:
+        with open(root.rstrip("/") + "/boot.cs", "r") as stream:
+            return stream.read()
+    except OSError as error:
+        if error.args and error.args[0] == 2:
+            return None
+        raise
+
+
+def _root_valid(root):
+    state = root.get("state")
+    event = root.get("event")
+    runner = root.get("runner")
+    inputs = root.get("input", {})
+    return (
+        type(state) is dict and type(state.get("bindings")) is dict
+        and type(state.get("custom", [])) is list
+        and type(state.get("structured", False)) is bool
+        and type(event) is dict and type(event.get("capacity")) is int
+        and event["capacity"] > 0
+        and type(runner) is dict and type(runner.get("capacity")) is int
+        and runner["capacity"] > 0 and runner.get("modes", "once") == "once"
+        and type(inputs) is dict and inputs.get("root", "$I") in ("$I", "#I")
+    )
+
+
+class Boot:
+    """One-use trusted lifecycle owner; local CS only until AC integration.
+
+    factories: {name: (factory, interface_names)}; MEM always required.
+    command_setup receives private services only in trusted composition
+    and returns the explicit names permitted in trigger predicates.
+    restore returns (trigger_defs, event_defs, runner_defs) after loading
+    and validating the selected persisted definition source.
+    check_dependencies is the selected composition's validation gate.
+    """
+
+    def __init__(self, target, root, standard, required, basic_mount,
+                 factories, command_setup, restore, check_dependencies,
+                 owners=None, input_sources=None, expose_bindings=None,
+                 reader=None, script_reader=None):
+        self._errors = ErrorSystem()
+        self._logging = LogSystem()
+        self._errors.bind_failed_cs_sink(self._logging.record_failure)
+        self._phase = "new"
+        self._mounts = None
+        self._expose = None
+        self._cs = None
+        self._scheduler = None
+        self._target = target
+        self._root = root
+        self._standard = standard
+        self._required = required
+        self._basic = basic_mount
+        self._factories = factories
+        self._setup = command_setup
+        self._restore = restore
+        self._check_dependencies = check_dependencies
+        self._owners = {} if owners is None else owners
+        self._input_sources = {} if input_sources is None else input_sources
+        self._expose_bindings = {} if expose_bindings is None else expose_bindings
+        self._reader = reader
+        self._script_reader = _boot_script if script_reader is None else script_reader
+
+    def _fail(self, code, message):
+        self._errors.fail(code, message, "BOOT")
+
+    def start(self):
+        if self._phase != "new":
+            self._fail("BOOT_LIFECYCLE", "BOOT requires a fresh instance")
+        self._phase = "opening"
+        try:
+            self._initialize()
+            self._phase = "active"
+        except Error:
+            self._phase = "failed"
+            self._cleanup()
+            raise
+        except Exception:
+            self._phase = "failed"
+            self._cleanup()
+            self._fail("BOOT_INIT", "BOOT initialization failed")
+        except BaseException:
+            self._phase = "failed"
+            self._cleanup()
+            raise
+
+    def _initialize(self):
+        if self._target not in ("MP", "CP"):
+            self._fail("BOOT_TARGET", "Invalid build target")
+        if type(self._factories) is not dict or "mem" not in self._factories:
+            self._fail("BOOT_MEM", "Mandatory MEM adapter missing")
+        root, components = ConfigLoader(
+            self._errors, self._root, self._reader
+        ).load(_root_valid, self._owners)
+        state_config = root["state"]
+        backend = state_config.get("backend", "file" if self._target == "MP" else "sqlite")
+        if type(backend) is not str or backend not in self._factories:
+            self._fail("BOOT_BACKEND", "Selected basic adapter unavailable")
+        if self._target == "MP" and backend == "sqlite":
+            self._fail("BOOT_TARGET", "SQLite unavailable on MP")
+        if self._basic not in self._standard:
+            self._fail("BOOT_MOUNT", "Basic mount must be a standard identity")
+        bindings = state_config["bindings"]
+        binding = bindings.get(self._basic)
+        if type(binding) is not dict or binding.get("adapter") != backend:
+            self._fail("BOOT_BACKEND", "Basic binding does not match selected backend")
+        if self._check_dependencies(root, components) is not True:
+            self._fail("BOOT_DEPENDENCY", "Composition dependency check failed")
+
+        adapters = AdapterRegistry(self._errors)
+        for name in sorted(self._factories):
+            factory, profiles = self._factories[name]
+            adapters.register(name, factory, interfaces=profiles)
+        if "storage" not in adapters.interfaces("mem"):
+            self._fail("BOOT_MEM", "Mandatory MEM storage profile missing")
+        adapters.seal()
+        required = tuple(sorted(set(self._required).union((self._basic,))))
+        self._mounts = MountRegistry(self._errors, adapters, self._standard, required)
+        self._mounts.configure(bindings, state_config.get("custom", []))
+        state = State(self._errors, self._mounts, self._basic,
+                      state_config.get("structured", False))
+
+        registry = CommandRegistry()
+        self._cs = Dispatcher(registry, self._errors, self._logging)
+        read_only = set()
+
+        def validate_command(command, predicate):
+            try:
+                name, _ = parse_line(command)
+            except ValueError:
+                return False
+            return registry.resolve(name) is not None and (
+                not predicate or name in read_only)
+
+        ter = TER(self._errors, self._cs.execute, root["event"]["capacity"],
+                  root["runner"]["capacity"], validate_command)
+        self._expose = Expose(self._errors)
+        inputs = Input(self._errors, state.input_writer(root.get("input", {}).get("root", "$I")))
+        for name in sorted(self._input_sources):
+            inputs.register(name, self._input_sources[name])
+        inputs.seal()
+        for name in sorted(self._expose_bindings):
+            self._expose.register(name, self._expose_bindings[name])
+
+        names = self._setup(registry, state, ter, self._expose)
+        if type(names) not in (tuple, list):
+            self._fail("BOOT_COMMAND", "Invalid predicate command declaration")
+        registry.seal()
+        for name in names:
+            if type(name) is not str or registry.resolve(name) is None:
+                self._fail("BOOT_COMMAND", "Unknown predicate command")
+            read_only.add(name)
+        definitions = self._restore(state, components)
+        if type(definitions) not in (tuple, list) or len(definitions) != 3:
+            self._fail("BOOT_TER", "Invalid restored definitions")
+        ter.reload(*definitions)
+
+        script = self._script_reader(self._root)
+        if script is not None:
+            if type(script) is not str:
+                self._fail("BOOT_SCRIPT", "Invalid boot script")
+            for line in script.splitlines():
+                line = line.strip()
+                if line:
+                    self._cs.execute(line).require_success()
+        self._scheduler = Scheduler((inputs.step, ter.trigger_step,
+                                     ter.event_step, ter.runner_step))
+        self._expose.start()
+
+    def execute(self, line):
+        if self._phase != "active":
+            self._fail("BOOT_LIFECYCLE", "Runtime not active")
+        return self._cs.execute(line)
+
+    def step(self):
+        if self._phase != "active":
+            self._fail("BOOT_LIFECYCLE", "Runtime not active")
+        return self._scheduler.step()
+
+    def status(self):
+        return self._phase
+
+    def errors(self):
+        return self._errors.snapshot()
+
+    def _cleanup(self):
+        failed = False
+        for service in (self._expose, self._mounts):
+            if service is not None:
+                try:
+                    service.close()
+                except Exception:
+                    failed = True
+        self._expose = None
+        self._mounts = None
+        self._scheduler = None
+        self._cs = None
+        return failed
+
+    def close(self):
+        if self._phase == "opening":
+            self._fail("BOOT_LIFECYCLE", "BOOT initialization in progress")
+        if self._phase == "closed":
+            return
+        self._phase = "closed"
+        if self._cleanup():
+            self._fail("BOOT_CLOSE", "Runtime cleanup failed")
