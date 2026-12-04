@@ -133,6 +133,26 @@ class SQLiteAdapter:
         rows = conn.execute("SELECT symbol FROM kv ORDER BY symbol").fetchall()
         return [row[0] for row in rows]
 
+    def list_entries(self, address):
+        """List sorted distinct immediate child names under a relative scope.
+
+        Empty scope is the mount root. Symbol keys remain opaque to storage
+        operations; navigation projects only colon-delimited addressable keys.
+        """
+        if (type(address) is not str
+                or any(c.isspace() or c == "\x00" for c in address)
+                or (address and any(not part for part in address.split(":")))):
+            raise ValueError("Invalid navigation address")
+        prefix = address + ":" if address else ""
+        children = set()
+        for symbol in self.list_symbols():
+            if (any(c.isspace() or c == "\x00" for c in symbol)
+                    or any(not part for part in symbol.split(":"))):
+                continue
+            if symbol.startswith(prefix) and len(symbol) > len(prefix):
+                children.add(symbol[len(prefix):].split(":", 1)[0])
+        return sorted(children)
+
     def close(self):
         if self._conn is not None:
             conn = self._conn
