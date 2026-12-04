@@ -33,6 +33,20 @@ closure. Their detailed integration requirements and acceptance tests below
 remain applicable to the completed KE composition, not the initial foundation
 handover. No bypass of access enforcement or implicit cloud fallback.
 
+## IAM integration target — owner clarification
+
+Reuse the existing IAM deployment at https://aigm.fi/iam; no second IAM
+implementation, user database or password store in AIGMos or KE.
+Reference: Th3Hypn0tist/IAM, DEPLOY.md and php-light/README.md (iam.light 1.1).
+The documented domain-aware session endpoint is GET /iam/api/me.php?domain=<domain>.
+Use the existing authenticated session and canonical user.id as subject;
+domain membership and IAM management tier do not grant application permissions.
+AccessCore decides authorization separately at the actual protected boundary.
+Confirm KE domain registration, session transport and service-side identity
+verification against the actual deployment before enabling protected execution.
+The documented initial domains are iam and lmts; live KE registration and
+authenticated integration have not been verified. No offline identity fallback.
+
 ## Execution order and acceptance
 
 P4 and the tool-specific portion of P5 are joint KE development work, not
