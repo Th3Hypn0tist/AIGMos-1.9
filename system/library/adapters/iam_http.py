@@ -10,11 +10,12 @@ No registration, management, group inference, or application rights.
 Only local IAM may bind the verified external identity to a local subject.
 """
 import json
+import ipaddress
 from urllib.parse import urlencode
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError
 
-BASE_URL = "https://aigm.fi/iam"
+API_PATH = "/iam/api"
 CONTRACT = "iam.light"
 VERSION = "1.1"
 MAX_RESPONSE = 65536
@@ -50,12 +51,35 @@ def _unique_pairs(pairs):
     return result
 
 
+def parent_api(host):
+    """Only a provisioned IP or DNS hostname; the API path is invariant."""
+    if type(host) is not str or not host or host != host.strip():
+        raise ValueError("Invalid IAM parent host")
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        labels = host.split(".")
+        if (len(host) > 253 or not all(0 < len(label) <= 63
+                and label[0] != "-" and label[-1] != "-"
+                and all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"
+                        for c in label) for label in labels)
+                or all(c in "0123456789." for c in host)):
+            raise ValueError("Expected IP address or DNS hostname")
+        authority = host.lower()
+    else:
+        if "%" in host:
+            raise ValueError("Scoped IP addresses are unsupported")
+        authority = "[" + str(address) + "]" if address.version == 6 else str(address)
+    return "https://" + authority + API_PATH
+
+
 class IAMHTTPClient:
-    def __init__(self, domain, timeout=15, transport=None):
+    def __init__(self, domain, timeout=15, transport=None, *, host):
         if not _identifier(domain) or type(timeout) is not int or timeout <= 0:
             raise ValueError("Explicit IAM domain and positive timeout required")
         if transport is not None and not callable(transport):
             raise ValueError("Invalid IAM transport")
+        self._base_url = parent_api(host)
         self._domain = domain
         self._timeout = timeout
         self._transport = transport
@@ -63,7 +87,7 @@ class IAMHTTPClient:
     def _request(self, method, path, payload=None, token=None):
         if token is not None and not _token(token):
             raise AuthenticationError("Invalid IAM session token")
-        url = BASE_URL + path
+        url = self._base_url + path
         try:
             if self._transport is not None:
                 result = self._transport(method, url, payload, token)
@@ -114,7 +138,7 @@ class IAMHTTPClient:
                 or type(password) is not str or not password
                 or len(password.encode("utf-8")) > 1024):
             raise AuthenticationError("Invalid IAM login input")
-        result = self._request("POST", "/api/login.php",
+        result = self._request("POST", "/login.php",
                                {"username": username.strip(), "password": password,
                                 "domain": self._domain})
         identity = self._identity(result)
@@ -128,9 +152,9 @@ class IAMHTTPClient:
         if not _token(token):
             raise AuthenticationError("Invalid IAM session token")
         return self._identity(self._request(
-            "GET", "/api/me.php?" + urlencode({"domain": self._domain}), token=token))
+            "GET", "/me.php?" + urlencode({"domain": self._domain}), token=token))
 
     def logout(self, token):
         if not _token(token):
             raise AuthenticationError("Invalid IAM session token")
-        self._request("POST", "/api/logout.php", token=token)
+        self._request("POST", "/logout.php", token=token)
