@@ -106,6 +106,32 @@ Server endpoints, enrollment, session lifecycle, group synchronization,
 revocation, TLS configuration and native tests remain implementation work;
 no server transport or live integration is claimed by this note.
 
+## AccessCore Expose — owner clarification (2026-12-05)
+
+AccessCore may also be exposed as a network service through HC.EXPOSE.
+As with IAM, local authority, parent binding and server exposure are
+independent deployment choices. IAM and AccessCore topology links remain
+independent; exposing one does not automatically expose the other.
+A parent AccessCore may serve child AccessCore instances while itself
+being bound to another parent. The network surface uses the same local
+AccessCore authority, not a second decision engine or arbitrary CS proxy.
+
+The protected instance remains part of every remote grant binding and
+revocation operation. A child cannot grant rights to the parent or to
+another child. Parent control may narrow or revoke existing descendant
+rights; no network call, parent connection or Expose registration
+implicitly creates a grant. Remote subjects and group identities must
+resolve through IAM; remote management and synchronization operations
+require explicit authorization. Parent decisions must not bypass the
+local grant, structural restrictions or actual execution boundary.
+
+Candidate registration name: >ac. Candidate API namespace: /ac/api.
+Both names and the concrete transport/API contract remain UNLOCKED.
+Provisioning should ask independently about AC parent binding and AC
+Expose. Server transport, authenticated peer binding, instance-scoped
+policy synchronization, revocation and tests remain open. No listener
+is enabled merely by including AccessCore.
+
 ## KE domain registration — owner clarification
 
 KE owns registration of its domain commands, Expose bindings and the
