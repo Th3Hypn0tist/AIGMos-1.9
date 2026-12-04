@@ -120,6 +120,13 @@ class Boot:
         root, components = ConfigLoader(
             self._errors, self._root, self._reader
         ).load(_root_valid, self._owners)
+        # No AC-capable BOOT composition is wired in this implementation.
+        # Reject active or malformed AC config before opening any storage.
+        ac_config = root.get("ac", {})
+        if type(ac_config) is not dict or type(ac_config.get("enabled", False)) is not bool:
+            self._fail("BOOT_AC_CONFIG", "Invalid AccessCore configuration")
+        if ac_config.get("enabled", False):
+            self._fail("BOOT_AC_REQUIRED", "Active AccessCore composition unavailable")
         state_config = root["state"]
         backend = state_config.get("backend", "file" if self._target == "MP" else "sqlite")
         if type(backend) is not str or backend not in self._factories:
