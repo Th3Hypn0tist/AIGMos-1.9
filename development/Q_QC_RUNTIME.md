@@ -33,19 +33,24 @@ closure. Their detailed integration requirements and acceptance tests below
 remain applicable to the completed KE composition, not the initial foundation
 handover. No bypass of access enforcement or implicit cloud fallback.
 
-## IAM integration target — owner clarification
+## IAM integration target — owner clarification (2026-12-04)
 
-Reuse the existing IAM deployment at https://aigm.fi/iam; no second IAM
-implementation, user database or password store in AIGMos or KE.
+AIGMos includes local IAM bound to the existing IAM deployment at
+https://aigm.fi/iam. The local runtime uses the local IAM identity
+boundary, not a direct dependency from each CS command to the remote
+website. The binding must preserve canonical user identity; do not create
+an independent KE identity authority or conflicting user identities.
 Reference: Th3Hypn0tist/IAM, DEPLOY.md and php-light/README.md (iam.light 1.1).
-The documented domain-aware session endpoint is GET /iam/api/me.php?domain=<domain>.
-Use the existing authenticated session and canonical user.id as subject;
-domain membership and IAM management tier do not grant application permissions.
-AccessCore decides authorization separately at the actual protected boundary.
-Confirm KE domain registration, session transport and service-side identity
-verification against the actual deployment before enabling protected execution.
-The documented initial domains are iam and lmts; live KE registration and
-authenticated integration have not been verified. No offline identity fallback.
+The documented remote domain-aware session endpoint is
+GET /iam/api/me.php?domain=<domain>.
+IAM establishes identity; user rights belong to the user and AccessCore
+decides authorization at the actual protected boundary. IAM membership and
+management tiers are not application permissions. Local IAM availability
+does not by itself imply an offline authentication or authorization grant.
+Local IAM storage/session model, remote binding, synchronization, revocation
+and offline behavior must follow existing contracts or explicit decisions;
+do not invent their semantics. Live KE domain registration and authenticated
+local-to-remote integration remain unverified.
 
 ## KE domain registration — owner clarification
 
