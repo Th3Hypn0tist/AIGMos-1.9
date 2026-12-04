@@ -6,6 +6,8 @@
 UNLOCKED ABI. Trusted BOOT supplies standard and required identities.
 A binding selects one factory and its private config. No public mount
 mutation, implicit fallback, adapter sharing or automatic retry.
+Mount identities also serve as logical address templates. Backend-specific
+connection and resource parameters stay in the selected adapter config.
 """
 
 from system.lib.adapter_registry import AdapterRegistry
@@ -25,6 +27,7 @@ class MountRegistry:
         self._standard = self._identities(standard)
         self._required = self._identities(required)
         self._mounts = {}
+        self._known = ()
         self._state = "new"
 
     def _fail(self, code, message):
@@ -78,6 +81,7 @@ class MountRegistry:
                     self._fail("MOUNT_SHARED", "Adapter instance reused across mounts")
                 opened[identity] = (spec["adapter"], instance)
             self._mounts = opened
+            self._known = tuple(sorted(known))
             self._state = "active"
         except BaseException:
             self._state = "failed"
@@ -104,6 +108,29 @@ class MountRegistry:
         if not _identity(identity) or identity not in self._mounts:
             self._fail("MOUNT_UNKNOWN", "Mount is unbound")
         return self._mounts[identity][1]
+
+    def resolve_address(self, address):
+        """Return (mount identity, adapter instance, remaining address).
+
+        Example: #mount:point:item selects #mount:point with remainder
+        item. Its adapter config can bind a PostgreSQL host, port,
+        database and table. Physical addressing belongs to the adapter.
+        Exact and colon-boundary prefix matches only; longest wins.
+        An unbound more-specific mount never falls back to a parent.
+        """
+        self._active()
+        if not _identity(address):
+            self._fail("MOUNT_ADDRESS", "Invalid logical address")
+        selected = None
+        for identity in self._known:
+            if address == identity or address.startswith(identity + ":"):
+                if selected is None or len(identity) > len(selected):
+                    selected = identity
+        if selected is None:
+            self._fail("MOUNT_UNKNOWN", "No matching mount")
+        instance = self.resolve(selected)
+        remainder = "" if address == selected else address[len(selected) + 1:]
+        return selected, instance, remainder
 
     def _close_entries(self, entries):
         failed = False
