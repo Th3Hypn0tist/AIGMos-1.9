@@ -1,0 +1,117 @@
+# deps: []
+# libs: ["ERROR", "MOUNT_REGISTRY"]
+# target: MP
+"""Private HC.STATE routing. A19-007/055/058, CLEAN-003/005.
+
+Trusted BOOT supplies configured mounts and the basic storage identity.
+No backend imports, no public API, no implicit persistence or authorization.
+General operations are owned by CS; INPUT receives only a restricted writer.
+UNLOCKED development ABI.
+"""
+
+from system.lib.contracts.errors import Error
+from system.lib.mount_registry import MountRegistry
+
+
+class State:
+    def __init__(self, errors, mounts, basic_mount, structured=False):
+        self._errors = errors
+        if (not isinstance(mounts, MountRegistry)
+                or type(basic_mount) is not str or not basic_mount.startswith("$")
+                or type(structured) is not bool):
+            self._fail("STATE_CONFIG", "Invalid STATE composition")
+        self._mounts = mounts
+        self._basic = basic_mount
+        self._structured = structured
+        mounts.resolve_typed(basic_mount, "storage")
+        if basic_mount not in mounts.names():
+            self._fail("STATE_CONFIG", "Basic storage must be an exact mount")
+
+    def _fail(self, code, message):
+        self._errors.fail(code, message, "HC.STATE")
+
+    def _address(self, address):
+        if (type(address) is not str or len(address) < 2
+                or address[0] not in "$#"
+                or any(c.isspace() or c == "\x00" for c in address)
+                or any(not part for part in address[1:].split(":"))
+                or (address[0] == "$" and "$" in address[1:])):
+            self._fail("STATE_ADDRESS", "Invalid STATE address")
+        if address[0] == "#" and not self._structured:
+            self._fail("STATE_STRUCTURE", "Structured facility not selected")
+
+    def _route(self, address, profile):
+        self._address(address)
+        selected = self._mounts.match_address(address)
+        if selected is not None or address.startswith("#"):
+            return self._mounts.resolve_typed(address, profile)
+        # Only unmounted dollar symbols use the explicitly bound basic store.
+        # An unbound declaration or a failed adapter never reaches this branch.
+        identity, adapter, _ = self._mounts.resolve_typed(self._basic, profile)
+        return identity, adapter, address
+
+    def _key(self, address):
+        identity, adapter, key = self._route(address, "storage")
+        if not key:
+            self._fail("STATE_ADDRESS", "A storage entry is required")
+        return identity, adapter, key
+
+    def _call(self, operation, *args):
+        try:
+            return operation(*args)
+        except Error:
+            raise
+        except Exception:
+            self._fail("STATE_ADAPTER", "STATE adapter operation failed")
+
+    def get_entry(self, address):
+        _, adapter, key = self._key(address)
+        result = self._call(adapter.get_entry, key)
+        if (type(result) is not tuple or len(result) != 2
+                or type(result[0]) is not bool
+                or (not result[0] and result[1] is not None)):
+            self._fail("STATE_RESULT", "Invalid storage result")
+        return result
+
+    def set(self, address, value):
+        _, adapter, key = self._key(address)
+        self._call(adapter.set, key, value)
+
+    def delete(self, address):
+        _, adapter, key = self._key(address)
+        self._call(adapter.delete, key)
+
+    def list_entries(self, address):
+        _, adapter, key = self._route(address, "navigation")
+        result = self._call(adapter.list_entries, key)
+        if (type(result) is not list
+                or any(type(item) is not str or not item or ":" in item
+                       or any(c.isspace() or c == "\x00" for c in item)
+                       for item in result)
+                or result != sorted(set(result))):
+            self._fail("STATE_RESULT", "Invalid navigation result")
+        return result
+
+    def input_writer(self, root):
+        """Trusted composition only; returns a write-only scoped callable.
+
+        The selected root and its adapter route are fixed. Nested mount
+        declarations cannot redirect the INPUT capability into another store.
+        """
+        if root not in ("$I", "#I"):
+            self._fail("STATE_INPUT", "Invalid INPUT root")
+        identity, _, _ = self._route(root, "storage")
+
+        def write(relative, value):
+            if (type(relative) is not str or not relative
+                    or any(c in "$#" or c.isspace() or c == "\x00"
+                           for c in relative)
+                    or any(not part for part in relative.split(":"))):
+                self._fail("STATE_INPUT", "Invalid INPUT destination")
+            address = root + ":" + relative
+            actual, adapter, key = self._key(address)
+            if actual != identity:
+                self._fail("STATE_INPUT", "INPUT mount boundary exceeded")
+            self._call(adapter.set, key, value)
+
+        return write
