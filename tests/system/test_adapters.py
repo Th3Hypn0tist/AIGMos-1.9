@@ -310,3 +310,176 @@ ADAPTER_CASES += (
     ("MOUNT.shared_instance_rejected", test_mount_shared_instance_rejected),
     ("MOUNT.lifecycle", test_mount_lifecycle),
 )
+
+
+def interface_fixture():
+    registry = AdapterRegistry(ErrorSystem())
+    registry.register_interface("navigation", ("list_entries",))
+    registry.register_interface("semantic", ("entity_get",))
+    return registry
+
+
+class SemanticFixture:
+    """Test double for a non-storage adapter, not a CW implementation."""
+
+    def __init__(self, value=None):
+        self.value = value
+        self.closed = False
+
+    def list_entries(self, address):
+        return [address]
+
+    def entity_get(self, address):
+        return self.value, address
+
+    def close(self):
+        self.closed = True
+
+
+def test_interface_composition():
+    registry = interface_fixture()
+    registry.register("semantic", SemanticFixture,
+                      interfaces=("semantic", "navigation"))
+    registry.register("mem", create_adapter)
+    registry.seal()
+    check(registry.interface_names() == ("navigation", "semantic", "storage"),
+          "Interface inventory incorrect")
+    check(registry.interfaces("semantic") == ("navigation", "semantic"),
+          "Profile combination incorrect")
+    check(registry.interfaces("mem") == ("storage",),
+          "Legacy default profile changed")
+    instance = registry.create_adapter("semantic", value=42)
+    try:
+        check(instance.entity_get("cgpt:chats:12345") ==
+              (42, "cgpt:chats:12345"), "Factory configuration changed")
+        check(instance.list_entries("cgpt:chats") == ["cgpt:chats"],
+              "Navigation interface unavailable")
+        check(not hasattr(instance, "set"), "Unexpected storage interface")
+    finally:
+        instance.close()
+
+
+def test_interface_declaration_rejection():
+    registry = interface_fixture()
+    for name, methods in (
+        ("", ("read",)), ("UPPER", ("read",)), ("bad", ()),
+        ("bad", "read"), ("bad", ("_private",)), ("bad", (None,)),
+        ("bad", ("read", "read")),
+    ):
+        check(expect_error(lambda: registry.register_interface(name, methods),
+                           Error).record["code"] == "ADAPTER_REGISTRATION",
+              "Invalid interface declaration accepted")
+    check(expect_error(lambda: registry.register_interface("storage", ("read",)),
+                       Error).record["code"] == "ADAPTER_DUPLICATE",
+          "Default storage profile overwritten")
+    check(registry.interface_names() == ("navigation", "semantic", "storage"),
+          "Rejected declaration changed inventory")
+
+
+def test_interface_selection_rejection():
+    registry = interface_fixture()
+    for profiles in ((), "semantic", ("semantic", "semantic"), (None,)):
+        check(expect_error(lambda: registry.register(
+              "candidate", SemanticFixture, interfaces=profiles), Error)
+              .record["code"] == "ADAPTER_REGISTRATION",
+              "Invalid profile selection accepted")
+    check(expect_error(lambda: registry.register(
+          "candidate", SemanticFixture, interfaces=("missing",)), Error)
+          .record["code"] == "ADAPTER_INTERFACE", "Unknown profile accepted")
+    check(registry.names() == (), "Rejected selection registered factory")
+    check(expect_error(lambda: registry.interfaces("missing"), Error)
+          .record["code"] == "ADAPTER_UNKNOWN", "Unknown factory resolved")
+
+
+def test_interface_seal_and_snapshot():
+    registry = AdapterRegistry(ErrorSystem())
+    methods = ["entity_get"]
+    profiles = ["semantic"]
+    registry.register_interface("semantic", methods)
+    registry.register("semantic", SemanticFixture, interfaces=profiles)
+    methods.append("nonexistent")
+    profiles.append("storage")
+    registry.seal()
+    check(expect_error(lambda: registry.register_interface("later", ("read",)),
+                       Error).record["code"] == "ADAPTER_SEALED",
+          "Sealed interface inventory changed")
+    check(registry.interfaces("semantic") == ("semantic",),
+          "Caller mutated registered profile selection")
+    instance = registry.create_adapter("semantic")
+    instance.close()
+
+
+def test_interface_no_capability_inference():
+    registry = interface_fixture()
+    registry.register("navigation_only", SemanticFixture,
+                      interfaces=("navigation",))
+    registry.seal()
+    instance = registry.create_adapter("navigation_only")
+    try:
+        check(callable(instance.entity_get), "Fixture lacks extra method")
+        check(registry.interfaces("navigation_only") == ("navigation",),
+              "Undeclared profile inferred from methods")
+    finally:
+        instance.close()
+
+
+def test_interface_instance_rejection():
+    registry = interface_fixture()
+    missing = SemanticFixture()
+    missing.entity_get = None
+    noncallable = SemanticFixture()
+    noncallable.list_entries = 7
+
+    class NoClose:
+        def entity_get(self, address):
+            return address
+
+    registry.register("missing", lambda: missing,
+                      interfaces=("semantic", "navigation"))
+    registry.register("noncallable", lambda: noncallable,
+                      interfaces=("navigation",))
+    registry.register("no_close", NoClose, interfaces=("semantic",))
+    registry.seal()
+    for name in ("missing", "noncallable", "no_close"):
+        check(expect_error(lambda: registry.create_adapter(name), Error)
+              .record["code"] == "ADAPTER_INTERFACE",
+              "Invalid instance accepted")
+    check(missing.closed and noncallable.closed,
+          "Rejected instance not closed")
+
+
+def test_interface_lookup_failure():
+    registry = interface_fixture()
+
+    class BrokenLookup:
+        def __init__(self):
+            self.closed = False
+
+        @property
+        def entity_get(self):
+            raise RuntimeError("private-interface-marker")
+
+        def close(self):
+            self.closed = True
+
+    broken = BrokenLookup()
+    registry.register("broken_lookup", lambda: broken,
+                      interfaces=("semantic",))
+    registry.seal()
+    error = expect_error(lambda: registry.create_adapter("broken_lookup"), Error)
+    check(error.record["code"] == "ADAPTER_INTERFACE",
+          "Interface lookup failure not normalized")
+    check("private-interface-marker" not in str(error.record),
+          "Interface failure leaked details")
+    check(broken.closed, "Failed interface lookup not cleaned up")
+
+
+ADAPTER_CASES += (
+    ("ADAPTER.interface_composition", test_interface_composition),
+    ("ADAPTER.interface_declaration_rejection", test_interface_declaration_rejection),
+    ("ADAPTER.interface_selection_rejection", test_interface_selection_rejection),
+    ("ADAPTER.interface_seal_and_snapshot", test_interface_seal_and_snapshot),
+    ("ADAPTER.interface_no_capability_inference", test_interface_no_capability_inference),
+    ("ADAPTER.interface_instance_rejection", test_interface_instance_rejection),
+    ("ADAPTER.interface_lookup_failure", test_interface_lookup_failure),
+)
