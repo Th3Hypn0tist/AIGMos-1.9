@@ -1,0 +1,190 @@
+# deps: ["BOOT", "HC.CS", "MEM", "FILE", "SQLITE"]
+# libs: ["ERROR"]
+# target: CP
+"""Native BOOT and command integration tests, isolated local directories."""
+import json
+import os
+import tempfile
+from system.boot import Boot
+from system.lib.contracts.errors import Error, ErrorSystem
+from system.library.adapters.mem import create_adapter as mem
+from system.library.adapters.file import create_adapter as file
+from system.library.adapters.sqlite import create_adapter as sqlite
+from system.library.commands.basic import register
+
+
+def check(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
+def rejects(operation, code):
+    try:
+        operation()
+    except Error as error:
+        check(error.record["code"] == code, "Unexpected error: " + error.record["code"])
+        return
+    raise AssertionError("Expected failure")
+
+
+def fixture(root, backend="sqlite", target="CP", explicit=False,
+            script=None, factories=None, dependency_ok=True, restore=None):
+    if factories is None:
+        factories = {"mem": (mem, ("storage", "navigation")),
+                     "file": (file, ("storage", "navigation")),
+                     "sqlite": (sqlite, ("storage", "navigation"))}
+    config = {"state": {"bindings": {
+        "$MEM": {"adapter": backend, "config": (
+            {"path": os.path.join(root, "basic.db")} if backend == "sqlite"
+            else {"root": root, "directory": "data",
+                  "documents": {"$I:sensor:data": "input.json",
+                                "$SYSTEM.boot:ready": "boot.json"}}
+            if backend == "file" else {})}},
+        "structured": False},
+        "event": {"capacity": 4}, "runner": {"capacity": 4}}
+    if explicit:
+        config["state"]["backend"] = backend
+    if restore is None:
+        restore = lambda state, components: ({}, {}, {})
+    return Boot(target, root, ("$MEM",), (), "$MEM", factories,
+                lambda registry, state, ter, expose: register(
+                    registry, ErrorSystem(), state, ter, expose),
+                restore, lambda root, components: dependency_ok,
+                reader=lambda path: json.dumps(config),
+                script_reader=lambda root: script)
+
+
+def test_boot_cp_default():
+    with tempfile.TemporaryDirectory() as root:
+        boot = fixture(root, script="set $SYSTEM.boot:ready true")
+        try:
+            boot.start()
+            check(boot.execute("get $SYSTEM.boot:ready").cso() is True,
+                  "Boot script did not execute")
+            check(boot.execute("ls $SYSTEM.boot").cso() == ["ready"],
+                  "Basic navigation failed")
+        finally:
+            boot.close()
+        boot = fixture(root)
+        try:
+            boot.start()
+            check(boot.execute("get $SYSTEM.boot:ready").cso() is True,
+                  "Default CP storage did not persist")
+        finally:
+            boot.close()
+
+
+def test_boot_mp_selection():
+    # CP-hosted FILE adapter proves selection logic, not actual MP filesystem.
+    with tempfile.TemporaryDirectory() as root:
+        os.mkdir(os.path.join(root, "data"))
+        boot = fixture(root, "file", "MP", script="set $SYSTEM.boot:ready true")
+        try:
+            boot.start()
+            check(boot.execute("get $SYSTEM.boot:ready").cso() is True,
+                  "MP target FILE selection failed")
+        finally:
+            boot.close()
+        boot = fixture(root, "file", "MP")
+        try:
+            boot.start()
+            check(boot.execute("get $SYSTEM.boot:ready").cso() is True,
+                  "FILE target selection persistence failed")
+        finally:
+            boot.close()
+
+
+def test_boot_mandatory_mem():
+    with tempfile.TemporaryDirectory() as root:
+        boot = fixture(root, factories={"sqlite": (sqlite, ("storage", "navigation"))})
+        rejects(boot.start, "BOOT_MEM")
+        check(boot.status() == "failed", "Missing MEM did not fail boot")
+
+
+def test_boot_pruned_file():
+    with tempfile.TemporaryDirectory() as root:
+        factories = {"mem": (mem, ("storage", "navigation"))}
+        boot = fixture(root, "mem", "MP", True, factories=factories)
+        try:
+            boot.start()
+            check(boot.execute("set $I:sensor:data 0").cso() == "OK", "Explicit MEM")
+            check(boot.execute("get $I:sensor:data").cso() == 0, "MEM read")
+        finally:
+            boot.close()
+        boot = fixture(root, "mem", "MP", factories=factories)
+        rejects(boot.start, "BOOT_BACKEND")
+
+
+def test_boot_fail_closed():
+    with tempfile.TemporaryDirectory() as root:
+        boot = fixture(root, dependency_ok=False)
+        rejects(boot.start, "BOOT_DEPENDENCY")
+        check(not os.path.exists(os.path.join(root, "basic.db")),
+              "Dependency failure opened storage")
+        rejects(lambda: boot.execute("ls $MEM"), "BOOT_LIFECYCLE")
+        rejects(boot.start, "BOOT_LIFECYCLE")
+
+
+def test_boot_script_failure():
+    with tempfile.TemporaryDirectory() as root:
+        boot = fixture(root, script="set $SYSTEM.boot:ready true\nunknown\nset $SYSTEM.boot:ready false")
+        rejects(boot.start, "CS_UNKNOWN")
+        check(boot.status() == "failed", "Failed script activated runtime")
+        boot = fixture(root)
+        try:
+            boot.start()
+            check(boot.execute("get $SYSTEM.boot:ready").cso() is True,
+                  "Boot failure rolled back or continued script")
+        finally:
+            boot.close()
+
+
+def test_basic_commands():
+    with tempfile.TemporaryDirectory() as root:
+        boot = fixture(root)
+        try:
+            boot.start()
+            for literal, value in (("null", None), ("false", False), ("0", 0),
+                                   ('"ERROR"', "ERROR"), ("[]", [])):
+                check(not boot.execute("set $I:sensor:data " + literal).is_failure(),
+                      "Set failed")
+                result = boot.execute("get $I:sensor:data")
+                check(not result.is_failure() and type(result.value) is type(value)
+                      and result.value == value, "Typed payload changed")
+            check(boot.execute("set $I:sensor:data broken").is_failure(), "Invalid JSON")
+            check(boot.execute("get $I:sensor:data").value == [], "Invalid write changed value")
+            check(boot.execute("ls $I:sensor").value == ["data"], "Navigation failed")
+            check(boot.execute("ls >").value == [], "Headless EXPOSE inventory")
+            check(not boot.execute("delete $I:sensor:data").is_failure(), "Delete failed")
+            check(boot.execute("get $I:sensor:data").is_failure(), "Missing entry success")
+        finally:
+            boot.close()
+
+
+def test_boot_ter():
+    with tempfile.TemporaryDirectory() as root:
+        def restore(state, components):
+            state.set("$I:sensor:data", False)
+            return ({"t": ("state.eq $I:sensor:data true", "e")},
+                    {"e": "r"}, {"r": ["set $SYSTEM.boot:ready true"]})
+        boot = fixture(root, script="run.start r", restore=restore)
+        try:
+            boot.start()
+            check(not boot.execute("set $I:sensor:data true").is_failure(), "Input state")
+            for _ in range(8):
+                boot.step()
+            check(boot.execute("get $SYSTEM.boot:ready").value is True, "TER via BOOT")
+        finally:
+            boot.close()
+
+
+BOOT_CASES = (
+    ("BOOT.cp_default", test_boot_cp_default),
+    ("BOOT.mp_selection", test_boot_mp_selection),
+    ("BOOT.mandatory_mem", test_boot_mandatory_mem),
+    ("BOOT.pruned_file", test_boot_pruned_file),
+    ("BOOT.fail_closed", test_boot_fail_closed),
+    ("BOOT.script_failure", test_boot_script_failure),
+    ("BOOT.basic_commands", test_basic_commands),
+    ("BOOT.ter", test_boot_ter),
+)
