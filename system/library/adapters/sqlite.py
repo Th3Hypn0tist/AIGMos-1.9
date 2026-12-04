@@ -1,0 +1,144 @@
+# deps: []
+# libs: []
+# target: CP
+"""Explicit SQLite STATE adapter. A19-058 / CLEAN-008.
+
+UNLOCKED development ABI. One synchronous connection per instance.
+The trusted composition selects the database path; no runtime path
+selection, directory creation, external database driver or fallback.
+The legacy kv(symbol, value) layout is retained.
+"""
+
+import json
+import math
+import os
+import sqlite3
+
+
+def _validate(value, active=None):
+    kind = type(value)
+    if value is None or kind in (bool, int, str):
+        return
+    if kind is float:
+        if not math.isfinite(value):
+            raise ValueError("Non-finite storage value")
+        return
+    if kind not in (dict, list):
+        raise ValueError("Unsupported storage value")
+    if active is None:
+        active = set()
+    marker = id(value)
+    if marker in active:
+        raise ValueError("Cyclic storage value")
+    active.add(marker)
+    try:
+        if kind is list:
+            for item in value:
+                _validate(item, active)
+        else:
+            for key, item in value.items():
+                if type(key) is not str:
+                    raise ValueError("Storage object keys must be strings")
+                _validate(item, active)
+    finally:
+        active.remove(marker)
+
+
+def _unique_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON key")
+        result[key] = value
+    return result
+
+
+def _reject_constant(value):
+    raise ValueError("Non-finite JSON value")
+
+
+class SQLiteAdapter:
+    def __init__(self, path):
+        if type(path) is not str or not path or "\x00" in path:
+            raise ValueError("Invalid SQLite path")
+        if path == ":memory:" or path.startswith("file:"):
+            raise ValueError("Explicit persistent SQLite path required")
+        self._path = os.path.abspath(path)
+        if not os.path.isdir(os.path.dirname(self._path)):
+            raise ValueError("SQLite parent directory does not exist")
+        self._conn = sqlite3.connect(self._path, timeout=5.0)
+        try:
+            with self._conn:
+                self._conn.execute(
+                    "CREATE TABLE IF NOT EXISTS kv ("
+                    "symbol TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)"
+                )
+                # Reject incompatible existing storage instead of silently
+                # selecting a different table or replacing its contents.
+                columns = self._conn.execute("PRAGMA table_info(kv)").fetchall()
+                if (len(columns) != 2
+                        or columns[0][1] != "symbol"
+                        or columns[0][2].upper() != "TEXT"
+                        or columns[0][5] != 1
+                        or columns[1][1] != "value"
+                        or columns[1][2].upper() != "TEXT"
+                        or columns[1][3] != 1
+                        or columns[1][5] != 0):
+                    raise ValueError("Incompatible SQLite storage schema")
+        except BaseException:
+            self.close()
+            raise
+
+    def _connection(self):
+        if self._conn is None:
+            raise RuntimeError("SQLite adapter closed")
+        return self._conn
+
+    def _check(self, symbol):
+        conn = self._connection()
+        if type(symbol) is not str or not symbol or "\x00" in symbol:
+            raise ValueError("Invalid storage address")
+        return conn
+
+    def get_entry(self, symbol):
+        conn = self._check(symbol)
+        row = conn.execute("SELECT value FROM kv WHERE symbol = ?",
+                           (symbol,)).fetchone()
+        if row is None:
+            return False, None
+        value = json.loads(row[0], object_pairs_hook=_unique_pairs,
+                           parse_constant=_reject_constant)
+        _validate(value)
+        return True, value
+
+    def set(self, symbol, value):
+        conn = self._check(symbol)
+        _validate(value)
+        encoded = json.dumps(value, ensure_ascii=True, allow_nan=False,
+                             separators=(",", ":"))
+        with conn:
+            conn.execute(
+                "INSERT INTO kv(symbol, value) VALUES(?, ?) "
+                "ON CONFLICT(symbol) DO UPDATE SET value = excluded.value",
+                (symbol, encoded)
+            )
+
+    def delete(self, symbol):
+        conn = self._check(symbol)
+        with conn:
+            conn.execute("DELETE FROM kv WHERE symbol = ?", (symbol,))
+
+    def list_symbols(self):
+        conn = self._connection()
+        rows = conn.execute("SELECT symbol FROM kv ORDER BY symbol").fetchall()
+        return [row[0] for row in rows]
+
+    def close(self):
+        if self._conn is not None:
+            conn = self._conn
+            self._conn = None
+            conn.close()
+
+
+def create_adapter(path):
+    return SQLiteAdapter(path)
