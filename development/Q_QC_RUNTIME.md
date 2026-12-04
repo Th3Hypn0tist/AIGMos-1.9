@@ -112,7 +112,10 @@ Defer OSC in and OSC out from the KE development composition. Preserve
 their source and contracts for other targets; omit their exclusive runtime
 dependencies from this build. HTTP/REST is the proposed initial EXPOSE
 transport for WebEngine-to-runtime integration where they are separate
-processes. Keep host-callable CS for local execution/testing. WebEngine
+processes. Local CS is the native command surface of HardCore, NOT an
+EXPOSE binding or transport. Host-callable CS remains available independently
+of EXPOSE for local execution/testing. EXPOSE binds selected external
+interfaces to the runtime; it does not own CS. WebEngine
 Actions contract (0.4.0) requires an external domain executor but does not
 mandate HTTP; reuse an equivalent existing binding if suitable.
 KE registers its own exposed domain actions; all protected execution goes
