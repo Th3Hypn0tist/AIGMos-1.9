@@ -1,4 +1,4 @@
-# deps: ["HC.CS", "TEST", "TEST.CS"]
+# deps: ["HC.CS", "TEST", "TEST.CS", "TEST.ADAPTERS"]
 # libs: ["ERROR", "LOGGING"]
 # target: CP
 """Local CS-only development entrypoint, not full AIGMos BOOT.
@@ -14,13 +14,14 @@ from system.cs.commands.test import register
 from system.lib.contracts.errors import ErrorSystem
 from system.lib.contracts.logging import LogSystem
 from tests.system.test_cs import CASES
+from tests.system.test_adapters import ADAPTER_CASES, MEM_CASES
 
 
 def main():
     logging = LogSystem()
     errors = ErrorSystem(failed_cs_sink=logging.record_failure)
     registry = CommandRegistry()
-    register(registry, errors, {"cs": CASES}, print)
+    register(registry, errors, {"cs": CASES, "adapters": ADAPTER_CASES, "mem": MEM_CASES}, print)
     registry.seal()
     cs = Dispatcher(registry, errors, logging)
 
