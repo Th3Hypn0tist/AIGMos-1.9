@@ -1,0 +1,134 @@
+# deps: ["HC.CS"]
+# libs: ["ERROR", "LOGGING"]
+# target: CP
+"""Native CS regression cases, executed only on the target by test cs."""
+
+from system.cs.command_registry import CommandRegistry
+from system.cs.dispatcher import Dispatcher
+from system.cs.outcome import success
+from system.cs.parser import parse_line
+from system.lib.contracts.errors import ErrorSystem
+from system.lib.contracts.logging import LogSystem
+
+
+def check(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
+def fixture(mode="off"):
+    logging = LogSystem(mode=mode)
+    errors = ErrorSystem(failed_cs_sink=logging.record_failure)
+    registry = CommandRegistry()
+    registry.register("sample", lambda args, ctx: success(args))
+    registry.register("none", lambda args, ctx: success())
+    registry.register("null", lambda args, ctx: success(None))
+    registry.register("zero", lambda args, ctx: success(0))
+    registry.register("false", lambda args, ctx: success(False))
+    registry.register("empty", lambda args, ctx: success([]))
+
+    def fail(args, ctx):
+        errors.fail("CS_TEST", "Expected failure", "TEST", cs=ctx)
+
+    registry.register("fail", fail)
+    registry.seal()
+    return Dispatcher(registry, errors, logging), errors, logging
+
+
+def test_parser():
+    check(parse_line("  sample hello world  ") == ("sample", "hello world"),
+          "Command head or arguments changed")
+
+
+def test_payloads():
+    cs, errors, logging = fixture()
+    for line, expected in (("sample ERROR", "ERROR"), ("sample OK", "OK"),
+                           ("sample", ""), ("null", None), ("zero", 0),
+                           ("false", False), ("empty", [])):
+        result = cs.execute(line)
+        check(result.status == "OK" and result.payload_present,
+              "Payload classified incorrectly: " + line)
+        check(type(result.cso()) is type(expected) and result.cso() == expected,
+              "Payload changed: " + line)
+    check(not errors.snapshot() and not logging.snapshot(), "Unexpected trace")
+
+
+def test_no_payload():
+    cs, errors, logging = fixture()
+    result = cs.execute("none")
+    check(result.status == "OK" and not result.payload_present
+          and result.cso() == "OK", "Missing payload semantics")
+
+
+def test_failure_trace():
+    for mode in ("off", "cs"):
+        cs, errors, logging = fixture(mode)
+        result = cs.execute("fail")
+        check(result.is_failure() and result.cso() == "ERROR", "Failure lost")
+        check(len(errors.snapshot()) == 1, "Error duplicated")
+        check(len(logging.snapshot()) == 1, "CS failure trace duplicated or missing")
+        check(logging.snapshot()[0]["status"] == "ERROR", "Wrong trace status")
+        try:
+            result.require_success()
+        except Exception as error:
+            check(error is result.error, "Error identity changed")
+        else:
+            raise AssertionError("Hard failure did not propagate")
+
+
+def test_unknown():
+    cs, errors, logging = fixture()
+    result = cs.execute("sample.unregistered")
+    check(result.is_failure(), "Unknown command accepted")
+    check(result.error.record["code"] == "CS_UNKNOWN", "Wrong failure code")
+
+
+def test_malformed():
+    cs, errors, logging = fixture()
+    for line in ("", "sample\nnone", "sample\x00"):
+        result = cs.execute(line)
+        check(result.is_failure() and result.error.record["code"] == "CS_PARSE",
+              "Invalid input accepted")
+
+
+def test_logging_success():
+    cs, errors, logging = fixture("cs")
+    cs.execute("sample ERROR")
+    cs.execute("sample ERROR")
+    rows = logging.snapshot()
+    check(len(rows) == 2 and all(r["status"] == "OK" for r in rows),
+          "Success trace classification")
+    check(rows[0]["invocation_id"] != rows[1]["invocation_id"],
+          "Distinct invocations collapsed")
+    check(all(r["parameters"] == "[REDACTED]" for r in rows),
+          "Unclassified parameters exposed")
+
+
+def test_registry():
+    registry = CommandRegistry()
+    registry.register("sample", lambda args, ctx: success())
+    try:
+        registry.register("sample", lambda args, ctx: success())
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Duplicate registration accepted")
+    registry.seal()
+    try:
+        registry.register("other", lambda args, ctx: success())
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Sealed registry changed")
+
+
+CASES = (
+    ("CS.parser", test_parser),
+    ("CS.payloads", test_payloads),
+    ("CS.no_payload", test_no_payload),
+    ("CS.failure_trace", test_failure_trace),
+    ("CS.unknown", test_unknown),
+    ("CS.malformed", test_malformed),
+    ("CS.logging_success", test_logging_success),
+    ("CS.registry", test_registry),
+)
