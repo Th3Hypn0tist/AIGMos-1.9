@@ -7,10 +7,12 @@ specification context. No new specification reference or LOCKED claim.
 
 ## Objective
 
-Produce an executable CPython development composition of AIGMos 1.9 for
-external CS clients exercising Q/QC, without waiting for all optional modules,
-device targets or the graphical UI. This is a feature-selected 1.9 development
-build, not a new independent AI runtime. Full 1.8 parity remains a separate
+Produce an executable Linux CPython development composition of AIGMos 1.9
+for a native Expose/domain integration. The consumer must reuse shared CS,
+TER/Runner, inference, identity, authorization, resolution and presentation
+capabilities rather than retain parallel runtime infrastructure. Host-callable
+CS is the first test boundary, not the final integration architecture.
+This is a feature-selected 1.9 development build, not a new independent AI runtime. Full 1.8 parity remains a separate
 release criterion across the union of valid compositions.
 
 ## Execution order and acceptance
@@ -36,22 +38,24 @@ release criterion across the union of valid compositions.
   real failure. No whole-instance shutdown implied. Resolve external
   transport status framing separately.
 - [ ] P4 — Recover Q/QC semantics from source and accepted decisions;
-  implement shared backend invocation, stateful q, structured qc with
-  explicit output target, alias/role separation, backend queues and
-  lifecycle, role/prompt composition. Keep model outputs inert until
+  implement shared backend invocation and required stateless structured qc;
+  interactive stateful q is optional for this composition. Resolve actual qc
+  result/target contract, alias/role separation, request-correlated completion,
+  backend queues and lifecycle, role/prompt composition. Keep model outputs inert until
   validated; no partial target writes on failure. Confirm exact command
   syntax, role registry shape, target symbol semantics and backend adapter
   API before freezing them. No bot training.
 - [ ] P5 — Tool registry and authorization: descriptors are declarative,
   not grants; tools map to CS commands. Model tool requests are inert
   until authorized and dispatched by CS. Q/QC must not bypass CS or
-  structural write restrictions. If AC is included, use its existing
-  optional CS chokepoint; no additional authorization path. Test absence
+  structural write restrictions. AC remains optional in the general build
+  model but is mandatory for this composition, with IAM identity context
+  and enforcement at actual protected operations; no parallel authorization path. Test absence
   of grant, invalid arguments, unknown commands and unauthorized targets.
 - [ ] P6 — External client integration: test via library/CS boundary first;
-  select a transport only if needed. No separate inference implementation
-  per client; external orchestration owns its own sequencing, schemas
-  and application-specific decisions. Provide a fake backend for offline
+  then bind native Expose/domain actions. No separate inference or scheduler
+  per consumer; the domain owns authored schema, typed page compilation,
+  application decisions and evidence, while shared Runner owns execution. Provide a fake backend for offline
   regression and a configured real backend smoke test.
 - [ ] P7 — Build and verify: CP development composition with Q and the
   required structured data and command facilities; compare Q-free
@@ -64,13 +68,57 @@ release criterion across the union of valid compositions.
 
 A client submits a CS command to a configured local inference backend.
 The role declares the expected structured response. QC validates the
-decoded result and stores it only in the explicitly selected compatible
-target through the governed state operation. The client can retrieve it
-through CS and use deterministic commands to compare or aggregate it.
+decoded typed result; the authorized domain action maps and writes it only
+to the explicitly selected compatible target through governed operations.
+The client can retrieve the result through CS and use deterministic commands
+to compare or aggregate it. No implicit persistence or target selection.
 Malformed output, unknown role/alias, denied access, invalid target or
 backend failure must not be reported as a successful classification.
 A second invocation can run against the same backend without violating
 the accepted queue/concurrency contract.
+
+## Consumer-driven capability closure (requirements v1.0.0, 2026-12-04)
+
+The consumer input defines 47 requirements (46 MUST, 1 SHOULD), 20 foundation
+requirements, 27 first-use-case requirements and 16 acceptance tests. These
+counts describe requirements, not implemented or validated functionality.
+The supplied reference snapshot is `Th3Hypn0tist/AIGMos` at
+`20383e681dd49f3be33070dba41bbcdc4034ef63`; it is not established as the
+complete 1.8 migration source. Preserve existing canonical decisions.
+
+| Work package | Requirement IDs | Gate |
+| --- | --- | --- |
+| Typed state, CS/extension catalog, outcomes and correlated completion | RT-01–05, RT-10 | Foundation |
+| IAM, AC enforcement, least privilege and trusted extension boundaries | AC-01–05 | Foundation |
+| Tool descriptors and authorized tool selection/dispatch | T-01–02 | Foundation + first use case |
+| Stateless qc, pinned roles, typed validation, providers, native System1, inventory, queue | Q-01–09 | Foundation + first use case |
+| DWH routing, PostgreSQL, scoped CW operations and revision authority | DB-01–05, CW-01–02 | Foundation + first use case |
+| Shared Runner lifecycle, typed pages, simulation/play, bounds and telemetry | RT-06–09, RT-11 | First use case |
+| Source interfaces, schema and flowchart compilation, deterministic operators | SRC-01–02, SC-01–03, FC-01–03 | First use case |
+| Native Expose, WebEngine, WebGUI, Structure editor integration | WEB-01–03 | Foundation + first use case |
+| Provisioning and repeatable pinned build/test evidence | OPS-01–02 | Foundation + first use case |
+
+Mandatory composition includes AccessCore binding, IAM identity, DWH, #T,
+one canonical role authority, qc, model inventory, System1 and PostgreSQL
+adapters, Expose, WebEngine/WebGUI, Schema/Flowchart and CW persistence.
+External transport/database dependencies remain external adapters. Optional:
+interactive q, local Panel, explicitly authorized remote provider. Deferred:
+parallel branches, Timeline/scheduling UI, multimodal inference, device target
+integration and autonomous execution. This does not change general HardCore.
+
+Open integration decisions: exact role namespace (#ROLE vs observed #ROLES),
+actual CS/HandlerResponse and async completion contracts, provider output
+constraints and native System1 transport, PostgreSQL adapter routing, Expose
+registration and build-selector schema. Do not invent a second command dialect.
+Use one Runner; page-specific domain compilation is not a new scheduler.
+
+Acceptance sequence: AT-01–05 foundation (typed CS, authorization, pinned
+inference, completion); AT-06–16 first use case (source/schema, page order,
+operators, real providers, simulation/play, transactional writes, lifecycle,
+Expose and migration preservation). No live service or CW validation claim.
+All requirements remain open for this new build until verified. The detailed
+consumer source is maintained separately; this is a trace index and worklist,
+not a copy of the consumer document or a canonical contract.
 
 ## Existing source constraints
 
