@@ -106,6 +106,22 @@ Exact mount IDs, configuration schema, adapter capability contract and
 migration of legacy route definitions remain open. PostgreSQL transport is
 not yet a mounted STATE adapter.
 
+## EXPOSE transport scope — 2026-12-04
+
+Defer OSC in and OSC out from the KE development composition. Preserve
+their source and contracts for other targets; omit their exclusive runtime
+dependencies from this build. HTTP/REST is the proposed initial EXPOSE
+transport for WebEngine-to-runtime integration where they are separate
+processes. Keep host-callable CS for local execution/testing. WebEngine
+Actions contract (0.4.0) requires an external domain executor but does not
+mandate HTTP; reuse an equivalent existing binding if suitable.
+KE registers its own exposed domain actions; all protected execution goes
+through CS and actual resource authorization. No unrestricted public CS,
+raw STATE or database access. IAM and AccessCore contracts remain separate
+from transport; do not invent their HTTP endpoints. HTTP/REST remains
+optional in the general AIGMos architecture (A19-013, A19-015); exact
+endpoint/framing and deployment trust boundary remain open.
+
 ## Execution order and acceptance
 
 P4 and the tool-specific portion of P5 are joint KE development work, not
