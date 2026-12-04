@@ -51,7 +51,11 @@ authenticated integration have not been verified. No offline identity fallback.
 
 KE owns registration of its domain commands, Expose bindings and the
 domain-specific resource/action surface presented to AccessCore, including
-the branches of #KE that may be accessed. AIGMos provides the generic
+#KE branches that can be subject to access control. KE does not own user
+permissions. Rights belong to the user; AccessCore evaluates the authenticated
+user's rights against the requested action and resource. KE registration
+only declares commands, Expose bindings and controllable resources; it does
+not assign rights to itself or to users. AIGMos provides the generic
 registration and enforcement mechanisms; it must not hardcode KE commands,
 Expose declarations or KE branch names into the shared runtime.
 
@@ -65,6 +69,18 @@ executing are separate actions as applicable. Domain handlers may not
 bypass these boundaries. The exact registration schema, branch matching
 semantics and policy provisioning interface remain to be resolved against
 the existing contracts; no concrete permissions are granted by this note.
+
+## STATE persistence — owner correction (2026-12-04)
+
+Retain the existing SQLite-backed basic STATE in the CPython foundation,
+as in the previous runtime. Do not remove SQLite or replace it with
+PostgreSQL on account of KE's domain persistence requirements. KE's
+PostgreSQL databases remain external domain storage reached through adapters;
+they are not the AIGMos basic STATE backend. This supersedes the earlier
+MEM-default proposal for this CPython development composition. Preserve
+the MicroPython-compatible HardCore boundary; SQLite is not a mandatory
+MicroPython dependency. Exact general 1.9 storage contract reconciliation
+remains open; do not silently rewrite the existing canonical model.
 
 ## Execution order and acceptance
 
@@ -82,7 +98,8 @@ omit Q and its exclusive configuration/dependencies.
 - [ ] P1 — Implement the necessary Hardcore closure: INPUT, STATE, TER,
   CS, EXPOSE. Keep Hardcore MP-compatible and zero external dependencies;
   use one CS authority. No public raw STATE API or direct INPUT read/CS access.
-  Provide MEM as default and explicit FILE persistence per contract.
+  Preserve existing SQLite basic STATE for this CPython composition; retain
+  MEM/FILE capabilities without forcing SQLite onto MicroPython targets.
   No mandatory external listener, UI, IAM or AC dependency.
 - [ ] P2 — BOOT and configuration: config.json root; protected component-owned
   config; Q configuration validated by Q. A Q-containing build fails BOOT
