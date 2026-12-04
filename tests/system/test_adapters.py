@@ -1,10 +1,10 @@
-# deps: ["ADAPTER_REGISTRY", "MEM"]
-# libs: ["ERROR"]
+# deps: ["MEM"]
+# libs: ["ERROR", "ADAPTER_REGISTRY"]
 # target: CP
 """Native adapter and MEM tests; isolated fixtures, no persistent data."""
 
-from system.adapters.registry import AdapterRegistry
-from system.adapters.mem import MemAdapter, create_adapter
+from system.lib.adapter_registry import AdapterRegistry
+from system.library.adapters.mem import MemAdapter, create_adapter
 from system.lib.contracts.errors import Error, ErrorSystem
 
 

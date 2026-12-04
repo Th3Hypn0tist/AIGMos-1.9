@@ -10,7 +10,7 @@ actual HC.CS components and native test command, not a second dispatcher.
 import sys
 from system.cs.command_registry import CommandRegistry
 from system.cs.dispatcher import Dispatcher
-from system.cs.commands.test import register
+from system.library.commands.test import register
 from system.lib.contracts.errors import ErrorSystem
 from system.lib.contracts.logging import LogSystem
 from tests.system.test_cs import CASES
