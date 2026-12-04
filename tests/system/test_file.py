@@ -201,3 +201,39 @@ FILE_CASES = (
     ("FILE.links", test_links),
     ("FILE.close", test_close),
 )
+
+
+def test_navigation():
+    with tempfile.TemporaryDirectory() as root:
+        os.mkdir(os.path.join(root, "data"))
+        adapter = FileAdapter(root, "data", {
+            "cgpt:chats:0001": "one.json",
+            "cgpt:chats:0002": "two.json",
+            "cgpt:messages:1": "three.json",
+            "cgpt2:chats:1": "four.json",
+        })
+        try:
+            check(adapter.list_entries("") == [], "Empty storage listed")
+            for key in ("cgpt:chats:0001", "cgpt:chats:0002",
+                        "cgpt:messages:1", "cgpt2:chats:1"):
+                adapter.set(key, 1)
+            check(adapter.list_entries("") == ["cgpt", "cgpt2"],
+                  "Wrong root children")
+            check(adapter.list_entries("cgpt") == ["chats", "messages"],
+                  "Wrong scope children")
+            check(adapter.list_entries("cgpt:chats") == ["0001", "0002"],
+                  "Wrong entity listing")
+            check(adapter.list_entries("cgpt:chats:0001") == [],
+                  "Leaf has children")
+            check(adapter.list_entries("missing") == [], "Unknown scope listed")
+            adapter.delete("cgpt:chats:0001")
+            check(adapter.list_entries("cgpt:chats") == ["0002"],
+                  "Deleted entry remains")
+            for bad in (None, "cgpt:", ":cgpt", "cgpt::chats", "x y", "x\x00"):
+                expect_error(lambda: adapter.list_entries(bad), ValueError)
+        finally:
+            adapter.close()
+        expect_error(lambda: adapter.list_entries(""), RuntimeError)
+
+
+FILE_CASES += (("FILE.navigation", test_navigation),)
