@@ -56,7 +56,8 @@ release criterion across the union of valid compositions.
   then bind native Expose/domain actions. No separate inference or scheduler
   per consumer; the domain owns authored schema, typed page compilation,
   application decisions and evidence, while shared Runner owns execution. Provide a fake backend for offline
-  regression and a configured real backend smoke test.
+  regression and separate configured real backend smoke tests for Ollama,
+  OpenAI and native System1. OpenAI invocation requires explicit authorization.
 - [ ] P7 — Build and verify: CP development composition with Q and the
   required structured data and command facilities; compare Q-free
   composition. Verify dependency closure, zero external AIGMos package
@@ -99,10 +100,14 @@ complete 1.8 migration source. Preserve existing canonical decisions.
 | Provisioning and repeatable pinned build/test evidence | OPS-01–02 | Foundation + first use case |
 
 Mandatory composition includes AccessCore binding, IAM identity, DWH, #T,
-one canonical role authority, qc, model inventory, System1 and PostgreSQL
-adapters, Expose, WebEngine/WebGUI, Schema/Flowchart and CW persistence.
-External transport/database dependencies remain external adapters. Optional:
-interactive q, local Panel, explicitly authorized remote provider. Deferred:
+one canonical role authority, qc, model inventory, Ollama, OpenAI, System1
+and PostgreSQL adapters, Expose, WebEngine/WebGUI, Schema/Flowchart and CW
+persistence. Owner correction (2026-12-04): OpenAI adapter inclusion is
+mandatory in this build; System1 is a new distinct required adapter, not an
+Ollama/OpenAI generative protocol fallback. Inclusion does not grant use:
+remote inference remains disabled by default and requires explicit configuration
+and authorization. External transport/database dependencies remain external
+adapters. Optional: interactive q, local Panel. Deferred:
 parallel branches, Timeline/scheduling UI, multimodal inference, device target
 integration and autonomous execution. This does not change general HardCore.
 
@@ -111,6 +116,11 @@ actual CS/HandlerResponse and async completion contracts, provider output
 constraints and native System1 transport, PostgreSQL adapter routing, Expose
 registration and build-selector schema. Do not invent a second command dialect.
 Use one Runner; page-specific domain compilation is not a new scheduler.
+
+Provider acceptance: AT-10 must include separate Ollama, OpenAI and native
+System1 tests before the complete KE build is accepted; no automatic fallback.
+System1 must preserve native scores, stable definition IDs and bounded batching
+(Q-05, AT-11); implementation and protocol correspondence remain unverified.
 
 Acceptance sequence: AT-01–05 foundation (typed CS, authorization, pinned
 inference, completion); AT-06–16 first use case (source/schema, page order,
