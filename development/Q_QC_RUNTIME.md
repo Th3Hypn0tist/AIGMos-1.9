@@ -109,6 +109,25 @@ the MicroPython-compatible HardCore boundary; SQLite is not a mandatory
 MicroPython dependency. Exact general 1.9 storage contract reconciliation
 remains open; do not silently rewrite the existing canonical model.
 
+### Owner correction — target-specific default STATE (2026-12-04)
+
+The older CW MEM-default statement is incorrect. The default basic STATE
+adapter is FILE on MicroPython (MP) and SQLite on CPython (CP).
+MEM remains an available volatile adapter, not either target's default.
+An explicitly selected alternative binding is distinct from the target
+default. No automatic MEM fallback or implicit mirroring is introduced.
+HardCore STATE remains adapter-independent; trusted BOOT/build composition
+selects and binds the default adapter.
+
+Implementation gap: the existing FILE adapter is CP-only and depends on
+Linux filesystem APIs. Provide an MP-compatible FILE implementation using
+the same storage interface before claiming the MP default is implemented.
+A MEM fixture tests adapter-independent behavior, not MP default storage
+or persistence. Verify target-specific boot binding and persistence across
+restart on the actual targets. Reconcile the older UNLOCKED CW statements
+(A19-007, A19-055 and HC.STATE/FILE/MEM logic) with this owner correction;
+do not alter historical source provenance or claim CW validation.
+
 SQLite, MEM, FILE and PostgreSQL are all adapter modules, not different
 STATE mechanisms or mandatory HardCore implementations. AIGMos must provide
 one mount registry that binds logical mount identities to configured adapter
@@ -193,6 +212,8 @@ omit Q and its exclusive configuration/dependencies.
   use one CS authority. No public raw STATE API or direct INPUT read/CS access.
   Bind basic STATE to SQLite via the common mount registry for this CPython
   composition; SQLite, MEM, FILE and PostgreSQL are adapter modules.
+  Default basic STATE is FILE on MP, SQLite on CP; MEM is explicitly selected.
+  Implement and verify the MP FILE adapter and target-specific BOOT binding.
   Do not force SQLite onto MicroPython targets.
   No mandatory external listener, UI, IAM or AC dependency.
 - [ ] P2 — BOOT and configuration: config.json root; protected component-owned
