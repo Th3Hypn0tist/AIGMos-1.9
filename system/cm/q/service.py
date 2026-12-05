@@ -3,11 +3,11 @@
 # target: CP
 """Selected QC service on the existing BOOT / CS / AC lifecycle.
 
-No raw STATE, no extra scheduler. Trusted providers must terminate
-synchronously and enforce transport timeouts. Completion is volatile,
+No raw STATE, no extra scheduler. Optional bounded provider pool.
+Trusted providers must terminate and enforce transport timeouts. Completion is volatile,
 bounded and scoped to the originating local identity.
 """
-from system.cm.q.queue import AliasQueue
+from system.cm.q.queue import AliasQueue, alias_name
 from system.cm.q.profiles import Profiles, owner_validator
 from system.cm.q.worker import Worker
 from system.lib.structured import encode, decode
@@ -24,12 +24,14 @@ def address(value):
 class QCService:
     def __init__(self, providers, locality, roles, prepare, resource,
                  validate_result, capacity=16, history_limit=128, catalog=None, tasks=None, chats=None, tool_tasks=None, tool_setup=None,
-                 chat_tools=None, qc_tools=None):
+                 chat_tools=None, qc_tools=None, parallelism=0,
+                 backend_groups=None, backend_limits=None):
         if (type(providers) is not dict or type(locality) is not dict
                 or set(providers) != set(locality)
                 or not all(callable(fn) for fn in (prepare, resource, validate_result))
                 or type(capacity) is not int or capacity < 1
-                or type(history_limit) is not int or history_limit < 1):
+                or type(history_limit) is not int or history_limit < 1
+                or type(parallelism) is not int or not 0 <= parallelism <= 32):
             raise ValueError("Invalid QC service")
         self.providers = dict(providers)
         self.locality = dict(locality)
@@ -39,6 +41,21 @@ class QCService:
         self.validate_result = validate_result
         self.capacity = capacity
         self.history_limit = history_limit
+        self.parallelism = parallelism
+        self._concurrent = None
+        if (backend_groups is not None and type(backend_groups) is not dict
+                or backend_limits is not None and type(backend_limits) is not dict
+                or not parallelism and (backend_groups is not None or backend_limits is not None)):
+            raise ValueError('Invalid backend concurrency selection')
+        groups = {} if backend_groups is None else dict(backend_groups)
+        if not set(groups).issubset(providers) or not all(alias_name(v) for v in groups.values()):
+            raise ValueError('Invalid backend group')
+        self._groups = {name: groups.get(name, name) for name in providers}
+        limits = {} if backend_limits is None else dict(backend_limits)
+        if (not set(limits).issubset(self._groups.values())
+                or any(type(v) is not int or not 1 <= v <= parallelism for v in limits.values())):
+            raise ValueError('Invalid backend capacity')
+        self._limits = {group: limits.get(group, 1) for group in self._groups.values()}
         if catalog is not None:
             catalog.validate_selection(self.locality)
         self.catalog = catalog
@@ -103,6 +120,11 @@ class QCService:
         registry.register("qc.status", self._status, effect="read")
         if self.catalog is not None:
             registry.register("q.models", self._models, effect="read")
+        if self.parallelism:
+            from system.cm.q.concurrent import Concurrent
+            self._concurrent = Concurrent(self.worker, self.queue,
+                lambda alias: self._groups[self.profiles.resolve(alias)["provider"]],
+                self._limits, self.parallelism)
 
     def _fail(self, code):
         self.errors.fail(code, "QC service operation rejected", "Q")
@@ -211,7 +233,8 @@ class QCService:
             return
         alias = self.aliases[self._cursor]
         self._cursor = (self._cursor + 1) % len(self.aliases)
-        result = self.worker.step(alias)
+        result = (self.worker.step(alias) if self._concurrent is None
+                  else self._concurrent.step(alias))
         if result is not None:
             number, outcome = result
             status = self.queue.history()[-1][3]
@@ -220,6 +243,12 @@ class QCService:
     def close(self):
         if self.queue is None:
             return
+        if self._concurrent is not None:
+            for number in self._concurrent.close():
+                try:
+                    self._fail('Q_CANCELLED')
+                except Error as error:
+                    self._complete(number, failure(error), 'cancelled')
         for number in tuple(self._actors):
             if not self._cancel(number):
                 self._fail("Q_ACTIVE")

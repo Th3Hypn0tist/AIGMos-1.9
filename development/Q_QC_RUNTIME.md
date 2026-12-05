@@ -1604,3 +1604,37 @@ nonstreaming, one-call-per-round restriction retained. Configuration
 ABI remains UNLOCKED. Next: bounded concurrent backend execution,
 active cancellation, streaming/live overlay, KE integration, live
 acceptance and canonical validation. Main and canonical Model unchanged.
+
+
+## Verified shared tool baseline; bounded provider concurrency — 2026-12-05
+
+Owner target output for runtime commit `771fa74ed06d6b7ffb7a875ca3f2d1e6cba02213`:
+```
+TOTAL 189 | OK 189 | ERROR 0 | 99.099 ms
+```
+
+Shared worker and tool loop now suspend at trusted provider operations.
+System1 batching uses the same provider-operation flow. Synchronous
+execution remains the default and drives the identical flow.
+Explicit parallelism=1..32 selects the CP standard-library executor.
+Existing scheduler remains the sole owner of queue, actor authorization,
+tool dispatch, result validation and STATE publication. Only provider
+callables and detached arguments enter the pool. No HC threading change.
+Backend groups can combine providers sharing physical resources; group
+capacity defaults to one active job and is explicitly configurable.
+One active job per alias, global bounded slots, backend slots held for
+whole job. Trusted provider implementations must support the configured
+concurrency and terminate within their transport bounds. No guarantee
+of actual hardware parallelism or provider-side cancellation.
+
+Close stops submission, drains current provider operations, closes
+suspended flows without publication, and cancels outstanding queue
+entries. Active individual cancellation remains open; waiting
+cancellation remains unchanged. No forced thread termination.
+Legacy authorized callbacks without suspendable flow are rejected
+in concurrent mode. Configuration ABI UNLOCKED.
+Four native cases: parallel aliases, backend limit/revocation, shutdown
+discard, tool dispatch owner. Expected 193. No assistant-side test run.
+Next: individual active cancellation and late-response isolation,
+streaming/live overlay, KE integration, live acceptance and canonical
+validation. Main and canonical Model unchanged.

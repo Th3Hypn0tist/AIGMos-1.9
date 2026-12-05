@@ -13,6 +13,7 @@ contract. The selected role schema still validates the typed result in QC.
 import json
 import math
 import time
+from system.lib.provider_flow import drive
 from system.cm.q.profiles import _digest
 from system.lib.structured import encode, decode
 
@@ -95,6 +96,9 @@ class System1:
                 and self._pin(dict(profile)) is True)
 
     def invoke_authorized(self, request, deadline, allowed):
+        return drive(self.authorized_flow(request, deadline, allowed))
+
+    def authorized_flow(self, request, deadline, allowed):
         profile, role, data = request["profile"], request["role"], request["input"]
         number = request["request_id"]
         if (not callable(allowed) or type(number) is not int or number < 1
@@ -113,14 +117,16 @@ class System1:
                 raise PermissionError("System1 inference denied")
             if self._clock() >= deadline:
                 raise TimeoutError("System1 deadline")
-            if self.check_pin(profile) is not True:
+            if (yield (self.check_pin, (dict(profile),))) is not True:
                 raise ValueError("System1 model pin changed")
             if self._clock() >= deadline:
                 raise TimeoutError("System1 deadline")
+            if allowed() is not True:
+                raise PermissionError("System1 inference denied")
 
-        check()
+        yield from check()
         for group in batches(questions, self._batch_size):
-            check()
+            yield from check()
             ids = {str(i): row[0] for i, row in enumerate(group)}
             payload = {"model": profile["model"], "state": state,
                        "questions": {str(i): row[1] for i, row in enumerate(group)}}
@@ -129,13 +135,13 @@ class System1:
             # Recheck after pin verification, immediately before sending.
             if allowed() is not True:
                 raise PermissionError("System1 inference denied")
-            response = self._transport("/v1/systemone", payload, deadline)
-            check()
+            response = yield (self._transport, ("/v1/systemone", payload, deadline))
+            yield from check()
             if "model" in response and response["model"] != profile["model"]:
                 raise ValueError("System1 model mismatch")
             scores = parse_decisions(response, ids)
             decisions.update({ids[key]: score for key, score in scores.items()})
-        check()
+        yield from check()
         value = {"value": [ident for ident, _ in questions
                            if decisions[ident] >= self._threshold],
                  "scores": decisions, "threshold": self._threshold}

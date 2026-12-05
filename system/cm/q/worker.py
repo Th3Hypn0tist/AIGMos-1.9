@@ -6,10 +6,11 @@
 Private trusted composition only. No raw STATE, no command registration,
 thread, new scheduler or transport. The owner supplies invocation-bound
 live authority, deferred input resolution and CS result publication.
-Provider calls are synchronous in this candidate; actual async ingress,
-q durable chat ownership and qt/tool loops remain separate work.
+Provider operations may suspend; authority, validation, tool dispatch,
+queue ownership and publication remain on the scheduler owner thread.
 """
 import time
+from system.lib.provider_flow import drive
 from system.hc.cs.parser import parse_line
 from system.hc.cs.outcome import Outcome, failure, success
 from system.lib.contracts.errors import Error
@@ -61,18 +62,23 @@ class Worker:
             raise TimeoutError("QC deadline")
 
     def step(self, alias):
+        flow = self.start(alias)
+        return None if flow is None else drive(flow)
+
+    def start(self, alias, concurrent=False):
         job = self._queue.take(alias)
-        if job is None:
-            return None
+        return None if job is None else self._run(job, concurrent)
+
+    def _run(self, job, concurrent):
         number = job.number
         status = "error"
         try:
             if job.family == "q":
-                outcome = self._chat(job)
+                outcome = yield from self._chat(job)
                 status = "ok"
                 return number, outcome
             if job.family == "qt":
-                outcome = self._tool(job)
+                outcome = yield from self._tool(job)
                 status = "ok"
                 return number, outcome
             if job.family != "qc":
@@ -109,7 +115,7 @@ class Worker:
             check_schema(role["schema"])
             if task is not None:
                 task.check_role(role)
-            if provider.check_pin(dict(profile)) is not True:
+            if (yield (provider.check_pin, (dict(profile),))) is not True:
                 self._fail("Q_MODEL_PIN")
             self._check_deadline(deadline)
             request = {"request_id": number, "profile": dict(profile),
@@ -132,16 +138,23 @@ class Worker:
                     self._fail("Q_ROLE")
                 role["tool_grants"] = self._roles.resolve(
                     plan["role"], plan["role_digest"]).get("tool_grants", [])
-                value = tool_binding.run(number, profile, role, encode(request["input"]),
+                value = yield from tool_binding.flow(number, profile, role, encode(request["input"]),
                                          provider, self._tool_dispatch, job.context,
                                          allowed, deadline)
                 response = {"request_id": number, "model": profile["model"],
                             "digest": profile["digest"], "json": value}
+            elif callable(getattr(provider, "authorized_flow", None)):
+                response = yield from provider.authorized_flow(
+                    decode(encode(request)), deadline, allowed)
             elif callable(authorized):
+                # A legacy callback may require live authority on the
+                # owner thread. Never transfer it to an executor.
+                if concurrent:
+                    self._fail("Q_PROVIDER")
                 response = authorized(decode(encode(request)), deadline, allowed)
             else:
                 allowed()
-                response = provider.invoke(decode(encode(request)), deadline)
+                response = yield (provider.invoke, (decode(encode(request)), deadline))
             self._check_deadline(deadline)
             if (type(response) is not dict or set(response) !=
                     {"request_id", "model", "digest", "json"}
@@ -150,7 +163,7 @@ class Worker:
                     or response["model"] != profile["model"]
                     or response["digest"] != profile["digest"]):
                 self._fail("Q_CORRELATION")
-            if provider.check_pin(dict(profile)) is not True:
+            if (yield (provider.check_pin, (dict(profile),))) is not True:
                 self._fail("Q_MODEL_PIN")
             value = validate(schema, decode(response["json"]))
             checked = encode(value)
@@ -169,6 +182,9 @@ class Worker:
             outcome.require_success()
             status = "ok"
             return number, outcome
+        except GeneratorExit:
+            status = "cancelled"
+            raise
         except Error as error:
             status = "rejected" if error.record.get("code") == "AC_DENIED" else "error"
             return number, failure(error)
@@ -217,20 +233,20 @@ class Worker:
         if prompt.startswith(("$", "#")) and not any(c.isspace() for c in prompt):
             prompt = self._resolve(job, prompt)
         messages = binding.messages(history, prompt)
-        if provider.check_pin(dict(profile)) is not True:
+        if (yield (provider.check_pin, (dict(profile),))) is not True:
             self._fail("Q_MODEL_PIN")
         self._allowed(job, "submit", profile, plan)
         self._check_deadline(deadline)
         request = {"request_id": job.number, "profile": dict(profile),
                    "role": role, "messages": messages}
         if tool_binding is None:
-            response = provider.chat(decode(encode(request)), deadline)
+            response = yield (provider.chat, (decode(encode(request)), deadline))
         else:
             def allowed():
                 self._allowed(job, "submit", profile, plan)
                 self._check_deadline(deadline)
                 return True
-            value = tool_binding.run(job.number, profile, role, prompt, provider,
+            value = yield from tool_binding.flow(job.number, profile, role, prompt, provider,
                                      self._tool_dispatch, job.context, allowed, deadline,
                                      history=messages)
             response = {"request_id": job.number, "model": profile["model"],
@@ -243,7 +259,7 @@ class Worker:
                 or response["model"] != profile["model"]
                 or response["digest"] != profile["digest"]):
             self._fail("Q_CORRELATION")
-        if provider.check_pin(dict(profile)) is not True:
+        if (yield (provider.check_pin, (dict(profile),))) is not True:
             self._fail("Q_MODEL_PIN")
         updated, key = binding.append(history, prompt, response["text"])
         self._allowed(job, "complete", profile, plan)
@@ -280,7 +296,7 @@ class Worker:
             self._check_deadline(deadline)
             return True
 
-        value = binding.run(job.number, profile, role, prompt, provider,
+        value = yield from binding.flow(job.number, profile, role, prompt, provider,
                             self._tool_dispatch, job.context, allowed, deadline)
         self._allowed(job, "complete", profile, plan)
         self._check_deadline(deadline)

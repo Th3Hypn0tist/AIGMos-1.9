@@ -12,7 +12,7 @@ from tests.system.test_qt import TOOL, reply, bind
 from tests.system.test_qc_service import fixture, advance, REF
 
 
-def setup(family, selection=(TOOL,)):
+def setup(family, selection=(TOOL,), **options):
     row = {"kind":"role", "protocol":"fixture", "version":1,
            "role_id":"task", "system_prompt":"Read source when needed.",
            "tool_grants":[TOOL]}
@@ -32,7 +32,7 @@ def setup(family, selection=(TOOL,)):
     kwargs = {"chats":{"default":Chat("$Q",REF,digest)},
               "chat_tools":{"default":binding}} if family=="q" else {
               "qc_tools":{"default":binding}}
-    boot,service,sessions,_,_=fixture(chat_roles=roles,tool_setup=tools,**kwargs)
+    boot,service,sessions,_,_=fixture(chat_roles=roles,tool_setup=tools,**kwargs,**options)
     return boot,service,sessions,audit
 
 

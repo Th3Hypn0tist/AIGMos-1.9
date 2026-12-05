@@ -16,7 +16,8 @@ from system.lib.contracts.errors import Error
 REF = "#ROLES:review.role"
 
 
-def fixture(routine=False, enabled=True, catalog=None, role_resource=REF, chats=None, chat_roles=None, tool_tasks=None, tool_setup=None, chat_tools=None, qc_tools=None):
+def fixture(routine=False, enabled=True, catalog=None, role_resource=REF, chats=None, chat_roles=None, tool_tasks=None, tool_setup=None, chat_tools=None, qc_tools=None, parallelism=0, extra_aliases=(),
+            backend_limits=None):
     roles = Roles({REF: {"kind": "role", "protocol": "fixture",
                         "version": 1, "role_id": "review",
                         "system_prompt": "Review evidence.",
@@ -33,6 +34,8 @@ def fixture(routine=False, enabled=True, catalog=None, role_resource=REF, chats=
     qconfig = {"default": {"provider": "ollama", "model": "fixture",
         "digest": "a"*64, "timeout_seconds": 10, "max_tokens": 128,
         "num_ctx": 1024, "stream": False, "think": False, "view_thinking": False}}
+    for alias in extra_aliases:
+        qconfig[alias] = dict(qconfig["default"])
 
     class Provider:
         def check_pin(self, profile):
@@ -59,12 +62,15 @@ def fixture(routine=False, enabled=True, catalog=None, role_resource=REF, chats=
     service = QCService({"ollama": Provider()}, {"ollama": "local"},
                         roles, prepare, resource, lambda *args: True, catalog=catalog, chats=chats,
                         tool_tasks=tool_tasks, tool_setup=tool_setup,
-                        chat_tools=chat_tools, qc_tools=qc_tools)
+                        chat_tools=chat_tools, qc_tools=qc_tools, parallelism=parallelism,
+                        backend_limits=backend_limits)
 
     def access(root, components, raw, errors):
         commands = {name: {"execute": {"all": True}}
                     for name in ("get", "set", "qc", "qc.default", "qc.status",
                                  "run.start", "run.stop", "event.emit")}
+        for alias in extra_aliases:
+            commands["qc." + alias] = {"execute": {"all": True}}
         resources = {
             "$source": {"read": {"user": ["a"]}, "write": {"user": ["a"]}},
             "$out": {"read": {"all": True}, "write": {"user": ["a"]}},

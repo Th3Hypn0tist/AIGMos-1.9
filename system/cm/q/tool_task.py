@@ -8,6 +8,7 @@ pinned role. ToolDispatch owns live authorization and restricted CS.
 One tool call per round, at most three rounds by default. No fallback,
 automatic retries, model-selected permissions or tool state writes.
 """
+from system.lib.provider_flow import drive
 from system.cm.q.profiles import _digest
 from system.lib.structured import encode, decode, validate
 
@@ -24,7 +25,10 @@ class ToolTask:
         self.role, self.digest = role, digest
         self.selection, self.max_rounds = tuple(selection), max_rounds
 
-    def run(self, number, profile, role, prompt, provider, dispatch, actor, allowed, deadline, history=None):
+    def run(self, *args, **kwargs):
+        return drive(self.flow(*args, **kwargs))
+
+    def flow(self, number, profile, role, prompt, provider, dispatch, actor, allowed, deadline, history=None):
         if (role["digest"] != self.digest or profile["stream"]
                 or not callable(getattr(provider, "tool_turn", None))
                 or type(prompt) is not str or not prompt.strip()
@@ -58,9 +62,11 @@ class ToolTask:
             current = dispatch.select(list(self.selection), actor)
             if encode(current) != encode(rows):
                 raise ValueError("QT tool authority changed")
-            if provider.check_pin(dict(profile)) is not True:
+            if (yield (provider.check_pin, (dict(profile),))) is not True:
                 raise ValueError("QT model pin changed")
             allowed()
+            if encode(dispatch.select(list(self.selection), actor)) != encode(rows):
+                raise ValueError("QT tool authority changed")
             if remaining <= 0:
                 raise ValueError("QT completion budget exhausted")
             exposed = mapped if turn < self.max_rounds else {}
@@ -68,7 +74,7 @@ class ToolTask:
                        "role": wire_role, "messages": messages,
                        "tools": [{"name": name, "summary": row["summary"],
                                   "schema": row["input_schema"]} for name, row in exposed.items()]}
-            reply = provider.tool_turn(decode(encode(request)), deadline)
+            reply = yield (provider.tool_turn, (decode(encode(request)), deadline))
             allowed()
             if (type(reply) is not dict or set(reply) !=
                     {"request_id", "model", "digest", "text", "call", "completion_tokens"}
@@ -78,7 +84,7 @@ class ToolTask:
                     or not 0 <= reply["completion_tokens"] <= remaining):
                 raise ValueError("QT response correlation")
             remaining -= reply["completion_tokens"]
-            if provider.check_pin(dict(profile)) is not True:
+            if (yield (provider.check_pin, (dict(profile),))) is not True:
                 raise ValueError("QT model pin changed")
             allowed()
             if encode(dispatch.select(list(self.selection), actor)) != encode(rows):
