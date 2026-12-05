@@ -3,6 +3,10 @@
 # target: CP
 """Native AccessCore candidate boundary tests; run on the target."""
 import json
+import os
+import tempfile
+from system.accesscore.activation_cp import persist_activation
+from system.library.commands.basic import register
 from system.accesscore.engine import AccessCore
 from system.accesscore.boundary import AccessBoundary
 from system.iam.engine import IAM
@@ -135,3 +139,92 @@ AC_CASES = (("AC.commands", test_commands),
             ("AC.revocation", test_revocation),
             ("AC.ancestor", test_ancestor),
             ("AC.boot_required", test_boot_required))
+
+
+def activation_boot(root, writer=persist_activation):
+    def setup(config, components, state, errors):
+        ac = AccessCore("local", {
+            "commands": {"get": {"execute": {"all": True}}},
+            "resources": {"$value": {"read": {"all": True}}}},
+            lambda token: ("u", ()) if token == "valid" else None,
+            lambda resource: (resource,), lambda *args: "allow")
+        boundary = AccessBoundary(ac, errors)
+        state.set("$value", 7)
+        return boundary, boundary.guarded_state(state, lambda mount, key: key)
+    return Boot("CP", root, ("$MEM",), (), "$MEM",
+                {"mem": (mem, ("storage", "navigation"))},
+                lambda registry, state, ter, expose: register(
+                    registry, ErrorSystem(), state, ter, expose),
+                lambda *args: ({}, {}, {}), lambda *args: True,
+                script_reader=lambda root: None, access_setup=setup,
+                persist_activation=writer)
+
+
+def activation_config(root):
+    config = {"state": {"bindings": {"$MEM": {"adapter": "mem", "config": {}}},
+                        "backend": "mem"},
+              "event": {"capacity": 4}, "runner": {"capacity": 4},
+              "ac": {"enabled": False}}
+    with open(os.path.join(root, "config.json"), "w") as stream:
+        json.dump(config, stream)
+    return config
+
+
+def test_activation_restart():
+    with tempfile.TemporaryDirectory() as root:
+        expected = activation_config(root)
+        boot = activation_boot(root)
+        try:
+            boot.start()
+            assert boot.execute("get $value").value == 7
+            assert boot.execute("ac.activate extra").is_failure()
+            assert not boot.execute("ac.activate").is_failure()
+            assert boot.execute("get $value").is_failure()
+            assert boot.execute("get $value", "valid").value == 7
+            assert boot.execute("ac.activate", "valid").is_failure()
+            assert boot.execute("ac.deactivate", "valid").is_failure()
+            assert boot.execute("run.start r", "valid").is_failure()
+        finally:
+            boot.close()
+        expected["ac"]["enabled"] = True
+        with open(os.path.join(root, "config.json")) as stream:
+            assert json.load(stream) == expected
+        boot = activation_boot(root)
+        try:
+            boot.start()
+            assert boot.execute("get $value").is_failure()
+            assert boot.execute("get $value", "valid").value == 7
+        finally:
+            boot.close()
+
+
+def test_activation_failure():
+    with tempfile.TemporaryDirectory() as root:
+        activation_config(root)
+        boot = activation_boot(root, lambda *args: False)
+        try:
+            boot.start()
+            assert boot.execute("get $value").value == 7
+            assert boot.execute("ac.activate").is_failure()
+            assert boot.execute("get $value", "valid").is_failure()
+            assert boot.execute("ac.activate").is_failure()
+        finally:
+            boot.close()
+
+
+def test_activation_stale_config():
+    with tempfile.TemporaryDirectory() as root:
+        expected = activation_config(root)
+        changed = dict(expected)
+        changed["event"] = {"capacity": 8}
+        path = os.path.join(root, "config.json")
+        with open(path, "w") as stream:
+            json.dump(changed, stream)
+        assert persist_activation(root, expected) is False
+        with open(path) as stream:
+            assert json.load(stream) == changed
+
+
+AC_CASES += (("AC.activation_restart", test_activation_restart),
+             ("AC.activation_failure", test_activation_failure),
+             ("AC.activation_stale_config", test_activation_stale_config))
