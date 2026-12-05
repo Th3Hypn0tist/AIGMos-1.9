@@ -3,8 +3,9 @@
 Status: UNLOCKED development plan, not a canonical contract.
 Date: 2026-12-05
 Branch: dev/q-qc-runtime
-Last owner-verified runtime: 93d4ec196fae51702b906a70e9b7707a3cf686da
-Native tests: 256/256, 2647.377 ms (owner report 2026-12-05).
+Last owner-verified runtime: 07e7d72f0b79cf5131b674c28eed29372aab41e3
+Native tests: 257/257, 2657.368 ms (owner report 2026-12-05).
+Previous owner runtime: 93d4ec196fae51702b906a70e9b7707a3cf686da; 256/256, 2647.377 ms.
 Previous owner runtime: 5d892a5a0e247ad330a2a1b530cb9e6b3b7dbcf9; 252/252, 2100.724 ms.
 Previous owner runtime: 5e0a2d7b1c900e5b44e979a95d73735be6577ced; 248/248, 1985.384 ms.
 Previous owner runtime: 4af98f9698e2e0c106717333cbc8f7ae23d8f567; 243/243, 1949.105 ms.
@@ -41,7 +42,7 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 | F07 | REST parity, OSC, static webserver and other historical Expose inventory/implementation | OPEN |
 | F08 | Reuse LMTS/KE standalone panel primitives; MenuPanel menu/dialog structure | IN_PROGRESS / F08.1–2 OWNER_TEST_PASS |
 | F09 | View engine, panel registry, .tmpl composition and persistent view instances | IN_PROGRESS / F09.1 OWNER_TEST_PASS |
-| F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | IN_PROGRESS / F10.3 OWNER_TEST_PENDING |
+| F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | IN_PROGRESS / F10.3 OWNER_TEST_PASS; interactive acceptance pending |
 | F11 | Full source ownership/dependency audit, external adapter isolation, resource and CS reference validation | OPEN |
 | F12 | Complete snapshot, selected target resource closure, physical CodeMarkup pruning | OPEN |
 | F13 | Power-loss and adapter durability acceptance, live foundation interfaces and target MP device validation | OPEN |
@@ -665,3 +666,17 @@ Extend onboarding provision regression to verify identity, paths, preview,
 fixed fields and actual runtime use of selected database paths; add one
 validation case (expected 257, previous confirmed 256). No interactive
 curses execution or assistant-side tests. No changes to Model, HC or Q.
+
+## Owner acceptance — F10.3 (2026-12-05)
+
+Owner report: TOTAL 257 | OK 257 | ERROR 0 | 2657.368 ms.
+Associated with requested runtime baseline 07e7d72f0b79cf5131b674c28eed29372aab41e3; no independent local SHA attestation.
+Native complete-local-config validation and extended onboarding provision
+regression passed, including identity, chosen SQLite paths, configuration
+preview and normal runtime startup. Interactive terminal acceptance remains
+pending; no claim of custom-build, selected-owner, Expose or AC provisioning.
+Next gate: start a new isolated instance in an actual terminal, edit instance
+name and other selected values, review the complete JSON, explicitly create
+the configuration and verify normal CS startup. Existing configurations must
+not be removed or overwritten. Documentation-only acceptance update; no
+assistant-side test execution.

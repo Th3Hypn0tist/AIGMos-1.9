@@ -292,3 +292,17 @@ Extend onboarding provision regression to verify identity, paths, preview,
 fixed fields and actual runtime use of selected database paths; add one
 validation case (expected 257, previous confirmed 256). No interactive
 curses execution or assistant-side tests. No changes to Model, HC or Q.
+
+## Owner acceptance — F10.3 (2026-12-05)
+
+Owner report: TOTAL 257 | OK 257 | ERROR 0 | 2657.368 ms.
+Associated with requested runtime baseline 07e7d72f0b79cf5131b674c28eed29372aab41e3; no independent local SHA attestation.
+Native complete-local-config validation and extended onboarding provision
+regression passed, including identity, chosen SQLite paths, configuration
+preview and normal runtime startup. Interactive terminal acceptance remains
+pending; no claim of custom-build, selected-owner, Expose or AC provisioning.
+Next gate: start a new isolated instance in an actual terminal, edit instance
+name and other selected values, review the complete JSON, explicitly create
+the configuration and verify normal CS startup. Existing configurations must
+not be removed or overwritten. Documentation-only acceptance update; no
+assistant-side test execution.
