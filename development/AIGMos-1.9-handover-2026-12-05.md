@@ -288,3 +288,38 @@ physical pruning and resource provenance remain F11/F12 work.
 6 native cases (5 PANEL + 1 BUILD), expected 243; last confirmed 237.
 No assistant-side tests, no Model/Q modifications. Next bind seven dialog
 formats to reused renderer, then View/onboarding pre-BOOT and first BOOT.
+
+## F08.1 owner acceptance
+
+Owner report 2026-12-05: TOTAL 243 | OK 243 | ERROR 0 | 1949.105 ms.
+Associated with requested baseline 4af98f9698e2e0c106717333cbc8f7ae23d8f567.
+Native Panel/MenuPanel and optional build closure gate passed; no independent local SHA attestation.
+
+## F08.2 — seven declarative dialog types
+
+Implement host-neutral DialogSession and explicit CursesDialogs adapter using
+existing choose, choose_many, preview, integer, multiline, directory and
+progress primitives. Selected concrete dialog.py CS command receives a
+trusted active-session provider; no global window or implicit permissions.
+Only synchronous host contexts without a running cooperative scheduler may
+bind this implementation. Not registered in AIGMos.py or normal BOOT yet.
+Read and dispatch functions must be bound to the current session by trusted
+composition. Definition and dynamic fields read through normal CS; reject
+unknown fields, duplicate JSON keys, invalid types, bounds, stale definition
+or changed option order and revoked resource reads before accepting results.
+Progress callbacks read live CS references and execute cancel via CS; no
+injected callbacks from JSON. Nested dialog invocation refused.
+
+Development result choices (UNLOCKED): select/preview return integer index,
+multiselect sorted indices, integer/text/directory JSON-compatible scalar,
+None for cancelled non-progress dialogs, progress bool for done vs hidden.
+No automatic result write or persistence. Preview is a list of line lists
+aligned to options. Initial values can be exact references. Options must be
+unique nonempty labels. Integer range limited to nonnegative nine-digit
+values because reused renderer accepts digits only. Poll 20..60000 ms.
+Bounds: 64 KiB definition/text, 4096 options/lines. Runtime scheduler-safe
+suspend/resume and durable selection identity remain open; no claim that
+interactive curses or actual authorization composition has been tested.
+No changes to HC, AC, Q or Model; selected Panel build closure extended.
+5 new PANEL cases, expected TOTAL 248. Owner tests only. Next View host
+and pre-BOOT onboarding binding, then persistent first-BOOT setup import.

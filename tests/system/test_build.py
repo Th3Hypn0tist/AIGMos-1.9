@@ -131,7 +131,7 @@ def test_real_closure():
     mp = selection(snap, "MP")
     check(cp["selected"] == mp["selected"], "Shared source selection changed")
     check(set(cp["selected"]) == {p for p, owner in OWNERSHIP.items()
-          if owner not in ("FILE", "SQLITE", "IMPORT.CODE", "PANEL_LIB", "MENUPANEL")},
+          if owner not in ("FILE", "SQLITE", "IMPORT.CODE", "PANEL_LIB", "MENUPANEL", "DIALOG")},
           "Unexpected closure")
     check("system/cm/q/worker.py" in cp["excluded"], "Q inclusion")
     check("system/cm/accesscore/engine.py" in cp["excluded"], "AC inclusion")
@@ -354,7 +354,7 @@ def test_panel_closure():
     panel = selection(snap, "CP", PANEL_CP_ROOTS)
     local = selection(snap, "CP", LOCAL_CP_ROOTS)
     expected = {p for p, owner in OWNERSHIP.items()
-                if owner in ("PANEL_LIB", "MENUPANEL")}
+                if owner in ("PANEL_LIB", "MENUPANEL", "DIALOG")}
     check(set(panel["selected"]) - set(local["selected"]) == expected,
           "Panel selection closure")
     check(expected.issubset(local["excluded"]), "Panel not physically excludable")

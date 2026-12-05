@@ -1,8 +1,11 @@
-# deps: ["HC.CS", "MENUPANEL"]
+# deps: ["HC.CS", "MENUPANEL", "DIALOG"]
 # libs: ["ERROR", "LOGGING", "PANEL_LIB"]
 # target: CP
 """Host-neutral copied primitives and MenuPanel with actual CS dispatch."""
 import json
+from pathlib import Path
+from system.lib.panel.dialog import DialogSession
+from system.library.commands.dialog import bind as bind_dialog
 from system.lib.panel.model import ViewFrame, ViewItem
 from system.lib.panel.layout import LayoutPane
 from system.lib.panel.tab_registry import TabRegistry, TabDefinition
@@ -170,4 +173,150 @@ PANEL_CASES = (
     ("PANEL.menu_projection", test_menu_projection),
     ("PANEL.menu_invalid", test_menu_invalid),
     ("PANEL.menu_live_checks", test_menu_live_checks),
+)
+
+
+DIALOG = ROOT + ":dialog:sample.json"
+
+
+class Renderer:
+    def __init__(self):
+        self.result = None
+        self.before_return = lambda: None
+        self.last = None
+
+    def interact(self, kind, title, data):
+        self.last = (kind, title, data)
+        self.before_return()
+        return self.result
+
+    def progress(self, title, lines, done, poll_ms, cancel):
+        assert lines() == ["Running"] and not done() and poll_ms == 200
+        cancel()
+        assert done()
+
+
+def dialog_fixture():
+    errors = ErrorSystem()
+    registry = CommandRegistry()
+    values = {}
+    denied = set()
+    renderer = Renderer()
+    session = None
+
+    def get(path, context):
+        if path in denied or path not in values:
+            errors.fail("AC_DENIED", "Read denied", "TEST")
+        return success(values[path])
+
+    def cancel(raw, context):
+        if "cancel" in denied:
+            errors.fail("AC_DENIED", "Cancel denied", "TEST")
+        values["#BUILD:done"] = True
+        return success()
+
+    registry.register("get", get, effect="read")
+    registry.register("build.cancel", cancel, effect="control")
+    registry.register_source("/system/library/commands/dialog.py",
+                             bind_dialog(errors, lambda: session), effect="control")
+    registry.seal()
+    cs = Dispatcher(registry, errors, LogSystem())
+
+    def read(address):
+        return cs.execute("get " + address).require_success().value
+
+    session = DialogSession("test", renderer, read, cs.execute)
+    return cs, values, denied, renderer, session
+
+
+def test_dialog_types():
+    cs, values, _, renderer, _ = dialog_fixture()
+    values["#BUILD:options"] = ["MP", "CP"]
+    values["#BUILD:preview"] = [["First"], ["Second"]]
+    for kind, fields, result, expected in (
+        ("select", {"options": "#BUILD:options"}, 1, 1),
+        ("multiselect", {"options": ["MP", "CP"], "selected": [0]}, {1, 0}, [0, 1]),
+        ("preview", {"options": "#BUILD:options", "preview": "#BUILD:preview"}, 0, 0),
+        ("integer", {"default": 32, "minimum": 1, "maximum": 999}, 64, 64),
+        ("text", {"initial": ""}, "", ""),
+        ("directory", {"initial": "."}, Path("example"), "example"),
+    ):
+        values[DIALOG] = json.dumps(dict(type=kind, title="Example", **fields))
+        renderer.result = result
+        outcome = cs.execute("dialog " + DIALOG)
+        assert not outcome.is_failure() and outcome.value == expected
+        assert renderer.last[0] == kind
+    values[DIALOG] = json.dumps(dict(type="multiselect", title="Example", options=["A"]))
+    renderer.result = set()
+    assert cs.execute("dialog " + DIALOG).value == []
+    renderer.result = None
+    outcome = cs.execute("dialog " + DIALOG)
+    assert outcome.payload_present and outcome.value is None
+
+
+def test_dialog_invalid():
+    cs, values, _, renderer, session = dialog_fixture()
+    for raw in (
+        '{"type":"other","title":"X"}',
+        '{"type":"text","title":"X","callback":"danger"}',
+        '{"type":"text","title":"X","title":"Y"}',
+        '{"type":"select","title":"X","options":["A","A"]}',
+        '{"type":"select","title":"X","options":["A"],"selected":true}',
+        '{"type":"integer","title":"X","minimum":3,"maximum":2}',
+        '{"type":"preview","title":"X","options":["A"],"preview":[]}',
+    ):
+        values[DIALOG] = raw
+        assert cs.execute("dialog " + DIALOG).is_failure()
+    values[DIALOG] = '{"type":"select","title":"X","options":["A"]}'
+    renderer.result = 9
+    assert cs.execute("dialog " + DIALOG).is_failure()
+    assert not session.active and session.modals.active is None
+    assert cs.execute("dialog #OTHER:file.json").is_failure()
+
+
+def test_dialog_live():
+    cs, values, denied, renderer, session = dialog_fixture()
+    values[DIALOG] = '{"type":"select","title":"X","options":"#BUILD:options"}'
+    values["#BUILD:options"] = ["A", "B"]
+    renderer.result = 0
+    renderer.before_return = lambda: values["#BUILD:options"].reverse()
+    assert cs.execute("dialog " + DIALOG).is_failure()
+    renderer.before_return = lambda: denied.add("#BUILD:options")
+    assert cs.execute("dialog " + DIALOG).is_failure()
+    denied.clear()
+    renderer.before_return = lambda: None
+    assert cs.execute_restricted("dialog " + DIALOG).is_failure()
+    assert not session.active
+
+
+def test_dialog_progress():
+    cs, values, denied, _, session = dialog_fixture()
+    values[DIALOG] = json.dumps(dict(type="progress", title="Build",
+                                   render_lines="#BUILD:lines", is_done="#BUILD:done",
+                                   poll_ms=200, cancel="build.cancel"))
+    values["#BUILD:lines"] = ["Running"]
+    values["#BUILD:done"] = False
+    denied.add("cancel")
+    assert cs.execute("dialog " + DIALOG).is_failure()
+    assert not values["#BUILD:done"] and not session.active
+    denied.clear()
+    assert cs.execute("dialog " + DIALOG).value is True
+
+
+def test_dialog_host():
+    errors = ErrorSystem()
+    registry = CommandRegistry()
+    registry.register("dialog", bind_dialog(errors, lambda: None), effect="control")
+    registry.seal()
+    cs = Dispatcher(registry, errors, LogSystem())
+    result = cs.execute("dialog " + DIALOG)
+    assert result.is_failure() and result.error.record["code"] == "DIALOG_HOST"
+
+
+PANEL_CASES += (
+    ("PANEL.dialog_types", test_dialog_types),
+    ("PANEL.dialog_invalid", test_dialog_invalid),
+    ("PANEL.dialog_live", test_dialog_live),
+    ("PANEL.dialog_progress", test_dialog_progress),
+    ("PANEL.dialog_host", test_dialog_host),
 )

@@ -45,19 +45,22 @@ GROUPS = (
         "system/lib/panel/registry_split_host.py",
         "system/lib/panel/path_dialog.py",
         "system/lib/panel/preview_dialog.py",
+        "system/lib/panel/dialog.py",
+        "system/lib/panel/dialog_curses.py",
     )),
     ("MENUPANEL","system",("system/library/panels/menupanel.py",)),
+    ("DIALOG","system",("system/library/commands/dialog.py",)),
 )
 OWNERSHIP = {p: owner for owner, category, paths in GROUPS for p in paths}
 CATEGORIES = {owner: category for owner, category, paths in GROUPS}
 INTERFACES = (("HC.CS","LOGGING"),("HC.STATE","MOUNT_REGISTRY"),
               ("MOUNT_REGISTRY","ADAPTER_REGISTRY"),("HC.INPUT","HC.STATE"),
-              ("HC.TER","HC.CS"),("BASIC","HC.CS"),("IMPORT.CODE","HC.CS"),("MENUPANEL","PANEL_LIB"))
+              ("HC.TER","HC.CS"),("BASIC","HC.CS"),("IMPORT.CODE","HC.CS"),("MENUPANEL","PANEL_LIB"),("DIALOG","PANEL_LIB"),("DIALOG","HC.CS"))
 ROOTS = ("BOOT","BASIC","MEM")
 PLATFORM = ("json","math","os","secrets","stat","sqlite3","pathlib","fnmatch",
             "__future__","dataclasses","collections","typing","threading","curses")
 LOCAL_CP_ROOTS = ROOTS + ("SQLITE", "IMPORT.CODE")
-PANEL_CP_ROOTS = LOCAL_CP_ROOTS + ("MENUPANEL",)
+PANEL_CP_ROOTS = LOCAL_CP_ROOTS + ("MENUPANEL", "DIALOG")
 
 
 def selection(snap, target, roots=ROOTS):
