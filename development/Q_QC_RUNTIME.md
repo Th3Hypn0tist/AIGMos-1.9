@@ -1786,3 +1786,30 @@ test resources; no KE integration.
 Next: owner live result and dependency/build boundary audit. Full
 contract coverage, physical pruning and canonical validation remain
 open. Main and canonical Model unchanged.
+
+## Verified native baseline; foundation restoration scope — 2026-12-05
+
+Owner target output for runtime commit `8276991d6023f588fe737d2f68d33955ddbdbc04`:
+
+```
+TOTAL 206 | OK 206 | ERROR 0 | 623.753 ms
+```
+
+This verifies the native suite, including the scripted live harness, not
+actual live providers, PostgreSQL, IAM/TLS, MicroPython hardware or CW.
+Owner scope: preserve existing Q/QC/QT mechanisms; all further Q-system
+development follows KE use cases in a separate workstream. No Q-specific
+implementation changes or KE integration in this foundation increment.
+The active foundation worklist is now development/FOUNDATION_19.md.
+Earlier Q completion/integration priorities are superseded for this scope.
+
+Recovered the unpublished local system-tree snapshot/build increment.
+Added eight native build cases: pinned header dialects; declaration
+errors; closure/cycles/forbidden routes; imports/target constraints;
+snapshot inventory; selected actual source closure; isolated artifact
+BOOT; emission rejection. Test-only explicit minimal ownership and
+interface selection. No assistant-side test execution; expected 214.
+This is ordinary-source whole-owner selection only, not complete source
+snapshot compliance, CodeMarkup pruning, runnable installation generation
+or device validation. The CP-hosted MP selection test uses explicit MEM,
+not persistent FILE or real MicroPython. Main and canonical Model unchanged.

@@ -1,4 +1,4 @@
-# deps: ["HC.CS", "TEST", "TEST.CS", "TEST.ADAPTERS", "TEST.FILE", "TEST.SQLITE", "TEST.HARDCORE", "TEST.BOOT", "TEST.AC", "TEST.EXP", "TEST.REST", "TEST.DWH", "TEST.PSQL", "TEST.AUTH_EXPOSE", "TEST.SECURITY", "TEST.CW", "TEST.CW_SQL", "TEST.Q_QUEUE", "TEST.Q_PROFILE", "TEST.QC", "TEST.QC_SERVICE", "TEST.OLLAMA", "TEST.COMPATIBLE", "TEST.SYSTEM1", "TEST.TOOL", "TEST.MODEL_CATALOG", "TEST.CLASSIFIER", "TEST.REVIEW", "TEST.CHAT", "TEST.QT", "TEST.SHARED_TOOL", "TEST.CONCURRENT", "TEST.CANCEL", "TEST.STREAM", "TEST.Q_COMPOSITION", "TEST.LIVE_HARNESS"]
+# deps: ["HC.CS", "TEST", "TEST.CS", "TEST.ADAPTERS", "TEST.FILE", "TEST.SQLITE", "TEST.HARDCORE", "TEST.BOOT", "TEST.AC", "TEST.EXP", "TEST.REST", "TEST.DWH", "TEST.PSQL", "TEST.AUTH_EXPOSE", "TEST.SECURITY", "TEST.CW", "TEST.CW_SQL", "TEST.Q_QUEUE", "TEST.Q_PROFILE", "TEST.QC", "TEST.QC_SERVICE", "TEST.OLLAMA", "TEST.COMPATIBLE", "TEST.SYSTEM1", "TEST.TOOL", "TEST.MODEL_CATALOG", "TEST.CLASSIFIER", "TEST.REVIEW", "TEST.CHAT", "TEST.QT", "TEST.SHARED_TOOL", "TEST.CONCURRENT", "TEST.CANCEL", "TEST.STREAM", "TEST.Q_COMPOSITION", "TEST.LIVE_HARNESS", "TEST.BUILD"]
 # libs: ["ERROR", "LOGGING"]
 # target: CP
 """Local CS-only development entrypoint, not full AIGMos BOOT.
@@ -47,13 +47,14 @@ from tests.system.test_cancel import CANCEL_CASES
 from tests.system.test_stream import STREAM_CASES
 from tests.system.test_q_composition import COMPOSITION_CASES
 from tests.system.test_live_harness import LIVE_HARNESS_CASES
+from tests.system.test_build import BUILD_CASES
 
 
 def main():
     logging = LogSystem()
     errors = ErrorSystem(failed_cs_sink=logging.record_failure)
     registry = CommandRegistry()
-    register(registry, errors, {"cs": CASES, "adapters": ADAPTER_CASES, "mem": MEM_CASES, "file": FILE_CASES, "sqlite": SQLITE_CASES, "hc": HC_CASES, "boot": BOOT_CASES, "ac": AC_CASES, "exp": EXP_CASES, "rest": REST_CASES, "dwh": DWH_CASES, "psql": PSQL_CASES, "auth_expose": AUTH_EXPOSE_CASES, "security": SECURITY_CASES, "cw": CW_CASES, "cw_sql": CW_SQL_CASES, "q_queue": Q_QUEUE_CASES, "q_profile": Q_PROFILE_CASES, "qc": QC_CASES, "qc_service": QC_SERVICE_CASES, "ollama": OLLAMA_CASES, "compatible": COMPATIBLE_CASES, "system1": SYSTEM1_CASES, "tools": TOOL_CASES, "model_catalog": CATALOG_CASES, "classifier": CLASSIFIER_CASES, "review": REVIEW_CASES, "chat": CHAT_CASES, "qt": QT_CASES, "shared_tool": SHARED_TOOL_CASES, "concurrent": CONCURRENT_CASES, "cancel": CANCEL_CASES, "stream": STREAM_CASES, "q_composition": COMPOSITION_CASES, "live_harness": LIVE_HARNESS_CASES}, print)
+    register(registry, errors, {"cs": CASES, "adapters": ADAPTER_CASES, "mem": MEM_CASES, "file": FILE_CASES, "sqlite": SQLITE_CASES, "hc": HC_CASES, "boot": BOOT_CASES, "ac": AC_CASES, "exp": EXP_CASES, "rest": REST_CASES, "dwh": DWH_CASES, "psql": PSQL_CASES, "auth_expose": AUTH_EXPOSE_CASES, "security": SECURITY_CASES, "cw": CW_CASES, "cw_sql": CW_SQL_CASES, "q_queue": Q_QUEUE_CASES, "q_profile": Q_PROFILE_CASES, "qc": QC_CASES, "qc_service": QC_SERVICE_CASES, "ollama": OLLAMA_CASES, "compatible": COMPATIBLE_CASES, "system1": SYSTEM1_CASES, "tools": TOOL_CASES, "model_catalog": CATALOG_CASES, "classifier": CLASSIFIER_CASES, "review": REVIEW_CASES, "chat": CHAT_CASES, "qt": QT_CASES, "shared_tool": SHARED_TOOL_CASES, "concurrent": CONCURRENT_CASES, "cancel": CANCEL_CASES, "stream": STREAM_CASES, "q_composition": COMPOSITION_CASES, "live_harness": LIVE_HARNESS_CASES, "build": BUILD_CASES}, print)
     registry.seal()
     cs = Dispatcher(registry, errors, logging)
 

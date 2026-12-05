@@ -1,0 +1,250 @@
+# deps: []
+# libs: ["DEPENDENCY_REGISTRY", "DEPENDENCY_VALIDATOR", "SOURCE_SNAPSHOT"]
+# target: CP
+"""Native build checks. The minimal mapping is a test composition, not Model authority."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from system.lib.build.dependency_registry import (
+    DependencyRegistry, LEGACY, MARKUP_CANDIDATE, parse_header,
+)
+from system.lib.build.dependency_validator import validate, ValidationError
+from system.lib.build.snapshot import Snapshot
+
+
+def check(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
+def rejects(operation, fragment):
+    try:
+        operation()
+    except ValueError as error:
+        check(fragment in str(error), "Unexpected error: " + str(error))
+        return
+    raise AssertionError("Expected failure: " + fragment)
+
+
+def source(deps="[]", libs="[]", target="MP", body="pass\n"):
+    return ('# deps: ' + deps + '\n# libs: ' + libs + '\n# target: '
+            + target + '\n' + body).encode("utf-8")
+
+
+def test_dialects():
+    check(parse_header(source(), LEGACY)[4] == ("MP", "CP"), "Legacy MP")
+    check(parse_header(source(), MARKUP_CANDIDATE)[4] == ("MP",), "Candidate MP")
+    check(parse_header(source(target="BOTH"), MARKUP_CANDIDATE)[4] == ("MP", "CP"), "Candidate BOTH")
+    rejects(lambda: parse_header(source(target="BOTH"), LEGACY), "Invalid target")
+    rejects(lambda: parse_header(source(), "latest"), "Unknown header dialect")
+    rejects(lambda: parse_header(source(deps='["A","A"]'), LEGACY), "Duplicate")
+    rejects(lambda: parse_header(source(deps='["A"]', libs='["A"]'), LEGACY), "both categories")
+    rejects(lambda: parse_header(source(body='# prune: ["Q"]\npass\n'), LEGACY), "Prune requires")
+
+
+def registry(rows):
+    r = DependencyRegistry()
+    for path, owner, category, raw in rows:
+        r.register_provider(owner, category)
+        r.add_source(path, owner, raw, LEGACY)
+    return r
+
+
+def test_declaration_errors():
+    for deps, libs, phrase in (
+        ('["ABSENT"]', "[]", "Unknown or misclassified"),
+        ("[]", '["B"]', "Unknown or misclassified"),
+        ('["B"]', "[]", "Forbidden dependency"),
+    ):
+        r = registry((("a.py", "A", "core", source(deps, libs)),
+                      ("b.py", "B", "core", source())))
+        rejects(lambda: validate(r, ("a.py", "b.py"), "CP"), phrase)
+    r = registry((("a.py", "A", "system", source('["B"]')),
+                  ("b.py", "B", "core", source())))
+    rejects(lambda: validate(r, ("a.py",), "CP"), "Missing selected provider")
+
+
+def test_closure_and_cycles():
+    r = registry((("a.py", "A", "system", source(libs='["B"]')),
+                  ("b.py", "B", "system_lib", source(libs='["C"]')),
+                  ("c.py", "C", "system_lib", source())))
+    p = ("a.py", "b.py", "c.py")
+    report = validate(r, p, "CP", allowed_interfaces=(("A","B"),("B","C")))
+    check(report["derived"] == (("A","C"),), "Derived closure")
+    r = registry((("a.py", "A", "system_lib", source(libs='["B"]')),
+                  ("b.py", "B", "system_lib", source(libs='["A"]'))))
+    rejects(lambda: validate(r, ("a.py","b.py"), "CP",
+                             allowed_interfaces=(("A","B"),("B","A"))), "Dependency cycle")
+    r = registry((("a.py", "A", "core", source(libs='["L"]')),
+                  ("l.py", "L", "system_lib", source(deps='["B"]')),
+                  ("b.py", "B", "core", source())))
+    rejects(lambda: validate(r, ("a.py","l.py","b.py"), "CP",
+                             allowed_interfaces=(("A","L"),("L","B"))), "Forbidden dependency")
+
+
+def test_import_and_target():
+    r = registry((("a.py", "A", "system", source(body="import b\n")),
+                  ("b.py", "B", "core", source())))
+    rejects(lambda: validate(r, ("a.py","b.py"), "CP"), "Undeclared import")
+    rejects(lambda: validate(r, ("a.py",), "CP", platform_modules=("b",)),
+            "Import not in selected composition")
+    for body, phrase in (("import missing\n", "Unresolved import"),
+                         ("from math import *\n", "Wildcard import"),
+                         ("__import__('math')\n", "Unresolved dynamic"),
+                         ("eval('1')\n", "Unresolved dynamic")):
+        r = registry((("a.py", "A", "system", source(body=body)),))
+        rejects(lambda: validate(r, ("a.py",), "CP", platform_modules=("math",)), phrase)
+    r = registry((("a.py", "A", "system", source(target="CP")),))
+    rejects(lambda: validate(r, ("a.py",), "MP"), "Incompatible target")
+
+
+def test_inventory():
+    with tempfile.TemporaryDirectory() as root:
+        base = Path(root) / "system"
+        base.mkdir()
+        (base / "a.py").write_bytes(source())
+        (base / "bad.py").write_bytes(b"pass\n")
+        (base / "data.txt").write_bytes(b"resource")
+        snap = Snapshot(root)
+        check(snap.identity == Snapshot(root).identity, "Unstable snapshot")
+        inv = snap.inventory()
+        check("system/bad.py" in inv["header_errors"], "Missing invalid header finding")
+        report = snap.select({"system/a.py":"A"}, {"A":"system"}, iter(("A",)),
+                             "CP", allowed_interfaces=(), platform_modules=())
+        check(report["roots"] == ["A"], "Lost iterator roots")
+        check(report["unmapped_python"] == ["system/bad.py"], "Lost unmapped source")
+        check("system/data.txt" in report["excluded"], "Lost resource inventory")
+        (base / "a.py").write_bytes(source(body="x = 1\n"))
+        check(snap.identity != Snapshot(root).identity, "Changed source identity")
+        check(snap.inventory() == inv, "Snapshot not detached")
+
+
+# Explicit test-only path ownership, not a manually maintained edge graph.
+# BOOT composition includes config and scheduler. BASIC is a candidate owner.
+GROUPS = (
+    ("BOOT","boot",("system/boot.py","system/config.py","system/scheduler.py")),
+    ("HC.CS","hardcore",("system/hc/cs/command_registry.py","system/hc/cs/dispatcher.py",
+                         "system/hc/cs/parser.py","system/hc/cs/outcome.py")),
+    ("HC.STATE","hardcore",("system/hc/state/engine.py",)),
+    ("HC.INPUT","hardcore",("system/hc/input/engine.py",)),
+    ("HC.TER","hardcore",("system/hc/ter/engine.py",)),
+    ("HC.EXPOSE","hardcore",("system/hc/expose/engine.py",)),
+    ("ERROR","system_lib",("system/lib/contracts/errors.py",)),
+    ("LOGGING","system_lib",("system/lib/contracts/logging.py",)),
+    ("ADAPTER_REGISTRY","system_lib",("system/lib/adapter_registry.py",)),
+    ("MOUNT_REGISTRY","system_lib",("system/lib/mount_registry.py",)),
+    ("BASIC","system",("system/library/commands/basic.py",)),
+    ("MEM","system",("system/library/adapters/mem.py",)),
+    ("FILE","system",("system/library/adapters/file.py",)),
+)
+OWNERSHIP = {p: owner for owner, category, paths in GROUPS for p in paths}
+CATEGORIES = {owner: category for owner, category, paths in GROUPS}
+INTERFACES = (("HC.CS","LOGGING"),("HC.STATE","MOUNT_REGISTRY"),
+              ("MOUNT_REGISTRY","ADAPTER_REGISTRY"),("HC.INPUT","HC.STATE"),
+              ("HC.TER","HC.CS"),("BASIC","HC.CS"))
+ROOTS = ("BOOT","BASIC","MEM")
+PLATFORM = ("json","math","os","secrets","stat")
+
+
+def selection(snap, target, roots=ROOTS):
+    return snap.select(OWNERSHIP, CATEGORIES, roots, target,
+                       allowed_interfaces=INTERFACES, platform_modules=PLATFORM)
+
+
+def real_snapshot():
+    return Snapshot(Path(__file__).resolve().parents[2])
+
+
+def test_real_closure():
+    snap = real_snapshot()
+    cp = selection(snap, "CP")
+    mp = selection(snap, "MP")
+    check(cp["selected"] == mp["selected"], "Shared source selection changed")
+    check(set(cp["selected"]) == set(OWNERSHIP) - {"system/library/adapters/file.py"},
+          "Unexpected closure")
+    check("system/cm/q/worker.py" in cp["excluded"], "Q inclusion")
+    check("system/cm/accesscore/engine.py" in cp["excluded"], "AC inclusion")
+    check("system/library/adapters/file.py" in selection(snap,"CP",ROOTS+("FILE",))["selected"],
+          "CP selection")
+    rejects(lambda: selection(snap,"MP",ROOTS+("FILE",)), "Incompatible target")
+    check(cp == selection(snap, "CP", tuple(reversed(ROOTS))), "Nondeterministic closure")
+
+
+PROBE = """
+import json
+import sys
+from pathlib import Path
+artifact = Path(sys.argv[1]).resolve()
+sys.path.insert(0, str(artifact))
+from system.boot import Boot
+from system.library.adapters.mem import create_adapter as mem
+from system.library.commands.basic import register
+from system.lib.contracts.errors import ErrorSystem
+config = {"state":{"bindings":{"$MEM":{"adapter":"mem","config":{}}},
+                   "backend":"mem","structured":False},
+          "event":{"capacity":4},"runner":{"capacity":4}}
+boot = Boot(sys.argv[2], str(artifact), ("$MEM",), (), "$MEM",
+            {"mem": (mem, ("storage","navigation"))},
+            lambda registry,state,ter,expose: register(registry,ErrorSystem(),state,ter,expose),
+            lambda state,components: ({},{},{}), lambda root,components: True,
+            reader=lambda path: json.dumps(config), script_reader=lambda root: None)
+boot.start()
+try:
+    assert boot.execute("set $I:sample:value 42").cso() == "OK"
+    assert boot.execute("get $I:sample:value").cso() == 42
+    assert boot.execute("ls >").cso() == []
+    for name, module in tuple(sys.modules.items()):
+        if name.startswith("system."):
+            location = getattr(module, "__file__", None)
+            if location is not None:
+                assert Path(location).resolve().is_relative_to(artifact), location
+    from importlib.util import find_spec
+    assert find_spec("system.cm") is None
+finally:
+    boot.close()
+"""
+
+
+def test_emit_and_isolation():
+    snap = real_snapshot()
+    with tempfile.TemporaryDirectory() as root:
+        for target in ("CP","MP"):
+            output = Path(root) / target
+            report = selection(snap, target)
+            snap.emit(output, report)
+            import hashlib
+            for path, digest in report["selected"].items():
+                check(hashlib.sha256((output/path).read_bytes()).hexdigest() == digest,
+                      "Artifact hash mismatch")
+            actual = {p.relative_to(output).as_posix() for p in output.rglob("*") if p.is_file()}
+            check(actual == set(report["selected"]) | {"build-report.json"}, "Extra artifact files")
+            result = subprocess.run([sys.executable, "-I", "-B", "-c", PROBE, str(output), target],
+                                    cwd=root, capture_output=True, text=True, timeout=30)
+            check(result.returncode == 0, "Isolated BOOT: " + result.stderr)
+
+
+def test_emit_rejects():
+    with tempfile.TemporaryDirectory() as root:
+        base = Path(root) / "system"
+        base.mkdir()
+        (base/"a.py").write_bytes(source())
+        snap = Snapshot(root)
+        report = snap.select({"system/a.py":"A"},{"A":"system"},("A",),"CP",
+                             allowed_interfaces=(),platform_modules=())
+        rejects(lambda: snap.emit(base/"output", report), "outside source")
+        report["selected"]["system/a.py"] = "invalid"
+        rejects(lambda: snap.emit(Path(root)/"output", report), "provenance mismatch")
+        check(not (Path(root)/"output").exists(), "Invalid emission created output")
+
+
+BUILD_CASES = (
+    ("BUILD.dialects", test_dialects),
+    ("BUILD.declaration_errors", test_declaration_errors),
+    ("BUILD.closure_cycles", test_closure_and_cycles),
+    ("BUILD.import_target", test_import_and_target),
+    ("BUILD.inventory", test_inventory),
+    ("BUILD.real_closure", test_real_closure),
+    ("BUILD.emit_isolation", test_emit_and_isolation),
+    ("BUILD.emit_rejects", test_emit_rejects),
+)

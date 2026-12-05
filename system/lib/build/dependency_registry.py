@@ -71,6 +71,38 @@ def _path(path):
     return path
 
 
+def parse_header(raw, dialect):
+    """Read the pinned header without inventing a source owner."""
+    if type(raw) is not bytes:
+        raise ValueError("Source snapshot must be bytes")
+    source = raw.decode("utf-8")
+    lines = source.splitlines()
+    if len(lines) < 3:
+        raise ValueError("Incomplete source header")
+    deps = _array(lines[0], "deps")
+    libs = _array(lines[1], "libs")
+    if set(deps).intersection(libs):
+        raise ValueError("Dependency declared in both categories")
+    prefix = "# target: "
+    if not lines[2].startswith(prefix):
+        raise ValueError("Missing or misplaced target header")
+    target = lines[2][len(prefix):]
+    if dialect == LEGACY:
+        allowed = {"MP": ("MP", "CP"), "CP": ("CP",)}
+    elif dialect == MARKUP_CANDIDATE:
+        allowed = {"MP": ("MP",), "CP": ("CP",), "BOTH": ("MP", "CP")}
+    else:
+        raise ValueError("Unknown header dialect")
+    if target not in allowed:
+        raise ValueError("Invalid target for pinned dialect")
+    prune = ()
+    if len(lines) > 3 and lines[3].startswith("# prune:"):
+        if dialect != MARKUP_CANDIDATE:
+            raise ValueError("Prune requires explicit markup dialect")
+        prune = _array(lines[3], "prune")
+    return source, deps, libs, target, allowed[target], prune
+
+
 class DependencyRegistry:
     def __init__(self):
         self._providers = {}
@@ -99,35 +131,9 @@ class DependencyRegistry:
         provider = self.provider(owner)
         if provider.category.startswith("external_"):
             raise ValueError("External provider is not owned source")
-        if type(raw) is not bytes:
-            raise ValueError("Source snapshot must be bytes")
-        source = raw.decode("utf-8")
-        lines = source.splitlines()
-        if len(lines) < 3:
-            raise ValueError("Incomplete source header")
-        deps = _array(lines[0], "deps")
-        libs = _array(lines[1], "libs")
-        if set(deps).intersection(libs):
-            raise ValueError("Dependency declared in both categories")
-        prefix = "# target: "
-        if not lines[2].startswith(prefix):
-            raise ValueError("Missing or misplaced target header")
-        target = lines[2][len(prefix):]
-        if dialect == LEGACY:
-            allowed = {"MP": ("MP", "CP"), "CP": ("CP",)}
-        elif dialect == MARKUP_CANDIDATE:
-            allowed = {"MP": ("MP",), "CP": ("CP",), "BOTH": ("MP", "CP")}
-        else:
-            raise ValueError("Unknown header dialect")
-        if target not in allowed:
-            raise ValueError("Invalid target for pinned dialect")
-        prune = ()
-        if len(lines) > 3 and lines[3].startswith("# prune:"):
-            if dialect != MARKUP_CANDIDATE:
-                raise ValueError("Prune requires explicit markup dialect")
-            prune = _array(lines[3], "prune")
+        source, deps, libs, target, targets, prune = parse_header(raw, dialect)
         entry = Source(path, owner, dialect, hashlib.sha256(raw).hexdigest(),
-                       deps, libs, target, allowed[target], prune, source)
+                       deps, libs, target, targets, prune, source)
         self._sources[path] = entry
         return entry
 
