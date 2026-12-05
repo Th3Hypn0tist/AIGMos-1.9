@@ -23,7 +23,7 @@ def address(value):
 
 class QCService:
     def __init__(self, providers, locality, roles, prepare, resource,
-                 validate_result, capacity=16, history_limit=128):
+                 validate_result, capacity=16, history_limit=128, catalog=None):
         if (type(providers) is not dict or type(locality) is not dict
                 or set(providers) != set(locality)
                 or not all(callable(fn) for fn in (prepare, resource, validate_result))
@@ -38,6 +38,9 @@ class QCService:
         self.validate_result = validate_result
         self.capacity = capacity
         self.history_limit = history_limit
+        if catalog is not None:
+            catalog.validate_selection(self.locality)
+        self.catalog = catalog
         self.queue = None
         self._actors = {}
         self._records = {}
@@ -65,6 +68,8 @@ class QCService:
                 registry.register("qc.default", self._handler("qc.default", alias),
                                   effect="control")
         registry.register("qc.status", self._status, effect="read")
+        if self.catalog is not None:
+            registry.register("q.models", self._models, effect="read")
 
     def _fail(self, code):
         self.errors.fail(code, "QC service operation rejected", "Q")
@@ -140,6 +145,20 @@ class QCService:
         except Error as error:
             self._complete(number, failure(error), "cancelled")
         return True
+
+    def _models(self, raw, context):
+        if raw:
+            self._fail("Q_ARGUMENT")
+        identity = self.boundary.current_identity()
+
+        def authorize(action, resource):
+            return (self.boundary.current_identity() == identity
+                    and self.boundary.authorize_resource(action, resource))
+
+        result = self.catalog.project(self.resource, authorize)
+        if self.boundary.current_identity() != identity:
+            self._fail("AC_DENIED")
+        return success(result)
 
     def _status(self, raw, context):
         if not raw.isdigit() or len(raw) > 20:

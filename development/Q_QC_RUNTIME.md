@@ -1318,3 +1318,58 @@ descriptor subset enabled. Mutation, confirmations, provider tool-call
 encoding, active cancellation and complete historical contract coverage
 remain open. Four new tests; expected total 168. No assistant-side test run.
 Next: AC-filtered model catalog, classifier, evidence review, Q/QT.
+
+
+## Verified #T baseline; AC-filtered local model catalog — 2026-12-05
+
+Owner target output for runtime commit `6b668e2e5e5f1b626b7f37c64a2c33e3baaf09fe`:
+```
+TOTAL 168 | OK 168 | ERROR 0 | 66.689 ms
+```
+Confirms #T initial read-only registry and dispatch gate plus shared
+schema-library relocation.
+
+Q-08 increment: system/cm/q/catalog.py and optional selected QCService
+catalog binding. Source reference KE a1b0b9b588235dc1eb3963c0cb2c66f57cf749bc
+core/model_manager.py and existing AIGMos Ollama inventory. Catalog
+consumes independently selected trusted local inventory callbacks,
+including native inventory with a compatible inference provider.
+No query for a provider whose inventory read permission is denied.
+Provider read permission and each exact model identity read permission
+are independently checked; only visible rows are returned.
+infer_allowed is the AC inference decision for that identity, NOT
+proof of runnable alias, selected profile, provider capability, pin
+validity or an inference admission. Installed and resident are separate
+facts, including old resident digest. Unknown telemetry stays null.
+Malformed/failed inventory yields inventory_available false without
+backend error details. No global counts/VRAM aggregate leakage, model
+loading, download, unload, inference, fallback or profile mutation.
+
+Selected read-only CS command q.models (no arguments) through the
+existing BOOT/AC/CS service. No Q-free hook or mandatory new dependency.
+Trusted resource resolver must map inventory provider and exact
+provider/model/digest to canonical resource identities, consistently
+with existing inference admission; this package does not invent
+production policy or grant permissions. Current identity is verified
+before and after projection. Visibility uses read and inference
+uses infer; no separate editor grant action added. No remote inventory
+queries in this increment. Remote catalog, UI integration, production
+resource declarations and independent runtime pin validation remain
+open. ABI, field names and resource action mapping UNLOCKED.
+
+Four native cases (model_catalog): permissions, unknown/malformed
+inventory, actual native adapter with scripted transport, selected
+BOOT/AC/CS integration and revocation. Expected total 172. No tests
+executed by assistant. No live daemon acceptance claim.
+
+### Updated execution worklist
+
+- Verified native baseline: foundation, HC/CM layout, alias queue,
+  profiles/roles, QC worker, typed validation, CS/AC, Runner completion,
+  Ollama/compatible/System1, initial #T read-only registry/dispatch.
+- Published candidate: AC-filtered local model catalog.
+- Next: generic classifier contract (Q-06), then evidence review (Q-07).
+- Open: Q/QT actual chat/tool loops, broader #T policy, concurrent
+  backend execution, cancellation, live inference, KE integration,
+  production authority, live PostgreSQL/IAM/TLS and canonical validation.
+Main and canonical Model unchanged.

@@ -16,7 +16,7 @@ from system.lib.contracts.errors import Error
 REF = "#ROLES:review.role"
 
 
-def fixture(routine=False, enabled=True):
+def fixture(routine=False, enabled=True, catalog=None):
     roles = Roles({REF: {"kind": "role", "protocol": "fixture",
                         "version": 1, "role_id": "review",
                         "system_prompt": "Review evidence.",
@@ -48,12 +48,14 @@ def fixture(routine=False, enabled=True):
                 "TEXT": read(prompt), "DEFINITION": {"ids": ["x"]}}
 
     def resource(kind, value):
+        if kind == "inventory":
+            return "inventory:" + value
         if kind == "model":
             return "model:" + value["model"]
         return value
 
     service = QCService({"ollama": Provider()}, {"ollama": "local"},
-                        roles, prepare, resource, lambda *args: True)
+                        roles, prepare, resource, lambda *args: True, catalog=catalog)
 
     def access(root, components, raw, errors):
         commands = {name: {"execute": {"all": True}}
@@ -67,6 +69,11 @@ def fixture(routine=False, enabled=True):
             "model:fixture": {"infer": {"user": ["a"]}},
             "event:e": {"write": {"user": ["a"]}},
             "runner:r": {"write": {"user": ["a"]}}}
+        if catalog is not None:
+            commands["q.models"] = {"execute": {"all": True}}
+            resources["inventory:ollama"] = {"read": {"all": True}}
+            resources["model:fixture"]["read"] = {"all": True}
+            resources["model:hidden"] = {"infer": {"all": True}}
         engine = AccessCore("local", {"commands": commands, "resources": resources},
             lambda token: (sessions[token], ()) if token in sessions else None,
             lambda resource: (resource,), lambda *args: "allow")
