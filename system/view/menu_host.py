@@ -20,9 +20,10 @@ def menu_factory(panel_type, execute):
     return create
 
 
-def run_menu(view, bind_dialogs, finished):
+def run_menu(view, bind_dialogs, finished, start=None):
     """Host owns terminal only; no scheduler is running in this context."""
-    if not callable(bind_dialogs) or not callable(finished):
+    if (not callable(bind_dialogs) or not callable(finished)
+            or (start is not None and not callable(start))):
         raise ValueError("Invalid synchronous view binding")
 
     def run(window):
@@ -32,7 +33,7 @@ def run_menu(view, bind_dialogs, finished):
             raise ValueError("Menu host requires focused MenuPanel")
         host = CursesViewHost(view.title, lambda: panel.frame().lines, lambda: "")
         bind_dialogs(CursesDialogs(host, window))
-        try:
+        def browse():
             while not finished():
                 children = panel.children()
                 if not children:
@@ -50,6 +51,16 @@ def run_menu(view, bind_dialogs, finished):
                 outcome = panel.select(children[choice].shortcut)
                 if outcome is not None and outcome.is_failure():
                     host.choose(window, "Command failed", ["Back"])
+            return True
+
+        try:
+            if start is None:
+                return browse()
+            while not finished():
+                if not start():
+                    return False
+                if browse():
+                    return True
             return True
         finally:
             bind_dialogs(None)

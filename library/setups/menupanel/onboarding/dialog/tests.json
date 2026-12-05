@@ -1,0 +1,9 @@
+{
+  "type": "preview",
+  "title": "Native test results",
+  "options": [
+    "Back"
+  ],
+  "preview": "$onboarding:test_report",
+  "selected": 0
+}

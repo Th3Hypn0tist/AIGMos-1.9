@@ -53,7 +53,8 @@ GROUPS = (
     ("VIEW_ENGINE","system",("system/view/engine.py",)),
     ("VIEW_MENU_HOST","system",("system/view/menu_host.py",)),
     ("SETUP","system",("system/library/commands/setup/configure.py",
-                       "system/library/commands/setup/commit.py")),
+                       "system/library/commands/setup/commit.py",
+                       "system/library/commands/setup/test.py")),
     ("ONBOARD_CONFIG","system_lib",("system/lib/onboarding.py",)),
 )
 OWNERSHIP = {p: owner for owner, category, paths in GROUPS for p in paths}

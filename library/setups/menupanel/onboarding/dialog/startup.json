@@ -1,0 +1,9 @@
+{
+  "type": "select",
+  "title": "AIGMos Onboarding",
+  "options": [
+    "Test all",
+    "Setup"
+  ],
+  "selected": 0
+}

@@ -100,3 +100,21 @@ def publish(root, config, validate):
     finally:
         if temporary is not None:
             os.unlink(temporary)
+
+
+def startup_menu(execute):
+    """Use the ordinary selected dialogs; return to start after every test."""
+    base = "#SETUPS:menupanel:onboarding:dialog:"
+    while True:
+        choice = execute("dialog " + base + "startup.json").require_success().value
+        if choice is None:
+            return False
+        if type(choice) is not int:
+            raise ValueError("Invalid startup selection")
+        if choice == 1:
+            return True
+        if choice != 0:
+            raise ValueError("Invalid startup selection")
+        execute("setup.test").require_success()
+        execute("dialog " + base + "tests.json").require_success()
+

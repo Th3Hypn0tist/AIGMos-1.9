@@ -15,6 +15,7 @@ from importlib import import_module
 import os
 from pathlib import Path
 import select
+import subprocess
 import sys
 
 from system.boot import Boot, _root_valid, _boot_script
@@ -95,17 +96,44 @@ def _local_dependencies(root, config, components):
     return True
 
 
-def onboard(root, run_view=None):
+def _native_test_report():
+    """Use the actual native test command in a separate local process.
+
+    Do not load test modules into the onboarding or normal runtime.
+    """
+    try:
+        result = subprocess.run(
+            [sys.executable, "-B", str(SOURCE_ROOT / "development_host.py"), "test", "all"],
+            cwd=SOURCE_ROOT, stdin=subprocess.DEVNULL, capture_output=True,
+            encoding="utf-8", errors="replace", timeout=180, check=False)
+    except subprocess.TimeoutExpired:
+        return False, ["Native test process timed out."]
+    except OSError:
+        return False, ["Native test process could not start."]
+    lines = result.stdout.splitlines() + result.stderr.splitlines()
+    # Display the native summary first, followed by the diagnostic details.
+    clean = ["".join(c if ord(c) >= 32 and ord(c) != 127 else " "
+                     for c in line)[:8192] for line in lines]
+    totals = [line for line in clean if line.startswith("TOTAL ")]
+    detail = [line for line in clean if not line.startswith("TOTAL ")]
+    report = ["Exit status: " + str(result.returncode)] + totals[:16] + detail[:4000]
+    if len(detail) > 4000:
+        report.append("Additional output omitted.")
+    return result.returncode == 0 and bool(totals), report
+
+
+def onboard(root, run_view=None, run_tests=None):
     """Explicit local onboarding on a volatile composition of actual BOOT.
 
     No persistent runtime, network, AC emulation or scheduler execution.
     Close the temporary composition before normal BOOT is constructed.
     """
-    from system.lib.onboarding import configuration, publish, DRAFT_DEFAULTS
+    from system.lib.onboarding import configuration, publish, DRAFT_DEFAULTS, startup_menu
     from system.lib.panel.dialog import DialogSession
     from system.library.commands.dialog import bind as bind_dialog
     from system.library.commands.setup.configure import bind as bind_configure
     from system.library.commands.setup.commit import bind as bind_commit
+    from system.library.commands.setup.test import bind as bind_test
     from system.library.panels.menupanel import MenuPanel
     from system.view.engine import ViewEngine, PanelRegistry
     from system.view.menu_host import menu_factory, run_menu
@@ -163,6 +191,9 @@ def onboard(root, run_view=None):
                                  bind_configure(errors, execute), effect="write")
         registry.register_source("/system/library/commands/setup/commit.py",
                                  bind_commit(errors, execute, prepare, commit), effect="write")
+        registry.register_source("/system/library/commands/setup/test.py",
+                                 bind_test(errors, execute, _native_test_report if run_tests is None
+                                           else run_tests), effect="control")
         return names
 
     def read(address):
@@ -194,7 +225,7 @@ def onboard(root, run_view=None):
         view = ViewEngine(registry).compose(template)
         try:
             runner = run_menu if run_view is None else run_view
-            runner(view, bind_dialogs, lambda: committed)
+            runner(view, bind_dialogs, lambda: committed, lambda: startup_menu(execute))
             return committed
         finally:
             bind_dialogs(None)

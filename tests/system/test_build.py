@@ -411,8 +411,9 @@ def test_onboarding_provision():
                       candidate["ac"]["enabled"] is False, "Fixed fields missing")
             return 1
 
-    def run(view, bind, finished):
+    def run(view, bind, finished, start):
         bind(Renderer())
+        check(start() is True, "Setup not selected")
         panel = view.panel()
         panel.select("1")
         for shortcut, expected in (("n", "Demo instance"), ("i", "192.0.2.10"),
@@ -458,8 +459,9 @@ def test_onboarding_cancel_existing():
         def interact(self, kind, title, data):
             return None
 
-    def run(view, bind, finished):
+    def run(view, bind, finished, start):
         bind(Renderer())
+        check(start() is False, "Cancelled startup selected setup")
         panel = view.panel()
         panel.select("1")
         check(panel.select("e").value is None, "Cancelled draft")
@@ -520,6 +522,52 @@ def test_onboarding_full_config_validation():
         check(not _local_dependencies(root, alias, {}), "Aliased storage accepted")
 
 
+def test_onboarding_start_menu():
+    import os
+    from AIGMos import onboard
+    if os.name != "posix":
+        return
+
+    calls = []
+    shown = []
+    answers = iter([0, 0, 0, 0, 1, None])
+
+    class Renderer:
+        def interact(self, kind, title, data):
+            shown.append(title)
+            if kind == "select":
+                check(data["options"] == ["Test all", "Setup"], "Startup menu")
+            else:
+                check(kind == "preview" and data["options"] == ["Back"], "Test report dialog")
+                report = data["preview"][0]
+                check(report[0] == ("PASS" if len(calls) == 1 else "FAIL / UNAVAILABLE"),
+                      "Suite outcome not displayed")
+                check(any(line.startswith("TOTAL ") for line in report), "Missing test summary")
+            return next(answers)
+
+    def fake_tests():
+        calls.append("test all")
+        passed = len(calls) == 1
+        return passed, ["TOTAL 1 | OK %d | ERROR %d | 1.000 ms" %
+                        (int(passed), int(not passed))]
+
+    def run(view, bind, finished, start):
+        bind(Renderer())
+        check(start() is True, "Setup not reachable after tests")
+        check(not finished(), "Tests committed configuration")
+        check(start() is False, "Startup cancel not respected")
+        return False
+
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        check(not onboard(root, run, fake_tests), "Tests unexpectedly installed instance")
+        check(not list(root.iterdir()), "Test action created instance files")
+    check(calls == ["test all", "test all"], "Test execution count")
+    check(shown == ["AIGMos Onboarding", "Native test results",
+                    "AIGMos Onboarding", "Native test results",
+                    "AIGMos Onboarding", "AIGMos Onboarding"], "Startup did not reopen")
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -541,4 +589,5 @@ BUILD_CASES = (
     ("BUILD.onboarding_cancel_existing", test_onboarding_cancel_existing),
     ("BUILD.onboarding_publication", test_onboarding_publication),
     ("BUILD.onboarding_full_config_validation", test_onboarding_full_config_validation),
+    ("BUILD.onboarding_start_menu", test_onboarding_start_menu),
 )

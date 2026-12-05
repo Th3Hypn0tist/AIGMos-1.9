@@ -42,7 +42,7 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 | F07 | REST parity, OSC, static webserver and other historical Expose inventory/implementation | OPEN |
 | F08 | Reuse LMTS/KE standalone panel primitives; MenuPanel menu/dialog structure | IN_PROGRESS / F08.1–2 OWNER_TEST_PASS |
 | F09 | View engine, panel registry, .tmpl composition and persistent view instances | IN_PROGRESS / F09.1 OWNER_TEST_PASS |
-| F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | IN_PROGRESS / F10.3 OWNER_TEST_PASS; interactive acceptance pending |
+| F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | IN_PROGRESS / F10.4 OWNER_TEST_PENDING |
 | F11 | Full source ownership/dependency audit, external adapter isolation, resource and CS reference validation | OPEN |
 | F12 | Complete snapshot, selected target resource closure, physical CodeMarkup pruning | OPEN |
 | F13 | Power-loss and adapter durability acceptance, live foundation interfaces and target MP device validation | OPEN |
@@ -680,3 +680,29 @@ name and other selected values, review the complete JSON, explicitly create
 the configuration and verify normal CS startup. Existing configurations must
 not be removed or overwritten. Documentation-only acceptance update; no
 assistant-side test execution.
+
+## F10.4 — first onboarding dialog: Test all / Setup
+
+Before setup navigation, show the selected startup.json dialog with Test all
+and Setup. Test all invokes the pre-BOOT-only setup.test command, which runs
+the actual development_host.py test all in an isolated subprocess using the
+current Python executable, no shell, no interactive stdin, timeout 180s.
+Native stdout/stderr and exit status are captured, the TOTAL line is shown
+first in the existing scrollable preview dialog, and Back/Esc returns to the
+same startup dialog. Both passed and failed suite results are visible;
+neither creates config.json nor automatically enters Setup. Test modules
+are not imported into the normal runtime. The test command is optional
+checkout functionality, not a normal BOOT capability; missing/unavailable
+test host reports failure. The action is synchronous, only pre-BOOT; no
+live progress or asynchronous job introduced.
+
+Setup enters existing MenuPanel; Esc back from its root returns to startup.
+Existing draft remains in the same volatile STATE. Startup Esc cancels
+onboarding without publishing config. New resources remain under the same
+SETUPS dialog directory. New native regression checks both successful and
+failed fake suite reports, repeated return to startup, Setup selection and
+cancellation; the fake runner prevents recursion through test all. Existing
+provision and cancellation regressions adapted to explicit startup choice.
+Expected TOTAL 258; prior native owner acceptance 257/257. No Model, HC,
+AC or Q changes. No assistant-side test execution or interactive curses
+acceptance. Actual child test execution remains operator acceptance.
