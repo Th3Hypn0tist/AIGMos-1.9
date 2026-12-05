@@ -18,7 +18,7 @@ from system.lib.structured import check_schema, decode, encode, validate, _json_
 
 class Worker:
     def __init__(self, queue, profiles, roles, providers, prepare, authorize,
-                 resolve_symbol, validate_result, publish, errors, clock=None):
+                 resolve_symbol, validate_result, publish, errors, clock=None, tasks=None):
         if (type(providers) is not dict
                 or any(not callable(getattr(p, "check_pin", None))
                        or not (callable(getattr(p, "invoke", None))
@@ -38,6 +38,10 @@ class Worker:
         self._publish = publish
         self._errors = errors
         self._clock = time.monotonic if clock is None else clock
+        self._tasks = {} if tasks is None else dict(tasks)
+        if any(alias not in profiles.aliases() or not all(callable(getattr(task, name, None))
+                for name in ('prepare', 'check_role', 'project')) for alias, task in self._tasks.items()):
+            raise ValueError('Invalid selected QC task binding')
 
     def _fail(self, code):
         self._errors.fail(code, "QC execution rejected", "Q")
@@ -78,12 +82,17 @@ class Worker:
             if (type(plan) is not dict or set(plan) != {"role", "role_digest", "TEXT", "DEFINITION"}
                     or type(plan["TEXT"]) is not str):
                 self._fail("Q_INPUT")
+            task = self._tasks.get(job.alias)
+            if task is not None:
+                plan = task.prepare(plan)
             plan = decode(encode(plan))
             plan["target"] = target
             self._allowed(job, "submit", profile, plan)
             role = self._roles.structured(plan["role"], plan["role_digest"],
                                           lambda address: self._resolve(job, address))
             check_schema(role["schema"])
+            if task is not None:
+                task.check_role(role)
             if provider.check_pin(dict(profile)) is not True:
                 self._fail("Q_MODEL_PIN")
             self._check_deadline(deadline)
@@ -119,6 +128,8 @@ class Worker:
             checked = encode(value)
             if self._validate(decode(encode(plan)), decode(checked)) is not True:
                 self._fail("Q_RESULT")
+            if task is not None:
+                checked = encode(task.project(decode(encode(plan)), decode(checked)))
             self._allowed(job, "complete", profile, plan)
             self._check_deadline(deadline)
             # Only one publication, after validation and live recheck.

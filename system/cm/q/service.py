@@ -23,7 +23,7 @@ def address(value):
 
 class QCService:
     def __init__(self, providers, locality, roles, prepare, resource,
-                 validate_result, capacity=16, history_limit=128, catalog=None):
+                 validate_result, capacity=16, history_limit=128, catalog=None, tasks=None):
         if (type(providers) is not dict or type(locality) is not dict
                 or set(providers) != set(locality)
                 or not all(callable(fn) for fn in (prepare, resource, validate_result))
@@ -41,6 +41,7 @@ class QCService:
         if catalog is not None:
             catalog.validate_selection(self.locality)
         self.catalog = catalog
+        self.tasks = {} if tasks is None else dict(tasks)
         self.queue = None
         self._actors = {}
         self._records = {}
@@ -60,7 +61,7 @@ class QCService:
         self.queue = AliasQueue(self.aliases, self.capacity, self.history_limit, errors)
         self.worker = Worker(self.queue, self.profiles, self.roles, self.providers,
                              self._prepare, self._authorize, self._resolve,
-                             self.validate_result, self._publish, errors)
+                             self.validate_result, self._publish, errors, tasks=self.tasks)
         for alias in self.aliases:
             name = "qc" if alias == "default" else "qc." + alias
             registry.register(name, self._handler(name, alias), effect="control")

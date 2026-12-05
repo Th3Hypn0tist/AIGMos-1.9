@@ -1373,3 +1373,51 @@ executed by assistant. No live daemon acceptance claim.
   backend execution, cancellation, live inference, KE integration,
   production authority, live PostgreSQL/IAM/TLS and canonical validation.
 Main and canonical Model unchanged.
+
+
+## Verified Model Catalog baseline; generic classifier contract — 2026-12-05
+
+Owner target output for runtime commit `e8b432ec99585bd9add7fa08cd314f5ef1cfb916`:
+```
+TOTAL 172 | OK 172 | ERROR 0 | 67.341 ms
+```
+
+Q-06 increment: shared inert definition normalization in
+system/lib/classification.py, extracted from existing System1 and
+KE list_definitions. system/cm/q/classifier.py binds an exact role
+and digest and selected decisions/native_scores protocol to a QC alias.
+No model/role selection from input ports. TEXT and DEFINITION remain
+separate. Existing Worker optionally selects trusted task bindings
+by alias, normalizes inputs, verifies the pinned role schema, validates
+raw provider output, applies the existing domain validator and projects
+the result before the original live AC/CS publication. No separate
+classifier inference engine or scheduler.
+
+Generative decisions require exactly one typed boolean per definition ID.
+Native scores require exact ID coverage, finite scores in [0,1], pinned
+threshold and consistent accepted IDs. No duplicate/unknown/missing IDs.
+All successful results project ACCEPTED and REJECTED lists in definition
+order, with raw native score or null for a generative boolean decision;
+ERROR is null. A failed correlated completion projects ERROR only,
+with ACCEPTED/REJECTED null. Pending is not a result. Technical failures
+do not write the target or route as negative classifications. Trusted
+consumer uses completion_ports on its own PendingOutcome; no stale
+STATE reads. This is a logical port envelope, not separate graphical
+node routing or three independently writable state targets.
+
+Role schemas, protocol binding and port ABI are UNLOCKED. Native scores
+use a dynamic ID map verified by domain validation; strict generative
+wire uses the closed decisions schema. No inferred generative scores.
+Input normalization is provider-neutral; native System1 still enforces
+its narrower transport bounds. Longer source coverage belongs to the
+consumer. No automatic retries, profile selection, link writes or
+list revisions. Production task composition and live provider acceptance
+remain open.
+
+Four native cases (classifier): decision coverage, native score validation,
+actual selected QC completion and error isolation, native System1 QC
+projection. Expected total 176. No assistant-side tests executed.
+
+Next: evidence-grounded review (Q-07), Q/QT actual tool/chat loops,
+concurrent backend execution, KE integration and live acceptance.
+Main and canonical Model unchanged.
