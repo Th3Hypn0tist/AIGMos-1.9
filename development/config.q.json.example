@@ -9,17 +9,5 @@
     "stream": false,
     "think": false,
     "view_thinking": false
-  },
-  "openai": {
-    "provider": "openai",
-    "model": "REPLACE_REMOTE_MODEL",
-    "digest": null,
-    "timeout_seconds": 60,
-    "max_tokens": 4096,
-    "num_ctx": 8192,
-    "stream": false,
-    "think": false,
-    "view_thinking": false,
-    "remote_enabled": false
   }
 }

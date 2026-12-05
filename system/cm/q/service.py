@@ -25,7 +25,7 @@ class QCService:
     def __init__(self, providers, locality, roles, prepare, resource,
                  validate_result, capacity=16, history_limit=128, catalog=None, tasks=None, chats=None, tool_tasks=None, tool_setup=None,
                  chat_tools=None, qc_tools=None, parallelism=0,
-                 backend_groups=None, backend_limits=None):
+                 backend_groups=None, backend_limits=None, qc_aliases=None):
         if (type(providers) is not dict or type(locality) is not dict
                 or set(providers) != set(locality)
                 or not all(callable(fn) for fn in (prepare, resource, validate_result))
@@ -33,6 +33,11 @@ class QCService:
                 or type(history_limit) is not int or history_limit < 1
                 or type(parallelism) is not int or not 0 <= parallelism <= 32):
             raise ValueError("Invalid QC service")
+        if (qc_aliases is not None and (type(qc_aliases) not in (tuple, list)
+                or not all(alias_name(a) for a in qc_aliases)
+                or len(set(qc_aliases)) != len(qc_aliases))):
+            raise ValueError('Invalid QC alias selection')
+        self.qc_aliases = None if qc_aliases is None else tuple(qc_aliases)
         self.providers = dict(providers)
         self.locality = dict(locality)
         self.roles = roles
@@ -82,6 +87,13 @@ class QCService:
         self.boundary = boundary
         self.profiles = Profiles(components.get("q"), self.locality)
         self.aliases = self.profiles.aliases()
+        qc_aliases = self.aliases if self.qc_aliases is None else self.qc_aliases
+        if (not set(qc_aliases).issubset(self.aliases)
+                or not set(self.tasks).issubset(qc_aliases)
+                or not set(self.qc_tools).issubset(qc_aliases)
+                or set(qc_aliases).intersection(('status', 'cancel'))
+                or set(self.chats).intersection(('models', 'live'))):
+            self._fail('Q_CONFIG')
         if (not set(self.chats).issubset(self.aliases)
                 or len({binding.target for binding in self.chats.values()}) != len(self.chats)
                 or any(not address(binding.target) for binding in self.chats.values())):
@@ -103,7 +115,7 @@ class QCService:
                              tool_tasks=self.tool_tasks, tool_dispatch=tool_dispatch,
                              chat_tools=self.chat_tools, qc_tools=self.qc_tools,
                              live_open=self._open_live if self.parallelism else None)
-        for alias in self.aliases:
+        for alias in qc_aliases:
             name = "qc" if alias == "default" else "qc." + alias
             registry.register(name, self._handler(name, alias), effect="control")
             if alias == "default":
@@ -162,7 +174,8 @@ class QCService:
     def _allow(self, actor, phase, profile, plan):
         if not actor.valid() or not actor.command("set"):
             return False
-        for action, kind, value in (("infer", "model", profile),
+        identity = {key: profile[key] for key in ("provider", "model", "digest")}
+        for action, kind, value in (("infer", "model", identity),
                                     ("write", "target", plan["target"])):
             ident = self.resource(kind, value)
             if type(ident) is not str or not actor.authorize(action, ident):

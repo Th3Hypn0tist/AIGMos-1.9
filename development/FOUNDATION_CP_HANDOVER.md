@@ -4,6 +4,11 @@ Status: UNLOCKED development delivery, not production release.
 Verified runtime baseline: b6dd800b5dfe4fe472625a286a3eae4e39d656bd
 Owner Linux result: TOTAL 131 | OK 131 | ERROR 0 | 41.729 ms
 
+**Scope update (2026-12-05):** Q is now a selected standalone capability;
+see [Q_STANDALONE.md](Q_STANDALONE.md). Application-specific integration
+is outside AIGMos scope. The historical examples below are not required
+consumer bindings.
+
 ## Integration boundary
 
 Import system.library.foundation_cp.build. It returns the existing Boot

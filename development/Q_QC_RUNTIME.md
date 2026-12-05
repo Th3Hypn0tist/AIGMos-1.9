@@ -1717,3 +1717,45 @@ AIGMos remains independently usable and consumer-neutral.
 - Canonical validation and dependency/build boundary verification.
 
 Main and canonical Model unchanged. No KE repository modifications.
+
+
+## Verified streaming baseline; standalone selected Q composition — 2026-12-05
+
+Owner target output for runtime commit `7f3b668f0482dee2e043f833bc977b13174aed43`:
+```
+TOTAL 201 | OK 201 | ERROR 0 | 497.216 ms
+```
+
+Q-owned SelectedQ composes the existing QCService, Boot and protected
+CP foundation with explicitly selected command families. QCInputs binds
+each selected QC alias to an exact pinned role and a DEFINITION STATE
+reference. TEXT and DEFINITION are read through original actor CS
+at dequeue, never treated as authority or configuration. No application
+binding. The existing generic compiler interface remains available.
+
+Selected configuration preflight validates alias presence, role pin,
+structured schema, selected task/role compatibility, distinct chat
+targets, provider method availability, explicit tool selection and
+supported streaming combinations. Unsupported variants fail BOOT
+before provider inference. Method availability is not live capability
+attestation. No model selection, secret provisioning, authorization
+grant, connection, retry or fallback is created by preflight.
+Only explicitly selected QC aliases register commands in SelectedQ.
+Direct QCService retains its all-alias default for existing callers.
+Reserved command suffix collisions fail closed. Model authorization
+now passes exactly provider/model/digest to the canonical resource
+resolver, the same shape as the local catalog. This UNLOCKED callback
+ABI adjustment must be reflected in any deployment resolver.
+
+New development/Q_STANDALONE.md documents deployment composition and
+remaining unsupported variants. config.q.json.example is local-only;
+add other profiles and selected providers explicitly when required.
+Four native cases on actual foundation_cp.build, private SQLite
+IAM/AC, file config/role registry, selected Q and guarded STATE:
+Q_COMPOSITION.boot, denied_definition, config, selection. Q-free boot
+without Q configuration is covered; physical code pruning is not.
+Expected total 205. No assistant-side tests executed.
+
+Next: standalone live acceptance and exact dependency/build and
+contract coverage audit, followed by canonical validation. No KE
+integration. Main and canonical Model unchanged.
