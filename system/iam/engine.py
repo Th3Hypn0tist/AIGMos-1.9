@@ -38,6 +38,7 @@ class IAM:
         self._persist = persist
         self._parent = parent
         self._data = self._validate(data)
+        self._failed = False
 
     def _validate(self, data):
         if type(data) is not dict or set(data) != {"users", "groups"}:
@@ -79,13 +80,21 @@ class IAM:
     def snapshot(self):
         return _copy(self._data)
 
+    def _require_available(self):
+        if self._failed:
+            raise RuntimeError("IAM persistence uncertain; restart required")
+
     def _commit(self, data):
+        self._require_available()
         candidate = self._validate(data)
+        self._failed = True
         if self._persist(_copy(candidate)) is not True:
             raise RuntimeError("IAM persistence failed")
         self._data = candidate
+        self._failed = False
 
     def create_user(self, uid, proof=None):
+        self._require_available()
         if not _id(uid) or uid in self._data["users"]:
             raise ValueError("Invalid or existing user")
         candidate = self.snapshot()
@@ -99,6 +108,7 @@ class IAM:
         self._commit(candidate)
 
     def create_group(self, gid, parent_id=None):
+        self._require_available()
         if not _id(gid) or gid in self._data["groups"]:
             raise ValueError("Invalid or existing group")
         candidate = self.snapshot()
@@ -113,6 +123,7 @@ class IAM:
         self._commit(candidate)
 
     def set_memberships(self, uid, groups):
+        self._require_available()
         if self._parent is not None:
             raise ValueError("Memberships owned by parent")
         candidate = self.snapshot()
@@ -122,6 +133,7 @@ class IAM:
         self._commit(candidate)
 
     def delete_group(self, gid):
+        self._require_available()
         if self._parent is not None:
             raise ValueError("Groups owned by parent")
         candidate = self.snapshot()
@@ -132,11 +144,14 @@ class IAM:
         self._commit(candidate)
 
     def remove_user(self, uid):
+        self._require_available()
         candidate = self.snapshot()
         del candidate["users"][uid]
         self._commit(candidate)
 
     def has_principal(self, kind, value):
+        if self._failed:
+            return False
         if kind == "user":
             return _id(value) and value in self._data["users"]
         if kind == "group":
@@ -145,6 +160,7 @@ class IAM:
 
     def resolve(self, credential):
         try:
+            self._require_available()
             uid = self._verify(credential)
             if not _id(uid) or uid not in self._data["users"]:
                 return None

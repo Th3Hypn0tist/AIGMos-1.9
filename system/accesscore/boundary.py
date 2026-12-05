@@ -91,6 +91,8 @@ class AccessBoundary:
             raise ValueError("Access boundary already bound")
         # A sealed registry is mandatory; resolve checks that invariant.
         registry.resolve("")
+        if self._access is not None:
+            self._access.bind_commands(registry)
         self._registry = registry
         self._dispatcher = Dispatcher(_Registry(self, registry),
                                       self._errors, logging)
@@ -109,6 +111,23 @@ class AccessBoundary:
             self._frame = None
             self._depth = 0
             self._active = False
+
+    def management_actor(self, command):
+        """Private selected handler boundary; never returns a credential.
+
+        Command permission is necessary, not sufficient for management.
+        Caller must separately authorize the exact proposed mutation.
+        """
+        if (not self._active or not self._enabled or self._depth != 1
+                or not self._command_allowed(command)):
+            self._errors.fail("AC_DENIED", "Management denied", "AC")
+        try:
+            local = self._access._local_identity(self._credential)
+        except Exception:
+            local = None
+        if local is None:
+            self._errors.fail("AC_DENIED", "Management denied", "AC")
+        return local[0]
 
     def nested_executor(self):
         """Trusted handler capability for this synchronous invocation only.

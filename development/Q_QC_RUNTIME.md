@@ -170,7 +170,7 @@ Network protocol and key rotation details remain candidate design.
   action semantics. Raw STATE remains private; general domain coverage open.
 - [ ] AC.14/15: invocation-scoped nested CS and selected volatile TER actor
   propagation implemented. Every queued routine command rechecks live rights.
-  No implicit system identity. Four new tests pending target verification.
+  No implicit system identity. Owner confirmed 90/90 PASS.
 - [ ] AC.18/19: selected BOOT composition and one-way ac.activate implemented.
   CP durable config writer available through trusted persist_activation binding.
   Missing authority fails closed; uncertain write latches CS closed.
@@ -182,9 +182,10 @@ Network protocol and key rotation details remain candidate design.
   activation/restart, persistence failure and stale config. Run test ac on
   target; owner confirmed 86/86 PASS. Four new cases cover nested scope,
   nested activation denial, TER actor separation and mid-routine revocation.
-  Expected total 90; new results pending. Run test all for changed HC/BOOT.
+  Owner confirmed 90/90 PASS.
   No full integration acceptance.
-- [ ] AC.08/10/16/17/20/21/22/23/25/27/28: remaining registry, management,
+- [ ] AC.08/10: candidate resource/action declarations, grant/revoke and membership management implemented; eight new native cases pending (98 total).
+- [ ] AC.16/17/20/21/22/23/25/27/28: remaining
   EXP, adapters, protected configuration, audit identity, topology, build
   pruning, end-to-end integration and synchronization work.
 - [ ] AC.29–34: network trust work remains open.
@@ -501,3 +502,7 @@ not a copy of the consumer document or a canonical contract.
 Open G-001 through G-013 remain in Model. Official CW validation,
 runtime correspondence and release readiness are not established by this
 worklist. ESP8266 and other hardware work remains in development/TODO.md.
+
+## Security management candidate
+
+HardCore has zero dependencies on IAM or AC. HardCore remains MP-compatible; IAM/AC MP support is optional. Management requires explicit independent mutation authority, active AC and top-level CS. Exact grant removal is not explicit deny. Parent policy mutations remain blocked pending synchronization. Uncertain persistence fails closed until restart. Production authority provisioning, identity retirement, dynamic declarations and reconciliation with older explicit-deny contracts remain open. Command grammar and CW correspondence remain UNLOCKED. Native tests run on Linux target only.

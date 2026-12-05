@@ -1,4 +1,4 @@
-# deps: ["HC.CS", "HC.STATE", "IAM", "AC", "BOOT", "MEM"]
+# deps: ["HC.CS", "HC.STATE", "IAM", "AC", "BOOT", "MEM", "SQLITE"]
 # libs: ["ERROR", "LOGGING"]
 # target: CP
 """Native AccessCore candidate boundary tests; run on the target."""
@@ -355,3 +355,180 @@ AC_CASES += (("AC.nested_scope", test_nested_scope),
              ("AC.nested_activation", test_nested_activation),
              ("AC.ter_actor", test_ter_actor),
              ("AC.ter_revocation", test_ter_revocation))
+
+
+
+def management_fixture(authority, writer=None, iam_writer=None, ancestors=(),
+                       policy=None, identities=None):
+    from system.accesscore.resources import ResourceRegistry
+    from system.library.commands.security import register as security_register
+    errors = ErrorSystem()
+    if identities is None:
+        identities = {"users": {"admin": {"groups": []}, "u": {"groups": []}},
+                      "groups": {"g": {}}}
+    iam = IAM(identities, lambda token: token if token in ("admin", "u") else None,
+              iam_writer if iam_writer is not None else lambda data: True)
+    declarations = ResourceRegistry()
+    declarations.register("#DATA", ("read",))
+    declarations.register("#DATA:child", ("read",))
+    declarations.seal()
+    saved = []
+    if policy is None:
+        policy = {"commands": {name: {"execute": {"all": True}}
+                   for name in ("ac.grant", "ac.revoke", "iam.memberships.set",
+                                "read", "outer")}, "resources": {}}
+    ac = AccessCore("local", policy, iam.resolve,
+        lambda resource: ("#DATA", resource) if resource == "#DATA:child" else (resource,),
+        lambda *args: "allow", ancestors,
+        resource_actions=declarations.allows,
+        persist=writer if writer is not None else lambda data: saved.append(data) or True)
+    boundary = AccessBoundary(ac, errors)
+    registry = CommandRegistry()
+    registry.register("read", lambda raw, ctx:
+                      success(boundary._resource_allowed("read", raw)))
+    registry.register("outer", lambda raw, ctx: boundary.nested_executor()(raw))
+    security_register(registry, errors, boundary, ac, iam, authority)
+    registry.seal()
+    boundary.bind(registry, LogSystem())
+    return boundary, ac, iam, saved
+
+
+def test_resource_declarations():
+    from system.accesscore.resources import ResourceRegistry
+    r = ResourceRegistry()
+    r.register("#DATA", ("read",))
+    assert not r.allows("#DATA", "read")
+    r.seal()
+    assert r.allows("#DATA", "read")
+    assert not r.allows("#DATA", "write")
+    assert not r.allows("#DATA:child", "read")
+    try:
+        r.register("#OTHER", ("read",))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Sealed declarations changed")
+    b, ac, iam, saved = management_fixture(lambda *args: True)
+    assert b.execute("read #DATA", "u").value is False
+    assert b.execute("ac.grant resources #DATA write user u", "admin").is_failure()
+    assert b.execute("ac.grant resources #DATA:missing read user u", "admin").is_failure()
+    assert b.execute("ac.grant commands missing execute user u", "admin").is_failure()
+    assert b.execute("ac.grant resources #DATA read user missing", "admin").is_failure()
+    assert saved == []
+
+
+def test_management_grants():
+    def authority(actor, command, details):
+        return actor == "admin" and details == ("resources", "#DATA", "read", "user", "u")
+    b, ac, iam, saved = management_fixture(authority)
+    assert b.execute("ac.grant resources #DATA read user u", "u").is_failure()
+    assert b.execute("ac.grant resources #DATA read all", "admin").is_failure()
+    assert b.execute("ac.grant resources #DATA read user u").is_failure()
+    assert not b.execute("ac.grant resources #DATA read user u", "admin").is_failure()
+    assert b.execute("read #DATA", "u").value is True
+    assert b.execute("read #DATA:child", "u").value is True
+    assert b.execute("read #DATA:missing", "u").value is False
+    assert b.execute("read #DATA", "admin").value is False
+    assert saved[-1] == ac.snapshot()
+    assert not b.execute("ac.revoke resources #DATA read user u", "admin").is_failure()
+    assert b.execute("read #DATA", "u").value is False
+    assert b.execute("read #DATA:child", "u").value is False
+    assert saved[-1]["resources"] == {}
+
+
+def test_management_membership():
+    def authority(actor, command, details):
+        return actor == "admin" and (
+            (command == "iam.memberships.set" and details[0] == "u")
+            or details == ("resources", "#DATA", "read", "group", "g"))
+    b, ac, iam, saved = management_fixture(authority)
+    assert not b.execute("ac.grant resources #DATA read group g", "admin").is_failure()
+    assert b.execute("read #DATA", "u").value is False
+    assert b.execute('iam.memberships.set u ["g"]', "u").is_failure()
+    assert b.execute('iam.memberships.set admin ["g"]', "admin").is_failure()
+    assert b.execute('iam.memberships.set u ["missing"]', "admin").is_failure()
+    assert not b.execute('iam.memberships.set u ["g"]', "admin").is_failure()
+    assert iam.resolve("u") == ("u", ("g",))
+    assert b.execute("read #DATA", "u").value is True
+    assert not b.execute('iam.memberships.set u []', "admin").is_failure()
+    assert iam.resolve("u") == ("u", ())
+    assert b.execute("read #DATA", "u").value is False
+
+
+def test_management_uncertain():
+    b, ac, iam, saved = management_fixture(lambda *args: True, writer=lambda data: False)
+    assert b.execute("ac.grant resources #DATA read user u", "admin").is_failure()
+    assert b.execute("read #DATA", "admin").is_failure()
+    b, ac, iam, saved = management_fixture(lambda *args: True, iam_writer=lambda data: False)
+    assert b.execute('iam.memberships.set u ["g"]', "admin").is_failure()
+    assert iam.resolve("u") is None
+    assert b.execute("read #DATA", "admin").is_failure()
+
+
+def test_management_parent():
+    b, ac, iam, saved = management_fixture(lambda *args: True,
+                                         ancestors=(lambda *args: "allow",))
+    assert b.execute("ac.grant resources #DATA read user u", "admin").is_failure()
+    assert saved == []
+
+
+def test_management_nested():
+    b, ac, iam, saved = management_fixture(lambda *args: True)
+    assert b.execute("outer ac.grant resources #DATA read user u", "admin").is_failure()
+    assert b.execute('outer iam.memberships.set u ["g"]', "admin").is_failure()
+    assert saved == []
+    assert iam.resolve("u") == ("u", ())
+
+
+def test_management_command():
+    b, ac, iam, saved = management_fixture(lambda actor, *args: actor == "admin")
+    assert not b.execute("ac.revoke commands read execute all", "admin").is_failure()
+    assert b.execute("read #DATA", "u").is_failure()
+    assert "read" not in b.visible_commands("u")
+    assert not b.execute("ac.grant commands read execute user u", "admin").is_failure()
+    assert "read" in b.visible_commands("u")
+    assert "read" not in b.visible_commands("admin")
+    assert b.execute("read #DATA", "u").value is False
+
+
+def test_management_restart():
+    from system.lib.private_store import PrivateStore
+    from system.library.adapters.sqlite import create_adapter
+    with tempfile.TemporaryDirectory() as root:
+        path = os.path.join(root, "security.sqlite")
+        adapter = create_adapter(path)
+        try:
+            a = PrivateStore(adapter, "ac", "local")
+            i = PrivateStore(adapter, "iam", "local")
+            _, ac, iam, _ = management_fixture(lambda *args: True)
+            a.provision(ac.snapshot())
+            i.provision(iam.snapshot())
+            b, ac, iam, _ = management_fixture(lambda actor, *args: actor == "admin",
+                writer=a.save, iam_writer=i.save, policy=a.load(), identities=i.load())
+            assert not b.execute("ac.grant resources #DATA read group g", "admin").is_failure()
+            assert not b.execute('iam.memberships.set u ["g"]', "admin").is_failure()
+        finally:
+            adapter.close()
+        adapter = create_adapter(path)
+        try:
+            a = PrivateStore(adapter, "ac", "local")
+            i = PrivateStore(adapter, "iam", "local")
+            b, ac, iam, _ = management_fixture(lambda actor, *args: actor == "admin",
+                writer=a.save, iam_writer=i.save, policy=a.load(), identities=i.load())
+            assert b.execute("read #DATA", "u").value is True
+            assert b.execute("read #DATA", "admin").value is False
+            assert not b.execute("ac.revoke resources #DATA read group g", "admin").is_failure()
+            assert b.execute("read #DATA", "u").value is False
+            assert a.load()["resources"] == {}
+        finally:
+            adapter.close()
+
+
+AC_CASES += (("AC.resource_declarations", test_resource_declarations),
+             ("AC.management_grants", test_management_grants),
+             ("AC.management_membership", test_management_membership),
+             ("AC.management_uncertain", test_management_uncertain),
+             ("AC.management_parent", test_management_parent),
+             ("AC.management_nested", test_management_nested),
+             ("AC.management_command", test_management_command),
+             ("AC.management_restart", test_management_restart))
