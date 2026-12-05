@@ -4,6 +4,10 @@ Status: UNLOCKED, native owner acceptance 257/257; interactive onboarding accept
 HardCore runtime, not development_host.py and not a production-ready full
 build. Initial console is POSIX CP (e.g. Debian).
 
+## Current native testing (2026-12-05, supersedes earlier host notes)
+
+`development_host.py` has been removed. Start `python3 AIGMos.py` and issue `test all`, `test input`, `test cs`, `test state`, `test ter`, `test expose` or another selected group through actual CS. The CP development checkout explicitly selects TEST and TEST_RUNNER; native test catalog is a library, not a second runtime. Pre-BOOT test action uses the same native command. Native fixtures are not a HardCore or MP dependency; full resource emission and secure build selection remain open. Synchronous fixture execution does not constitute live acceptance. Expected suite: 269, pending owner run.
+
 ## Installation / first startup
 
 Owner clarification (2026-12-05): the onboarding tool creates config.json.

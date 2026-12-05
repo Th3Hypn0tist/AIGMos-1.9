@@ -11,7 +11,7 @@ from system.lib.build.dependency_registry import (
 )
 from system.lib.build.dependency_validator import validate, ValidationError
 from system.lib.build.snapshot import Snapshot
-from system.lib.build.local_profile import OWNERSHIP, ROOTS, selection, LOCAL_CP_ROOTS, PANEL_CP_ROOTS, VIEW_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS
+from system.lib.build.local_profile import OWNERSHIP, ROOTS, selection, LOCAL_CP_ROOTS, PANEL_CP_ROOTS, VIEW_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS
 
 
 def check(condition, message):
@@ -131,7 +131,7 @@ def test_real_closure():
     mp = selection(snap, "MP")
     check(cp["selected"] == mp["selected"], "Shared source selection changed")
     check(set(cp["selected"]) == {p for p, owner in OWNERSHIP.items()
-          if owner not in ("FILE", "SQLITE", "IMPORT.CODE", "PANEL_LIB", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "SETUP", "ONBOARD_CONFIG", "HELP", "CS_VIEW", "EXPOSE_PORTS")},
+          if owner not in ("FILE", "SQLITE", "IMPORT.CODE", "PANEL_LIB", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "SETUP", "ONBOARD_CONFIG", "HELP", "CS_VIEW", "EXPOSE_PORTS", "TEST", "TEST_RUNNER")},
           "Unexpected closure")
     check("system/cm/q/worker.py" in cp["excluded"], "Q inclusion")
     check("system/cm/accesscore/engine.py" in cp["excluded"], "AC inclusion")
@@ -145,6 +145,11 @@ def test_real_closure():
            "system/library/commands/help.py"},
           "Local CP closure")
     rejects(lambda: selection(snap, "MP", LOCAL_CP_ROOTS), "Incompatible target")
+    dev = selection(snap, "CP", LOCAL_CP_ROOTS + TEST_CP_ROOTS)
+    check(set(dev["selected"]) - set(local["selected"]) ==
+          {"system/library/commands/test.py", "system/lib/test_runner.py"},
+          "Native test selection closure")
+    rejects(lambda: selection(snap, "MP", ROOTS + TEST_CP_ROOTS), "Incompatible target")
 
 
 PROBE = """
@@ -649,6 +654,28 @@ def test_expose_menu_ports():
           "Unexpected nested menu dialog")
 
 
+def test_local_native_test_command():
+    import os
+    if os.name != "posix":
+        return
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        local_config(root)
+        result = local_run(root, "set $system:keep 42\n/help test\n"
+                                 "test input\ntest cs\nget $system:keep\n")
+        check(result.returncode == 0, "Native runtime test: " + result.stderr)
+        check("test <all|group>" in result.stdout, "Native test help missing")
+        check("HC.INPUT.gateway | OK |" in result.stdout and
+              "TOTAL 1 | OK 1 | ERROR 0" in result.stdout,
+              "INPUT suite not executed through runtime CS")
+        check("CS.native_group_aliases | OK |" in result.stdout,
+              "CS suite not executed through runtime CS")
+        check(result.stdout.splitlines()[-1] == "42", "Live STATE changed")
+        bad = local_run(root, "test missing\nget $system:keep\n")
+        check(bad.returncode == 1 and "TEST_GROUP" in bad.stderr and
+              bad.stdout.splitlines()[-1] == "42", "Invalid group did not fail closed")
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -672,5 +699,6 @@ BUILD_CASES = (
     ("BUILD.onboarding_full_config_validation", test_onboarding_full_config_validation),
     ("BUILD.onboarding_start_menu", test_onboarding_start_menu),
     ("BUILD.local_cs_view_help", test_local_cs_view_help),
+    ("BUILD.local_native_test_command", test_local_native_test_command),
     ("BUILD.expose_menu_ports", test_expose_menu_ports),
 )

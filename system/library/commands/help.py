@@ -16,6 +16,7 @@ HELP = {
     "run.flush": ("run.flush <runner>", "Flush queued requests."),
     "event.emit": ("event.emit <event>", "Emit a defined Event."),
     "import.code": ("import.code <source> <#target>", "Atomically import local UTF-8 files into STATE."),
+    "test": ("test <all|group>", "Run selected native test fixtures; e.g. cs, state, input, ter, expose."),
     "help": ("help [command]", "List selected commands or show usage."),
     "/help": ("/help [command]", "Alias of local help."),
 }

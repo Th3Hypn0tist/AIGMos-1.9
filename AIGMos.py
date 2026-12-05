@@ -1,10 +1,11 @@
-# deps: ["BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "HELP", "CS_VIEW"]
+# deps: ["TEST", "BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "HELP", "CS_VIEW"]
 # libs: ["ERROR", "SOURCE_SNAPSHOT", "LOCAL_PROFILE", "PANEL_LIB", "ONBOARD_CONFIG"]
 # target: CP
 """AIGMos 1.9 selected local CP checkout entrypoint (POSIX console).
 
 BOOT owns the runtime; this host only selects capabilities, forwards local
-CS input and advances the cooperative scheduler. No test fixtures, remote
+CS input and advances the cooperative scheduler. Native fixtures are selected
+for the CP development checkout, not HardCore. No remote
 listeners, AC emulation, automatic configuration or extra runtime engine.
 """
 import argparse
@@ -15,13 +16,12 @@ from importlib import import_module
 import os
 from pathlib import Path
 import select
-import subprocess
 import sys
 
 from system.boot import Boot, _root_valid, _boot_script
 from system.lib.contracts.errors import Error
 from system.lib.build.snapshot import Snapshot
-from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS
+from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS
 from system.library.commands.basic import register
 from system.library.adapters.mem import create_adapter as mem
 from system.library.adapters.sqlite import create_adapter as sqlite
@@ -97,31 +97,19 @@ def _local_dependencies(root, config, components):
     return True
 
 
-def _native_test_report():
-    """Use the actual native test command in a separate local process.
-
-    Do not load test modules into the onboarding or normal runtime.
-    """
-    try:
-        result = subprocess.run(
-            [sys.executable, "-B", str(SOURCE_ROOT / "development_host.py"), "test", "all"],
-            cwd=SOURCE_ROOT, stdin=subprocess.DEVNULL, capture_output=True,
-            encoding="utf-8", errors="replace", timeout=180, check=False)
-    except subprocess.TimeoutExpired:
-        return False, ["Native test process timed out."]
-    except OSError:
-        return False, ["Native test process could not start."]
-    lines = result.stdout.splitlines() + result.stderr.splitlines()
-    # Display the native summary first, followed by the diagnostic details.
-    clean = ["".join(c if ord(c) >= 32 and ord(c) != 127 else " "
-                     for c in line)[:8192] for line in lines]
-    totals = [line for line in clean if line.startswith("TOTAL ")]
-    detail = [line for line in clean if not line.startswith("TOTAL ")]
-    report = ["Exit status: " + str(result.returncode)] + totals[:16] + detail[:4000]
+def _native_test_report(execute):
+    """Project the existing native test command through pre-BOOT CS."""
+    result = execute("test all")
+    if result.is_failure():
+        lines = result.error.record["message"].splitlines()
+    else:
+        lines = result.value.splitlines()
+    totals = [line for line in lines if line.startswith("TOTAL ")]
+    detail = [line for line in lines if not line.startswith("TOTAL ")]
+    report = totals[:16] + detail[:4000]
     if len(detail) > 4000:
         report.append("Additional output omitted.")
-    return result.returncode == 0 and bool(totals), report
-
+    return not result.is_failure() and bool(totals), report
 
 def onboard(root, run_view=None, run_tests=None, port_reader=None):
     """Explicit local onboarding on a volatile composition of actual BOOT.
@@ -146,7 +134,7 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
     root = Path(root).resolve()
     if not root.is_dir() or os.path.lexists(root / "config.json"):
         raise ValueError("Onboarding requires an unprovisioned directory")
-    selection(Snapshot(SOURCE_ROOT), "CP", ONBOARD_CP_ROOTS)
+    selection(Snapshot(SOURCE_ROOT), "CP", ONBOARD_CP_ROOTS + TEST_CP_ROOTS)
     import_code = import_module("system.library.commands.import.code")
     temporary_config = {
         "state": {"backend": "mem", "structured": True, "bindings": {
@@ -194,6 +182,8 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
     def commands(registry, state, ter, expose, config, components,
                  errors, restricted, authorize):
         names = register(registry, errors, state, None, None)
+        from tests.system.native_catalog import register_native
+        register_native(registry, errors)
         registry.register_source("/system/library/commands/import/code.py",
                                  import_code.bind(errors, state, SOURCE_ROOT), effect="write")
         registry.register_source("/system/library/commands/dialog.py",
@@ -203,8 +193,8 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
         registry.register_source("/system/library/commands/setup/commit.py",
                                  bind_commit(errors, execute, prepare, commit), effect="write")
         registry.register_source("/system/library/commands/setup/test.py",
-                                 bind_test(errors, execute, _native_test_report if run_tests is None
-                                           else run_tests), effect="control")
+                                 bind_test(errors, execute, (lambda: _native_test_report(execute))
+                                           if run_tests is None else run_tests), effect="control")
         registry.register_source("/system/library/commands/setup/expose/open.py",
                                  bind_expose_open(errors, open_expose_menu), effect="control")
         # No concrete transport is selected by this local runtime profile.
@@ -257,13 +247,15 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
             boot.close()
 
 
-def build(root, interactive=False, view_info=None):
+def build(root, interactive=False, view_info=None, test_enabled=True):
     """Bind the existing runtime to an explicitly validated local selection."""
     root = Path(root).resolve()
     # Ordinary source closure gate before opening any selected adapter.
     # This is not a signature check or full installation/artifact validator.
-    report = selection(Snapshot(SOURCE_ROOT), "CP",
-                       CS_VIEW_ROOTS if interactive else LOCAL_CP_ROOTS)
+    roots = CS_VIEW_ROOTS if interactive else LOCAL_CP_ROOTS
+    if test_enabled:
+        roots += TEST_CP_ROOTS
+    report = selection(Snapshot(SOURCE_ROOT), "CP", roots)
     if not report["selected"] or report["validation"]["target"] != "CP":
         raise ValueError("Invalid local source selection")
 
@@ -304,6 +296,9 @@ def build(root, interactive=False, view_info=None):
         from system.library.commands.help import register as register_help
         names = register(registry, errors, state, ter, expose)
         register_help(registry, errors)
+        if test_enabled:
+            from tests.system.native_catalog import register_native
+            register_native(registry, errors)
         if view_info is not None:
             view_info["name"] = config.get("instance_name", "AIGMos")
         setup_enabled = "#SETUPS" in config["state"]["bindings"]

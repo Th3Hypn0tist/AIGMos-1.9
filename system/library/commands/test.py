@@ -7,7 +7,7 @@ from system.hc.cs.outcome import success
 from system.lib.test_runner import run_tests
 
 
-def register(registry, errors, groups, emit, aliases=None):
+def register(registry, errors, groups, emit=None, aliases=None):
     # Aliases are selected subsets of existing suites, not additional
     # entries in the all-suite execution list.
     groups = {name: tuple(cases) for name, cases in groups.items()}
@@ -26,13 +26,22 @@ def register(registry, errors, groups, emit, aliases=None):
         if not cases:
             errors.fail("TEST_GROUP", "Test group unavailable",
                         "TEST", cs=context)
-        count, failed = run_tests(cases, emit)
+        report = []
+        count, failed = run_tests(cases, report.append if emit is None else emit)
+        if emit is None:
+            # Native fixture diagnostics belong to the invoking local CS
+            # output, never to stdout behind an interactive renderer.
+            report = ["".join(c if c.isprintable() else " " for c in line)[:8192]
+                      for line in report]
+            report_text = "\n".join(report)
+        else:
+            report_text = ""
         if failed:
-            errors.fail("TEST_FAILED", "Native test group failed",
+            errors.fail("TEST_FAILED", report_text or "Native test group failed",
                         "TEST", cs=context)
-        return success()
+        return success(report_text) if emit is None else success()
 
     def redact(arguments):
         return arguments if arguments in groups or arguments in aliases or arguments == "all" else "[REDACTED]"
 
-    registry.register_source("/system/library/commands/test.py", handle, redact=redact)
+    registry.register_source("/system/library/commands/test.py", handle, redact=redact, effect="control")

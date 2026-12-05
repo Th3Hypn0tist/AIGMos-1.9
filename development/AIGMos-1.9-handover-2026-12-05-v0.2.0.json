@@ -6,7 +6,7 @@
   "repository": "Th3Hypn0tist/AIGMos-1.9",
   "branch": "dev/q-qc-runtime",
   "baseline_audit_commit": "ce3924d142ea8537be511581886ee30a76be406d",
-  "latest_runtime_commit": "b1cc61785cb3e5e33e1b6c5cb886793f1756f01b",
+  "latest_runtime_commit": "pending current commit; resolve branch HEAD",
   "read_first": [
     "development/FOUNDATION_WORKLIST_v0.2.0.md",
     "development/BASIC_CAPABILITY_AUDIT_v0.1.0.md",
@@ -56,17 +56,16 @@
       "error": 0,
       "ms": 2782.802
     },
-    "current_expected": 268,
+    "current_expected": 269,
     "current_verified": false,
     "owner_runs": true,
     "commands": [
       "git pull --ff-only",
       "git rev-parse HEAD",
-      "python3 development_host.py",
+      "python3 AIGMos.py",
       "CS> test all",
       "CS> test input",
-      "CS> test cs",
-      "python3 AIGMos.py"
+      "CS> test cs"
     ],
     "selected_group_aliases": [
       "state",
@@ -74,7 +73,7 @@
       "ter",
       "expose"
     ],
-    "note": "Native CS development host; normal runtime excludes test fixtures. Aliases do not add duplicate all-suite executions. One additional regression; expected 268, not verified."
+    "note": "Actual AIGMos selected CP runtime uses native test command; development_host.py removed. Expected 269, not verified."
   },
   "constraints": [
     "A19-002 and CLEAN-001: restore 1.8 functionality across union of valid builds, reuse working code and specifications; no unnecessary rewrites.",
@@ -99,7 +98,7 @@
     "D5: normal runtime has single CS View, not ViewSession; shared editor and no real multi-panel QMON.",
     "D6–D9: renderer/wrap/focus gaps, provisioning marker across DBs, Expose validation order, Error/Log config gap."
   ],
-  "resume_instruction": "Verify current branch HEAD; W00.00 HEAD/runtime comparison recorded, owner native and interactive result pending. Record exact owner SHA/output/startup/onboarding/Expose return and fix baseline regressions before W00.01. Read exact pinned source and requirements for each task. Commit coherent increments with expected-head guard; verify HEAD, update status and handover after each. Do not invent test results. Report blockers/decisions in final response.",
+  "resume_instruction": "Run owner native baseline in AIGMos.py CS (test all); development_host.py removed. Record exact SHA/output and Expose return; W00.01 follows baseline. Verify current HEAD before edits and commit with expected-head guard.",
   "limitations": [
     "Audit is not exhaustive contract/test verification; screenshot revision and full subcommands unresolved.",
     "No new runtime code or tests in this handover/worklist commit.",
@@ -134,5 +133,16 @@
     ],
     "ordinary_runtime_changed": false,
     "owner_result": "pending"
+  },
+  "test_runtime_increment": {
+    "parent": "1b4282df633ced6e880a85d5ae3d7aa25bcba137",
+    "owner_startup_confirmed": true,
+    "old_runtime_test_error": "CS_UNKNOWN",
+    "new_cases": [
+      "BUILD.local_native_test_command"
+    ],
+    "owner_result": "pending",
+    "catalog": "tests/system/native_catalog.py",
+    "scope": "selected CP checkout; full emitted resource closure pending"
   }
 }
