@@ -26,6 +26,7 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 
 | ID | Workstream | State |
 | --- | --- | --- |
+| F00 | AIGMos.py selected local CP runtime and real console | OWNER_TEST_PENDING |
 | F01 | Bounded local source snapshot, ordinary source closure, native isolation regressions | OWNER_TEST_PASS |
 | F02 | Historical feature and command inventory against actual current tree and latest contracts | IN_PROGRESS |
 | F03 | Full CS parser/symbol grammar, typed args and exact command dispatch | IN_PROGRESS / F03.1–2 OWNER_TEST_PASS |
@@ -361,3 +362,31 @@ open for F11. Two additional native regressions (CW and AC source paths,
 exact family non-execution and effects); expected TOTAL 230. Existing native
 CW/security and development host tests exercise the migrated handlers.
 Actual pending owner execution; no assistant-side tests run.
+
+## F00 — actual selected local runtime entrypoint (prioritized)
+
+Owner requested the real AIGMos.py before the remaining restoration work.
+Add root AIGMos.py, a POSIX CP checkout host using actual Boot, SQLite,
+mandatory MEM adapter, shared BASIC registry and cooperative Scheduler.
+No test fixtures imported. Provide development/config.local.json.example
+and development/LOCAL_RUNTIME.md; do not generate or overwrite config.json.
+Installation root selectable; SQLite relative paths resolve against it.
+Explicit local operator selection only, no AC provider, DWH, network or Q.
+Active AC remains fail-closed in BOOT. Reject unselected root features;
+no silent downgrade. Persist ordinary STATE via SQLite; $MEM stays volatile.
+TER definitions explicitly empty in this profile, not a persistence/recovery
+implementation. Optional boot.cs uses existing BOOT; all HC mechanisms
+instantiated and scheduler stepped while waiting for input. POSIX CP
+host uses select/os.read, UTF-8, 65,536-byte line bound, 10 ms idle poll.
+
+Promote existing provisional F01 ownership mapping into shared
+system/lib/build/local_profile.py; include selected SQLite source for CP.
+Existing source header validator used before opening adapters; no weaker
+validator policy or unconditional true gate. Launcher and build helper
+outside validated runtime closure, no full artifact or resource validation.
+No external dependencies. No changes to Model, Q, existing HC or AC.
+Three new process-level native cases (restart with SQLite and volatile MEM,
+fail-closed configuration, command failure and continued independent CS).
+F04.2's two new tests remain owner-pending; 228 confirmed, expected 233.
+No assistant-side test execution. See LOCAL_RUNTIME.md for exact commands.
+F00 is a worklist label, not a canonical dependency or new runtime layer.

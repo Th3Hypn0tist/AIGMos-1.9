@@ -173,3 +173,10 @@ F04.1 native owner gate passed; no independent local SHA attestation.
 F04.2: concrete CW/management paths, developer test source binding;
 2 new native cases, expected 230. Actual pending. See FOUNDATION_19.md.
 No AC Core/Model/Q changes; owner tests only.
+
+## Prioritized F00 — actual runtime entrypoint
+
+AIGMos.py added on the development branch. Read development/LOCAL_RUNTIME.md
+for config and runtime startup. F04.2 and F00 owner tests pending; last
+confirmed 228, expected total 233. No tests run by assistant. No Model/Q
+changes. F00 is initial local CP only, not full production provisioning.

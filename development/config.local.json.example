@@ -1,0 +1,27 @@
+{
+  "state": {
+    "backend": "sqlite",
+    "structured": false,
+    "bindings": {
+      "$SQLITE": {
+        "adapter": "sqlite",
+        "config": {
+          "path": "state.sqlite"
+        }
+      },
+      "$MEM": {
+        "adapter": "mem",
+        "config": {}
+      }
+    }
+  },
+  "event": {
+    "capacity": 64
+  },
+  "runner": {
+    "capacity": 64
+  },
+  "ac": {
+    "enabled": false
+  }
+}

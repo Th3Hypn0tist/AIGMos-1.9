@@ -174,3 +174,11 @@ paths; test.py uses source binding as well. CW and management shared
 helpers preserve existing contracts and are non-executable composition.
 Special ac.activate and Q paths not migrated. See FOUNDATION_19.md.
 F02 remains incomplete.
+
+## Local entrypoint correspondence
+
+Legacy AIGMos.py at 20383e681 calls bootstrap.build_ctx then core.run.
+The 1.9 checkout now has its own real AIGMos.py selecting existing BOOT,
+CS, STATE, INPUT, TER and EXPOSE rather than duplicating the legacy core
+or depending on development_host. Initial local CP scope only. See
+LOCAL_RUNTIME.md and FOUNDATION_19.md; full inventory remains open.

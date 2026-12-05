@@ -1,0 +1,48 @@
+# deps: []
+# libs: ["SOURCE_SNAPSHOT"]
+# target: CP
+"""Provisional selected local profile; not a canonical Model or full build manifest."""
+
+# Explicit provisional source ownership, not a competing dependency graph.
+# Shared by the local CP checkout launcher and the existing isolation tests.
+# BOOT includes config/scheduler; BASIC remains a provisional grouped owner.
+GROUPS = (
+    ("BOOT","boot",("system/boot.py","system/config.py","system/scheduler.py")),
+    ("HC.CS","hardcore",("system/hc/cs/command_registry.py","system/hc/cs/dispatcher.py",
+                         "system/hc/cs/parser.py","system/hc/cs/outcome.py")),
+    ("HC.STATE","hardcore",("system/hc/state/engine.py",)),
+    ("HC.INPUT","hardcore",("system/hc/input/engine.py",)),
+    ("HC.TER","hardcore",("system/hc/ter/engine.py",)),
+    ("HC.EXPOSE","hardcore",("system/hc/expose/engine.py",)),
+    ("ERROR","system_lib",("system/lib/contracts/errors.py",)),
+    ("LOGGING","system_lib",("system/lib/contracts/logging.py",)),
+    ("ADAPTER_REGISTRY","system_lib",("system/lib/adapter_registry.py",)),
+    ("MOUNT_REGISTRY","system_lib",("system/lib/mount_registry.py",)),
+    ("BASIC","system",("system/library/commands/basic.py",
+                      "system/library/commands/get.py",
+                      "system/library/commands/set.py",
+                      "system/library/commands/delete.py",
+                      "system/library/commands/ls.py",
+                      "system/library/commands/state/eq.py",
+                      "system/library/commands/run/start.py",
+                      "system/library/commands/run/stop.py",
+                      "system/library/commands/run/flush.py",
+                      "system/library/commands/event/emit.py",
+                      )),
+    ("MEM","system",("system/library/adapters/mem.py",)),
+    ("FILE","system",("system/library/adapters/file.py",)),
+    ("SQLITE","system",("system/library/adapters/sqlite.py",)),
+)
+OWNERSHIP = {p: owner for owner, category, paths in GROUPS for p in paths}
+CATEGORIES = {owner: category for owner, category, paths in GROUPS}
+INTERFACES = (("HC.CS","LOGGING"),("HC.STATE","MOUNT_REGISTRY"),
+              ("MOUNT_REGISTRY","ADAPTER_REGISTRY"),("HC.INPUT","HC.STATE"),
+              ("HC.TER","HC.CS"),("BASIC","HC.CS"))
+ROOTS = ("BOOT","BASIC","MEM")
+PLATFORM = ("json","math","os","secrets","stat","sqlite3")
+LOCAL_CP_ROOTS = ROOTS + ("SQLITE",)
+
+
+def selection(snap, target, roots=ROOTS):
+    return snap.select(OWNERSHIP, CATEGORIES, roots, target,
+                       allowed_interfaces=INTERFACES, platform_modules=PLATFORM)

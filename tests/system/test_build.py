@@ -1,7 +1,7 @@
 # deps: []
-# libs: ["DEPENDENCY_REGISTRY", "DEPENDENCY_VALIDATOR", "SOURCE_SNAPSHOT"]
+# libs: ["DEPENDENCY_REGISTRY", "DEPENDENCY_VALIDATOR", "SOURCE_SNAPSHOT", "LOCAL_PROFILE"]
 # target: CP
-"""Native build checks. The minimal mapping is a test composition, not Model authority."""
+"""Native build checks, including the selected local CP checkout launcher."""
 from pathlib import Path
 import subprocess
 import sys
@@ -11,6 +11,7 @@ from system.lib.build.dependency_registry import (
 )
 from system.lib.build.dependency_validator import validate, ValidationError
 from system.lib.build.snapshot import Snapshot
+from system.lib.build.local_profile import OWNERSHIP, ROOTS, selection, LOCAL_CP_ROOTS
 
 
 def check(condition, message):
@@ -120,48 +121,6 @@ def test_inventory():
         check(snap.inventory() == inv, "Snapshot not detached")
 
 
-# Explicit test-only path ownership, not a manually maintained edge graph.
-# BOOT composition includes config and scheduler. BASIC is a candidate owner.
-GROUPS = (
-    ("BOOT","boot",("system/boot.py","system/config.py","system/scheduler.py")),
-    ("HC.CS","hardcore",("system/hc/cs/command_registry.py","system/hc/cs/dispatcher.py",
-                         "system/hc/cs/parser.py","system/hc/cs/outcome.py")),
-    ("HC.STATE","hardcore",("system/hc/state/engine.py",)),
-    ("HC.INPUT","hardcore",("system/hc/input/engine.py",)),
-    ("HC.TER","hardcore",("system/hc/ter/engine.py",)),
-    ("HC.EXPOSE","hardcore",("system/hc/expose/engine.py",)),
-    ("ERROR","system_lib",("system/lib/contracts/errors.py",)),
-    ("LOGGING","system_lib",("system/lib/contracts/logging.py",)),
-    ("ADAPTER_REGISTRY","system_lib",("system/lib/adapter_registry.py",)),
-    ("MOUNT_REGISTRY","system_lib",("system/lib/mount_registry.py",)),
-    ("BASIC","system",("system/library/commands/basic.py",
-                      "system/library/commands/get.py",
-                      "system/library/commands/set.py",
-                      "system/library/commands/delete.py",
-                      "system/library/commands/ls.py",
-                      "system/library/commands/state/eq.py",
-                      "system/library/commands/run/start.py",
-                      "system/library/commands/run/stop.py",
-                      "system/library/commands/run/flush.py",
-                      "system/library/commands/event/emit.py",
-                      )),
-    ("MEM","system",("system/library/adapters/mem.py",)),
-    ("FILE","system",("system/library/adapters/file.py",)),
-)
-OWNERSHIP = {p: owner for owner, category, paths in GROUPS for p in paths}
-CATEGORIES = {owner: category for owner, category, paths in GROUPS}
-INTERFACES = (("HC.CS","LOGGING"),("HC.STATE","MOUNT_REGISTRY"),
-              ("MOUNT_REGISTRY","ADAPTER_REGISTRY"),("HC.INPUT","HC.STATE"),
-              ("HC.TER","HC.CS"),("BASIC","HC.CS"))
-ROOTS = ("BOOT","BASIC","MEM")
-PLATFORM = ("json","math","os","secrets","stat")
-
-
-def selection(snap, target, roots=ROOTS):
-    return snap.select(OWNERSHIP, CATEGORIES, roots, target,
-                       allowed_interfaces=INTERFACES, platform_modules=PLATFORM)
-
-
 def real_snapshot():
     return Snapshot(Path(__file__).resolve().parents[2])
 
@@ -171,7 +130,7 @@ def test_real_closure():
     cp = selection(snap, "CP")
     mp = selection(snap, "MP")
     check(cp["selected"] == mp["selected"], "Shared source selection changed")
-    check(set(cp["selected"]) == set(OWNERSHIP) - {"system/library/adapters/file.py"},
+    check(set(cp["selected"]) == set(OWNERSHIP) - {"system/library/adapters/file.py", "system/library/adapters/sqlite.py"},
           "Unexpected closure")
     check("system/cm/q/worker.py" in cp["excluded"], "Q inclusion")
     check("system/cm/accesscore/engine.py" in cp["excluded"], "AC inclusion")
@@ -179,6 +138,10 @@ def test_real_closure():
           "CP selection")
     rejects(lambda: selection(snap,"MP",ROOTS+("FILE",)), "Incompatible target")
     check(cp == selection(snap, "CP", tuple(reversed(ROOTS))), "Nondeterministic closure")
+    local = selection(snap, "CP", LOCAL_CP_ROOTS)
+    check(set(local["selected"]) == set(cp["selected"]) |
+          {"system/library/adapters/sqlite.py"}, "Local CP closure")
+    rejects(lambda: selection(snap, "MP", LOCAL_CP_ROOTS), "Incompatible target")
 
 
 PROBE = """
@@ -248,6 +211,80 @@ def test_emit_rejects():
         check(not (Path(root)/"output").exists(), "Invalid emission created output")
 
 
+
+def local_run(root, commands):
+    entry = Path(__file__).resolve().parents[2] / "AIGMos.py"
+    return subprocess.run([sys.executable, "-B", str(entry), "--root", str(root)],
+                          input=commands, capture_output=True, text=True,
+                          cwd=root, timeout=30)
+
+
+def local_config(root, change=None):
+    import json
+    example = (Path(__file__).resolve().parents[2] /
+               "development/config.local.json.example")
+    config = json.loads(example.read_text(encoding="utf-8"))
+    if change is not None:
+        change(config)
+    (root / "config.json").write_text(json.dumps(config), encoding="utf-8")
+
+
+def test_local_runtime_restart():
+    import os
+    if os.name != "posix":
+        return
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        local_config(root)
+        (root / "boot.cs").write_text("$system:boot = ready\n", encoding="utf-8")
+        first = local_run(root, "get $system:boot\nset $system:count 42\n"
+                                "$MEM:temporary = transient\n"
+                                "get $MEM:temporary\nls >\n")
+        check(first.returncode == 0, "Local BOOT: " + first.stderr)
+        check(first.stdout.splitlines()[1:] ==
+              ["ready", "OK", "OK", "transient", "[]"], "Local CS output")
+        check((root / "state.sqlite").is_file(), "No persistent SQLite store")
+        (root / "boot.cs").unlink()
+        second = local_run(root, "get $system:boot\nget $system:count\nls $MEM\n")
+        check(second.returncode == 0, "Local restart: " + second.stderr)
+        check(second.stdout.splitlines()[1:] == ["ready", "42", "[]"],
+              "Local persistence or volatile mount changed")
+
+
+def test_local_runtime_fail_closed():
+    import os
+    if os.name != "posix":
+        return
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        missing = local_run(root, "")
+        check(missing.returncode != 0 and "CONFIG_READ" in missing.stderr,
+              "Missing config accepted")
+        local_config(root, lambda config: config["ac"].update(enabled=True))
+        active = local_run(root, "set $system:boot true\n")
+        check(active.returncode != 0 and "BOOT_AC_REQUIRED" in active.stderr,
+              "Active AC silently bypassed")
+        local_config(root, lambda config: config.update(exp={"source": "not-selected"}))
+        optional = local_run(root, "")
+        check(optional.returncode != 0 and "BOOT_DEPENDENCY" in optional.stderr,
+              "Unselected configuration silently ignored")
+        check(not (root / "state.sqlite").exists(), "Rejected boot opened storage")
+
+
+def test_local_runtime_cs_failure():
+    import os
+    if os.name != "posix":
+        return
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        local_config(root)
+        result = local_run(root, "unknown\n$system:boot = ready\nget $system:boot")
+        check(result.returncode == 1, "CS failure exit status lost")
+        check(result.stdout.splitlines()[1:] == ["ERROR", "OK", "ready"],
+              "CS error stopped unrelated local invocations")
+        check("CS_UNKNOWN" in result.stderr, "Missing shared CS diagnostic")
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -257,4 +294,7 @@ BUILD_CASES = (
     ("BUILD.real_closure", test_real_closure),
     ("BUILD.emit_isolation", test_emit_and_isolation),
     ("BUILD.emit_rejects", test_emit_rejects),
+    ("BUILD.local_runtime_restart", test_local_runtime_restart),
+    ("BUILD.local_runtime_fail_closed", test_local_runtime_fail_closed),
+    ("BUILD.local_runtime_cs_failure", test_local_runtime_cs_failure),
 )
