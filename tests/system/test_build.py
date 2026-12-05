@@ -1,5 +1,5 @@
-# deps: []
-# libs: ["DEPENDENCY_REGISTRY", "DEPENDENCY_VALIDATOR", "SOURCE_SNAPSHOT", "LOCAL_PROFILE"]
+# deps: ["HC.CS", "IMPORT.CODE"]
+# libs: ["DEPENDENCY_REGISTRY", "DEPENDENCY_VALIDATOR", "SOURCE_SNAPSHOT", "LOCAL_PROFILE", "ERROR", "LOGGING"]
 # target: CP
 """Native build checks, including the selected local CP checkout launcher."""
 from pathlib import Path
@@ -355,6 +355,99 @@ def test_local_import_rejects():
               "Shared physical SQLite path accepted")
 
 
+def test_local_import_protected_config():
+    import os
+    if os.name != "posix":
+        return
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        local_config(root)
+        (root / "config").mkdir()
+        (root / "config" / "owner.json").write_text(
+            '{"private":"synthetic-only"}', encoding="utf-8")
+        (root / "library" / "setups").mkdir(parents=True)
+        (root / "library" / "setups" / "config.json").write_text(
+            "public-resource", encoding="utf-8")
+        os.link(root / "config" / "owner.json", root / "alias.json")
+        result = local_run(root,
+            "set #SETUPS:protected:keep 7\n"
+            "$source:path = config/owner.json\n"
+            "set #SETUPS:source:path \"config.json\"\n"
+            "import.code config.json #SETUPS:protected\n"
+            "import.code config/owner.json #SETUPS:protected\n"
+            "import.code config #SETUPS:protected\n"
+            "import.code . #SETUPS:protected\n"
+            "import.code $source:path #SETUPS:protected\n"
+            "import.code #SETUPS:source:path #SETUPS:protected\n"
+            "import.code alias.json #SETUPS:protected\n"
+            "get #SETUPS:protected:keep\n"
+            "import.code library/setups #SETUPS:allowed\n"
+            "get #SETUPS:allowed:config.json\n")
+        check(result.returncode == 1, "Protected source accepted")
+        check(result.stdout.splitlines()[1:] ==
+              ["OK"] * 3 + ["ERROR"] * 7 + ["7", "OK", "public-resource"],
+              "Protected rejection mutated state or blocked permitted resource")
+        check(result.stderr.count("IMPORT_SOURCE") == 7, "Wrong failure identity")
+        check("synthetic-only" not in result.stdout + result.stderr,
+              "Protected content in report")
+
+
+def test_import_selected_source_policy():
+    from importlib import import_module
+    from system.hc.cs.command_registry import CommandRegistry
+    from system.hc.cs.dispatcher import Dispatcher
+    from system.lib.contracts.errors import ErrorSystem
+    from system.lib.contracts.logging import LogSystem
+    import_code = import_module("system.library.commands.import.code")
+
+    class StateFixture:
+        def __init__(self):
+            self.tree = {"keep": 7}
+            self.replacements = 0
+
+        def get_entry(self, address):
+            return True, "owner_alias"
+
+        def replace_tree(self, target, items):
+            self.tree = dict(items)
+            self.replacements += 1
+
+    with tempfile.TemporaryDirectory() as directory:
+        base = Path(directory)
+        root = base / "bundle" / "instance"
+        (root / "config").mkdir(parents=True)
+        (root / "config.json").write_text("synthetic-root", encoding="utf-8")
+        (root / "config" / "owner.json").write_text("synthetic-owner", encoding="utf-8")
+        checkout = base / "checkout"
+        (checkout / "config").mkdir(parents=True)
+        (checkout / "config" / "owner.json").write_text("synthetic-checkout", encoding="utf-8")
+        (checkout / "library" / "setups").mkdir(parents=True)
+        (checkout / "library" / "setups" / "entry.json").write_text("public", encoding="utf-8")
+        state = StateFixture()
+        errors = ErrorSystem()
+        registry = CommandRegistry()
+        registry.register_source("/system/library/commands/import/code.py",
+            import_code.bind(errors, state, root, {
+                "root_alias": (root, "config.json"),
+                "owner_alias": (root / "config", "owner.json"),
+                "parent_alias": (base, "bundle"),
+                "checkout_alias": (checkout, "config/owner.json"),
+                "allowed_alias": (checkout, "library/setups"),
+            }), effect="write")
+        registry.seal()
+        cs = Dispatcher(registry, errors, LogSystem())
+        for source in ("root_alias", "owner_alias", "parent_alias",
+                       "checkout_alias", "$source:path"):
+            result = cs.execute("import.code " + source + " #SETUPS:test")
+            check(result.is_failure() and result.error.record["code"] == "IMPORT_SOURCE",
+                  "Selected alias exposed protected configuration")
+            check(state.tree == {"keep": 7} and state.replacements == 0,
+                  "Rejected source changed destination")
+        check(not cs.execute("import.code allowed_alias #SETUPS:test").is_failure()
+              and state.tree == {"entry.json": "public"} and state.replacements == 1,
+              "Bundled source selection no longer works")
+
+
 def test_panel_closure():
     snap = real_snapshot()
     panel = selection(snap, "CP", PANEL_CP_ROOTS)
@@ -690,6 +783,8 @@ BUILD_CASES = (
     ("BUILD.local_runtime_cs_failure", test_local_runtime_cs_failure),
     ("BUILD.local_import_code", test_local_import_code),
     ("BUILD.local_import_rejects", test_local_import_rejects),
+    ("BUILD.local_import_protected_config", test_local_import_protected_config),
+    ("BUILD.import_selected_source_policy", test_import_selected_source_policy),
     ("BUILD.panel_closure", test_panel_closure),
     ("BUILD.view_closure", test_view_closure),
     ("BUILD.onboarding_closure", test_onboarding_closure),

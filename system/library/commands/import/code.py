@@ -26,9 +26,30 @@ def _segment(name):
         raise ValueError("Invalid source name")
 
 
-def collect(root, source):
+def _protected_paths(roots):
+    """Protected configuration identities, independent of import aliases."""
+    blocked = set()
+    for root in roots:
+        base = Path(root).resolve()
+        for name in ("config", "config.json"):
+            path = base / name
+            blocked.add(path)
+            # ConfigLoader may resolve a link; do not make that target
+            # readable merely by addressing it through another path.
+            blocked.add(path.resolve())
+    return blocked
+
+
+def _check_source(path, blocked):
+    if any(path == protected or protected in path.parents
+           for protected in blocked):
+        raise ValueError("Protected configuration source")
+
+
+def collect(root, source, protected_roots=()):
     """Read/validate the entire candidate before requesting any mutation."""
     root = Path(root).resolve()
+    blocked = _protected_paths((root,) + tuple(protected_roots))
     if type(source) is not str or not source or "\x00" in source:
         raise ValueError("Invalid source")
     path = Path(source)
@@ -39,6 +60,7 @@ def collect(root, source):
     current = root
     for part in path.parts:
         current = current / part
+        _check_source(current, blocked)
         if current.is_symlink():
             raise ValueError("Symlink source")
     items = {}
@@ -47,12 +69,14 @@ def collect(root, source):
 
     def walk(entry, parts, depth):
         nonlocal total, visited
+        _check_source(entry, blocked)
         visited += 1
         if visited > MAX_ENTRIES or depth > MAX_DEPTH:
             raise ValueError("Source tree exceeds bound")
         if any(fnmatch(entry.name, pattern) for pattern in DEFAULT_IGNORE):
             return
-        mode = entry.lstat().st_mode
+        metadata = entry.lstat()
+        mode = metadata.st_mode
         if stat.S_ISLNK(mode):
             raise ValueError("Symlink source")
         if stat.S_ISDIR(mode):
@@ -69,6 +93,10 @@ def collect(root, source):
             return
         if not stat.S_ISREG(mode):
             raise ValueError("Nonregular source")
+        # A hard link can expose a protected inode under an allowed name.
+        # Fail closed without enumerating or reading protected files.
+        if metadata.st_nlink != 1:
+            raise ValueError("Multiply linked source")
         for part in parts:
             _segment(part)
         with entry.open("rb") as stream:
@@ -88,9 +116,13 @@ def collect(root, source):
     return items
 
 
-def bind(errors, state, source_root, selected_sources=None):
+def bind(errors, state, source_root, selected_sources=None, protected_roots=()):
     """Trusted roots, plus optional exact selected resource source bindings."""
     sources = {} if selected_sources is None else dict(selected_sources)
+    # Every route (literal, symbol and selected alias) shares the same
+    # installation/checkout protection. Aliases grant no config exception.
+    roots = (source_root,) + tuple(protected_roots) + tuple(
+        root for root, _ in sources.values())
     def handle(raw, context):
         try:
             source, target = parse_arguments(raw, exact=2)
@@ -101,12 +133,13 @@ def bind(errors, state, source_root, selected_sources=None):
                 if not present or type(source) is not str:
                     raise ValueError("Invalid source reference")
             if source in sources:
-                items = collect(*sources[source])
+                selected_root, selected_path = sources[source]
+                items = collect(selected_root, selected_path, roots)
             else:
-                items = collect(source_root, source)
+                items = collect(source_root, source, roots)
         except Error:
             raise
-        except (OSError, ValueError):
+        except (OSError, ValueError, RuntimeError):
             errors.fail("IMPORT_SOURCE", "Invalid or unreadable import source/arguments",
                         "IMPORT.CODE", cs=context)
         state.replace_tree(target, items)

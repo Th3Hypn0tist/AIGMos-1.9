@@ -186,7 +186,8 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
         from tests.system.native_catalog import register_native
         register_native(registry, errors)
         registry.register_source("/system/library/commands/import/code.py",
-                                 import_code.bind(errors, state, SOURCE_ROOT), effect="write")
+                                 import_code.bind(errors, state, SOURCE_ROOT,
+                                                  protected_roots=(root,)), effect="write")
         registry.register_source("/system/library/commands/dialog.py",
                                  bind_dialog(errors, lambda: active), effect="control")
         registry.register_source("/system/library/commands/setup/configure.py",
