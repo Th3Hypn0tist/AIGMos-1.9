@@ -133,7 +133,7 @@ class DialogSession:
             minimum = _integer(row.get("minimum", 1), 0, MAX_INTEGER)
             maximum = _integer(row.get("maximum", 999), minimum, MAX_INTEGER)
             data.update(minimum=minimum, maximum=maximum,
-                        default=_integer(row.get("default", minimum), minimum, maximum))
+                        default=_integer(self._value(row.get("default", minimum)), minimum, maximum))
         elif kind in ("text", "directory"):
             initial = self._value(row.get("initial", "." if kind == "directory" else ""))
             if (type(initial) is not str or len(initial.encode("utf-8")) > MAX_BYTES

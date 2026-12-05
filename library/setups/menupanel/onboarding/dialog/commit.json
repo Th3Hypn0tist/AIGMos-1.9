@@ -1,9 +1,10 @@
 {
-  "type": "select",
-  "title": "Create local CP / SQLite / MEM / SETUPS / no AC?",
+  "type": "preview",
+  "title": "Review complete config.json",
   "options": [
     "Cancel",
     "Create configuration"
   ],
+  "preview": "$onboarding:preview",
   "selected": 0
 }

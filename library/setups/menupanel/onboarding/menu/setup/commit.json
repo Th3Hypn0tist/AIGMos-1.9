@@ -1,5 +1,5 @@
 {
-  "label": "Create local CP configuration",
+  "label": "Review / create config.json",
   "shortcut": "c",
   "command": "setup.commit",
   "order": 30

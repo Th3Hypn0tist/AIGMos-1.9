@@ -1,0 +1,6 @@
+{
+  "label": "SETUPS SQLite path",
+  "shortcut": "t",
+  "command": "setup.configure setups_path",
+  "order": 5
+}

@@ -1,0 +1,5 @@
+{
+  "type": "text",
+  "title": "STATE SQLite path",
+  "initial": "$onboarding:state_path"
+}

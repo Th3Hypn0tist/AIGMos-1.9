@@ -1,0 +1,6 @@
+{
+  "label": "Instance name",
+  "shortcut": "n",
+  "command": "setup.configure instance_name",
+  "order": 1
+}

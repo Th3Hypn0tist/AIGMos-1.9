@@ -1,0 +1,6 @@
+{
+  "label": "Instance IP",
+  "shortcut": "i",
+  "command": "setup.configure ip",
+  "order": 2
+}

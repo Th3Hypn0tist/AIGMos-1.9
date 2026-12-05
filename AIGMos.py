@@ -9,6 +9,7 @@ listeners, AC emulation, automatic configuration or extra runtime engine.
 """
 import argparse
 import json
+import ipaddress
 import shlex
 from importlib import import_module
 import os
@@ -32,8 +33,23 @@ POLL_SECONDS = 0.01
 
 def _local_config(config, components):
     """Reject optional configuration not owned by this explicit selection."""
-    if components or set(config) - {"state", "event", "runner", "input", "ac"}:
+    if components or set(config) - {"instance_name", "ip", "group",
+                                    "state", "event", "runner", "input", "ac"}:
         return False
+    # Retain legacy config compatibility: identity fields are optional for
+    # existing installations, explicit in every newly provisioned one.
+    for field in ("instance_name", "ip", "group"):
+        if field in config:
+            value = config[field]
+            if (type(value) is not str or not value or value != value.strip()
+                    or len(value) > 128
+                    or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                return False
+            if field == "ip":
+                try:
+                    ipaddress.ip_address(value)
+                except ValueError:
+                    return False
     state = config["state"]
     bindings = state["bindings"]
     if (set(state) - {"backend", "structured", "bindings", "custom"}
@@ -85,7 +101,7 @@ def onboard(root, run_view=None):
     No persistent runtime, network, AC emulation or scheduler execution.
     Close the temporary composition before normal BOOT is constructed.
     """
-    from system.lib.onboarding import configuration, publish
+    from system.lib.onboarding import configuration, publish, DRAFT_DEFAULTS
     from system.lib.panel.dialog import DialogSession
     from system.library.commands.dialog import bind as bind_dialog
     from system.library.commands.setup.configure import bind as bind_configure
@@ -112,9 +128,27 @@ def onboard(root, run_view=None):
     def execute(line):
         return boot.execute(line)
 
-    def commit(event, runner):
+    def prepare(draft):
+        candidate = configuration(draft["event"], draft["runner"],
+                                  **{field: draft[field] for field in
+                                     ("instance_name", "ip", "group",
+                                      "state_path", "setups_path")})
+        if not _local_dependencies(root, candidate, {}):
+            raise ValueError("Invalid selected configuration")
+        for mount in ("$SQLITE", "#SETUPS"):
+            path = root / candidate["state"]["bindings"][mount]["config"]["path"]
+            resolved = path.resolve()
+            if (resolved in ((root / "config.json").resolve(),
+                             (root / "boot.cs").resolve())
+                    or not resolved.parent.is_dir()
+                    or path.is_symlink()
+                    or (resolved.exists() and not resolved.is_file())):
+                raise ValueError("Invalid SQLite storage path")
+        return candidate
+
+    def commit(candidate):
         nonlocal committed
-        publish(root, configuration(event, runner),
+        publish(root, candidate,
                 lambda config: _local_dependencies(root, config, {}))
         committed = True
 
@@ -128,7 +162,7 @@ def onboard(root, run_view=None):
         registry.register_source("/system/library/commands/setup/configure.py",
                                  bind_configure(errors, execute), effect="write")
         registry.register_source("/system/library/commands/setup/commit.py",
-                                 bind_commit(errors, execute, commit), effect="write")
+                                 bind_commit(errors, execute, prepare, commit), effect="write")
         return names
 
     def read(address):
@@ -149,8 +183,9 @@ def onboard(root, run_view=None):
     try:
         boot.start()
         execute("import.code library/setups #SETUPS").require_success()
-        execute("set $onboarding:event 64").require_success()
-        execute("set $onboarding:runner 64").require_success()
+        for field, value in DRAFT_DEFAULTS.items():
+            execute("set $onboarding:" + field + " " +
+                    json.dumps(value, ensure_ascii=True)).require_success()
         registry = PanelRegistry()
         registry.register("menupanel", menu_factory(MenuPanel, execute))
         registry.seal()

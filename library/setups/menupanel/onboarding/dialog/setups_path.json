@@ -1,0 +1,5 @@
+{
+  "type": "text",
+  "title": "SETUPS SQLite path",
+  "initial": "$onboarding:setups_path"
+}

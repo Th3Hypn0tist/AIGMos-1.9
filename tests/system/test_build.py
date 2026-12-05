@@ -397,12 +397,28 @@ def test_onboarding_provision():
         def interact(self, kind, title, data):
             if kind == "integer":
                 return 32 if title.startswith("Event") else 48
+            if kind == "text":
+                return {"Instance name": "Demo instance", "Instance IP": "192.0.2.10",
+                        "Instance group": "test", "STATE SQLite path": "custom-state.sqlite",
+                        "SETUPS SQLite path": "custom-setups.sqlite"}[title]
+            if kind == "preview":
+                candidate = json.loads("\n".join(data["preview"][1]))
+                check(candidate["instance_name"] == "Demo instance", "Preview identity")
+                check(candidate["state"]["bindings"]["#SETUPS"]["config"]["path"] ==
+                      "custom-setups.sqlite", "Preview binding")
+                check(candidate["runner"]["modes"] == "once" and
+                      candidate["input"]["root"] == "$I" and
+                      candidate["ac"]["enabled"] is False, "Fixed fields missing")
             return 1
 
     def run(view, bind, finished):
         bind(Renderer())
         panel = view.panel()
         panel.select("1")
+        for shortcut, expected in (("n", "Demo instance"), ("i", "192.0.2.10"),
+                                   ("g", "test"), ("s", "custom-state.sqlite"),
+                                   ("t", "custom-setups.sqlite")):
+            check(panel.select(shortcut).value == expected, "Identity/storage draft")
         check(panel.select("e").value == 32, "Event draft")
         check(panel.select("r").value == 48, "Runner draft")
         check(not finished(), "Premature commit")
@@ -415,12 +431,16 @@ def test_onboarding_provision():
         cfg = json.loads((root / "config.json").read_text(encoding="utf-8"))
         check(cfg["event"]["capacity"] == 32 and cfg["runner"]["capacity"] == 48,
               "Draft not persisted")
-        check(not (root / "state.sqlite").exists() and not (root / "setups.sqlite").exists(),
+        check(cfg["instance_name"] == "Demo instance" and cfg["ip"] == "192.0.2.10"
+              and cfg["group"] == "test", "Identity not persisted")
+        check(list(root.iterdir()) == [root / "config.json"],
               "Pre-BOOT created runtime storage")
         first = local_run(root, "ls #SETUPS:menupanel:onboarding:menu\n"
                                 "get $system.setup:initialized\n"
                                 "set #SETUPS:menupanel:onboarding:dialog:event.json \"custom\"\n")
         check(first.returncode == 0, "First BOOT: " + first.stderr)
+        check((root / "custom-state.sqlite").is_file() and
+              (root / "custom-setups.sqlite").is_file(), "Selected paths ignored")
         check(first.stdout.splitlines()[1:] == ["['setup']", "True", "OK"],
               "Setup initialization")
         second = local_run(root, "get #SETUPS:menupanel:onboarding:dialog:event.json\n")
@@ -481,6 +501,25 @@ def test_onboarding_publication():
         check(len(list(root.iterdir())) == 1, "Temporary config leaked")
 
 
+def test_onboarding_full_config_validation():
+    from AIGMos import _local_dependencies
+    from system.lib.onboarding import configuration
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        cfg = configuration(32, 64)
+        check(_local_dependencies(root, cfg, {}), "Full configuration rejected")
+        for field, value in (("instance_name", ""), ("ip", "not-an-ip"),
+                             ("group", "bad\nname")):
+            invalid = dict(cfg)
+            invalid[field] = value
+            check(not _local_dependencies(root, invalid, {}), "Invalid identity accepted")
+        legacy = {key: value for key, value in cfg.items()
+                  if key not in ("instance_name", "ip", "group")}
+        check(_local_dependencies(root, legacy, {}), "Legacy config rejected")
+        alias = configuration(32, 64, state_path="same.sqlite", setups_path="same.sqlite")
+        check(not _local_dependencies(root, alias, {}), "Aliased storage accepted")
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -501,4 +540,5 @@ BUILD_CASES = (
     ("BUILD.onboarding_provision", test_onboarding_provision),
     ("BUILD.onboarding_cancel_existing", test_onboarding_cancel_existing),
     ("BUILD.onboarding_publication", test_onboarding_publication),
+    ("BUILD.onboarding_full_config_validation", test_onboarding_full_config_validation),
 )

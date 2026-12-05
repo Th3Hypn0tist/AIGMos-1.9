@@ -1,0 +1,6 @@
+{
+  "label": "Instance group",
+  "shortcut": "g",
+  "command": "setup.configure group",
+  "order": 3
+}

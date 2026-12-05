@@ -1,0 +1,5 @@
+{
+  "type": "text",
+  "title": "Instance IP",
+  "initial": "$onboarding:ip"
+}

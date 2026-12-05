@@ -3,6 +3,7 @@
 # target: CP
 """Explicit local CP configuration provisioning; no runtime or UI ownership."""
 import json
+import ipaddress
 import os
 from pathlib import Path
 import tempfile
@@ -11,21 +12,59 @@ CAPACITY_MIN = 1
 CAPACITY_MAX = 9999
 
 
-def configuration(event_capacity, runner_capacity):
-    for capacity in (event_capacity, runner_capacity):
-        if type(capacity) is not int or not CAPACITY_MIN <= capacity <= CAPACITY_MAX:
-            raise ValueError("Invalid queue capacity")
+DRAFT_DEFAULTS = {
+    "instance_name": "AIGMos",
+    "ip": "127.0.0.1",
+    "group": "local",
+    "state_path": "state.sqlite",
+    "setups_path": "setups.sqlite",
+    "event": 64,
+    "runner": 64,
+}
+
+
+def valid_draft(field, value):
+    if field not in DRAFT_DEFAULTS:
+        return False
+    if field in ("event", "runner"):
+        return type(value) is int and CAPACITY_MIN <= value <= CAPACITY_MAX
+    if (type(value) is not str or not value or value != value.strip()
+            or len(value) > (4096 if field.endswith("_path") else 128)
+            or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+        return False
+    if field == "ip":
+        try:
+            ipaddress.ip_address(value)
+        except ValueError:
+            return False
+    if field.endswith("_path"):
+        return value != ":memory:" and not value.startswith("file:")
+    return True
+
+
+def configuration(event_capacity, runner_capacity, *, instance_name="AIGMos",
+                  ip="127.0.0.1", group="local", state_path="state.sqlite",
+                  setups_path="setups.sqlite"):
+    draft = dict(instance_name=instance_name, ip=ip, group=group,
+                 state_path=state_path, setups_path=setups_path,
+                 event=event_capacity, runner=runner_capacity)
+    if not all(valid_draft(field, value) for field, value in draft.items()):
+        raise ValueError("Invalid configuration draft")
     return {
+        "instance_name": instance_name,
+        "ip": ip,
+        "group": group,
         "state": {
-            "backend": "sqlite", "structured": True,
+            "backend": "sqlite", "structured": True, "custom": [],
             "bindings": {
-                "$SQLITE": {"adapter": "sqlite", "config": {"path": "state.sqlite"}},
+                "$SQLITE": {"adapter": "sqlite", "config": {"path": state_path}},
                 "$MEM": {"adapter": "mem", "config": {}},
-                "#SETUPS": {"adapter": "sqlite", "config": {"path": "setups.sqlite"}},
+                "#SETUPS": {"adapter": "sqlite", "config": {"path": setups_path}},
             },
         },
         "event": {"capacity": event_capacity},
-        "runner": {"capacity": runner_capacity},
+        "runner": {"capacity": runner_capacity, "modes": "once"},
+        "input": {"root": "$I"},
         "ac": {"enabled": False},
     }
 

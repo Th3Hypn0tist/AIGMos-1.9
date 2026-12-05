@@ -1,4 +1,7 @@
 {
+  "instance_name": "AIGMos",
+  "ip": "127.0.0.1",
+  "group": "local",
   "state": {
     "backend": "sqlite",
     "structured": true,
@@ -19,15 +22,20 @@
           "path": "setups.sqlite"
         }
       }
-    }
+    },
+    "custom": []
   },
   "event": {
     "capacity": 64
   },
   "runner": {
-    "capacity": 64
+    "capacity": 64,
+    "modes": "once"
   },
   "ac": {
     "enabled": false
+  },
+  "input": {
+    "root": "$I"
   }
 }

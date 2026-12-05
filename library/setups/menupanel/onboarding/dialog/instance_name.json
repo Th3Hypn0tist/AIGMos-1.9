@@ -1,0 +1,5 @@
+{
+  "type": "text",
+  "title": "Instance name",
+  "initial": "$onboarding:instance_name"
+}

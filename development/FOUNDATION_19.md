@@ -41,7 +41,7 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 | F07 | REST parity, OSC, static webserver and other historical Expose inventory/implementation | OPEN |
 | F08 | Reuse LMTS/KE standalone panel primitives; MenuPanel menu/dialog structure | IN_PROGRESS / F08.1–2 OWNER_TEST_PASS |
 | F09 | View engine, panel registry, .tmpl composition and persistent view instances | IN_PROGRESS / F09.1 OWNER_TEST_PASS |
-| F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | IN_PROGRESS / F10.2 OWNER_TEST_PASS; interactive acceptance pending |
+| F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | IN_PROGRESS / F10.3 OWNER_TEST_PENDING |
 | F11 | Full source ownership/dependency audit, external adapter isolation, resource and CS reference validation | OPEN |
 | F12 | Complete snapshot, selected target resource closure, physical CodeMarkup pruning | OPEN |
 | F13 | Power-loss and adapter durability acceptance, live foundation interfaces and target MP device validation | OPEN |
@@ -634,3 +634,34 @@ ls #SETUPS:menupanel:onboarding:menu, and persist a test value across restart.
 Cancel in a separate fresh instance to confirm config.json is not created.
 Do not overwrite or delete any existing instance configuration. No new code
 changes or assistant-side test execution in this documentation commit.
+
+## F10.3 — complete selected root configuration in Onboarding
+
+Owner clarification: onboarding must present all config.json fields, including
+instance name, not only queue sizes. Historical pinned 1.8 config.json uses
+instance_name, ip, group. Restore these names in the local 1.9 root config
+as validated metadata (ip is an address value, not a listener/bind setting;
+group is not IAM). Existing local configs without identity remain valid.
+No role/layout/AI/Q restoration; A19-016 and owner-specific configuration
+boundaries remain unchanged. Root schema still UNLOCKED.
+
+Seven editable values in the existing SETUPS menu: instance_name, ip, group,
+state SQLite path, SETUPS SQLite path, event capacity, runner capacity.
+Defaults AIGMos, 127.0.0.1, local, state.sqlite, setups.sqlite, 64, 64.
+Text and integer dialogs load current volatile draft values. The existing
+preview dialog shows the complete exact candidate JSON before explicit
+publication, including build-fixed backend sqlite, structured=true,
+custom=[], mount adapters/configs, runner.modes=once, input.root=$I and
+ac.enabled=false. These fixed values are not arbitrary editable settings:
+no unsupported backend, mount, mode, input or security capability is offered.
+Validate draft, candidate, selected profile and distinct storage paths before
+confirmation. Existing installation files are never overwritten by onboarding.
+The selected SQLite files may already exist; actual database acceptance is
+still normal BOOT. No direct state mirroring of protected config, no network
+activation or role/group authorization implied. General selected-owner
+configuration, custom builds and Expose/AC provisioning remain open.
+
+Extend onboarding provision regression to verify identity, paths, preview,
+fixed fields and actual runtime use of selected database paths; add one
+validation case (expected 257, previous confirmed 256). No interactive
+curses execution or assistant-side tests. No changes to Model, HC or Q.

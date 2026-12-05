@@ -1,0 +1,6 @@
+{
+  "label": "STATE SQLite path",
+  "shortcut": "s",
+  "command": "setup.configure state_path",
+  "order": 4
+}
