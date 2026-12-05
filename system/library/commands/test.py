@@ -3,7 +3,7 @@
 # target: CP
 """Native test command. Selected groups and all. UNLOCKED."""
 
-from system.cs.outcome import success
+from system.hc.cs.outcome import success
 from system.lib.test_runner import run_tests
 
 

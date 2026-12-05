@@ -10,13 +10,13 @@ from system.library.commands.basic import register
 from system.cm.accesscore.engine import AccessCore
 from system.cm.accesscore.boundary import AccessBoundary
 from system.cm.iam.engine import IAM
-from system.cs.command_registry import CommandRegistry
-from system.cs.outcome import success
+from system.hc.cs.command_registry import CommandRegistry
+from system.hc.cs.outcome import success
 from system.lib.contracts.errors import ErrorSystem, Error
 from system.lib.contracts.logging import LogSystem
 from system.lib.adapter_registry import AdapterRegistry
 from system.lib.mount_registry import MountRegistry
-from system.state.engine import State
+from system.hc.state.engine import State
 from system.library.adapters.mem import create_adapter as mem
 from system.boot import Boot
 

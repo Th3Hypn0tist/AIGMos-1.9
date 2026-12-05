@@ -34,3 +34,7 @@ The latest owner example selects `>` for the Expose symbol space (superseding th
 ## Core Module source root — owner decision 2026-12-05
 
 Core Module implementations are collected under system/cm/<module>/. Current relocation: IAM, AccessCore, DWH and Q. This is a physical source-layout correction, not a change to dependency permissions, build selection or authority. HardCore mechanisms INPUT, STATE, TER, CS and EXPOSE remain in their current paths; BOOT, scheduler and shared System Lib remain separate. EXP remains system/lib/expressions.py. Adapters, command implementations and trusted composition remain system/library/. The structured STATE facility remains where implemented pending its separate extraction; no duplicate implementation or compatibility import paths.
+
+## HardCore source root — owner decision 2026-12-05
+
+The five HardCore mechanisms (A19-005) now live under system/hc/{cs,state,input,ter,expose}/. This supersedes previous references to their direct system/ paths. BOOT, config, scheduler, System Lib and Core Modules remain separate. No change to mechanism identities, dependencies, target selection or authorization. No compatibility copies.

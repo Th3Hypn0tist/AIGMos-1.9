@@ -7,7 +7,7 @@ UNLOCKED grammar candidate. No adapter handles, raw config, path access,
 authorization grants or command evaluation from JSON values.
 """
 import json
-from system.cs.outcome import success
+from system.hc.cs.outcome import success
 
 
 def register(registry, errors, state, ter, expose, expressions=None):

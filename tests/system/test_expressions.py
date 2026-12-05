@@ -9,7 +9,7 @@ from system.cm.accesscore.engine import AccessCore
 from system.library.adapters.mem import create_adapter as mem
 from system.library.commands.basic import register
 from system.lib.expressions import Expressions
-from system.cs.outcome import success
+from system.hc.cs.outcome import success
 from system.lib.contracts.errors import ErrorSystem, Error
 
 

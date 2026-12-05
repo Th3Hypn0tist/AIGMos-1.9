@@ -9,8 +9,8 @@ adapter handles may be captured by user-reachable handlers. Optional
 volatile TER context and authenticated ingress. Activation is one-way.
 """
 
-from system.cs.dispatcher import Dispatcher
-from system.cs.outcome import success
+from system.hc.cs.dispatcher import Dispatcher
+from system.hc.cs.outcome import success
 
 
 class _Registry:

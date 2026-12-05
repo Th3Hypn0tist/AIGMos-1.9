@@ -10,7 +10,7 @@ management authority, IAM tier mapping, credential argument or parent
 mutation. Register only with a private persistence composition.
 """
 import json
-from system.cs.outcome import success
+from system.hc.cs.outcome import success
 
 
 def register(registry, errors, boundary, access, iam, authority):

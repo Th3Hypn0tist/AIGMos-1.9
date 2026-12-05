@@ -8,8 +8,8 @@ access in this stage. Handler ABI: handler(raw_arguments, safe_context)
 returns Outcome. Only the dispatcher projects CSo.
 """
 
-from system.cs.parser import parse_line
-from system.cs.outcome import Outcome, failure
+from system.hc.cs.parser import parse_line
+from system.hc.cs.outcome import Outcome, failure
 from system.lib.contracts.errors import Error
 from system.lib.contracts.logging import LogSystem
 

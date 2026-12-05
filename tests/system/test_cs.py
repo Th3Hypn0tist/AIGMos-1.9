@@ -3,10 +3,10 @@
 # target: CP
 """Native CS regression cases, executed only on the target by test cs."""
 
-from system.cs.command_registry import CommandRegistry
-from system.cs.dispatcher import Dispatcher
-from system.cs.outcome import success
-from system.cs.parser import parse_line
+from system.hc.cs.command_registry import CommandRegistry
+from system.hc.cs.dispatcher import Dispatcher
+from system.hc.cs.outcome import success
+from system.hc.cs.parser import parse_line
 from system.lib.contracts.errors import ErrorSystem
 from system.lib.contracts.logging import LogSystem
 

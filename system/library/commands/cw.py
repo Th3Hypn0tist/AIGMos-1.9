@@ -7,7 +7,7 @@ No arbitrary SQL, caller-supplied database names or inferred mount.
 The selected capability resolves the exact configured mount on each use.
 """
 import json
-from system.cs.outcome import success
+from system.hc.cs.outcome import success
 from system.lib.contracts.errors import Error
 
 

@@ -10,8 +10,8 @@ Provider calls are synchronous in this candidate; actual async ingress,
 q durable chat ownership and qt/tool loops remain separate work.
 """
 import time
-from system.cs.parser import parse_line
-from system.cs.outcome import Outcome, failure
+from system.hc.cs.parser import parse_line
+from system.hc.cs.outcome import Outcome, failure
 from system.lib.contracts.errors import Error
 from system.cm.q.structured import check_schema, decode, encode, validate, _json_value
 

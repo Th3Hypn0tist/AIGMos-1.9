@@ -3,8 +3,8 @@
 # target: MP
 """Cooperative TER, once-mode development ABI. UNLOCKED."""
 from system.lib.contracts.errors import Error
-from system.cs.parser import parse_line
-from system.cs.outcome import PendingOutcome
+from system.hc.cs.parser import parse_line
+from system.hc.cs.outcome import PendingOutcome
 
 
 class TER:

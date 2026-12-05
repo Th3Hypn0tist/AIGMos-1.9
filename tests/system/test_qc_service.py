@@ -6,7 +6,7 @@ import json
 from system.boot import Boot
 from system.cm.accesscore.engine import AccessCore
 from system.cm.accesscore.boundary import AccessBoundary
-from system.cs.outcome import PendingOutcome
+from system.hc.cs.outcome import PendingOutcome
 from system.library.adapters.mem import create_adapter as mem
 from system.library.commands.basic import register
 from system.cm.q.roles import Roles

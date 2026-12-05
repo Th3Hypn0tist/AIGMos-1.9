@@ -9,7 +9,7 @@ One alias, one active slot. No parser duplication, provider invocation,
 symbol expansion, credentials, STATE writes, tool dispatch or scheduler.
 Only trusted worker composition may hold a job or complete it.
 """
-from system.cs.parser import parse_line
+from system.hc.cs.parser import parse_line
 
 
 _TERMINAL = ("ok", "error", "cancelled", "timeout", "rejected")

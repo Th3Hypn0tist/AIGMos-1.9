@@ -5,15 +5,15 @@
 
 import os
 import tempfile
-from system.state.engine import State
-from system.input.engine import Input
-from system.ter.engine import TER
-from system.expose.engine import Expose
+from system.hc.state.engine import State
+from system.hc.input.engine import Input
+from system.hc.ter.engine import TER
+from system.hc.expose.engine import Expose
 from system.scheduler import Scheduler
-from system.cs.command_registry import CommandRegistry
-from system.cs.dispatcher import Dispatcher
-from system.cs.outcome import success
-from system.cs.parser import parse_line
+from system.hc.cs.command_registry import CommandRegistry
+from system.hc.cs.dispatcher import Dispatcher
+from system.hc.cs.outcome import success
+from system.hc.cs.parser import parse_line
 from system.lib.adapter_registry import AdapterRegistry
 from system.lib.mount_registry import MountRegistry
 from system.lib.contracts.errors import Error, ErrorSystem

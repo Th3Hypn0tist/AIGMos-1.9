@@ -11,7 +11,7 @@ from system.cm.q.queue import AliasQueue
 from system.cm.q.profiles import Profiles, owner_validator
 from system.cm.q.worker import Worker
 from system.cm.q.structured import encode, decode
-from system.cs.outcome import PendingOutcome, success, failure
+from system.hc.cs.outcome import PendingOutcome, success, failure
 from system.lib.contracts.errors import Error
 
 

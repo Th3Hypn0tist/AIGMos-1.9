@@ -137,3 +137,5 @@ TER-ketju toimii **Core.BUS/CORE.CS-rajapintojen kautta**, ei core-moduulien kes
 ## Current source layout correction — 2026-12-05
 
 The owner selects system/cm/ for Core Modules, superseding the earlier core_modules/ directory proposal. Current implementation groups moved: accesscore, iam, dwh, q. The earlier proposed split of TER into separate Core Modules is historical and superseded by A19-005/A19-008 (TER is one HardCore mechanism). This migration does not certify dependency closure or reclassify shared libraries, transport implementations or HardCore. See MODULE_PATHS.md for the active layout.
+
+The owner additionally selects system/hc/ for the five existing HardCore mechanisms. BOOT/config/scheduler remain at system/; system/cm/ remains the Core Module root. This is a physical relocation, not a new partition of mechanisms.

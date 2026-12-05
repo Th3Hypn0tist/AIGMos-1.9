@@ -1293,3 +1293,7 @@ and inference acceptance gates remain open. Canonical Model unchanged.
 ## Core Module source relocation — 2026-12-05
 
 Owner requested one source root system/cm/. Moved 13 Python files from system/{accesscore,iam,dwh,q}/ to system/cm/{accesscore,iam,dwh,q}/; all current Python sources and tests inspected for old qualified paths and updated where needed. No compatibility copies, behavioral changes or new tests. HardCore, BOOT, shared System Lib and adapter/command composition paths unchanged. Earlier entries record historical paths. This is physical grouping, not a dependency-class validation or permission change. The optional structured STATE implementation is not extracted in this pass. Expected suite remains 164 (159 verified; System1 five pending). Run test all on owner target after pull. Next #T registry.
+
+## HardCore source relocation — 2026-12-05
+
+Owner requested system/hc/ as the shared HardCore source root. Moved all eight Python files belonging to CS, STATE, INPUT, TER and EXPOSE from direct system/ subdirectories to system/hc/. Updated qualified imports and source path references in current Python sources and tests. No compatibility copies or behavioral changes. BOOT, config, scheduler, System Lib and CM layout unchanged. Canonical Model unchanged. Expected native inventory remains 164 (159 verified; System1 and layout migrations pending owner regression). Next #T registry.
