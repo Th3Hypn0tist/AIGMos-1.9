@@ -34,14 +34,16 @@ class AccessBoundary:
 
     The credential is opaque and private, never an identity asserted in
     command arguments, a handler context, or a log record. The AC identity
-    provider verifies it against IAM on each decision. No nested execution
-    or background/concurrent use until explicit actor propagation exists.
+    provider verifies it against IAM on each decision. Nested CS is available only through a trusted invocation-scoped
+    capability. No background/concurrent execution or actor substitution.
     """
 
     def __init__(self, access, errors):
         self._access = access
         self._errors = errors
         self._active = False
+        self._frame = None
+        self._depth = 0
         self._credential = None
         self._dispatcher = None
         self._registry = None
@@ -67,7 +69,7 @@ class AccessBoundary:
             registry.register("ac.activate", self._activate, effect="control")
 
     def _activate(self, arguments, context):
-        if (arguments or not self._active or self._enabled
+        if (arguments or not self._active or self._depth != 1 or self._enabled
                 or self._activation_failed or self._persist is None):
             self._errors.fail("AC_ACTIVATION", "Activation unavailable", "AC", cs=context)
         # Latch before invoking the writer: no return to disabled execution
@@ -98,20 +100,47 @@ class AccessBoundary:
         if self._dispatcher is None or self._active:
             self._errors.fail("AC_CONTEXT", "Execution context unavailable", "AC")
         self._active = True
+        self._frame = object()
+        self._depth = 1
         self._credential = credential
         try:
             return self._dispatcher.execute(line)
         finally:
             self._credential = None
+            self._frame = None
+            self._depth = 0
             self._active = False
+
+    def nested_executor(self):
+        """Trusted handler capability for this synchronous invocation only.
+
+        No credential parameter: every nested command uses the current
+        authenticated context and the same dispatcher/registry checks.
+        A saved capability expires when the originating invocation ends.
+        """
+        if not self._active or self._frame is None or self._activation_failed:
+            self._errors.fail("AC_CONTEXT", "Execution context unavailable", "AC")
+        frame = self._frame
+
+        def execute(line):
+            if (not self._active or self._frame is not frame
+                    or self._activation_failed or self._depth >= 16):
+                self._errors.fail("AC_CONTEXT", "Nested execution unavailable", "AC")
+            self._depth += 1
+            try:
+                return self._dispatcher.execute(line)
+            finally:
+                self._depth -= 1
+
+        return execute
 
     def _command_allowed(self, name):
         if not self._active or self._activation_failed:
             return False
+        if name == "ac.activate":
+            return not self._enabled and self._depth == 1
         if not self._enabled:
             return True
-        if name == "ac.activate":
-            return False
         try:
             return (self._active and self._credential is not None
                     and self._access.command(self._credential, name) == "allow")
