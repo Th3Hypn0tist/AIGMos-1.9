@@ -9,8 +9,8 @@ dialog format in the session.
     /library/setups/menupanel/<use-case>/menu/<main>/<sub>/action.json
     /library/setups/menupanel/<use-case>/dialog/<name>.json
 
-    #SETUPS:menupanel:<use-case>:menu:<main>:<sub>:action
-    #SETUPS:menupanel:<use-case>:dialog:<name>
+    #SETUPS:menupanel:<use-case>:menu:<main>:<sub>:action.json
+    #SETUPS:menupanel:<use-case>:dialog:<name>.json
 
 Full build includes all selected-target setup resources and MenuPanel.
 Custom builds can physically prune them. First boot imports
@@ -59,7 +59,7 @@ not registered capabilities. The renderer is not a storage owner.
 
 Example menu action:
 ```json
-{"label":"Select modules","shortcut":"m","command":"dialog #SETUPS:menupanel:onboarding:dialog:modules","order":20}
+{"label":"Select modules","shortcut":"m","command":"dialog #SETUPS:menupanel:onboarding:dialog:modules.json","order":20}
 ```
 Single dialog command is accepted design direction; exact result binding
 and execution ABI remain open. It must use actual active View/Panel
@@ -97,11 +97,22 @@ __init__.py must be reconciled with source build validation.
 Historical import.code in Th3Hypn0tist/AIGMos at
 20383e681dd49f3be33070dba41bbcdc4034ef63,
 system/cs/lib/file_import.py, preserves filename suffixes and imports
-file text; clears destination before setting entries. It does NOT directly
-produce the owner-approved extensionless JSON-valued setup leaves.
-Restore the common import.code command with an explicit compatible
-JSON mapping policy, collision and atomic replacement validation; retain
-historical code import semantics for other code files. Do not copy the
-destructive non-atomic legacy behavior or invent a parallel setups
-importer. Exact generic import policy and CS syntax must be verified
-against latest contracts; source-first, destination-last is historical.
+file text; clears destination before setting entries. Filename preservation
+is owner-confirmed, not a mismatch. JSON decoding/storage semantics remain
+open. Restore the common import.code command with collision and safe atomic
+replacement validation. Do not invent a parallel setups importer or copy
+the destructive non-atomic legacy behavior. Exact generic import policy
+and CS syntax must be verified against latest contracts; source-first,
+destination-last is historical.
+
+## Owner clarification — import.code (2026-12-05)
+
+Preserve complete filenames, including extensions, when importing a
+file tree through import.code. A STATE reference may end in .json, e.g.
+#SETUPS:menupanel:onboarding:dialog:modules.json. Dots in the filename
+are not separate structured-address segments. Do not strip extensions or
+require a special setup import mode. The former extensionless requirement
+was a misinterpretation and is superseded. Historical file-text storage is
+source evidence; this clarification does not decide JSON decoding/storage
+semantics. The general import.code path remains the only setup importer.
+Atomicity and replacement safety remain open implementation requirements.
