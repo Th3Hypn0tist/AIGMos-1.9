@@ -23,7 +23,8 @@ def address(value):
 
 class QCService:
     def __init__(self, providers, locality, roles, prepare, resource,
-                 validate_result, capacity=16, history_limit=128, catalog=None, tasks=None, chats=None, tool_tasks=None, tool_setup=None):
+                 validate_result, capacity=16, history_limit=128, catalog=None, tasks=None, chats=None, tool_tasks=None, tool_setup=None,
+                 chat_tools=None, qc_tools=None):
         if (type(providers) is not dict or type(locality) is not dict
                 or set(providers) != set(locality)
                 or not all(callable(fn) for fn in (prepare, resource, validate_result))
@@ -45,6 +46,8 @@ class QCService:
         self.chats = {} if chats is None else dict(chats)
         self.tool_tasks = {} if tool_tasks is None else dict(tool_tasks)
         self.tool_setup = tool_setup
+        self.chat_tools = {} if chat_tools is None else dict(chat_tools)
+        self.qc_tools = {} if qc_tools is None else dict(qc_tools)
         self.queue = None
         self._actors = {}
         self._records = {}
@@ -65,15 +68,22 @@ class QCService:
                 or len({binding.target for binding in self.chats.values()}) != len(self.chats)
                 or any(not address(binding.target) for binding in self.chats.values())):
             self._fail('Q_CONFIG')
+        selected_tools = bool(self.tool_tasks or self.chat_tools or self.qc_tools)
         if (not set(self.tool_tasks).issubset(self.aliases)
-                or (self.tool_tasks and not callable(self.tool_setup))):
+                or not set(self.qc_tools).issubset(self.aliases)
+                or not set(self.chat_tools).issubset(self.chats)
+                or (selected_tools and not callable(self.tool_setup))):
             self._fail("Q_CONFIG")
-        tool_dispatch = self.tool_setup(registry, errors) if self.tool_tasks else None
+        tool_dispatch = self.tool_setup(registry, errors) if selected_tools else None
+        if selected_tools and not all(callable(getattr(tool_dispatch, name, None))
+                                      for name in ("select", "invoke")):
+            self._fail("Q_CONFIG")
         self.queue = AliasQueue(self.aliases, self.capacity, self.history_limit, errors)
         self.worker = Worker(self.queue, self.profiles, self.roles, self.providers,
                              self._prepare, self._authorize, self._resolve,
                              self.validate_result, self._publish, errors, tasks=self.tasks, chats=self.chats,
-                             tool_tasks=self.tool_tasks, tool_dispatch=tool_dispatch)
+                             tool_tasks=self.tool_tasks, tool_dispatch=tool_dispatch,
+                             chat_tools=self.chat_tools, qc_tools=self.qc_tools)
         for alias in self.aliases:
             name = "qc" if alias == "default" else "qc." + alias
             registry.register(name, self._handler(name, alias), effect="control")

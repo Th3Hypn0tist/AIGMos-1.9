@@ -314,7 +314,7 @@ class OpenAIChat:
                 or type(profile.get("max_tokens")) is not int
                 or not 1 <= profile["max_tokens"] <= profile["num_ctx"]
                 or type(role.get("system")) is not str
-                or type(messages) is not list or not 1 <= len(messages) <= 7
+                or type(messages) is not list or not 1 <= len(messages) <= 261
                 or len(messages) % 2 != 1
                 or type(tools) is not list or len(tools) > 32):
             raise ValueError("Invalid compatible tool turn")
@@ -338,10 +338,23 @@ class OpenAIChat:
         if (type(first) is not dict or set(first) != {"role", "content"}
                 or first["role"] != "user" or type(first["content"]) is not str):
             raise ValueError("Invalid tool prompt")
-        wire = [{"role": "system", "content": role["system"]}, first]
+        system = role["system"]
+        schema = role.get("schema")
+        if schema is not None:
+            _strict_schema(schema)
+            system += "\nFor this transport only, place the final JSON value in the sole field result."
+        wire = [{"role": "system", "content": system}, first]
         seen = set()
+        in_tools = False
         for i in range(1, len(messages), 2):
             assistant, result = messages[i:i+2]
+            if (not in_tools and type(assistant) is dict and type(result) is dict
+                    and set(assistant) == {"role", "content"} and assistant["role"] == "assistant"
+                    and set(result) == {"role", "content"} and result["role"] == "user"
+                    and type(assistant["content"]) is str and type(result["content"]) is str):
+                wire.extend([assistant, result])
+                continue
+            in_tools = True
             if (type(assistant) is not dict or set(assistant) != {"role", "call"}
                     or assistant["role"] != "assistant" or type(result) is not dict
                     or set(result) != {"role", "id", "content"} or result["role"] != "tool"
@@ -360,6 +373,11 @@ class OpenAIChat:
                 {"role": "tool", "tool_call_id": result["id"], "content": result["content"]}])
         payload = {"model": profile["model"], "stream": False,
                    self._token_field: profile["max_tokens"], "messages": wire}
+        if schema is not None:
+            envelope = {"type": "object", "properties": {"result": schema},
+                        "required": ["result"], "additionalProperties": False}
+            payload["response_format"] = {"type": "json_schema", "json_schema": {
+                "name": "qc_result", "strict": True, "schema": envelope}}
         if wire_tools:
             payload["tools"] = wire_tools
         if self._reasoning is None:
@@ -394,6 +412,8 @@ class OpenAIChat:
             if message.get("tool_calls") or type(message.get("content")) is not str:
                 raise ValueError("Invalid final tool response")
             text = message["content"]
+            if schema is not None:
+                text = encode(validate(envelope, decode(text))["result"])
         elif choice.get("finish_reason") == "tool_calls":
             calls = message.get("tool_calls")
             if (message.get("content") not in (None, "") or type(calls) is not list

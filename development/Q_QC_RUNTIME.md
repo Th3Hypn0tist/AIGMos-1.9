@@ -1573,3 +1573,34 @@ multi-call/provider parity, effectful tools and confirmation policy,
 concurrent backend execution, active cancellation, streaming/live
 overlay, KE integration, live acceptance and canonical validation.
 Main and canonical Model unchanged.
+
+
+## Verified QT baseline; shared Q/QC/QT tool loop — 2026-12-05
+
+Owner target output for runtime commit `1e92d70085e3fc4a90116f8247ec9cfd36a52447`:
+```
+TOTAL 186 | OK 186 | ERROR 0 | 92.615 ms
+```
+
+The existing ToolTask loop now supports selected Q and QC bindings as
+well as QT. Explicit per-alias chat_tools/qc_tools configuration, exact
+role pin and role tool selection; no implicit enablement from descriptor
+presence. Q supplies completed conversation history and publishes only
+the final turn through the existing guarded chat commit. QC supplies
+separate TEXT/DEFINITION data in its user payload, retains the pinned
+output schema, typed validation, domain validation, task projection
+and final CS publication. Tool history is transient for all families.
+The compatible protocol maps structured final values through the same
+strict object envelope used by QC. No duplicated tool loop or dispatcher.
+All original authorization, model pin, deadline and completion token
+checks remain. Non-tool Q/QC and native System1 paths unchanged.
+Three new native cases: Q history, QC typed output, revocation isolation.
+Expected total 189. No assistant-side execution.
+
+The selected compatible provider must support simultaneous tool
+definitions and structured response constraints for QC. No live
+provider validation or automatic fallback. Initial read-only,
+nonstreaming, one-call-per-round restriction retained. Configuration
+ABI remains UNLOCKED. Next: bounded concurrent backend execution,
+active cancellation, streaming/live overlay, KE integration, live
+acceptance and canonical validation. Main and canonical Model unchanged.

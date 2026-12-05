@@ -16,7 +16,7 @@ from system.lib.contracts.errors import Error
 REF = "#ROLES:review.role"
 
 
-def fixture(routine=False, enabled=True, catalog=None, role_resource=REF, chats=None, chat_roles=None, tool_tasks=None, tool_setup=None):
+def fixture(routine=False, enabled=True, catalog=None, role_resource=REF, chats=None, chat_roles=None, tool_tasks=None, tool_setup=None, chat_tools=None, qc_tools=None):
     roles = Roles({REF: {"kind": "role", "protocol": "fixture",
                         "version": 1, "role_id": "review",
                         "system_prompt": "Review evidence.",
@@ -58,7 +58,8 @@ def fixture(routine=False, enabled=True, catalog=None, role_resource=REF, chats=
 
     service = QCService({"ollama": Provider()}, {"ollama": "local"},
                         roles, prepare, resource, lambda *args: True, catalog=catalog, chats=chats,
-                        tool_tasks=tool_tasks, tool_setup=tool_setup)
+                        tool_tasks=tool_tasks, tool_setup=tool_setup,
+                        chat_tools=chat_tools, qc_tools=qc_tools)
 
     def access(root, components, raw, errors):
         commands = {name: {"execute": {"all": True}}
@@ -82,6 +83,7 @@ def fixture(routine=False, enabled=True, catalog=None, role_resource=REF, chats=
         if tool_tasks is not None:
             for name in ("qt", "qt.default"):
                 commands[name] = {"execute": {"all": True}}
+        if tool_tasks is not None or chat_tools is not None or qc_tools is not None:
             resources["#T:analysis:source"] = {"execute": {"user": ["a"]}}
         if catalog is not None:
             commands["q.models"] = {"execute": {"all": True}}
