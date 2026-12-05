@@ -1046,3 +1046,52 @@ and unselected owner configuration paths. Expected inventory 141;
 no assistant-side execution. Next: shared worker, typed structured
 output validation and live invocation authority, then provider and
 tool registry integration. Canonical Model unchanged.
+
+
+## Shared QC worker and strict structured validation — 2026-12-05
+
+Owner repeated the previous exact 136/136 result (42.711 ms).
+That is the verified alias-queue baseline, not evidence that the five
+new profile/role cases ran. Owner requested continuation. Profile/role
+and QC tests remain pending together.
+
+Added system/q/structured.py and system/q/worker.py. Q-01..04/08/09
+and RT-10 implementation increment, based on the existing alias queue,
+selected profile registry, pinned role registry and HC.CS outcome.
+Worker consumes the actual private job ticket, resolves input only
+after dequeue, keeps TEXT and DEFINITION separate from the system
+instruction, checks the exact role schema before invocation, checks
+provider model pin before/after, correlates model/digest/request ID,
+and validates typed JSON before a single publication. Rechecks live
+authority at start, submit and completion through explicitly selected
+trusted callbacks. Domain ID/evidence validator must explicitly approve
+the result. No implicit chat state, tool execution, provider fallback,
+raw STATE write, retry or separate scheduler. Failure releases the slot
+and yields a shared Error outcome. Publication callback must use actual
+authorized CS and the originating actor; this package does not yet
+bind that callback to AccessBoundary or BOOT.
+
+Candidate JSON subset: object, array, string, boolean, integer,
+number, null, enum, const, required/properties/additionalProperties,
+items, lengths, numeric bounds, uniqueItems. Unsupported schema
+keywords fail closed; duplicate JSON keys, nonfinite values, trailing
+text and type coercion rejected. Integer requires exact int (not bool
+or float). JSON bound 4 MiB, depth 64, schema depth 32, unique array
+bound 1024. These are UNLOCKED development choices. No full JSON Schema
+compliance or actual token budget enforcement claim.
+
+Provider interface is synchronous (check_pin and invoke), no actual
+Ollama/OpenAI/System1 implementation in this package. Deadline checked
+around invocation and completion; cannot interrupt a blocking provider.
+Trusted provider must enforce its own transport deadline and confirm
+terminal completion. q/qt jobs currently reject as unsupported rather
+than simulate chat/tool semantics. Queue remains single-owner.
+Actual CS ingress, live asynchronous actor capability, completion
+projection by request ID, guarded result-target publication and Runner
+await integration remain open. No user-reachable QC command enabled yet.
+
+Four new native QC cases added (typed values, malformed results,
+authority/correlation/deadline and schema subset). Expected inventory
+145 (136 verified + 5 pending profile/role + 4 new QC). No assistant-side
+tests. Next: selected live actor/CS ingress and completion integration,
+then provider adapters and #T. Canonical Model unchanged.
