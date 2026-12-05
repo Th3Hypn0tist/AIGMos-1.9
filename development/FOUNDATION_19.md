@@ -38,11 +38,11 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 | F02 | Historical feature and command inventory against actual current tree and latest contracts | IN_PROGRESS |
 | F03 | Full CS parser/symbol grammar, typed args and exact command dispatch | IN_PROGRESS / F03.1–2 OWNER_TEST_PASS |
 | F04 | Recursive system/user command registration and complete command base | IN_PROGRESS / F04.1–2 OWNER_TEST_PASS |
-| F05 | Restore recursive command help and existing help resources | OPEN |
+| F05 | Restore recursive command help and existing help resources | IN_PROGRESS / local help subset |
 | F06 | Generic persistent state, TER execution journal, interrupted step and queue recovery | OPEN |
 | F07 | REST parity, OSC, static webserver and other historical Expose inventory/implementation | OPEN |
 | F08 | Reuse LMTS/KE standalone panel primitives; MenuPanel menu/dialog structure | IN_PROGRESS / F08.1–2 OWNER_TEST_PASS |
-| F09 | View engine, panel registry, .tmpl composition and persistent view instances | IN_PROGRESS / F09.1 OWNER_TEST_PASS |
+| F09 | View engine, panel registry, .tmpl composition and persistent view instances | IN_PROGRESS / F09.2 OWNER_TEST_PENDING |
 | F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | IN_PROGRESS / F10.4 OWNER_TEST_PASS; modal repaint fix pending |
 | F11 | Full source ownership/dependency audit, external adapter isolation, resource and CS reference validation | OPEN |
 | F12 | Complete snapshot, selected target resource closure, physical CodeMarkup pruning | OPEN |
@@ -726,3 +726,26 @@ to CS/STATE or config behavior. Update copied source provenance. One new
 simulated-window regression checks return, cancellation, failure and
 preservation of the parent buffer; expected 259. Actual curses repaint
 acceptance remains owner pending; no assistant-side test execution.
+
+## F09.2 — restore 1.8 interactive startup and CS View
+
+Owner requested clear -> original ASCII greeting -> View interface.
+Reuse the greeting from pinned 1.8 system/boot.py and the monitor / label /
+cs row sequence from system/library/layout/cs.tmpl at 20383e681. On successful
+interactive BOOT, clear the screen, center the original greeting and wait for
+a key (legacy 1.8 behavior), clear again, then render the CS View. Scheduler
+continues stepping during the splash and input wait. The greeting is not
+appended automatically to the monitor. The local instance name is the label.
+The selected ViewEngine composes system/library/views/cs/view.tmpl, with
+explicit monitor/label/cs factories and a CP curses host. Monitor occupies
+remaining rows, bordered label and editor at bottom. History, cursor edit,
+page scrolling, /clear, /greeting and /exit are local presentation controls.
+All ordinary commands execute through existing BOOT CS. Local help and /help
+are explicitly selected read commands listing the selected registry, with
+initial usage text. No AC help projection or full recursive help yet.
+Noninteractive input/output preserves the original plain line host. No new
+runtime, dependencies, Model, HC or Q changes. First implementation supports
+only the CS template's three-row renderer, not arbitrary panel layouts or
+persistent View state. Three added native cases, expected 262 (258 owner
+confirmed, one modal cleanup test pending, three new). Actual curses
+rendering acceptance and modal repaint acceptance remain pending.

@@ -124,3 +124,26 @@ Separate VIEW_CP_ROOTS extends selected Panel closure; base runtime unchanged.
 4 new native cases (3 VIEW under panel + 1 BUILD), expected 252.
 No assistant-side test execution or Model/Q changes. Next F10.2 actual
 onboarding resources, pre-BOOT configuration creation and first setup import.
+
+## F09.2 — restore 1.8 interactive startup and CS View
+
+Owner requested clear -> original ASCII greeting -> View interface.
+Reuse the greeting from pinned 1.8 system/boot.py and the monitor / label /
+cs row sequence from system/library/layout/cs.tmpl at 20383e681. On successful
+interactive BOOT, clear the screen, center the original greeting and wait for
+a key (legacy 1.8 behavior), clear again, then render the CS View. Scheduler
+continues stepping during the splash and input wait. The greeting is not
+appended automatically to the monitor. The local instance name is the label.
+The selected ViewEngine composes system/library/views/cs/view.tmpl, with
+explicit monitor/label/cs factories and a CP curses host. Monitor occupies
+remaining rows, bordered label and editor at bottom. History, cursor edit,
+page scrolling, /clear, /greeting and /exit are local presentation controls.
+All ordinary commands execute through existing BOOT CS. Local help and /help
+are explicitly selected read commands listing the selected registry, with
+initial usage text. No AC help projection or full recursive help yet.
+Noninteractive input/output preserves the original plain line host. No new
+runtime, dependencies, Model, HC or Q changes. First implementation supports
+only the CS template's three-row renderer, not arbitrary panel layouts or
+persistent View state. Three added native cases, expected 262 (258 owner
+confirmed, one modal cleanup test pending, three new). Actual curses
+rendering acceptance and modal repaint acceptance remain pending.

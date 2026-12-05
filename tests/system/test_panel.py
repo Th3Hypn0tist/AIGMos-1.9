@@ -496,3 +496,76 @@ def test_modal_screen_cleanup():
 
 PANEL_CASES += (("PANEL.modal_screen_cleanup", test_modal_screen_cleanup),)
 
+
+def test_cs_view_session():
+    import curses
+    from system.view.cs_host import ConsoleSession, compose_console
+    calls = []
+    session = ConsoleSession(lambda line: (calls.append(line), success("result"))[1],
+                             lambda: None, "Example | CS")
+    template = (Path(__file__).resolve().parents[2] /
+                "system/library/views/cs/view.tmpl").read_text(encoding="utf-8")
+    view = compose_console(ViewEngine, PanelRegistry, template, session)
+    try:
+        assert [frame.title for _, frame in view.frames()] == ["monitor", "label", "cs"]
+        assert view.panel().kind == "cs"
+        for key in "get $system:key":
+            session.key(key)
+        session.key("\n")
+        assert calls == ["get $system:key"] and session.lines[-1] == "result"
+        session.key(curses.KEY_UP)
+        assert session.text == calls[0]
+        session.key(curses.KEY_DOWN)
+        assert session.text == ""
+        for key in "/clear":
+            session.key(key)
+        session.key("\n")
+        assert not session.lines
+        for key in "/exit":
+            session.key(key)
+        session.key("\n")
+        assert session.closed and len(calls) == 1
+    finally:
+        view.close()
+
+
+def test_cs_splash():
+    import curses
+    from system.view.cs_host import splash
+    events = []
+
+    class Screen:
+        def getmaxyx(self):
+            return 40, 100
+
+        def erase(self):
+            events.append("clear")
+
+        def clearok(self, flag):
+            assert flag
+
+        def addnstr(self, y, x, text, width):
+            if "The HGI Command Surface" in text:
+                events.append("greeting")
+
+        def refresh(self):
+            events.append("refresh")
+
+        def get_wch(self):
+            events.append("key")
+            return "\n"
+
+    old_cursor = curses.curs_set
+    curses.curs_set = lambda value: None
+    try:
+        splash(Screen(), lambda: events.append("step"))
+    finally:
+        curses.curs_set = old_cursor
+    assert events == ["clear", "greeting", "refresh", "step", "key", "clear", "refresh"]
+
+
+PANEL_CASES += (
+    ("PANEL.cs_view_session", test_cs_view_session),
+    ("PANEL.cs_splash", test_cs_splash),
+)
+

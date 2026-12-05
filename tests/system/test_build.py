@@ -11,7 +11,7 @@ from system.lib.build.dependency_registry import (
 )
 from system.lib.build.dependency_validator import validate, ValidationError
 from system.lib.build.snapshot import Snapshot
-from system.lib.build.local_profile import OWNERSHIP, ROOTS, selection, LOCAL_CP_ROOTS, PANEL_CP_ROOTS, VIEW_CP_ROOTS, ONBOARD_CP_ROOTS
+from system.lib.build.local_profile import OWNERSHIP, ROOTS, selection, LOCAL_CP_ROOTS, PANEL_CP_ROOTS, VIEW_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS
 
 
 def check(condition, message):
@@ -131,7 +131,7 @@ def test_real_closure():
     mp = selection(snap, "MP")
     check(cp["selected"] == mp["selected"], "Shared source selection changed")
     check(set(cp["selected"]) == {p for p, owner in OWNERSHIP.items()
-          if owner not in ("FILE", "SQLITE", "IMPORT.CODE", "PANEL_LIB", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "SETUP", "ONBOARD_CONFIG")},
+          if owner not in ("FILE", "SQLITE", "IMPORT.CODE", "PANEL_LIB", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "SETUP", "ONBOARD_CONFIG", "HELP", "CS_VIEW")},
           "Unexpected closure")
     check("system/cm/q/worker.py" in cp["excluded"], "Q inclusion")
     check("system/cm/accesscore/engine.py" in cp["excluded"], "AC inclusion")
@@ -141,7 +141,8 @@ def test_real_closure():
     check(cp == selection(snap, "CP", tuple(reversed(ROOTS))), "Nondeterministic closure")
     local = selection(snap, "CP", LOCAL_CP_ROOTS)
     check(set(local["selected"]) == set(cp["selected"]) |
-          {"system/library/adapters/sqlite.py", "system/library/commands/import/code.py"},
+          {"system/library/adapters/sqlite.py", "system/library/commands/import/code.py",
+           "system/library/commands/help.py"},
           "Local CP closure")
     rejects(lambda: selection(snap, "MP", LOCAL_CP_ROOTS), "Incompatible target")
 
@@ -568,6 +569,24 @@ def test_onboarding_start_menu():
                     "AIGMos Onboarding", "AIGMos Onboarding"], "Startup did not reopen")
 
 
+def test_local_cs_view_help():
+    import os
+    if os.name != "posix":
+        return
+    selected = selection(real_snapshot(), "CP", CS_VIEW_ROOTS)["selected"]
+    check("system/view/cs_host.py" in selected and
+          "system/view/engine.py" in selected, "Interactive source closure")
+    check("system/library/commands/setup/test.py" not in selected, "Setup in runtime View")
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        local_config(root)
+        result = local_run(root, "/help\n/help get\n")
+        check(result.returncode == 0, "Help failed: " + result.stderr)
+        check("get <address>" in result.stdout and "import.code" in result.stdout,
+              "Selected commands not listed")
+        check("setup.commit" not in result.stdout, "Unselected command listed")
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -590,4 +609,5 @@ BUILD_CASES = (
     ("BUILD.onboarding_publication", test_onboarding_publication),
     ("BUILD.onboarding_full_config_validation", test_onboarding_full_config_validation),
     ("BUILD.onboarding_start_menu", test_onboarding_start_menu),
+    ("BUILD.local_cs_view_help", test_local_cs_view_help),
 )

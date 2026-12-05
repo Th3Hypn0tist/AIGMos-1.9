@@ -1,4 +1,4 @@
-# deps: ["BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST"]
+# deps: ["BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "HELP", "CS_VIEW"]
 # libs: ["ERROR", "SOURCE_SNAPSHOT", "LOCAL_PROFILE", "PANEL_LIB", "ONBOARD_CONFIG"]
 # target: CP
 """AIGMos 1.9 selected local CP checkout entrypoint (POSIX console).
@@ -21,7 +21,7 @@ import sys
 from system.boot import Boot, _root_valid, _boot_script
 from system.lib.contracts.errors import Error
 from system.lib.build.snapshot import Snapshot
-from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS
+from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS
 from system.library.commands.basic import register
 from system.library.adapters.mem import create_adapter as mem
 from system.library.adapters.sqlite import create_adapter as sqlite
@@ -234,12 +234,13 @@ def onboard(root, run_view=None, run_tests=None):
         boot.close()
 
 
-def build(root):
+def build(root, interactive=False, view_info=None):
     """Bind the existing runtime to an explicitly validated local selection."""
     root = Path(root).resolve()
     # Ordinary source closure gate before opening any selected adapter.
     # This is not a signature check or full installation/artifact validator.
-    report = selection(Snapshot(SOURCE_ROOT), "CP", LOCAL_CP_ROOTS)
+    report = selection(Snapshot(SOURCE_ROOT), "CP",
+                       CS_VIEW_ROOTS if interactive else LOCAL_CP_ROOTS)
     if not report["selected"] or report["validation"]["target"] != "CP":
         raise ValueError("Invalid local source selection")
 
@@ -277,7 +278,11 @@ def build(root):
     def commands(registry, state, ter, expose, config, components,
                  errors, execute, authorize):
         nonlocal setup_enabled
+        from system.library.commands.help import register as register_help
         names = register(registry, errors, state, ter, expose)
+        register_help(registry, errors)
+        if view_info is not None:
+            view_info["name"] = config.get("instance_name", "AIGMos")
         setup_enabled = "#SETUPS" in config["state"]["bindings"]
         if setup_enabled:
             registry.register_source("/system/library/commands/import/code.py",
@@ -372,9 +377,21 @@ def main(argv=None):
             if not onboard(root):
                 print("Onboarding cancelled; no configuration created.", file=sys.stderr)
                 return 1
-        boot = build(root)
+        interactive = sys.stdin.isatty() and sys.stdout.isatty()
+        view_info = {}
+        boot = build(root, interactive, view_info)
         boot.start()
-        status = console(boot, sys.stdin.fileno(), sys.stdin.isatty())
+        if interactive:
+            from system.view.engine import ViewEngine, PanelRegistry
+            from system.view.cs_host import ConsoleSession, compose_console, run_console
+            session = ConsoleSession(boot.execute, boot.step,
+                                     view_info["name"] + " | AIGMos 1.9 | CS")
+            template = (SOURCE_ROOT / "system/library/views/cs/view.tmpl").read_text(
+                encoding="utf-8")
+            status = run_console(compose_console(ViewEngine, PanelRegistry, template, session),
+                                 session)
+        else:
+            status = console(boot, sys.stdin.fileno())
     except KeyboardInterrupt:
         status = 130
     except Error as error:

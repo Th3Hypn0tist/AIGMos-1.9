@@ -1,0 +1,42 @@
+# deps: ["HC.CS"]
+# libs: ["ERROR"]
+# target: CP
+"""Initial selected local help. Not an AC-filtered help projection."""
+from system.hc.cs.parser import parse_arguments
+from system.hc.cs.outcome import success
+
+HELP = {
+    "get": ("get <address>", "Read a STATE entry."),
+    "set": ("set <address> <JSON>", "Write a typed value. Literal assignment: $name:key = text."),
+    "delete": ("delete <address>", "Delete a STATE entry."),
+    "ls": ("ls <address|>>", "List immediate children or selected Expose inventory."),
+    "state.eq": ("state.eq <address> <JSON>", "Compare a STATE entry."),
+    "run.start": ("run.start <runner>", "Request execution of a defined Runner."),
+    "run.stop": ("run.stop <runner>", "Request stop of a defined Runner."),
+    "run.flush": ("run.flush <runner>", "Flush queued requests."),
+    "event.emit": ("event.emit <event>", "Emit a defined Event."),
+    "import.code": ("import.code <source> <#target>", "Atomically import local UTF-8 files into STATE."),
+    "help": ("help [command]", "List selected commands or show usage."),
+    "/help": ("/help [command]", "Alias of local help."),
+}
+
+
+def register(registry, errors):
+    def handle(raw, context):
+        try:
+            args = parse_arguments(raw, max_args=1)
+        except ValueError:
+            errors.fail("CS_ARGUMENT", "Invalid help arguments", "HELP", cs=context)
+        selected = registry.names()
+        if args:
+            name = args[0]
+            if name not in selected:
+                errors.fail("HELP_UNKNOWN", "Command not selected", "HELP", cs=context)
+            usage, description = HELP.get(name, (name, "No detailed help available."))
+            return success(usage + "\n" + description)
+        return success("\n".join(HELP.get(name, (name, "Selected command."))[0] + "  -  " +
+                                 HELP.get(name, (name, "Selected command."))[1]
+                                 for name in selected))
+
+    registry.register_source("/system/library/commands/help.py", handle, effect="read")
+    registry.register("/help", handle, effect="read")
