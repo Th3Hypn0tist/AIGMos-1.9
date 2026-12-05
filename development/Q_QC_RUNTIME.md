@@ -849,3 +849,47 @@ parent group interface. No claim of production-ready security.
 All ABI choices UNLOCKED. Next: inspect actual KE CWStore interfaces
 and implement DB-02 scoped revision/transaction capability, then
 foundation acceptance and remaining live integration gates.
+
+
+## Verified security composition; scoped CW capability — 2026-12-05
+
+Owner confirmed tests passed for runtime commit
+`c27cc92c1dff4cfb8f5c5ffbfd96bb1482b9ea99` (expected inventory 124).
+No exact output line or elapsed time supplied. No assistant-side tests.
+
+DB-02 implementation based on actual KnownledgeEngine
+a1b0b9b588235dc1eb3963c0cb2c66f57cf749bc persistence/store.py,
+persistence/postgresql/schema.sql, operations.sql and web/cw_reader.py.
+Existing cw.read_entity, cw.read_property, cw.list_entities,
+cw.read_revision and cw.apply remain the database authority. No schema
+change, arbitrary SQL, generic STATE write, import or unrestricted model
+export introduced. Shared PostgreSQL transaction lifecycle reused.
+
+New selected psql_cw adapter binds one explicit database/model ID,
+canonical identity/version and exact CW_CORE:1.6.0 specification closure
+(including manifest and artifact Git blob checks). Reads require expected
+live revision, use repeatable-read snapshot; atomic apply delegates
+revision conflict, idempotency and Link Property projection to cw.apply.
+Bounds: 1000 operations and 4 MiB encoded batch. No automatic retries.
+Read-only by default. Existing table adapter and basic STATE retained.
+
+Selected BOOT mounted_command_setup supplies the actual Mount Registry
+and invocation-local authorization/effect callbacks to trusted extension.
+CWAccess admits exact typed mount, requires owner-provided structural
+declaration and canonical resource identity for each operation, applies
+AC checks, and requires explicit semantic/evidence batch validator before
+mutation. Model-wide enumeration and full entity read must be separately
+admitted by the provider; no implicit field visibility. Command grammar
+candidate: cw.revision <mount>; cw.entity/cw.property/cw.list/cw.apply
+<mount> <JSON object> with expected revision and operation-specific
+fields. Not a new CW format or second database authority.
+
+Three new native cases cover scoped CS read, mutation authorization and
+batch validation through an adapter double. Expected inventory 127.
+Actual SQL adapter has not yet been executed against a driver or server
+nor covered by its own scripted connection tests. Read-only static
+models, CWReader tree/attachments/model inventory projection, production
+declaration/semantic validator, live PostgreSQL, IAM/TLS and integration
+acceptance remain open. No DB-02 completion or official CW validation
+claim. Candidate ABI remains UNLOCKED. Next: SQL adapter-specific
+regressions and selected foundation integration with real KE interfaces.

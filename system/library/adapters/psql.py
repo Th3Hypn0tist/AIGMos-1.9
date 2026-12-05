@@ -66,7 +66,51 @@ def _encode(value):
                       separators=(",", ":"))
 
 
-class PostgreSQLAdapter:
+class _Transaction:
+    """Private shared synchronous PostgreSQL connection lifecycle."""
+
+    def _transaction(self, write, operation):
+        conn = self._conn
+        if conn is None or self._busy:
+            raise RuntimeError("PostgreSQL adapter unavailable")
+        if write and not self._writable:
+            raise PermissionError("PostgreSQL mount is read-only")
+        self._busy = True
+        try:
+            try:
+                with conn.cursor() as cur:
+                    if not write:
+                        cur.execute("SET TRANSACTION READ ONLY")
+                    result = operation(cur)
+            except BaseException:
+                try:
+                    conn.rollback()
+                except BaseException:
+                    self._invalidate()
+                raise
+            try:
+                conn.commit()
+            except BaseException:
+                # The server may already have committed. Never retry.
+                self._invalidate()
+                raise
+            return result
+        finally:
+            self._busy = False
+
+    def _invalidate(self):
+        try:
+            self.close()
+        except BaseException:
+            pass
+
+    def close(self):
+        conn, self._conn = self._conn, None
+        if conn is not None:
+            conn.close()
+
+
+class PostgreSQLAdapter(_Transaction):
     """Private, synchronous, table-scoped JSON storage adapter.
 
     connect is a trusted external provider returning a fresh psycopg
@@ -127,41 +171,6 @@ class PostgreSQLAdapter:
             self.close()
             raise
 
-    def _transaction(self, write, operation):
-        conn = self._conn
-        if conn is None or self._busy:
-            raise RuntimeError("PostgreSQL adapter unavailable")
-        if write and not self._writable:
-            raise PermissionError("PostgreSQL mount is read-only")
-        self._busy = True
-        try:
-            try:
-                with conn.cursor() as cur:
-                    if not write:
-                        cur.execute("SET TRANSACTION READ ONLY")
-                    result = operation(cur)
-            except BaseException:
-                try:
-                    conn.rollback()
-                except BaseException:
-                    self._invalidate()
-                raise
-            try:
-                conn.commit()
-            except BaseException:
-                # The server may already have committed. Never retry.
-                self._invalidate()
-                raise
-            return result
-        finally:
-            self._busy = False
-
-    def _invalidate(self):
-        try:
-            self.close()
-        except BaseException:
-            pass
-
     def get_entry(self, key):
         key = _item(key)
         def read(cur):
@@ -219,10 +228,6 @@ class PostgreSQLAdapter:
             raise RuntimeError("PostgreSQL adapter unavailable")
         return []
 
-    def close(self):
-        conn, self._conn = self._conn, None
-        if conn is not None:
-            conn.close()
 
 
 def create_adapter(dsn_env, database, schema, table, key_column,

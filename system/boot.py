@@ -76,7 +76,7 @@ class Boot:
                  persist_activation=None, ter_context_setup=None,
                  contextual_command_setup=None, expose_setup=None,
                  state_setup=None, adapter_interfaces=None,
-                 authenticated_expose_setup=None):
+                 authenticated_expose_setup=None, mounted_command_setup=None):
         self._errors = ErrorSystem()
         self._logging = LogSystem()
         self._errors.bind_failed_cs_sink(self._logging.record_failure)
@@ -93,6 +93,7 @@ class Boot:
         self._factories = factories
         self._setup = command_setup
         self._contextual_setup = contextual_command_setup
+        self._mounted_command_setup = mounted_command_setup
         self._restore = restore
         self._check_dependencies = check_dependencies
         self._owners = {} if owners is None else owners
@@ -267,6 +268,16 @@ class Boot:
                 root, components, self._errors, execute_restricted, authorize)
         if type(names) not in (tuple, list):
             self._fail("BOOT_COMMAND", "Invalid predicate command declaration")
+        if self._mounted_command_setup is not None:
+            if not callable(self._mounted_command_setup):
+                self._fail("BOOT_COMMAND", "Invalid mounted command composition")
+            # Trusted selected extension, never a user-facing mount API.
+            authorize_mounted = (boundary.authorize_resource if selected_ac
+                                 else lambda action, resource: True)
+            restricted_mounted = (boundary.restricted if selected_ac
+                                  else self._cs.restricted)
+            self._mounted_command_setup(registry, self._mounts, self._errors,
+                                        authorize_mounted, restricted_mounted)
         registry.seal()
         if selected_ac:
             self._cs.bind(registry, self._logging)
