@@ -1,0 +1,246 @@
+# deps: []
+# libs: []
+# target: CP
+"""Shared OpenAI-compatible Chat Completions protocol (Q-04/06/08/09).
+
+Protocol is independent of the provider, endpoint, model, alias and AC.
+Native Ollama inventory supplies local pins. Remote providers do not
+invent a digest. No SDK, tool invocation, fallback or automatic retry.
+Initial structured, non-streaming common subset; UNLOCKED.
+"""
+import http.client
+import os
+import ssl
+import time
+from urllib.parse import urlsplit
+from system.q.structured import check_schema, decode, encode, validate
+from system.q.profiles import _digest
+
+
+class CompatibleHTTP:
+    """Explicit loopback HTTP or verified HTTPS remote endpoint.
+
+    Credentials come from a named environment binding, never profiles.
+    Direct connection, fixed routes, no redirect or proxy. The installation
+    selects endpoint and transport; requests cannot change them.
+    """
+    def __init__(self, endpoint, *, remote=False, key_env=None, clock=None):
+        url = urlsplit(endpoint)
+        if (type(remote) is not bool or not url.hostname or url.username
+                or url.password or url.query or url.fragment or url.path != "/v1"):
+            raise ValueError("Invalid compatible endpoint")
+        if remote:
+            if (url.scheme != "https" or not key_env or type(key_env) is not str
+                    or any(c not in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_" for c in key_env)):
+                raise ValueError("Explicit HTTPS credential binding required")
+        elif url.scheme != "http" or url.hostname != "127.0.0.1" or key_env is not None:
+            raise ValueError("Local endpoint must be credential-free IPv4 loopback")
+        self.remote = remote
+        self._host = url.hostname
+        self._port = url.port or (443 if remote else 80)
+        self._key_env = key_env
+        self._clock = time.monotonic if clock is None else clock
+
+    def _remaining(self, deadline):
+        remaining = deadline - self._clock()
+        if remaining <= 0:
+            raise TimeoutError("Compatible protocol deadline")
+        return remaining
+
+    def __call__(self, route, payload, deadline):
+        if route not in ("/v1/models", "/v1/chat/completions"):
+            raise ValueError("Unsupported compatible route")
+        if (route == "/v1/models") != (payload is None):
+            raise ValueError("Invalid compatible operation")
+        headers = {"Accept": "application/json", "Content-Type": "application/json",
+                   "Connection": "close"}
+        if self.remote:
+            key = os.environ.get(self._key_env)
+            if not key or any(c.isspace() or ord(c) < 33 or ord(c) > 126 for c in key):
+                raise ValueError("Remote credential unavailable")
+            headers["Authorization"] = "Bearer " + key
+        body = None if payload is None else encode(payload).encode("ascii")
+        if body is not None and len(body) > 4194304:
+            raise ValueError("Compatible request exceeds limit")
+        timeout = self._remaining(deadline)
+        conn = (http.client.HTTPSConnection(self._host, self._port, timeout=timeout,
+                    context=ssl.create_default_context()) if self.remote else
+                http.client.HTTPConnection(self._host, self._port, timeout=timeout))
+        response = None
+        try:
+            conn.request("GET" if body is None else "POST", route, body=body, headers=headers)
+            if conn.sock is not None:
+                conn.sock.settimeout(self._remaining(deadline))
+            response = conn.getresponse()
+            if response.status != 200:
+                raise ValueError("Compatible HTTP request rejected")
+            raw = bytearray()
+            while True:
+                remaining = self._remaining(deadline)
+                if conn.sock is not None:
+                    conn.sock.settimeout(remaining)
+                chunk = response.read1(min(65536, 16777217 - len(raw)))
+                if not chunk:
+                    break
+                raw.extend(chunk)
+                if len(raw) > 16777216:
+                    raise ValueError("Compatible response exceeds limit")
+            self._remaining(deadline)
+            data = decode(raw.decode("utf-8"), limit=16777216)
+            if type(data) is not dict or "error" in data:
+                raise ValueError("Invalid compatible reply")
+            return data
+        finally:
+            if response is not None:
+                response.close()
+            conn.close()
+
+
+def _strict_schema(schema):
+    """Reject schemas outside the selected strict wire subset, not repair."""
+    check_schema(schema)
+    if schema["type"] == "object":
+        props = schema.get("properties", {})
+        if schema.get("additionalProperties") is not False or set(schema.get("required", [])) != set(props):
+            raise ValueError("Strict object schema requires closed required properties")
+        for child in props.values():
+            _strict_schema(child)
+    elif schema["type"] == "array":
+        if "uniqueItems" in schema:
+            raise ValueError("Unsupported strict wire keyword")
+        _strict_schema(schema["items"])
+
+
+class OpenAIChat:
+    """One shared protocol implementation, selected provider binding.
+
+    context_limits is the trusted installed/configured model context
+    capacity, not a tokenizer or a per-request context setting. The
+    compatible protocol cannot set num_ctx. Reasoning modes require
+    explicit supported effort mapping; absent mapping supports only
+    a deployment-selected non-thinking model. Never infer capabilities
+    from a model name. Remote inference must be enabled per profile.
+    """
+    def __init__(self, provider, transport, context_limits, *, remote=False,
+                 pin=None, token_field="max_tokens", reasoning=None, clock=None):
+        if (type(provider) is not str or not provider or not callable(transport)
+                or type(remote) is not bool or type(context_limits) is not dict
+                or not context_limits
+                or any(type(k) is not str or not k or type(v) is not int or v < 1
+                       for k, v in context_limits.items())
+                or token_field not in ("max_tokens", "max_completion_tokens")
+                or (not remote and not callable(pin))
+                or (pin is not None and not callable(pin))):
+            raise ValueError("Invalid compatible provider binding")
+        if isinstance(transport, CompatibleHTTP) and transport.remote != remote:
+            raise ValueError("Transport locality mismatch")
+        if reasoning is not None and (type(reasoning) is not dict
+                or any(type(k) is not bool or type(v) is not str or not v
+                       for k, v in reasoning.items())):
+            raise ValueError("Invalid reasoning capability")
+        self._provider = provider
+        self._transport = transport
+        self._contexts = dict(context_limits)
+        self._remote = remote
+        self._pin = pin
+        self._token_field = token_field
+        self._reasoning = None if reasoning is None else dict(reasoning)
+        self._clock = time.monotonic if clock is None else clock
+
+    def _call(self, route, payload, deadline):
+        if self._clock() >= deadline:
+            raise TimeoutError("Compatible protocol deadline")
+        result = self._transport(route, payload, deadline)
+        if self._clock() >= deadline:
+            raise TimeoutError("Compatible protocol deadline")
+        if type(result) is not dict or "error" in result:
+            raise ValueError("Invalid compatible reply")
+        return result
+
+    def _selected(self, profile):
+        return (profile.get("provider") == self._provider
+                and profile.get("model") in self._contexts
+                and type(profile.get("num_ctx")) is int
+                and profile["num_ctx"] == self._contexts[profile["model"]]
+                and (not self._remote or profile.get("remote_enabled") is True))
+
+    def check_pin(self, profile):
+        if not self._selected(profile):
+            return False
+        digest = profile.get("digest")
+        if self._pin is not None:
+            if not _digest(digest):
+                return False
+            return self._pin(dict(profile)) is True
+        if not self._remote or digest is not None:
+            return False
+        # Exact remote model ID availability, not a revision/digest proof.
+        try:
+            data = self._call("/v1/models", None, self._clock() + 10).get("data")
+            return (type(data) is list and all(type(row) is dict for row in data)
+                    and sum(row.get("id") == profile["model"] for row in data) == 1)
+        except (ValueError, OSError, http.client.HTTPException):
+            return False
+
+    def invoke(self, request, deadline):
+        profile, role, data = request["profile"], request["role"], request["input"]
+        number = request["request_id"]
+        if (not self._selected(profile) or type(number) is not int or number < 1
+                or profile.get("stream") is not False
+                or type(profile.get("think")) is not bool
+                or type(profile.get("view_thinking")) is not bool
+                or type(profile.get("max_tokens")) is not int
+                or not 1 <= profile["max_tokens"] <= profile["num_ctx"]
+                or type(role.get("system")) is not str
+                or type(data) is not dict or set(data) != {"TEXT", "DEFINITION"}
+                or type(data["TEXT"]) is not str):
+            raise ValueError("Unsupported compatible request")
+        digest = profile.get("digest")
+        if ((self._pin is not None and not _digest(digest))
+                or (self._pin is None and digest is not None)):
+            raise ValueError("Unsupported model pin")
+        schema = role["schema"]
+        _strict_schema(schema)
+        # Wire-level envelope only: OpenAI strict requires object root.
+        # All original typed values are recovered without coercion.
+        wire = {"type": "object", "properties": {"result": schema},
+                "required": ["result"], "additionalProperties": False}
+        system = (role["system"] + "\nFor this transport only, place the JSON value "
+                  "specified above in the sole field result of a JSON object.")
+        payload = {"model": profile["model"],
+                   "messages": [{"role": "system", "content": system},
+                                {"role": "user", "content": encode(data)}],
+                   "stream": False, self._token_field: profile["max_tokens"],
+                   "response_format": {"type": "json_schema", "json_schema": {
+                       "name": "qc_result", "strict": True, "schema": wire}}}
+        if self._reasoning is None:
+            if profile["think"]:
+                raise ValueError("Reasoning not selected for this binding")
+        elif profile["think"] not in self._reasoning:
+            raise ValueError("Unsupported reasoning selection")
+        else:
+            payload["reasoning_effort"] = self._reasoning[profile["think"]]
+        response = self._call("/v1/chat/completions", payload, deadline)
+        choices = response.get("choices")
+        if (response.get("model") != profile["model"]
+                or response.get("object") != "chat.completion"
+                or type(choices) is not list or len(choices) != 1
+                or type(choices[0]) is not dict or choices[0].get("index") != 0
+                or choices[0].get("finish_reason") != "stop"):
+            raise ValueError("Incomplete or mismatched compatible response")
+        message = choices[0].get("message")
+        if (type(message) is not dict or message.get("role") != "assistant"
+                or message.get("refusal") or message.get("tool_calls")
+                or message.get("function_call") or type(message.get("content")) is not str):
+            raise ValueError("Invalid structured response")
+        usage = response.get("usage")
+        if type(usage) is not dict:
+            raise ValueError("Missing completion budget telemetry")
+        prompt, completion = usage.get("prompt_tokens"), usage.get("completion_tokens")
+        if (type(prompt) is not int or type(completion) is not int
+                or prompt < 0 or completion < 0 or completion > profile["max_tokens"]
+                or prompt + completion > profile["num_ctx"]):
+            raise ValueError("Reported budget exceeded")
+        value = validate(wire, decode(message["content"]))["result"]
+        return {"request_id": number, "model": response["model"],
+                "digest": digest, "json": encode(value)}

@@ -1191,3 +1191,52 @@ Expected inventory 154. No assistant-side tests, live daemon/GPU test,
 or canonical lock claim. Existing Q-free builds unchanged; no new
 external dependencies. Next: OpenAI adapter, native System1 adapter,
 #T registry and AC-filtered inventory projection. Model unchanged.
+
+
+## Shared OpenAI-compatible protocol — 2026-12-05
+
+Owner directed protocol-oriented adapter architecture: Ollama and OpenAI
+share the same compatible inference protocol implementation; native
+Ollama remains available for inventory, residency, digest checks and
+native-only capabilities. No automatic fallback between protocols.
+
+Added system/library/adapters/openai_compatible.py with explicit selected
+provider and transport bindings. Fixed /v1/chat/completions and /v1/models,
+local credential-free IPv4 loopback or remote verified HTTPS with named
+environment secret and explicit remote_enabled profile. No SDK, redirects,
+proxy, download or retries. Local pin uses existing native inventory;
+remote model availability is checked by exact ID with unknown digest.
+Strict structured response uses a wire-only object envelope preserving
+the original typed value. Separate system instruction and TEXT/DEFINITION.
+Reject incomplete responses, refusals, tools, wrong identity, malformed
+JSON and budget telemetry violations. Explicit max_tokens versus
+max_completion_tokens capability, context capacity and reasoning-effort
+mapping; no silent substitution. Context capacity must match selected
+profile and is not a request-time num_ctx setting. Usage validation is
+post-inference, not proof of actual context configuration. Streaming and
+full provider-specific schema/feature parity remain open. No remote
+request was executed. Wire envelope and selected capability ABI UNLOCKED.
+
+Five new native cases (compatible). Expected inventory 159 = 149 verified
++ 5 pending native Ollama + 5 compatible. Live Ollama available on owner
+host per owner statement; actual inference result still not supplied.
+Prior attempted live probe tree was not committed; consolidated live
+probe delivered with this work package. No assistant-side tests.
+
+### Updated execution worklist
+
+1. Shared compatible protocol and native Ollama inventory: published
+   candidate; native and live owner acceptance pending.
+2. Native System1 adapter: preserve actual KE /v1/systemone protocol,
+   stable definition IDs, native scores and bounded batching.
+3. #T registry: exact declarative tool mapping to CS, independent AC
+   exposure and execution checks, no grants from descriptor presence.
+4. AC-filtered model catalog: installed/resident/editor/infer distinction.
+5. Generic classifier and evidence review contracts: typed separate
+   input/output ports, allowed IDs, anchor validation, no automatic feedback.
+6. Q/QT selected chat/tool runtime and bounded worker concurrency:
+   actual completion/cancellation, no alternate scheduler or dispatcher.
+7. KE integration: explicit production authority providers, selected
+   local model pins, native/live tests, then canonical validation.
+Foundation live PostgreSQL, IAM/TLS and production provisioning gates
+remain open. Main and canonical Model unchanged.
