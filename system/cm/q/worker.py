@@ -83,10 +83,12 @@ class Worker:
                     or type(plan["TEXT"]) is not str):
                 self._fail("Q_INPUT")
             task = self._tasks.get(job.alias)
-            if task is not None:
-                plan = task.prepare(plan)
             plan = decode(encode(plan))
             plan["target"] = target
+            if task is not None:
+                plan = decode(encode(task.prepare(plan)))
+                if plan.get("target") != target:
+                    self._fail("Q_TARGET")
             self._allowed(job, "submit", profile, plan)
             role = self._roles.structured(plan["role"], plan["role_digest"],
                                           lambda address: self._resolve(job, address))

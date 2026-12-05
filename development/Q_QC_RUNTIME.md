@@ -1421,3 +1421,52 @@ projection. Expected total 176. No assistant-side tests executed.
 Next: evidence-grounded review (Q-07), Q/QT actual tool/chat loops,
 concurrent backend execution, KE integration and live acceptance.
 Main and canonical Model unchanged.
+
+
+## Verified classifier baseline; evidence-grounded review — 2026-12-05
+
+Owner target output for runtime commit `d6bb3543cf4857d21d722deca690931c500c7a0a`:
+```
+TOTAL 176 | OK 176 | ERROR 0 | 69.522 ms
+```
+
+Q-07 increment: system/cm/q/review.py and selected system role
+system/library/roles/evidence_review.role. Based on pinned KE
+a1b0b9b588235dc1eb3963c0cb2c66f57cf749bc core/review.py and
+tests/test_review.py. Existing QC task binding, provider, queue,
+role pin, schema, live AC and CS publication retained. TEXT carries
+the exact evidence text; DEFINITION carries candidate and source
+address. ACCEPT/REJECT/UNRESOLVED/NEW_PROPOSAL are distinct semantic
+decisions. Non-unresolved answers require a unique exact nonempty
+substring. Offsets are Unicode code-point offsets relative to the
+supplied TEXT; address is supplied evidence metadata, not model
+output. Anchor verification is not proof of interpretation or
+independent verification that the source address contains that text.
+Unresolved has no quote or proposal. Only NEW_PROPOSAL carries a
+nonempty name and definition. No identity discovery or tool calls.
+
+Review requires a trusted explicitly selected volatile-target
+predicate before inference and again at projection. Dollar syntax
+alone does not guarantee RAM storage. Worker now passes its original
+target to task preparation and rejects target substitution. Actual
+installation must bind the predicate to the resolved MEM capability;
+the native fixture explicitly uses MEM. Existing AC still decides
+write permission. Feedback is an inert proposed append-only list
+revision; revalidates the original evidence/plan and projected
+anchor, rejects duplicate name/ID and invalid revision, and does
+not mutate the base list or perform persistence. Operator approval,
+live revision compare and write authorization remain separate.
+No claim of authenticity from the proposal's authority label.
+
+Four native cases (review): all decisions, malformed/ambiguous
+evidence, feedback and actual selected QC completion including
+invalid quote, denied target and revoked actor. Expected total 180.
+No assistant-side tests executed. Review ABI, bounds (2400 characters
+TEXT, 500 quote, 256 name, 1600 definition) and role package UNLOCKED.
+Live model quality and production source/volatile-target bindings
+remain open.
+
+Updated worklist: generic classifier verified; review candidate
+published; next Q/QT actual chat/tool runtime, bounded concurrent
+backend execution, cancellation, KE integration and live acceptance.
+Main and canonical Model unchanged.
