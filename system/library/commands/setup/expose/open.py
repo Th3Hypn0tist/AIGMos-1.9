@@ -1,7 +1,7 @@
 # deps: ["HC.CS"]
 # libs: ["ERROR"]
 # target: CP
-"""Open the separate selected Expose MenuPanel."""
+"""Activate the selected Expose View instance through the host binding."""
 from system.hc.cs.outcome import success
 
 

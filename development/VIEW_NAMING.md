@@ -226,3 +226,25 @@ templates as historical regression fixtures, including |CODER:code.
 No special-case renderer or new Panel type for CODER. QMON projects
 existing instances without creating new bots. Runtime implementation
 and acceptance remain open. Documentation clarification only.
+
+## F09.5 / F10.6 — Expose as its own View instance
+
+Owner clarification: Expose tool is a MenuPanel and therefore requires
+its own View instance, not a nested selection-dialog loop.
+Added system/library/views/expose/view.tmpl, binding the generic
+menupanel to #SETUPS:menupanel:expose. Shared ViewSession registers
+trusted named instances |ONBOARDING and |EXPOSE. Setup / Expose
+activates |EXPOSE; the same terminal host renders the focused panel.
+Back at Expose root restores |ONBOARDING and its existing menu
+selection/draft. Switching does not recreate or close either View.
+Shutdown closes both. No nested curses wrapper or custom Expose menu
+renderer. Removed obsolete Expose menu-dialog resource. Port and order
+dialogs remain ordinary dialog resources, not View definitions.
+
+ViewSession is an initial in-memory named-instance/navigation mechanism;
+not yet a persistent installed-instance registry or global | symbol
+resolver. Separate installed-instance Expose launch, runtime config
+updates and concrete transport integration remain pending. No new
+dependencies or Model changes. Existing Expose test now checks separate
+View identity, reopening, return and port/order actions. One additional
+ViewSession regression; expected TOTAL 267, owner execution pending.

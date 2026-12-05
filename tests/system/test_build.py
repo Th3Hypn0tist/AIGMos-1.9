@@ -412,10 +412,10 @@ def test_onboarding_provision():
                       candidate["ac"]["enabled"] is False, "Fixed fields missing")
             return 1
 
-    def run(view, bind, finished, start):
+    def run(views, bind, finished, start):
         bind(Renderer())
         check(start() is True, "Setup not selected")
-        panel = view.panel()
+        panel = views.current.panel()
         panel.select("1")
         for shortcut, expected in (("n", "Demo instance"), ("i", "192.0.2.10"),
                                    ("g", "test"), ("s", "custom-state.sqlite"),
@@ -460,10 +460,10 @@ def test_onboarding_cancel_existing():
         def interact(self, kind, title, data):
             return None
 
-    def run(view, bind, finished, start):
+    def run(views, bind, finished, start):
         bind(Renderer())
         check(start() is False, "Cancelled startup selected setup")
-        panel = view.panel()
+        panel = views.current.panel()
         panel.select("1")
         check(panel.select("e").value is None, "Cancelled draft")
         check(panel.select("c").value is False and not finished(), "Cancelled commit")
@@ -552,7 +552,7 @@ def test_onboarding_start_menu():
         return passed, ["TOTAL 1 | OK %d | ERROR %d | 1.000 ms" %
                         (int(passed), int(not passed))]
 
-    def run(view, bind, finished, start):
+    def run(views, bind, finished, start):
         bind(Renderer())
         check(start() is True, "Setup not reachable after tests")
         check(not finished(), "Tests committed configuration")
@@ -604,7 +604,7 @@ def test_expose_menu_ports():
         check(any("5353" in line and "mdns" in line for line in report), "UDP port")
         check(any("Unavailable tables" in line for line in report), "Partial scan hidden")
 
-    choices = iter([1, 0, 1, 0, 0, 2, 1])
+    choices = iter([1, 0])
     titles = []
     class Renderer:
         def interact(self, kind, title, data):
@@ -614,12 +614,30 @@ def test_expose_menu_ports():
                 return 0
             return next(choices)
 
-    def run(view, bind, finished, start):
+    def run(views, bind, finished, start):
         bind(Renderer())
         check(start() is True, "Setup menu unavailable")
-        panel = view.panel()
+        panel = views.current.panel()
         panel.select("1")
+        onboarding = views.current
         panel.select("x").require_success()
+        check(views.handle == "|EXPOSE" and views.current is not onboarding,
+              "Expose did not activate an independent View")
+        expose = views.current
+        tool = expose.panel()
+        check(tool.root == "#SETUPS:menupanel:expose" and tool is not panel,
+              "Expose MenuPanel binding")
+        tool.select("1")
+        tool.select("p").require_success()
+        tool.select("o").require_success()
+        tool.back()
+        check(tool.at_root and views.back(), "Expose back")
+        check(views.current is onboarding and views.current.panel() is panel
+              and not panel.at_root, "Onboarding instance or selection lost")
+        panel.select("x").require_success()
+        check(views.current is expose and views.current.panel() is tool,
+              "Expose instance recreated")
+        check(views.back(), "Expose return failed")
         check(not finished(), "Expose menu wrote config")
         return False
 
@@ -627,8 +645,8 @@ def test_expose_menu_ports():
         root = Path(directory)
         check(not onboard(root, run, port_reader=lambda: ["fixture ports"]), "Unexpected commit")
         check(not list(root.iterdir()), "Expose menu wrote files")
-    check(titles == ["AIGMos Onboarding", "Expose", "Expose", "Current ports",
-                     "Expose", "Expose boot order", "Expose", "Expose"], "Expose navigation")
+    check(titles == ["AIGMos Onboarding", "Current ports", "Expose boot order"],
+          "Unexpected nested menu dialog")
 
 
 BUILD_CASES = (

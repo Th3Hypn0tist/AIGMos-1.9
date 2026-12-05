@@ -385,3 +385,55 @@ class ViewEngine:
         except BaseException:
             _close(panels)
             raise
+
+
+class ViewSession:
+    """Named View instances owned by one host session.
+
+    Navigation changes only the active View. Panel instances remain alive
+    until session shutdown. Names are trusted composition, not file paths.
+    """
+    def __init__(self):
+        self._views = {}
+        self._stack = []
+        self._closed = False
+
+    def register(self, handle, view):
+        if (self._closed or type(handle) is not str or not handle.startswith("|")
+                or not _ID.fullmatch(handle[1:]) or handle in self._views
+                or not isinstance(view, View) or view in self._views.values()):
+            raise ValueError("Invalid View instance registration")
+        view._active()
+        self._views[handle] = view
+
+    @property
+    def handle(self):
+        if self._closed or not self._stack:
+            raise ValueError("No active View")
+        return self._stack[-1]
+
+    @property
+    def current(self):
+        return self._views[self.handle]
+
+    def open(self, handle):
+        if self._closed or handle not in self._views:
+            raise ValueError("Unknown View instance")
+        if handle in self._stack:
+            raise ValueError("Recursive View navigation")
+        self._stack.append(handle)
+
+    def back(self):
+        if self._closed or len(self._stack) < 2:
+            return False
+        self._stack.pop()
+        return True
+
+    def close(self):
+        if self._closed:
+            return
+        self._closed = True
+        self._stack.clear()
+        _close(tuple(self._views.items()))
+        self._views.clear()
+

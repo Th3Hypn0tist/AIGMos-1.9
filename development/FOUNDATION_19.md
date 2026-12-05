@@ -42,8 +42,8 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 | F06 | Generic persistent state, TER execution journal, interrupted step and queue recovery | OPEN |
 | F07 | REST parity, OSC, static webserver and other historical Expose inventory/implementation | IN_PROGRESS / F07.1 ordered lifecycle and port inventory |
 | F08 | Reuse LMTS/KE standalone panel primitives; MenuPanel menu/dialog structure | IN_PROGRESS / F08.1–2 OWNER_TEST_PASS |
-| F09 | View engine, panel registry, .tmpl composition and persistent view instances | IN_PROGRESS / F09.4 OWNER_TEST_PENDING |
-| F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | IN_PROGRESS / F10.5 Expose menu; OWNER_TEST_PENDING |
+| F09 | View engine, panel registry, .tmpl composition and persistent view instances | IN_PROGRESS / F09.5 OWNER_TEST_PENDING |
+| F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | IN_PROGRESS / F10.6 Expose View; OWNER_TEST_PENDING |
 | F11 | Full source ownership/dependency audit, external adapter isolation, resource and CS reference validation | OPEN |
 | F12 | Complete snapshot, selected target resource closure, physical CodeMarkup pruning | OPEN |
 | F13 | Power-loss and adapter durability acceptance, live foundation interfaces and target MP device validation | OPEN |
@@ -872,3 +872,25 @@ current separate MenuPanel works from Onboarding. No generic runtime
 config writer, no new network listener or AC bypass. Model unchanged.
 Two additional native cases: ordered Expose lifecycle and menu/port
 inventory; expected TOTAL 266. Owner test execution pending.
+
+## F09.5 / F10.6 — Expose as its own View instance
+
+Owner clarification: Expose tool is a MenuPanel and therefore requires
+its own View instance, not a nested selection-dialog loop.
+Added system/library/views/expose/view.tmpl, binding the generic
+menupanel to #SETUPS:menupanel:expose. Shared ViewSession registers
+trusted named instances |ONBOARDING and |EXPOSE. Setup / Expose
+activates |EXPOSE; the same terminal host renders the focused panel.
+Back at Expose root restores |ONBOARDING and its existing menu
+selection/draft. Switching does not recreate or close either View.
+Shutdown closes both. No nested curses wrapper or custom Expose menu
+renderer. Removed obsolete Expose menu-dialog resource. Port and order
+dialogs remain ordinary dialog resources, not View definitions.
+
+ViewSession is an initial in-memory named-instance/navigation mechanism;
+not yet a persistent installed-instance registry or global | symbol
+resolver. Separate installed-instance Expose launch, runtime config
+updates and concrete transport integration remain pending. No new
+dependencies or Model changes. Existing Expose test now checks separate
+View identity, reopening, return and port/order actions. One additional
+ViewSession regression; expected TOTAL 267, owner execution pending.

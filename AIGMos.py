@@ -140,7 +140,7 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
     from system.library.commands.setup.expose.ports import bind as bind_expose_ports
     from system.lib.expose_ports import port_lines
     from system.library.panels.menupanel import MenuPanel
-    from system.view.engine import ViewEngine, PanelRegistry
+    from system.view.engine import ViewEngine, PanelRegistry, ViewSession
     from system.view.menu_host import menu_factory, run_menu
 
     root = Path(root).resolve()
@@ -157,6 +157,7 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
     }
     active = None
     committed = False
+    views = ViewSession()
 
     def execute(line):
         return boot.execute(line)
@@ -186,22 +187,9 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
         committed = True
 
     def open_expose_menu():
-        panel = MenuPanel("#SETUPS:menupanel:expose", execute)
-        panel.refresh()
-        while True:
-            children = panel.children()
-            options = [item.label for item in children] + ["Back"]
-            execute("set $onboarding:expose_menu_options " +
-                    json.dumps(options)).require_success()
-            choice = execute("dialog #SETUPS:menupanel:expose:dialog:menu.json").require_success().value
-            if choice is None or choice == len(children):
-                if panel.frame().title == "expose":
-                    return
-                panel.back()
-            else:
-                result = panel.select(children[choice].shortcut)
-                if result is not None:
-                    result.require_success()
+        # Switch to an existing View instance. Rendering is owned by the
+        # shared host loop, never by a CS command or nested dialog loop.
+        views.open("|EXPOSE")
 
     def commands(registry, state, ter, expose, config, components,
                  errors, restricted, authorize):
@@ -252,18 +240,21 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
         registry = PanelRegistry()
         registry.register("menupanel", menu_factory(MenuPanel, execute))
         registry.seal()
-        template = (SOURCE_ROOT / "system/library/views/onboarding/view.tmpl").read_text(
-            encoding="utf-8")
-        view = ViewEngine(registry).compose(template)
-        try:
-            runner = run_menu if run_view is None else run_view
-            runner(view, bind_dialogs, lambda: committed, lambda: startup_menu(execute))
-            return committed
-        finally:
-            bind_dialogs(None)
-            view.close()
+        engine = ViewEngine(registry)
+        for handle, name in (("|ONBOARDING", "onboarding"), ("|EXPOSE", "expose")):
+            template = (SOURCE_ROOT / "system/library/views" / name / "view.tmpl").read_text(
+                encoding="utf-8")
+            views.register(handle, engine.compose(template))
+        views.open("|ONBOARDING")
+        runner = run_menu if run_view is None else run_view
+        runner(views, bind_dialogs, lambda: committed, lambda: startup_menu(execute))
+        return committed
     finally:
-        boot.close()
+        try:
+            bind_dialogs(None)
+            views.close()
+        finally:
+            boot.close()
 
 
 def build(root, interactive=False, view_info=None):

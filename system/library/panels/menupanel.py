@@ -128,6 +128,10 @@ class MenuPanel:
     def children(self):
         return self._tabs.children(self._parent)
 
+    @property
+    def at_root(self):
+        return self._parent is None
+
     def back(self):
         if self._parent is not None:
             self._parent = self._tabs.get(self._parent).parent

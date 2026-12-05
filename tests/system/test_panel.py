@@ -705,3 +705,43 @@ def test_uploaded_legacy_view_corpus():
 
 PANEL_CASES += (("VIEW.uploaded_legacy_corpus", test_uploaded_legacy_view_corpus),)
 
+
+def test_view_session():
+    from system.view.engine import ViewSession
+    registry = PanelRegistry()
+    closed = []
+
+    class Panel:
+        def frame(self):
+            return ViewFrame("Test", "", ())
+
+        def close(self):
+            closed.append(self)
+
+    registry.register("label", lambda attrs: Panel())
+    registry.seal()
+    engine = ViewEngine(registry)
+    template = '<layout title="Test"><row><label id="menu"></row></layout>'
+    session = ViewSession()
+    first, second = engine.compose(template), engine.compose(template)
+    a, b = first.panel(), second.panel()
+    session.register("|ONBOARDING", first)
+    session.register("|EXPOSE", second)
+    rejects(lambda: session.register("|OTHER", first))
+    rejects(lambda: session.open("|UNKNOWN"))
+    session.open("|ONBOARDING")
+    session.open("|EXPOSE")
+    rejects(lambda: session.open("|ONBOARDING"))
+    assert session.current is second and session.handle == "|EXPOSE"
+    assert session.back() and session.current is first
+    assert not session.back() and not closed
+    session.open("|EXPOSE")
+    assert session.current.panel() is b
+    session.close()
+    session.close()
+    assert closed == [b, a]
+    rejects(lambda: session.current)
+
+
+PANEL_CASES += (("VIEW.session", test_view_session),)
+

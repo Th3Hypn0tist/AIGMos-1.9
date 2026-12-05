@@ -20,31 +20,32 @@ def menu_factory(panel_type, execute):
     return create
 
 
-def run_menu(view, bind_dialogs, finished, start=None):
+def run_menu(session, bind_dialogs, finished, start=None):
     """Host owns terminal only; no scheduler is running in this context."""
     if (not callable(bind_dialogs) or not callable(finished)
             or (start is not None and not callable(start))):
         raise ValueError("Invalid synchronous view binding")
 
     def run(window):
-        panel = view.panel()
-        if not all(callable(getattr(panel, name, None)) for name in
-                   ("children", "back", "select", "frame")):
-            raise ValueError("Menu host requires focused MenuPanel")
-        host = CursesViewHost(view.title, lambda: panel.frame().lines, lambda: "")
+        host = CursesViewHost(session.current.title,
+                              lambda: session.current.panel().frame().lines, lambda: "")
         bind_dialogs(CursesDialogs(host, window))
         def browse():
             while not finished():
+                view = session.current
+                panel = view.panel()
+                if not all(callable(getattr(panel, name, None)) for name in
+                           ("children", "back", "select", "frame")):
+                    raise ValueError("Menu host requires focused MenuPanel")
                 children = panel.children()
                 if not children:
-                    panel.back()
-                    children = panel.children()
-                if not children:
                     raise ValueError("Empty menu")
-                choice = host.choose(window, panel.frame().title,
-                                     [item.shortcut + ". " + item.label for item in children])
-                if choice is None:
-                    if panel.frame().title == panel.root.split(":")[-1]:
+                options = [item.shortcut + ". " + item.label for item in children] + ["Back"]
+                choice = host.choose(window, view.title + " / " + panel.frame().title, options)
+                if choice is None or choice == len(children):
+                    if panel.at_root:
+                        if session.back():
+                            continue
                         return False
                     panel.back()
                     continue
@@ -67,4 +68,4 @@ def run_menu(view, bind_dialogs, finished, start=None):
     try:
         return curses.wrapper(run)
     finally:
-        view.close()
+        session.close()
