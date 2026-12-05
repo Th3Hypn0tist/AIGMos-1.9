@@ -100,3 +100,27 @@ command / input / output / adapter / panel
 - [ ] Todennetaan View- ja Panel-discovery erikseen; Minimal Core ei importoi kumpaakaan, kun View on pois käytöstä.
 
 **Koodimigraatio ei ole alkanut:** View/Panel-nimet on vahvistettu, mutta toteutus ja manifestisopimuksen muutos ovat vielä avoimia.
+
+## F09.1 — selected View composition and synchronous menu host
+
+Read pinned legacy system/layout/parser.py, definitions.py, loader.py and
+help.tmpl/cs.tmpl at 20383e681. Preserve .tmpl layout/row/cell and legacy
+open-only panel tags, quoted/unquoted attributes. New bounded vertical-row
+subset only: one panel per row, optional single cell, max nine panels,
+64 KiB template. Unsupported multi-cell/nested/mixed content fails closed.
+No new .view format. Legacy Help template syntax tested, not its Q behavior.
+Selected sealed PanelRegistry accepts only trusted factories. ViewEngine
+resolves all types before constructing instances, supports repeated panel
+types with distinct instance IDs, focus, ViewFrame/LayoutPane projection,
+cleanup on failure and close. No automatic discovery or persistence yet.
+Synchronous menu host reuses existing CursesViewHost.choose and CursesDialogs,
+selected through a trusted host binding; no second renderer engine or
+runtime scheduler. Only pre-BOOT synchronous use intended. No automatic
+registration or launch yet, and no interactive curses validation.
+Menu host currently uses one focused MenuPanel; complete multi-panel
+renderer/layout/focus binding, general .tmpl resolver and legacy panel
+migration remain F09. Provisional factory ABI, not canonical manifest.
+Separate VIEW_CP_ROOTS extends selected Panel closure; base runtime unchanged.
+4 new native cases (3 VIEW under panel + 1 BUILD), expected 252.
+No assistant-side test execution or Model/Q changes. Next F10.2 actual
+onboarding resources, pre-BOOT configuration creation and first setup import.

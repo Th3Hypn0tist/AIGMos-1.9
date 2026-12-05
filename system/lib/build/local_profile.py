@@ -50,17 +50,20 @@ GROUPS = (
     )),
     ("MENUPANEL","system",("system/library/panels/menupanel.py",)),
     ("DIALOG","system",("system/library/commands/dialog.py",)),
+    ("VIEW_ENGINE","system",("system/view/engine.py",)),
+    ("VIEW_MENU_HOST","system",("system/view/menu_host.py",)),
 )
 OWNERSHIP = {p: owner for owner, category, paths in GROUPS for p in paths}
 CATEGORIES = {owner: category for owner, category, paths in GROUPS}
 INTERFACES = (("HC.CS","LOGGING"),("HC.STATE","MOUNT_REGISTRY"),
               ("MOUNT_REGISTRY","ADAPTER_REGISTRY"),("HC.INPUT","HC.STATE"),
-              ("HC.TER","HC.CS"),("BASIC","HC.CS"),("IMPORT.CODE","HC.CS"),("MENUPANEL","PANEL_LIB"),("DIALOG","PANEL_LIB"),("DIALOG","HC.CS"))
+              ("HC.TER","HC.CS"),("BASIC","HC.CS"),("IMPORT.CODE","HC.CS"),("MENUPANEL","PANEL_LIB"),("DIALOG","PANEL_LIB"),("DIALOG","HC.CS"),("VIEW_ENGINE","PANEL_LIB"),("VIEW_MENU_HOST","PANEL_LIB"))
 ROOTS = ("BOOT","BASIC","MEM")
 PLATFORM = ("json","math","os","secrets","stat","sqlite3","pathlib","fnmatch",
-            "__future__","dataclasses","collections","typing","threading","curses")
+            "__future__","dataclasses","collections","typing","threading","curses","re")
 LOCAL_CP_ROOTS = ROOTS + ("SQLITE", "IMPORT.CODE")
 PANEL_CP_ROOTS = LOCAL_CP_ROOTS + ("MENUPANEL", "DIALOG")
+VIEW_CP_ROOTS = PANEL_CP_ROOTS + ("VIEW_ENGINE", "VIEW_MENU_HOST")
 
 
 def selection(snap, target, roots=ROOTS):

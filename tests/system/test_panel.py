@@ -1,8 +1,10 @@
-# deps: ["HC.CS", "MENUPANEL", "DIALOG"]
+# deps: ["HC.CS", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST"]
 # libs: ["ERROR", "LOGGING", "PANEL_LIB"]
 # target: CP
 """Host-neutral copied primitives and MenuPanel with actual CS dispatch."""
 import json
+from system.view.engine import ViewEngine, PanelRegistry, parse_template
+from system.view.menu_host import menu_factory
 from pathlib import Path
 from system.lib.panel.dialog import DialogSession
 from system.library.commands.dialog import bind as bind_dialog
@@ -319,4 +321,82 @@ PANEL_CASES += (
     ("PANEL.dialog_live", test_dialog_live),
     ("PANEL.dialog_progress", test_dialog_progress),
     ("PANEL.dialog_host", test_dialog_host),
+)
+
+
+def test_view_composition():
+    panel, _, _, executed = fixture()
+    registry = PanelRegistry()
+    registry.register("menupanel", menu_factory(MenuPanel, panel._execute))
+    registry.seal()
+    engine = ViewEngine(registry)
+    template = ('<layout title="Example"><row><menupanel id="a" input="' + ROOT +
+                '"></row><row><cell><menupanel id="b" input="' + ROOT +
+                '"></cell></row></layout>')
+    view = engine.compose(template)
+    try:
+        assert view.panel("a") is not view.panel("b")
+        view.panel("a").select("1")
+        assert view.panel("b").frame().lines == ("1. setup", "2. system")
+        view.focus("b")
+        assert [p.primary for p in view.panes()] == [False, True]
+        assert len(view.frames()) == 2 and not executed
+    finally:
+        view.close()
+    rejects(view.frames)
+
+
+def test_view_template():
+    raw = '<layout title="Help Bot"><row><label input="|:title" border=1></row><row><q id="q" role="system/help"></row><row><cs qtarget="|:q" border=1></row></layout>'
+    title, specs = parse_template(raw)
+    assert title == "Help Bot" and [row[0] for row in specs] == ["label", "q", "cs"]
+    assert specs[0][2]["border"] == "1"
+    for template in (
+        '<layout title="X"><row><label id="x"><label></row></layout>',
+        '<layout title="X"><row><label id="x"></row><row><label id="x"></row></layout>',
+        '<layout title="X"><row><label input="a" input="b"></row></layout>',
+        '<layout title="X"><row></row></layout>',
+        '<layout title="X"><row><label></row></layout>junk',
+        '<layout title="X"><row><cell><label></cell><cell><label></cell></row></layout>',
+    ):
+        rejects(lambda: parse_template(template))
+
+
+def test_view_lifecycle():
+    registry = PanelRegistry()
+    seen = []
+
+    class Panel:
+        def frame(self):
+            return ViewFrame("Test", "", ())
+
+        def close(self):
+            seen.append("closed")
+
+    def create(attrs):
+        seen.append("created")
+        return Panel()
+
+    def fail(attrs):
+        raise ValueError("Fixture failure")
+
+    registry.register("label", create)
+    registry.register("fail", fail)
+    registry.seal()
+    rejects(lambda: registry.register("extra", create))
+    engine = ViewEngine(registry)
+    rejects(lambda: engine.compose('<layout title="X"><row><label></row><row><unselected></row></layout>'))
+    assert seen == []
+    rejects(lambda: engine.compose('<layout title="X"><row><label></row><row><fail></row></layout>'))
+    assert seen == ["created", "closed"]
+    view = engine.compose('<layout title="X"><row><label></row></layout>')
+    view.close()
+    view.close()
+    assert seen == ["created", "closed", "created", "closed"]
+
+
+PANEL_CASES += (
+    ("VIEW.composition", test_view_composition),
+    ("VIEW.template", test_view_template),
+    ("VIEW.lifecycle", test_view_lifecycle),
 )

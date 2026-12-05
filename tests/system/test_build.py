@@ -11,7 +11,7 @@ from system.lib.build.dependency_registry import (
 )
 from system.lib.build.dependency_validator import validate, ValidationError
 from system.lib.build.snapshot import Snapshot
-from system.lib.build.local_profile import OWNERSHIP, ROOTS, selection, LOCAL_CP_ROOTS, PANEL_CP_ROOTS
+from system.lib.build.local_profile import OWNERSHIP, ROOTS, selection, LOCAL_CP_ROOTS, PANEL_CP_ROOTS, VIEW_CP_ROOTS
 
 
 def check(condition, message):
@@ -131,7 +131,7 @@ def test_real_closure():
     mp = selection(snap, "MP")
     check(cp["selected"] == mp["selected"], "Shared source selection changed")
     check(set(cp["selected"]) == {p for p, owner in OWNERSHIP.items()
-          if owner not in ("FILE", "SQLITE", "IMPORT.CODE", "PANEL_LIB", "MENUPANEL", "DIALOG")},
+          if owner not in ("FILE", "SQLITE", "IMPORT.CODE", "PANEL_LIB", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST")},
           "Unexpected closure")
     check("system/cm/q/worker.py" in cp["excluded"], "Q inclusion")
     check("system/cm/accesscore/engine.py" in cp["excluded"], "AC inclusion")
@@ -362,6 +362,19 @@ def test_panel_closure():
             "Incompatible target")
 
 
+def test_view_closure():
+    snap = real_snapshot()
+    panel = selection(snap, "CP", PANEL_CP_ROOTS)
+    view = selection(snap, "CP", VIEW_CP_ROOTS)
+    expected = {p for p, owner in OWNERSHIP.items()
+                if owner in ("VIEW_ENGINE", "VIEW_MENU_HOST")}
+    check(set(view["selected"]) - set(panel["selected"]) == expected,
+          "View source closure")
+    check(expected.issubset(panel["excluded"]), "View not excludable")
+    rejects(lambda: selection(snap, "MP", ROOTS + ("VIEW_ENGINE",)),
+            "Incompatible target")
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -377,4 +390,5 @@ BUILD_CASES = (
     ("BUILD.local_import_code", test_local_import_code),
     ("BUILD.local_import_rejects", test_local_import_rejects),
     ("BUILD.panel_closure", test_panel_closure),
+    ("BUILD.view_closure", test_view_closure),
 )

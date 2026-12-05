@@ -3,8 +3,9 @@
 Status: UNLOCKED development plan, not a canonical contract.
 Date: 2026-12-05
 Branch: dev/q-qc-runtime
-Last owner-verified runtime: 4af98f9698e2e0c106717333cbc8f7ae23d8f567
-Native tests: 243/243, 1949.105 ms (owner report 2026-12-05).
+Last owner-verified runtime: 5e0a2d7b1c900e5b44e979a95d73735be6577ced
+Native tests: 248/248, 1985.384 ms (owner report 2026-12-05).
+Previous owner runtime: 4af98f9698e2e0c106717333cbc8f7ae23d8f567; 243/243, 1949.105 ms.
 Previous owner runtime: c23c4dbb299ea9290dcbb5865119ae60980f65cf; 237/237, 1868.528 ms.
 Previous owner runtime: 7cf450f25b549e33cf035bd0b801c8a34050a23a; 228/228, 936.330 ms.
 Previous owner runtime: 8125354936a45a75c7d040e52ab3fc944dfcaafb; 224/224, 911.547 ms.
@@ -36,8 +37,8 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 | F05 | Restore recursive command help and existing help resources | OPEN |
 | F06 | Generic persistent state, TER execution journal, interrupted step and queue recovery | OPEN |
 | F07 | REST parity, OSC, static webserver and other historical Expose inventory/implementation | OPEN |
-| F08 | Reuse LMTS/KE standalone panel primitives; MenuPanel menu/dialog structure | IN_PROGRESS / F08.2 OWNER_TEST_PENDING |
-| F09 | View engine, panel registry, .tmpl composition and persistent view instances | OPEN |
+| F08 | Reuse LMTS/KE standalone panel primitives; MenuPanel menu/dialog structure | IN_PROGRESS / F08.1–2 OWNER_TEST_PASS |
+| F09 | View engine, panel registry, .tmpl composition and persistent view instances | IN_PROGRESS / F09.1 OWNER_TEST_PENDING |
 | F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | IN_PROGRESS / F10.1 OWNER_TEST_PASS |
 | F11 | Full source ownership/dependency audit, external adapter isolation, resource and CS reference validation | OPEN |
 | F12 | Complete snapshot, selected target resource closure, physical CodeMarkup pruning | OPEN |
@@ -535,3 +536,33 @@ interactive curses or actual authorization composition has been tested.
 No changes to HC, AC, Q or Model; selected Panel build closure extended.
 5 new PANEL cases, expected TOTAL 248. Owner tests only. Next View host
 and pre-BOOT onboarding binding, then persistent first-BOOT setup import.
+
+## F08.2 owner acceptance
+
+Owner report 2026-12-05: TOTAL 248 | OK 248 | ERROR 0 | 1985.384 ms.
+Associated with requested baseline 5e0a2d7b1c900e5b44e979a95d73735be6577ced.
+Native dialog gate passed; no independent local SHA attestation.
+
+## F09.1 — selected View composition and synchronous menu host
+
+Read pinned legacy system/layout/parser.py, definitions.py, loader.py and
+help.tmpl/cs.tmpl at 20383e681. Preserve .tmpl layout/row/cell and legacy
+open-only panel tags, quoted/unquoted attributes. New bounded vertical-row
+subset only: one panel per row, optional single cell, max nine panels,
+64 KiB template. Unsupported multi-cell/nested/mixed content fails closed.
+No new .view format. Legacy Help template syntax tested, not its Q behavior.
+Selected sealed PanelRegistry accepts only trusted factories. ViewEngine
+resolves all types before constructing instances, supports repeated panel
+types with distinct instance IDs, focus, ViewFrame/LayoutPane projection,
+cleanup on failure and close. No automatic discovery or persistence yet.
+Synchronous menu host reuses existing CursesViewHost.choose and CursesDialogs,
+selected through a trusted host binding; no second renderer engine or
+runtime scheduler. Only pre-BOOT synchronous use intended. No automatic
+registration or launch yet, and no interactive curses validation.
+Menu host currently uses one focused MenuPanel; complete multi-panel
+renderer/layout/focus binding, general .tmpl resolver and legacy panel
+migration remain F09. Provisional factory ABI, not canonical manifest.
+Separate VIEW_CP_ROOTS extends selected Panel closure; base runtime unchanged.
+4 new native cases (3 VIEW under panel + 1 BUILD), expected 252.
+No assistant-side test execution or Model/Q changes. Next F10.2 actual
+onboarding resources, pre-BOOT configuration creation and first setup import.
