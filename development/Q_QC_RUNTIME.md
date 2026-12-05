@@ -992,3 +992,57 @@ Ollama/OpenAI/System1 adapters and live provider acceptance still open.
 Next work package: exact selected profile/role resolution and Q-owned
 configuration validation; then shared worker/CS ingress and provider
 interfaces. Canonical Model unchanged, no official CW validation claim.
+
+
+## Verified alias queue; selected Q profile and pinned role registry — 2026-12-05
+
+Owner target output for runtime commit `014d15d96c32854ef4d11a70ea51b46fa0077d2c`:
+```
+TOTAL 136 | OK 136 | ERROR 0 | 42.711 ms
+```
+
+Implemented Q-owned Profiles and owner_validator in system/q/profiles.py
+against CLEAN-006 (Model/CTRCT/Q/OPTIONAL_Q_BOOT.cw), Q-02/04/08/09
+and existing 1.8 profile/role separation. The selected owner registers
+owners["q"] with existing BOOT; config/q.json is the alias map and its
+default entry is q.default. Root config remains free of Q settings.
+Missing/invalid selected configuration fails before adapter startup.
+Unselected BOOT never reads Q config. Explicit provider inventory,
+exact model and digest for local providers, optional unknown remote
+digest, positive timeout/context/token bounds, separate stream/think/
+view_thinking flags. Remote disabled unless expressly selected; this is
+not an inference grant. No alias fallback, role-derived model selection,
+credential field or implicit provider selection. Example configuration
+is illustrative only; model names/digests must be operator-selected.
+
+Added system/q/roles.py, initial pinned structured role subset from
+historical #ROLES contract blob 9115e16eee83bac4d0c3435c74ab3be2f97636a8
+and KE Q-02. Inspected actual KE core/coarse.py and core/review.py at
+a1b0b9b588235dc1eb3963c0cb2c66f57cf749bc: keep native System1 separate;
+review instruction and response schema are distinct from source evidence.
+Role definitions load as inert .role JSON from explicitly selected
+system/user roots, map to exact #ROLES paths and snapshot a deterministic
+SHA-256 of canonical JSON content. Reject symlinks, reserved system
+namespace, casefold identity collisions and duplicate JSON fields.
+No alternate role if missing or pin mismatches. Output schema supplied
+once by role, appended to trusted system instruction at request build,
+and returned unchanged for later provider constraint/worker validation.
+Whole-prompt symbol references resolve only at request construction
+through trusted resolver, max 16 passes and no missing/cyclic fallback.
+Tool references are inert metadata, never grants or automatic dispatch.
+
+UNLOCKED subset/decisions: CP role file loading, normalized SHA-256
+role pin, explicit output_schema field, exact profile field set and
+budget maxima. Historical field-by-field system/user overlay, granular
+reload, inline/nested token expansion beyond whole-prompt references,
+legacy role preset import, metadata/secret policy validation and full
+schema validation remain open. No claims of complete #ROLES contract
+parity or filesystem protection against a hostile concurrent installer.
+Q BOOT worker composition, live model pin checks, async actor handling,
+typed completion, providers and #T are not implemented by this package.
+
+Five native cases added under q_profile, including actual BOOT selected
+and unselected owner configuration paths. Expected inventory 141;
+no assistant-side execution. Next: shared worker, typed structured
+output validation and live invocation authority, then provider and
+tool registry integration. Canonical Model unchanged.

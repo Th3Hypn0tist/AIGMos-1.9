@@ -1,0 +1,99 @@
+# deps: ["Q"]
+# libs: ["ERROR"]
+# target: CP
+"""Q-owned exact backend profiles; CLEAN-006, Q-02/04/08/09.
+
+The selected provider inventory is trusted composition, not a discovery
+or grant surface. config/q.json contains the alias map (q.default is its
+default entry). No fallback, role-derived model selection or credentials.
+Provider-specific endpoint/secret setup belongs to selected adapters.
+"""
+from system.q.queue import alias_name
+
+
+def _text(value):
+    return (type(value) is str and 0 < len(value) <= 512
+            and not any(c.isspace() or c in "\x00" for c in value))
+
+
+def _digest(value):
+    if type(value) is not str:
+        return False
+    if value.startswith("sha256:"):
+        value = value[7:]
+    return len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+
+
+_REQUIRED = {"provider", "model", "digest", "timeout_seconds", "max_tokens",
+             "num_ctx", "stream", "think", "view_thinking"}
+
+
+class Profiles:
+    """Immutable-by-copy profile snapshot; restart/recompose on change."""
+
+    def __init__(self, config, providers):
+        if (type(providers) is not dict or not providers
+                or any(not alias_name(k) or v not in ("local", "remote")
+                       for k, v in providers.items())
+                or type(config) is not dict or "default" not in config):
+            raise ValueError("Invalid selected Q configuration")
+        self._profiles = {}
+        for alias, row in config.items():
+            if (not alias_name(alias) or type(row) is not dict
+                    or not _REQUIRED.issubset(row)
+                    or not set(row).issubset(_REQUIRED | {"remote_enabled"})
+                    or not _text(row["provider"]) or row["provider"] not in providers
+                    or not _text(row["model"])):
+                raise ValueError("Invalid Q profile")
+            locality = providers[row["provider"]]
+            if ((locality == "local" and not _digest(row["digest"]))
+                    or (locality == "remote" and row["digest"] is not None
+                        and not _digest(row["digest"]))):
+                raise ValueError("Invalid model digest")
+            for key, maximum in (("timeout_seconds", 86400),
+                                 ("max_tokens", 1048576), ("num_ctx", 16777216)):
+                if type(row[key]) is not int or not 1 <= row[key] <= maximum:
+                    raise ValueError("Invalid Q budget")
+            if row["max_tokens"] > row["num_ctx"]:
+                raise ValueError("Invalid Q context budget")
+            for key in ("stream", "think", "view_thinking"):
+                if type(row[key]) is not bool:
+                    raise ValueError("Invalid Q flag")
+            remote = row.get("remote_enabled", False)
+            if type(remote) is not bool or (remote and locality != "remote"):
+                raise ValueError("Invalid remote selection")
+            if alias == "default" and locality == "remote" and not remote:
+                raise ValueError("Disabled default Q profile")
+            clean = dict(row)
+            if clean["digest"] is not None and clean["digest"].startswith("sha256:"):
+                clean["digest"] = clean["digest"][7:]
+            clean["remote_enabled"] = remote
+            self._profiles[alias] = (locality, clean)
+
+    def aliases(self):
+        return tuple(sorted(self._profiles))
+
+    def resolve(self, alias):
+        if type(alias) is not str or alias not in self._profiles:
+            raise ValueError("Unknown Q alias")
+        locality, row = self._profiles[alias]
+        if locality == "remote" and not row["remote_enabled"]:
+            raise ValueError("Remote inference disabled")
+        # A profile enables selection only; live AC is still required.
+        return dict(row)
+
+
+def owner_validator(providers):
+    """Register as owners['q'] only in selected Q-containing BOOT."""
+    if type(providers) is not dict:
+        raise ValueError("Invalid Q provider inventory")
+    inventory = dict(providers)
+
+    def validate(config):
+        try:
+            Profiles(config, inventory)
+        except (ValueError, TypeError):
+            return False
+        return True
+
+    return validate
