@@ -24,15 +24,15 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 | ID | Workstream | State |
 | --- | --- | --- |
 | F01 | Bounded local source snapshot, ordinary source closure, native isolation regressions | OWNER_TEST_PENDING |
-| F02 | Historical feature and command inventory against actual current tree and latest contracts | OPEN |
+| F02 | Historical feature and command inventory against actual current tree and latest contracts | IN_PROGRESS |
 | F03 | Full CS parser/symbol grammar, typed args and exact command dispatch | OPEN |
 | F04 | Recursive system/user command registration and complete command base | OPEN |
 | F05 | Restore recursive command help and existing help resources | OPEN |
 | F06 | Generic persistent state, TER execution journal, interrupted step and queue recovery | OPEN |
 | F07 | REST parity, OSC, static webserver and other historical Expose inventory/implementation | OPEN |
-| F08 | Reuse LMTS/KE standalone panel primitives as a generic selectable library | OPEN |
+| F08 | Reuse LMTS/KE standalone panel primitives; MenuPanel menu/dialog structure | DEFINED / implementation OPEN |
 | F09 | View engine, panel registry, .tmpl composition and persistent view instances | OPEN |
-| F10 | Onboarding System View using generic panel library and setup mechanisms | OPEN |
+| F10 | Onboarding System View, first BOOT #SETUPS import and selected setup resources | DEFINED / implementation OPEN |
 | F11 | Full source ownership/dependency audit, external adapter isolation, resource and CS reference validation | OPEN |
 | F12 | Complete snapshot, selected target resource closure, physical CodeMarkup pruning | OPEN |
 | F13 | Power-loss and adapter durability acceptance, live foundation interfaces and target MP device validation | OPEN |
@@ -121,48 +121,60 @@ declarative menu/action/panel definition is required so onboarding,
 build tool and later mechanisms are consumers of one library.
 No Q-specific view work at this point.
 
-Proposed descriptor shape, UNLOCKED, illustrative only:
+### Owner-approved MenuPanel setup format (2026-12-05)
+
+The previous monolithic descriptor proposal is superseded. The directory
+tree is the menu hierarchy, not a separate menu registry/SSOT.
+
+    /library/setups/menupanel/onboarding/menu/setup/storage/validate.json
+    /library/setups/menupanel/onboarding/dialog/modules.json
+
+First BOOT imports /library/setups/ into #SETUPS with the general
+import.code mechanism. Later explicit reimport also uses import.code.
+Normal boot restores existing persisted data; no specialized setups importer.
+CP full build stores #SETUPS through STATE in SQLite. MenuPanel never
+knows the storage backend. FILE on MP is a candidate only if selected and
+supported by the actual target implementation. Full builds include these
+features/resources; custom builds can physically omit them.
+
+    #SETUPS:menupanel:onboarding
+    #SETUPS:menupanel:onboarding:menu
+    #SETUPS:menupanel:onboarding:dialog
+    #SETUPS:menupanel:onboarding:menu:setup:storage:validate
+
+One use-case root contains menu and dialog (singular). The root is
+sufficient to instantiate MenuPanel. Each menu leaf is a JSON file
+addressed by its stem, not a monolithic JSON tree.
+
+validate.json:
 ```json
-{
-  "id": "onboarding",
-  "menus": [
-    {"id": "setup", "label": "Setup", "order": 10,
-     "panels": ["setup.form", "console"],
-     "actions": ["setup.validate", "setup.apply"]}
-  ],
-  "panels": [
-    {"id": "setup.form", "type": "form"},
-    {"id": "console", "type": "monitor"}
-  ],
-  "actions": [
-    {"id": "setup.validate", "label": "Validate", "shortcut": ["v"],
-     "binding": "setup.validate"},
-    {"id": "setup.apply", "label": "Apply", "shortcut": ["a"],
-     "binding": "setup.apply"}
-  ]
-}
+{"label":"Validate","shortcut":"v","command":"setup.storage.validate","order":10}
 ```
-The binding strings above are illustrative registry IDs, not approved
-command names or implicit authority. Menu hierarchy, actions, panel
-composition and display metadata should compile into existing registries;
-presentation actions and protected CS actions must remain distinct.
-A trusted provisioning binding is needed before full BOOT/AC exists;
-do not create a second runtime command/authorization path. No code eval,
-arbitrary callback loading from definitions or direct protected writes from
-UI. Menus, shortcut footer, help and actions derive from the same
-descriptor; validate duplicate IDs, missing references and shortcut
-collisions. UI state belongs to persistent View instance state after
-initialization, not an independent persistent UI truth.
-Keep .tmpl layout semantics and panel registry interoperable; do not
-replace the old DSL with JSON or freeze exact schema prematurely.
-Existing extracted package uses CPython 3.10+ and curses; isolate renderer
-as optional CP selection, audit all imports/headers (including current
-lazy dynamic import), no mandatory curses or dependency added to HC.
-Onboarding should expose existing target/build/profile, storage,
-IAM/AC (independent parent/server choices), Expose and validation
-mechanisms as applicable, without hardcoding KE or forcing Q selection.
-Exact onboarding steps and binding ABI must be sourced from existing
-provisioning contracts; example above does not settle them.
+
+Four fields: label, shortcut, command (entire CS line, including e.g.
+run &routine), order (integer). Main menu uses number prefixes 1..9,0,
+also acting as shortcuts; subactions use declared shortcut. Menu projects
+the STATE hierarchy recursively and dispatches CS without interpreting
+the command semantics. Generated indices are projections only. Candidate
+leaf ordering: ascending order, stable filename tie break. Exact top-level
+folder ordering/labels and collision behavior still need verification.
+
+Dialog JSON format approved in principle directly from KE's existing
+function signatures; see development/MENUPANEL.md for all seven examples,
+bindings, proven source references and open adapter details. Menu and
+dialog are independently reusable mechanisms. Dialog accepts static
+values or references resolved by normal AIGMos mechanisms, no eval or
+callback loading. Candidate single CS entry: dialog <#dialog-definition>.
+Menu invokes it exactly like any other CS command. A routine can invoke it
+without a menu. Active host/session binding is required; no global terminal
+ownership or blocking the cooperative scheduler.
+
+Maintain .tmpl View compositions and Panel identity. The optional CP
+curses renderer and neutral data model must not introduce HC dependencies.
+No new Q features. Pre-BOOT onboarding/provisioning uses an explicit
+trusted narrow binding, never an alternate protected runtime path.
+Build validation must include selected setup resource closure, menu
+command/runner/dialog references and removal of exclusive resources/hooks.
 
 ## F01 increment evidence and limits
 
@@ -188,3 +200,10 @@ Run:
     CS> test all
 
 Expected: TOTAL 214. Actual: pending.
+
+## Session continuation
+
+See development/AIGMos-1.9-handover-2026-12-05.md for exact current
+baseline, sources, inventory findings and next implementation steps.
+F01 owner test still pending. F02 source comparison started; inventory
+is not complete. This session handover changes documentation only.

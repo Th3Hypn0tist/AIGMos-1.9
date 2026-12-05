@@ -1,0 +1,107 @@
+# MenuPanel — setup and dialog development notes
+
+Status: UNLOCKED development evidence. 2026-12-05. No CW lock or code
+implementation claim. Owner approved the menu structure and seven-type
+dialog format in the session.
+
+## Authoritative setup layout
+
+    /library/setups/menupanel/<use-case>/menu/<main>/<sub>/action.json
+    /library/setups/menupanel/<use-case>/dialog/<name>.json
+
+    #SETUPS:menupanel:<use-case>:menu:<main>:<sub>:action
+    #SETUPS:menupanel:<use-case>:dialog:<name>
+
+Full build includes all selected-target setup resources and MenuPanel.
+Custom builds can physically prune them. First boot imports
+/library/setups/ into #SETUPS; explicit reimport uses import.code.
+Normal boot restores persisted #SETUPS; CP SQLite storage via STATE.
+No separate importer, store, menu tree or application-specific registry.
+Example invocation root: #SETUPS:menupanel:onboarding.
+
+Menu leaf JSON:
+```json
+{"label":"Initialize","shortcut":"i","command":"run &storage.initialize","order":20}
+```
+Main menu prefixes/shortcuts 1., 2., ... 9., 0. Recursive submenus and
+action shortcuts. Exact directory ordering is still open; proposed
+order ascending then file identity for leaves. No extra menu leaf fields.
+Every command is an ordinary CS line. No implicit permissions.
+
+## Dialog definitions
+
+The following seven examples were accepted as the format direction.
+References are resolved by existing CS/STATE mechanisms; fields must
+not be evaluated as code. Sample addresses/command names are illustrative,
+not registered capabilities. The renderer is not a storage owner.
+
+```json
+{"type":"select","title":"Select target","options":["MP","CP"],"selected":0}
+```
+```json
+{"type":"multiselect","title":"Select modules","options":"#BUILD:available:modules","selected":[],"include_all":true,"all_label":"All"}
+```
+```json
+{"type":"preview","title":"Select configuration","options":"#BUILD:configurations","preview":"#BUILD:previews","selected":0}
+```
+```json
+{"type":"integer","title":"Event queue capacity","default":32,"minimum":1,"maximum":999}
+```
+```json
+{"type":"text","title":"Hostname","initial":""}
+```
+```json
+{"type":"directory","title":"Select installation directory","initial":"."}
+```
+```json
+{"type":"progress","title":"Building AIGMos","render_lines":"#BUILD:progress:lines","is_done":"#BUILD:progress:done","poll_ms":200,"cancel":"build.cancel"}
+```
+
+Example menu action:
+```json
+{"label":"Select modules","shortcut":"m","command":"dialog #SETUPS:menupanel:onboarding:dialog:modules","order":20}
+```
+Single dialog command is accepted design direction; exact result binding
+and execution ABI remain open. It must use actual active View/Panel
+context. Cancel must not overwrite persistent accepted state. Empty
+selection differs from cancellation. Existing host returns select/preview
+index, multiselect set of indices, integer, string, Path, or None
+(progress); normalize non-JSON values at boundary (candidate sorted
+integer list/string path). Persistent application selection identity
+must not silently shift with reordered options. Progress polling and
+cancel use authorized references/CS, not injected Python callbacks.
+Existing renderer is blocking; integration with Runner and cooperative
+scheduler requires explicit suspend/resume ownership and tests.
+No direct protected write through a UI callback. Validate shortcut
+collisions and unknown type/fields, missing references, input types,
+stale selection, permission changes and no host context.
+
+## Source evidence
+
+KE repository Th3Hypn0tist/KnownledgeEngine commit
+a1b0b9b588235dc1eb3963c0cb2c66f57cf749bc, read-only:
+lib/aigmos_panel/README.md, source.json, curses_host.py, preview_dialog.py,
+path_dialog.py, modals.py, tab_registry.py, shortcut_registry.py, layout.py,
+model.py, registry_split_host.py, split_host.py, events.py, __init__.py.
+LMTS upstream Th3Hypn0tist/LMTS commit
+659921bcbdedd56fc45cdc607dd1cf80c6def0ea.
+Reuse existing neutral primitives and renderer. No KE application code.
+choose, choose_many, choose_with_preview, input_integer, input_multiline,
+choose_directory, progress_dialog were actually inspected. choose_many
+has All toggle, Space, Enter, Esc. Current code uses Python 3.10+ and curses;
+CP selection only until proven otherwise. Lazy dynamic import in
+__init__.py must be reconciled with source build validation.
+
+## Critical import compatibility finding
+
+Historical import.code in Th3Hypn0tist/AIGMos at
+20383e681dd49f3be33070dba41bbcdc4034ef63,
+system/cs/lib/file_import.py, preserves filename suffixes and imports
+file text; clears destination before setting entries. It does NOT directly
+produce the owner-approved extensionless JSON-valued setup leaves.
+Restore the common import.code command with an explicit compatible
+JSON mapping policy, collision and atomic replacement validation; retain
+historical code import semantics for other code files. Do not copy the
+destructive non-atomic legacy behavior or invent a parallel setups
+importer. Exact generic import policy and CS syntax must be verified
+against latest contracts; source-first, destination-last is historical.
