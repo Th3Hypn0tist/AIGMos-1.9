@@ -147,6 +147,14 @@ class Roles:
         row = self.resolve(ref, digest)
         if "output_schema" not in row or "system_prompt" not in row:
             raise ValueError("Structured role contract missing")
+        system = self._prompt(row, resolve_symbol)
+        system += "\n\nReturn only JSON conforming to this output schema:\n" + _json(row["output_schema"])
+        return {"system": system, "schema": row["output_schema"],
+                "role_id": row["role_id"], "version": row["version"],
+                "digest": digest}
+
+    @staticmethod
+    def _prompt(row, resolve_symbol):
         if not callable(resolve_symbol):
             raise ValueError("Role resolver required")
 
@@ -168,7 +176,11 @@ class Roles:
         system = prompt(row["system_prompt"])
         if "developer_prompt" in row:
             system += "\n\n" + prompt(row["developer_prompt"])
-        system += "\n\nReturn only JSON conforming to this output schema:\n" + _json(row["output_schema"])
-        return {"system": system, "schema": row["output_schema"],
-                "role_id": row["role_id"], "version": row["version"],
-                "digest": digest}
+        return system
+
+    def chat(self, ref, digest, resolve_symbol):
+        row = self.resolve(ref, digest)
+        if "system_prompt" not in row or "output_schema" in row or row.get("tool_grants"):
+            raise ValueError("Plain chat role required")
+        return {"system": self._prompt(row, resolve_symbol),
+                "role_id": row["role_id"], "version": row["version"], "digest": digest}

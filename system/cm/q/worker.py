@@ -11,14 +11,14 @@ q durable chat ownership and qt/tool loops remain separate work.
 """
 import time
 from system.hc.cs.parser import parse_line
-from system.hc.cs.outcome import Outcome, failure
+from system.hc.cs.outcome import Outcome, failure, success
 from system.lib.contracts.errors import Error
 from system.lib.structured import check_schema, decode, encode, validate, _json_value
 
 
 class Worker:
     def __init__(self, queue, profiles, roles, providers, prepare, authorize,
-                 resolve_symbol, validate_result, publish, errors, clock=None, tasks=None):
+                 resolve_symbol, validate_result, publish, errors, clock=None, tasks=None, chats=None):
         if (type(providers) is not dict
                 or any(not callable(getattr(p, "check_pin", None))
                        or not (callable(getattr(p, "invoke", None))
@@ -38,6 +38,7 @@ class Worker:
         self._publish = publish
         self._errors = errors
         self._clock = time.monotonic if clock is None else clock
+        self._chats = {} if chats is None else dict(chats)
         self._tasks = {} if tasks is None else dict(tasks)
         if any(alias not in profiles.aliases() or not all(callable(getattr(task, name, None))
                 for name in ('prepare', 'check_role', 'project')) for alias, task in self._tasks.items()):
@@ -61,6 +62,10 @@ class Worker:
         number = job.number
         status = "error"
         try:
+            if job.family == "q":
+                outcome = self._chat(job)
+                status = "ok"
+                return number, outcome
             if job.family != "qc":
                 self._fail("Q_FAMILY")
             profile = self._profiles.resolve(job.alias)
@@ -154,3 +159,57 @@ class Worker:
                 return number, failure(error)
         finally:
             self._queue.finish(job, status)
+
+
+    def _chat(self, job):
+        binding = self._chats.get(job.alias)
+        if binding is None:
+            self._fail("Q_FAMILY")
+        profile = self._profiles.resolve(job.alias)
+        provider = self._providers.get(profile["provider"])
+        if not callable(getattr(provider, "chat", None)) or profile["stream"]:
+            self._fail("Q_PROVIDER")
+        deadline = self._clock() + profile["timeout_seconds"]
+        _, raw = parse_line(job.line)
+        parts = raw.split(None, 1)
+        if len(parts) != 2 or parts[0] != binding.root:
+            self._fail("Q_ARGUMENT")
+        target = binding.target
+        plan = {"target": target, "role": binding.role}
+        self._allowed(job, "start", profile, plan)
+        self._allowed(job, "submit", profile, plan)
+        role = self._roles.chat(binding.role, binding.digest,
+                                lambda address: self._resolve(job, address))
+        history = binding.history(self._resolve(job, target))
+        snapshot = encode(history)
+        prompt = parts[1]
+        # Whole symbol only, resolved at job start. No expansion of
+        # model responses or recursive user data.
+        if prompt.startswith(("$", "#")) and not any(c.isspace() for c in prompt):
+            prompt = self._resolve(job, prompt)
+        messages = binding.messages(history, prompt)
+        if provider.check_pin(dict(profile)) is not True:
+            self._fail("Q_MODEL_PIN")
+        self._allowed(job, "submit", profile, plan)
+        self._check_deadline(deadline)
+        request = {"request_id": job.number, "profile": dict(profile),
+                   "role": role, "messages": messages}
+        response = provider.chat(decode(encode(request)), deadline)
+        self._check_deadline(deadline)
+        if (type(response) is not dict or set(response) !=
+                {"request_id", "model", "digest", "text"}
+                or type(response["request_id"]) is not int
+                or response["request_id"] != job.number
+                or response["model"] != profile["model"]
+                or response["digest"] != profile["digest"]):
+            self._fail("Q_CORRELATION")
+        if provider.check_pin(dict(profile)) is not True:
+            self._fail("Q_MODEL_PIN")
+        updated, key = binding.append(history, prompt, response["text"])
+        self._allowed(job, "complete", profile, plan)
+        if encode(binding.history(self._resolve(job, target))) != snapshot:
+            self._fail("Q_CHAT_CHANGED")
+        self._allowed(job, "complete", profile, plan)
+        self._check_deadline(deadline)
+        self._publish(job, target, updated).require_success()
+        return success({"chat_symbol": target, "chat_key": key, "message": response["text"]})

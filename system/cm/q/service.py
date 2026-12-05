@@ -23,7 +23,7 @@ def address(value):
 
 class QCService:
     def __init__(self, providers, locality, roles, prepare, resource,
-                 validate_result, capacity=16, history_limit=128, catalog=None, tasks=None):
+                 validate_result, capacity=16, history_limit=128, catalog=None, tasks=None, chats=None):
         if (type(providers) is not dict or type(locality) is not dict
                 or set(providers) != set(locality)
                 or not all(callable(fn) for fn in (prepare, resource, validate_result))
@@ -42,6 +42,7 @@ class QCService:
             catalog.validate_selection(self.locality)
         self.catalog = catalog
         self.tasks = {} if tasks is None else dict(tasks)
+        self.chats = {} if chats is None else dict(chats)
         self.queue = None
         self._actors = {}
         self._records = {}
@@ -58,16 +59,25 @@ class QCService:
         self.boundary = boundary
         self.profiles = Profiles(components.get("q"), self.locality)
         self.aliases = self.profiles.aliases()
+        if (not set(self.chats).issubset(self.aliases)
+                or len({binding.target for binding in self.chats.values()}) != len(self.chats)
+                or any(not address(binding.target) for binding in self.chats.values())):
+            self._fail('Q_CONFIG')
         self.queue = AliasQueue(self.aliases, self.capacity, self.history_limit, errors)
         self.worker = Worker(self.queue, self.profiles, self.roles, self.providers,
                              self._prepare, self._authorize, self._resolve,
-                             self.validate_result, self._publish, errors, tasks=self.tasks)
+                             self.validate_result, self._publish, errors, tasks=self.tasks, chats=self.chats)
         for alias in self.aliases:
             name = "qc" if alias == "default" else "qc." + alias
             registry.register(name, self._handler(name, alias), effect="control")
             if alias == "default":
                 registry.register("qc.default", self._handler("qc.default", alias),
                                   effect="control")
+        for alias, binding in self.chats.items():
+            name = "q" if alias == "default" else "q." + alias
+            registry.register(name, self._handler(name, alias, binding), effect="control")
+            if alias == "default":
+                registry.register("q.default", self._handler("q.default", alias, binding), effect="control")
         registry.register("qc.status", self._status, effect="read")
         if self.catalog is not None:
             registry.register("q.models", self._models, effect="read")
@@ -75,15 +85,18 @@ class QCService:
     def _fail(self, code):
         self.errors.fail(code, "QC service operation rejected", "Q")
 
-    def _handler(self, name, alias):
+    def _handler(self, name, alias, chat=None):
         def run(raw, context):
             parts = raw.split(None, 1)
             if len(parts) != 2 or not address(parts[0]):
                 self._fail("Q_ARGUMENT")
+            if chat is not None and parts[0] != chat.root:
+                self._fail("Q_ARGUMENT")
+            target = parts[0] if chat is None else chat.target
             actor = self.boundary.capture_deferred(name)
             try:
                 profile = self.profiles.resolve(alias)
-                if not self._allow(actor, "start", profile, {"target": parts[0]}):
+                if not self._allow(actor, "start", profile, {"target": target}):
                     self._fail("AC_DENIED")
                 number = self.queue.enqueue(name + " " + raw, actor)
             except BaseException:

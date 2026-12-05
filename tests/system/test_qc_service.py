@@ -16,11 +16,13 @@ from system.lib.contracts.errors import Error
 REF = "#ROLES:review.role"
 
 
-def fixture(routine=False, enabled=True, catalog=None, role_resource=REF):
+def fixture(routine=False, enabled=True, catalog=None, role_resource=REF, chats=None, chat_roles=None):
     roles = Roles({REF: {"kind": "role", "protocol": "fixture",
                         "version": 1, "role_id": "review",
                         "system_prompt": "Review evidence.",
                         "output_schema": {"type": "boolean"}}})
+    if chat_roles is not None:
+        roles = chat_roles
     sessions = {"token-a": "a", "token-b": "b"}
     state = {"response": "false"}
     trace = []
@@ -55,7 +57,7 @@ def fixture(routine=False, enabled=True, catalog=None, role_resource=REF):
         return value
 
     service = QCService({"ollama": Provider()}, {"ollama": "local"},
-                        roles, prepare, resource, lambda *args: True, catalog=catalog)
+                        roles, prepare, resource, lambda *args: True, catalog=catalog, chats=chats)
 
     def access(root, components, raw, errors):
         commands = {name: {"execute": {"all": True}}
@@ -71,6 +73,11 @@ def fixture(routine=False, enabled=True, catalog=None, role_resource=REF):
         # Exact selected role grant; fixture only. None tests denial.
         if role_resource is not None:
             resources[role_resource] = {"read": {"user": ["a"]}}
+        if chats is not None:
+            for name in ("q", "q.default"):
+                commands[name] = {"execute": {"all": True}}
+            for binding in chats.values():
+                resources[binding.target] = {"read": {"user": ["a"]}, "write": {"user": ["a"]}}
         if catalog is not None:
             commands["q.models"] = {"execute": {"all": True}}
             resources["inventory:ollama"] = {"read": {"all": True}}
@@ -83,6 +90,9 @@ def fixture(routine=False, enabled=True, catalog=None, role_resource=REF):
         return boundary, boundary.guarded_state(raw, lambda mount, key: key)
 
     def restore(raw, components):
+        if chats is not None:
+            for binding in chats.values():
+                raw.set(binding.target, {})
         raw.set("$source", "initial")
         raw.set("$out", True)
         raw.set("$done", False)

@@ -244,3 +244,60 @@ class OpenAIChat:
         value = validate(wire, decode(message["content"]))["result"]
         return {"request_id": number, "model": response["model"],
                 "digest": digest, "json": encode(value)}
+
+
+    def chat(self, request, deadline):
+        profile, role, messages = request["profile"], request["role"], request["messages"]
+        number = request["request_id"]
+        if (not self._selected(profile) or type(number) is not int or number < 1
+                or profile.get("stream") is not False
+                or type(profile.get("think")) is not bool
+                or type(profile.get("view_thinking")) is not bool
+                or type(profile.get("max_tokens")) is not int
+                or not 1 <= profile["max_tokens"] <= profile["num_ctx"]
+                or type(role.get("system")) is not str
+                or type(messages) is not list or not messages
+                or len(messages) > 255 or len(messages) % 2 != 1):
+            raise ValueError("Invalid compatible chat")
+        for i, message in enumerate(messages):
+            if (type(message) is not dict or set(message) != {"role", "content"}
+                    or message["role"] != ("user" if i % 2 == 0 else "assistant")
+                    or type(message["content"]) is not str):
+                raise ValueError("Invalid chat message")
+        digest = profile.get("digest")
+        if ((self._pin is not None and not _digest(digest))
+                or (self._pin is None and digest is not None)):
+            raise ValueError("Unsupported model pin")
+        payload = {"model": profile["model"], "stream": False,
+                   self._token_field: profile["max_tokens"],
+                   "messages": [{"role": "system", "content": role["system"]}] + messages}
+        if self._reasoning is None:
+            if profile["think"]:
+                raise ValueError("Reasoning not selected for this binding")
+        elif profile["think"] not in self._reasoning:
+            raise ValueError("Unsupported reasoning selection")
+        else:
+            payload["reasoning_effort"] = self._reasoning[profile["think"]]
+        response = self._call("/v1/chat/completions", payload, deadline)
+        choices = response.get("choices")
+        if (response.get("model") != profile["model"]
+                or response.get("object") != "chat.completion"
+                or type(choices) is not list or len(choices) != 1
+                or type(choices[0]) is not dict or choices[0].get("index") != 0
+                or choices[0].get("finish_reason") != "stop"):
+            raise ValueError("Incomplete compatible chat")
+        message = choices[0].get("message")
+        if (type(message) is not dict or message.get("role") != "assistant"
+                or message.get("refusal") or message.get("tool_calls")
+                or message.get("function_call") or type(message.get("content")) is not str):
+            raise ValueError("Invalid chat response")
+        usage = response.get("usage")
+        if type(usage) is not dict:
+            raise ValueError("Missing completion budget telemetry")
+        prompt, completion = usage.get("prompt_tokens"), usage.get("completion_tokens")
+        if (type(prompt) is not int or type(completion) is not int
+                or prompt < 0 or completion < 0 or completion > profile["max_tokens"]
+                or prompt + completion > profile["num_ctx"]):
+            raise ValueError("Reported budget exceeded")
+        return {"request_id": number, "model": response["model"],
+                "digest": digest, "text": message["content"]}

@@ -1487,3 +1487,50 @@ to assert AC_DENIED. No runtime, AC policy semantics, production grants,
 or canonical Model changes. No additional test case count; expected 180,
 last confirmed complete baseline 176. Owner rerun pending; no assistant-side
 execution. Q/QT remains next after clean baseline.
+
+
+## Verified review baseline; selected stateful Q chat — 2026-12-05
+
+Owner target output for runtime commit `51b8a8963b843fc310b2528db2cb59cba478dc8e`:
+```
+TOTAL 180 | OK 180 | ERROR 0 | 76.918 ms
+```
+
+Q/QT first increment: explicitly selected Q chat binding on the existing
+AliasQueue, Worker, QCService and BOOT/AC/CS completion lifecycle.
+Reference AIGMos 1.8 commit 20383e681dd49f3be33070dba41bbcdc4034ef63,
+system/cs/commands/q.py, system/lib/q/session.py, state.py, worker.py
+and docs/contracts/q_ownership_boundary_v1.md. Historical locked
+Q/QC/QT queue contracts retain nonpreemptive Q priority.
+
+Selected q[.alias] <root> <prompt> supports explicit dollar Q roots,
+with the existing :ch history shape (numbered prompt/response/done).
+Trusted composition supplies unique root and pinned plain chat role.
+History must already be initialized by the owner; no implicit missing
+history reset, no partial turns or reasoning metadata. Whole-symbol
+prompt resolution occurs at dequeue. Reads and one completed history
+publication use existing guarded CS with the original actor. Pin,
+authority, deadline and unchanged-history checks precede publication.
+The comparison is not a transactional CAS against external writers;
+exclusive ownership of chat storage is a production composition
+requirement. Completion carries chat symbol/key/message. No renderer
+or layout ownership added. QC remains stateless.
+
+The selected OpenAI-compatible protocol adapter now implements plain
+non-streaming chat with the same endpoint, pin selection and budget
+policy. No tool definitions, structured QC format, tool calls or
+reasoning traces in the plain chat result. Unknown/unsupported response
+or profile fails closed. Native Ollama chat/generate QC unchanged.
+Streaming, live overlay, full role/sampler/inline prompt compatibility,
+native chat capability, QT tool rounds and cross-alias concurrency
+remain open. Q command/target ABI UNLOCKED. No claim of complete
+historical Q ownership conformance or live provider acceptance.
+
+Three native cases (chat): actual selected chat turns and guarded
+history, failure/revocation/pin isolation, malformed history.
+Expected total 183; no assistant-side tests executed.
+
+Next: QT bounded tool-call loop on shared worker, explicit selected
+tool exposure, then concurrent backend execution and cancellation.
+KE integration, live acceptance and canonical validation remain open.
+Main and canonical Model unchanged.

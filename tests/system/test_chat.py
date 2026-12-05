@@ -1,0 +1,113 @@
+# deps: ["Q", "HC.CS", "AC"]
+# libs: ["STRUCTURED"]
+# target: CP
+"""Native stateful q and shared compatible chat protocol regressions."""
+from system.cm.q.chat import Chat
+from system.cm.q.roles import Roles
+from system.library.adapters.openai_compatible import OpenAIChat
+from tests.system.test_qc_service import fixture, advance, REF
+import json
+
+
+def setup():
+    role = {"kind": "role", "protocol": "fixture", "version": 1,
+            "role_id": "chat", "system_prompt": "Answer the user."}
+    roles = Roles({REF: role})
+    chat = Chat("$Q", REF, roles.pin(REF))
+    boot, service, sessions, state, trace = fixture(
+        chats={"default": chat}, chat_roles=roles)
+    return boot, service, sessions, state, trace, chat
+
+
+def reply(text):
+    return {"object": "chat.completion", "model": "fixture",
+            "choices": [{"index": 0, "finish_reason": "stop",
+                         "message": {"role": "assistant", "content": text,
+                                     "reasoning": "not stored"}}],
+            "usage": {"prompt_tokens": 100, "completion_tokens": 10}}
+
+
+def test_chat_turns():
+    boot, service, _, _, _, chat = setup()
+    calls = []
+    def transport(route, payload, deadline):
+        assert route == "/v1/chat/completions"
+        assert "tools" not in payload and "response_format" not in payload
+        calls.append(payload)
+        return reply("answer " + str(len(calls)))
+    service.worker._providers["ollama"] = OpenAIChat(
+        "ollama", transport, {"fixture":1024}, pin=lambda p: True)
+    try:
+        assert boot.execute("q $OTHER hello", "token-a").is_failure()
+        assert boot.execute("q $Q hello", "token-b").is_failure()
+        first = boot.execute("q $Q $source", "token-a").require_success()
+        second = boot.execute("q.default $Q next", "token-a").require_success()
+        assert first.poll() is None and second.poll() is None
+        boot.execute('set $source "changed"', "token-a").require_success()
+        advance(boot)
+        assert first.poll().value["chat_key"] == "1"
+        assert second.poll().value["chat_key"] == "2"
+        assert calls[0]["messages"] == [{"role":"system","content":"Answer the user."},
+                                       {"role":"user","content":"changed"}]
+        assert calls[1]["messages"][1:] == [
+            {"role":"user","content":"changed"},{"role":"assistant","content":"answer 1"},
+            {"role":"user","content":"next"}]
+        history = boot.execute("get $Q:ch","token-a").value
+        assert history == {"1":{"prompt":"changed","response":"answer 1","done":1},
+                           "2":{"prompt":"next","response":"answer 2","done":1}}
+        assert not service._actors
+    finally:
+        boot.close()
+
+
+def test_chat_failures():
+    for fault in ("revoked", "pin", "reasoning", "tool", "length"):
+        boot, service, sessions, _, _, _ = setup()
+        calls = []
+        def transport(route, payload, deadline):
+            calls.append(payload)
+            result = reply("<think>hidden</think>answer" if fault=="reasoning" else "answer")
+            if fault == "revoked":
+                sessions.pop("token-a")
+            if fault == "tool":
+                result["choices"][0]["message"]["tool_calls"] = [{"id":"x"}]
+            if fault == "length":
+                result["choices"][0]["finish_reason"] = "length"
+            return result
+        service.worker._providers["ollama"] = OpenAIChat(
+            "ollama", transport, {"fixture":1024},
+            pin=lambda p: not (fault=="pin" and calls))
+        try:
+            admitted = boot.execute("q $Q hello", "token-a").require_success()
+            advance(boot)
+            assert admitted.poll().is_failure()
+            assert len(calls) == 1
+            if fault == "revoked":
+                sessions["token-a"] = "a"
+            assert boot.execute("get $Q:ch","token-a").value == {}
+        finally:
+            boot.close()
+
+
+def test_chat_history_validation():
+    _, _, _, _, _, binding = setup_and_close()
+    for bad in ([], {"1":{"prompt":"x","response":"y","done":0}},
+                {"01":{"prompt":"x","response":"y","done":1}},
+                {"1":{"prompt":"x","response":"<think>x</think>","done":1}}):
+        try:
+            binding.history(bad)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid history accepted")
+
+
+def setup_and_close():
+    result = setup()
+    result[0].close()
+    return result
+
+
+CHAT_CASES = (("CHAT.turns", test_chat_turns),
+              ("CHAT.failures", test_chat_failures),
+              ("CHAT.history_validation", test_chat_history_validation))
