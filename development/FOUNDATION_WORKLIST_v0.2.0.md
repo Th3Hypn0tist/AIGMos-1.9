@@ -10,8 +10,8 @@ Active task queue for foundation work. This supersedes the older *execution orde
 - Last owner-confirmed native test: 271/271, ERROR 0, 4233.113 ms, associated with requested runtime `b865855bf90e75f451d88af58eaa295355dfdeec` (owner did not supply local SHA). Previous confirmed: 258/258, 2782.802 ms, dcf4d46e5b35c1b92c3f55ad03e02c52fca6863d.
 - Audit: 58 capability rows (4 present, 29 partial, 21 missing, 3 not selected, 1 unverified); 48 historical command/family labels, 9 concrete findings. Audit counts are not task counts or completion percentages.
 - Current native expectation and actual owner result match: 271. Includes the native runtime CS integration and both protected-import regressions. Independent local SHA attestation and interactive onboarding/Expose return evidence are still absent.
-- Current: 1 ACCEPTED (W00.01), 1 OWNER_TEST_PASS (W00.00), 72 OPEN. Checked runtime HEAD `b865855bf90e75f451d88af58eaa295355dfdeec`.
-- **Next: W00.02 evidence recovery, then W00.03.** Owner native gate passed. W00.00 interactive onboarding/Expose return remains outstanding; no full acceptance claimed. W00.01 accepted for the current trusted local CP import boundary only, not future FILE/export or hostile filesystem behavior. W00.02–03 remain source evidence gates.
+- Current: 1 ACCEPTED (W00.01), 1 OWNER_TEST_PASS (W00.00), 1 IN_PROGRESS (W00.02), 71 OPEN. Checked runtime HEAD `b865855bf90e75f451d88af58eaa295355dfdeec`.
+- **Next: W00.02 remaining evidence and W00.03 verified-source trace.** Owner native gate passed. W00.00 interactive onboarding/Expose return remains outstanding; no full acceptance claimed. W00.01 accepted for the current trusted local CP import boundary only, not future FILE/export or hostile filesystem behavior. W00.02–03 remain source evidence gates.
 
 ## Rules and acceptance
 
@@ -27,7 +27,7 @@ Source pins: legacy Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63
 | --- | --- | --- | --- | --- | --- | --- |
 | W00.00 | P0 | — | TEST-01 | OWNER_TEST_PASS | Verify HEAD and owner native run | Record actual SHA, TOTAL/OK/ERROR/time; expected 271 is not a pass. Run actual AIGMos.py startup, onboarding, Expose return. |
 | W00.01 | P0 | W00.00 | BOOT-04, STATE-05, D1 | ACCEPTED | Close protected configuration import boundary | Synthetic config/config.json tests: direct path, recursive directory, symbol-resolved source and selected source alias cannot read protected configuration. Preserve permitted setup import. |
-| W00.02 | P0 | W00.00 | F02, screenshot supplement | OPEN | Recover exact historical revisions and command bodies | Map 48 displayed labels to concrete commands, source refs, syntax, effects, roots, targets and tests; distinguish unavailable source from verified implementation. No invented math/EXP/domain operations. |
+| W00.02 | P0 | W00.00 | F02, screenshot supplement | IN_PROGRESS | Recover exact historical revisions and command bodies | Map 48 displayed labels to concrete commands, source refs, syntax, effects, roots, targets and tests; distinguish unavailable source from verified implementation. No invented math/EXP/domain operations. |
 | W00.03 | P0 | W00.02 | TEST-02, MODULE-03 | OPEN | Establish requirement trace matrix | Audit exact latest Model, reused locked contracts and owner decisions per task; record conflicts and explicit equivalents. Preserve unlocked status. |
 | W00.04 | P0 | W00.01 | SEC-01, D9 | OPEN | Error/Log configuration and inspection | Validate limits/modes, mandatory failed CS trace even off, redaction, actor when AC active, authorized diagnostics; decide durable vs volatile policy from contracts. |
 
@@ -190,6 +190,10 @@ New cases: BUILD.local_import_protected_config (actual BOOT/CS direct, recursive
 ### Owner native acceptance (2026-12-05)
 
 Owner reported exactly `TOTAL 271 | OK 271 | ERROR 0 | 4233.113 ms`. Branch HEAD verified as b865855bf90e75f451d88af58eaa295355dfdeec; result associated with the requested runtime, not independently attested local checkout SHA. W00.00 native gate OWNER_TEST_PASS; interactive onboarding/Expose return still requires owner evidence. W00.01 ACCEPTED for current local CP import scope because the suite includes actual BOOT/CS regression plus selected source alias fixture. No claims beyond the documented filesystem threat model. The previous startup correction and actual-runtime test integration are covered by this suite. No new runtime changes or tests in this documentation increment. Next W00.02.
+
+### W00.02 – historical command trace, first pass
+
+Owner reconfirmed tests passed; no new count or timing supplied beyond 271/271 at requested runtime b865855. Checked branch HEAD 2fa3a148 (documentation-only since tested runtime). Added [HISTORICAL_COMMAND_TRACE_v0.1.0.md](HISTORICAL_COMMAND_TRACE_v0.1.0.md): 35 pinned source command labels with handler/help evidence, syntax, effects, roots, task mapping and available test references; 13 additional screenshot labels separated as unresolved source evidence. Found legacy parser's explicit output-write convention, semicolon CSV list import and old dotted fallback that must not be copied. No exact screenshot revision recovered. W00.02 IN_PROGRESS, W00.03 remains OPEN; verified-source trace can proceed while unresolved historical evidence remains tracked. No runtime edits/new tests. Changed paths: historical trace, worklist, handover.
 
 ## Definition of release readiness
 
