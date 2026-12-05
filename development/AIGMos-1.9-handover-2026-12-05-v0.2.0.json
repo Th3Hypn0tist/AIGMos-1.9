@@ -47,7 +47,7 @@
       "W00.03",
       "W00.04"
     ],
-    "note": "W00.02 ACCEPTED evidence scope: 48/48 labels mapped, 35 pinned Git + 13 owner archive. W00.03 next; W00.00 interactive acceptance pending.",
+    "note": "W00.02 accepted source mapping 48/48; W00.03 next with owner D-016 primitive-first correspondence gate. W00.00 interactive acceptance pending.",
     "status_counts": {
       "OPEN": 71,
       "OWNER_TEST_PASS": 1,
@@ -96,14 +96,16 @@
     "Exact recursive command paths SYSTEM /system/library/commands/foo/bar.py -> foo.bar; USER /library/commands/foo/bar.py -> u.foo.bar. No implicit parent fallback or rights from path.",
     "CS is protected execution surface; AC live authorization; no generic access to protected config/; root config.json only, owner config/<owner>.json.",
     "Q/QC/QT enhancements and KE integration deferred, preserve existing Q mechanisms and chat Views. No main/Model edits or lock.",
-    "Physical selected-build pruning, resource/host/CS/template closure; no fixture-only acceptance."
+    "Physical selected-build pruning, resource/host/CS/template closure; no fixture-only acceptance.",
+    "D-016: primitivize all restored functionality; one implementation per semantic primitive, compose through existing authorized interfaces. No wholesale legacy command copying or parallel implementation. Explicit ownership/dependencies; preserve HardCore/MP and selected build boundaries."
   ],
   "latest_decisions": [
     "$ named KV lists: dot in name, colon key. & ordered routines mandatory foundation.",
     "Persistence: waiting work paused after restart, interrupted last active step recorded, trigger/event normal operation, volatile event queue not replayed; one recovery resume-all operation, name and external-effect reconciliation still open.",
     "View = composition of Panels, .tmpl retained. |EXPOSE separate MenuPanel View; onboarding uses same ViewSession. qmon primary real acceptance; |Q:q, |CODER:q, |HELP:q; CODER is a chat only.",
     "Expose catalog only real selected providers, boot_order ordered subset; known port labels conventional, not process identity; pinned Port Editor stable protocol:name and per-service lifecycle.",
-    "#SETUPS imported by generic import.code preserving .json filenames, SQLite in full CP; menu directory hierarchy, leaf label/shortcut/command/order, seven dialog types."
+    "#SETUPS imported by generic import.code preserving .json filenames, SQLite in full CP; menu directory hierarchy, leaf label/shortcut/command/order, seven dialog types.",
+    "Primitive-first migration: W00.03 traces requirement -> existing/missing primitive -> owner -> consumers -> declared dependencies/targets -> tests. Derive primitives from legacy evidence and current 1.9 code; reuse existing behavior before adding code. Preserve distinct semantics and legacy test requirements."
   ],
   "critical_findings": [
     "D1: import.code permits raw protected config paths; fix first with synthetic negative tests.",
@@ -113,7 +115,7 @@
     "D5: normal runtime has single CS View, not ViewSession; shared editor and no real multi-panel QMON.",
     "D6–D9: renderer/wrap/focus gaps, provisioning marker across DBs, Expose validation order, Error/Log config gap."
   ],
-  "resume_instruction": "W00.02 source label mapping accepted 48/48. Read both historical traces, current pinned Model and reused contracts; W00.03 next. Archive content-addressed owner evidence; exact Git revision unknown. Reopen exact archive/helper when needed; no speculative implementation. Native owner result 271/271; W00.00 interactive onboarding/Expose pending.",
+  "resume_instruction": "W00.03 next: requirement and primitive trace matrix under D-016 (DECISIONS.md). Compare current 1.9 and legacy Git/archive source, identify shared primitives and their single owners, consumers, dependency/target constraints and tests. Do not copy entire legacy command implementations or duplicate existing primitives. No new runtime changes; 271/271 owner result remains current.",
   "limitations": [
     "Audit is not exhaustive contract/test verification; screenshot revision and full subcommands unresolved.",
     "No new runtime code or tests in this handover/worklist commit.",
@@ -208,5 +210,13 @@
     "exact_screenshot_revision": null,
     "git_source_mapped": 35,
     "archive_source_mapped": 13
+  },
+  "primitive_first_decision": {
+    "id": "D-016",
+    "date": "2026-12-05",
+    "source": "owner clarification",
+    "status": "confirmed implementation principle; concrete primitive mapping pending",
+    "decision_path": "development/DECISIONS.md",
+    "gate_task": "W00.03"
   }
 }

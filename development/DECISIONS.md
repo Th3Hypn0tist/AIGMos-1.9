@@ -49,6 +49,14 @@ Tämä tiedosto erottaa **vahvistetut** linjaukset ehdotuksista ja avoimista suu
 ### D-015 — Neljä moduulien riippuvuusluokkaa ja Core-perustan rajaus
 **Päätös:** **Core-perusta** sisältää yhteiset julkiset palvelut (esim. `CORE.STATE`); **Core-moduuli** saa riippua vain tästä perustasta, ei toisesta Core-moduulista. `# → CORE.STATE` on sallittu. **System-moduuli** saa riippua Coresta. **AIGM User -moduuli** saa riippua Coresta ja Systemistä, mutta ei ulkoisista. **User-moduuli** saa riippua mistä tahansa, myös ulkoisista kirjastoista/palveluista. **Kaikki riippuvuudet ilmoitetaan kunkin moduulin manifestissa**, myös silloin kun luokka sallii ulkoiset riippuvuudet. Riippuvuus ei itsessään myönnä käyttöoikeuksia. Tarkka kerrosmatriisi ja validaattorin fail-ehdot: [DEPENDENCY_RULES.md](DEPENDENCY_RULES.md). Kirjattu sääntö ei tarkoita vielä toteutettua validointia.
 
+### D-016 — Primitivisointi ennen migraatiota: sama toiminnallisuus toteutetaan vain kerran
+
+**Päätös (2026-12-05):** Kaikki palautettavat toiminnot primitivisoidaan. Vanhoja komentototeutuksia ei kopioida yksi yhteen uusiksi moduuleiksi. 1.8:n lähdekoodi, omistajan arkisto, sopimukset ja testit ovat toimintasemantiikan lähteitä; 1.9:n nykyinen toteutus ja riippuvuusrajat määräävät sijoittelun ja käytettävät palvelut. Sama semanttinen toiminto toteutetaan yhdessä omistavassa primitiivissä ja sitä tarvitsevat kompositiot käyttävät sen määriteltyä rajapintaa. Olemassa olevaa primitiiviä käytetään ennen uuden toteuttamista. Kopiointi ei ole itsenäinen migraatiomenetelmä.
+
+**Soveltaminen:** tunnista toistuvat operaatiot yli komentoperheiden, erota yhteinen toiminnallisuus komentokohtaisesta orkestroinnista ja omistajuusrajoista, määritä jokaiselle primitiiville yksi toteutusomistaja ja eksplisiittiset riippuvuudet. Säilytä aidosti eri semantiikat erillisinä. Yhteinen primitiivi ei tarkoita automaattista siirtoa HardCoreen, yleiskirjastoa kaikelle, uutta rekisteriä tai moduulirajojen ohittamista. CP/MP- ja valinnaisten buildien rajat sekä AC:n valtuutus säilyvät. Alkuperäisten testien vaatimukset säilytetään, yhteiset fixturet ja primitiivikohtaiset testit käytetään uudelleen; kompositioiden rajapinta- ja integraatiotestit säilytetään tarpeen mukaan.
+
+**Kehitysportti:** ennen kunkin toiminnon toteutusta jäljitetään vaatimus → nykyinen/puuttuva primitiivi → omistaja → kuluttajat → riippuvuudet → testit. W00.03:n vaatimusmatriisi laajennetaan sisältämään tämä jäljitettävyys. Uutta rinnakkaista toteutusta ei luoda jo toteutetulle semantiikalle. Tarkat primitiivit johdetaan lähdeaineistosta, niitä ei keksitä ennakkoon.
+
 ## Avoimet päätökset
 
 - **O-001:** `#`-puutilan sijoitus: Core vai USE? Lähtöhypoteesi on USE, ei vielä lukittu.
