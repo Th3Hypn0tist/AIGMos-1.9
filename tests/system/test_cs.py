@@ -1,4 +1,4 @@
-# deps: ["HC.CS"]
+# deps: ["HC.CS", "TEST"]
 # libs: ["ERROR", "LOGGING"]
 # target: CP
 """Native CS regression cases, executed only on the target by test cs."""
@@ -252,6 +252,31 @@ def test_command_source_registry():
         raise AssertionError("Sealed registry mutated")
 
 
+def test_native_group_aliases():
+    from system.library.commands.test import register
+    observed = []
+    report = []
+    errors = ErrorSystem()
+    logging = LogSystem()
+    registry = CommandRegistry()
+    a = ("HC.INPUT.fixture", lambda: observed.append("input"))
+    b = ("HC.STATE.fixture", lambda: observed.append("state"))
+    register(registry, errors, {"hc": (a, b)}, report.append,
+             aliases={"input": (a,), "state": (b,)})
+    registry.seal()
+    cs = Dispatcher(registry, errors, logging)
+    check(not cs.execute("test input").is_failure(), "Input group rejected")
+    check(observed == ["input"], "Input group executed another suite")
+    check(not cs.execute("test state").is_failure(), "State group rejected")
+    check(not cs.execute("test all").is_failure(), "All group rejected")
+    check(observed == ["input", "state", "input", "state"],
+          "All repeated aliased cases")
+    check(cs.execute("test missing").error.record["code"] == "TEST_GROUP",
+          "Unknown test group accepted")
+    check(any(row.startswith("TOTAL 2 | OK 2 | ERROR 0") for row in report),
+          "All summary count changed")
+
+
 CASES = (
     ("CS.parser", test_parser),
     ("CS.assignment_parse", test_assignment_parse),
@@ -271,4 +296,5 @@ CASES = (
     ("CS.command_source_names", test_command_source_names),
     ("CS.command_source_invalid", test_command_source_invalid),
     ("CS.command_source_registry", test_command_source_registry),
+    ("CS.native_group_aliases", test_native_group_aliases),
 )

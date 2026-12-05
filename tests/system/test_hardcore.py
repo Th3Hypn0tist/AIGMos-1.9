@@ -353,19 +353,31 @@ def test_atomic_tree():
         mounts.close()
 
 
-HC_CASES = (
+STATE_CASES = (
     ("HC.STATE.routes", test_state_routes),
     ("HC.STATE.atomic_tree", test_atomic_tree),
     ("HC.STATE.sqlite", test_state_sqlite),
     ("HC.STATE.minimal", test_state_minimal),
+)
+
+INPUT_CASES = (
     ("HC.INPUT.gateway", test_input_gateway),
+)
+
+TER_CASES = (
     ("HC.TER.chain", test_ter_chain),
     ("HC.TER.capacity", test_ter_capacity),
     ("HC.TER.reload", test_ter_reload),
     ("HC.TER.stop_failure", test_ter_stop_failure),
     ("HC.TER.round_robin", test_ter_round_robin),
+)
+
+EXPOSE_CASES = (
     ("HC.EXPOSE.lifecycle", test_expose_lifecycle),
     ("HC.EXPOSE.rollback", test_expose_rollback),
     ("HC.EXPOSE.order", test_expose_order),
+)
+
+HC_CASES = STATE_CASES + INPUT_CASES + TER_CASES + EXPOSE_CASES + (
     ("HC.scheduler", test_scheduler),
 )

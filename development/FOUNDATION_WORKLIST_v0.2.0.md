@@ -9,8 +9,9 @@ Active task queue for foundation work. This supersedes the older *execution orde
 - 74 actionable tasks in 9 workstreams, all OPEN at creation (remaining acceptance work, not a claim that existing code is absent).
 - Last owner-confirmed native test: 258/258, 2782.802 ms, dcf4d46e5b35c1b92c3f55ad03e02c52fca6863d. Current expected 267 is unverified.
 - Audit: 58 capability rows (4 present, 29 partial, 21 missing, 3 not selected, 1 unverified); 48 historical command/family labels, 9 concrete findings. Audit counts are not task counts or completion percentages.
+- Current native expectation: 268 (267 previous expectation + 1 CS test-group regression); owner result still pending.
 - Current: 0 ACCEPTED, 1 BLOCKED (W00.00), 73 OPEN. HEAD checked at `e110d18e9b657013586de714efb74cd0902bfc2d`; comparison to runtime `b1cc61785cb3e5e33e1b6c5cb886793f1756f01b` shows documentation-only changes. No push workflow runs returned for checked HEAD.
-- **Next: owner baseline W00.00, then W00.01.** Owner runs native tests and interactive startup/onboarding/Expose return. Record SHA, exact output and observations; fix regressions before implementation. W00.02–03 remain source evidence gates.
+- **Next: owner baseline W00.00, then W00.01.** Owner runs native tests through the existing CS development host and interactive startup/onboarding/Expose return. Record SHA, exact output and observations; fix regressions before implementation. W00.02–03 remain source evidence gates.
 
 ## Rules and acceptance
 
@@ -144,7 +145,8 @@ Source pins: legacy Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63
 | Task | Commit | Evidence / tests | Result | Remaining / next |
 | --- | --- | --- | --- | --- |
 | — | ce3924d | Audit baseline only | No new tests | W00.00 |
-| W00.00 | This documentation increment; parent e110d18 | Branch HEAD verified; runtime comparison documentation-only; no push workflow runs returned. | BLOCKED: owner native/interactive results not received; 267 expected, 258/258 last confirmed. No runtime edits or assistant-side test execution. | Owner baseline, then W00.01. |
+| W00.00 | d733168101c47b769f111a55360a9a65c83ac3e1 | Branch HEAD verified; runtime comparison documentation-only; no push workflow runs returned. | BLOCKED: owner native/interactive results not received; 267 expected, 258/258 last confirmed. No runtime edits or assistant-side test execution. | Owner baseline, then W00.01. |
+| W00.00 | This test-group increment; parent d733168 | Native CS group aliases and one regression | BLOCKED: owner result pending; expected 268 | Owner baseline, then W00.01. |
 
 ### W00.00 baseline gate and W00.01 read-only preparation (2026-12-05)
 
@@ -154,6 +156,14 @@ Source pins: legacy Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63
 - Historical evidence read at `Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63`: `system/cs/commands/import_code.py`, `system/cs/lib/file_import.py`, `docs/specs/IMPORT_EXPORT.md`. The actual historical handler supports source-first literal/symbol path and # destination, with deterministic text collection and subtree replacement; older prose examples differ from actual handler. Do not restore legacy clear-before-write or extension-only authorization as the 1.9 boundary.
 - Next implementation is a correction to the existing common source-policy path, not a new import mechanism. Verify selected alias root handling and normal binding before editing; synthetic negative tests must cover direct, directory, symbol-resolved and alias paths; rejected imports leave destination unchanged and setup import remains permitted. Exact policy implementation deferred until baseline gate.
 - Changed paths in this increment: this worklist and the v0.2.0 handover JSON only. No new tests, no changes to Model/main/Q or dependency decisions. Baseline status is blocked by required owner evidence, not by a known failing test.
+
+### W00.00 – native CS test group clarification (2026-12-05)
+
+Owner requires native tests through CS: `test all`, `test input`, `test cs`, etc. Existing `development_host.py` already uses HC.CS and the native test command. Restore direct group access for STATE, INPUT, TER and EXPOSE by explicitly partitioning the existing HC case registry; retain `test hc` and count each original case only once in `test all`. Existing group names and command spelling unchanged. One new CS regression checks group selection, unknown-group failure and non-duplication. Expected total 268; no owner run received. Run `python3 development_host.py`, then `test all` at CS prompt. Existing noninteractive invocation remains supported.
+
+The ordinary selected local runtime currently excludes test fixtures by design (development/LOCAL_RUNTIME.md). This increment preserves that boundary; selection of a test-enabled normal development runtime remains an explicit follow-up, not a mandatory dependency of normal or MP builds. No changes to BOOT, Model, main or Q. W00.01 remains gated on owner baseline evidence.
+
+Changed paths: development_host.py, system/library/commands/test.py, tests/system/test_hardcore.py, tests/system/test_cs.py, this worklist and the handover JSON. No tests run by assistant.
 
 ## Definition of release readiness
 

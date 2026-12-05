@@ -56,15 +56,25 @@
       "error": 0,
       "ms": 2782.802
     },
-    "current_expected": 267,
+    "current_expected": 268,
     "current_verified": false,
     "owner_runs": true,
     "commands": [
       "git pull --ff-only",
       "git rev-parse HEAD",
-      "python3 development_host.py test all",
+      "python3 development_host.py",
+      "CS> test all",
+      "CS> test input",
+      "CS> test cs",
       "python3 AIGMos.py"
-    ]
+    ],
+    "selected_group_aliases": [
+      "state",
+      "input",
+      "ter",
+      "expose"
+    ],
+    "note": "Native CS development host; normal runtime excludes test fixtures. Aliases do not add duplicate all-suite executions. One additional regression; expected 268, not verified."
   },
   "constraints": [
     "A19-002 and CLEAN-001: restore 1.8 functionality across union of valid builds, reuse working code and specifications; no unnecessary rewrites.",
@@ -108,5 +118,21 @@
       "development/FOUNDATION_WORKLIST_v0.2.0.md",
       "development/AIGMos-1.9-handover-2026-12-05-v0.2.0.json"
     ]
+  },
+  "test_group_increment": {
+    "parent": "d733168101c47b769f111a55360a9a65c83ac3e1",
+    "changed_paths": [
+      "development_host.py",
+      "system/library/commands/test.py",
+      "tests/system/test_hardcore.py",
+      "tests/system/test_cs.py",
+      "development/FOUNDATION_WORKLIST_v0.2.0.md",
+      "development/AIGMos-1.9-handover-2026-12-05-v0.2.0.json"
+    ],
+    "new_cases": [
+      "CS.native_group_aliases"
+    ],
+    "ordinary_runtime_changed": false,
+    "owner_result": "pending"
   }
 }
