@@ -2,16 +2,16 @@
 
 2026-12-05 | UNLOCKED development plan | branch dev/q-qc-runtime
 
-Active task queue for foundation work. This supersedes the older *execution order* in FOUNDATION_19.md/TODO.md, not the architecture decisions or canonical contracts. The audit remains evidence; this is the execution/status SSOT for this restoration phase. Baseline audit HEAD ce3924d142ea8537be511581886ee30a76be406d; latest code b1cc61785cb3e5e33e1b6c5cb886793f1756f01b.
+Active task queue for foundation work. This supersedes the older *execution order* in FOUNDATION_19.md/TODO.md, not the architecture decisions or canonical contracts. The audit remains evidence; this is the execution/status SSOT for this restoration phase. Baseline audit HEAD ce3924d142ea8537be511581886ee30a76be406d; latest owner-tested runtime b865855bf90e75f451d88af58eaa295355dfdeec.
 
 ## Progress
 
 - 74 actionable tasks in 9 workstreams, all OPEN at creation (remaining acceptance work, not a claim that existing code is absent).
-- Last owner-confirmed native test: 258/258, 2782.802 ms, dcf4d46e5b35c1b92c3f55ad03e02c52fca6863d. Current expected 271 is unverified.
+- Last owner-confirmed native test: 271/271, ERROR 0, 4233.113 ms, associated with requested runtime `b865855bf90e75f451d88af58eaa295355dfdeec` (owner did not supply local SHA). Previous confirmed: 258/258, 2782.802 ms, dcf4d46e5b35c1b92c3f55ad03e02c52fca6863d.
 - Audit: 58 capability rows (4 present, 29 partial, 21 missing, 3 not selected, 1 unverified); 48 historical command/family labels, 9 concrete findings. Audit counts are not task counts or completion percentages.
-- Current native expectation: 271 (269 previous expectation + 2 protected-import regressions); owner result still pending. Owner confirmed interactive startup before the test integration; no new native result.
-- Current: 0 ACCEPTED, 1 BLOCKED (W00.00), 1 IMPLEMENTED_TEST_PENDING (W00.01), 72 OPEN. Checked parent HEAD `8cc536b98bb96ba94de442f34136dd4a3d044f84`.
-- **Next: owner test W00.00/W00.01; W00.02 evidence recovery.** Owner instructed continuing the TODO list without providing a native result. Advance implementation without treating W00.00 as passed. Use actual AIGMos CS `test all`; record SHA, exact output and Expose return. W00.02–03 remain source evidence gates.
+- Current native expectation and actual owner result match: 271. Includes the native runtime CS integration and both protected-import regressions. Independent local SHA attestation and interactive onboarding/Expose return evidence are still absent.
+- Current: 1 ACCEPTED (W00.01), 1 OWNER_TEST_PASS (W00.00), 72 OPEN. Checked runtime HEAD `b865855bf90e75f451d88af58eaa295355dfdeec`.
+- **Next: W00.02 evidence recovery, then W00.03.** Owner native gate passed. W00.00 interactive onboarding/Expose return remains outstanding; no full acceptance claimed. W00.01 accepted for the current trusted local CP import boundary only, not future FILE/export or hostile filesystem behavior. W00.02–03 remain source evidence gates.
 
 ## Rules and acceptance
 
@@ -25,8 +25,8 @@ Source pins: legacy Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63
 
 | Task | Priority | Prerequisites | Audit refs | Status | Work | Acceptance |
 | --- | --- | --- | --- | --- | --- | --- |
-| W00.00 | P0 | — | TEST-01 | BLOCKED | Verify HEAD and owner native run | Record actual SHA, TOTAL/OK/ERROR/time; expected 271 is not a pass. Run actual AIGMos.py startup, onboarding, Expose return. |
-| W00.01 | P0 | W00.00 | BOOT-04, STATE-05, D1 | IMPLEMENTED_TEST_PENDING | Close protected configuration import boundary | Synthetic config/config.json tests: direct path, recursive directory, symbol-resolved source and selected source alias cannot read protected configuration. Preserve permitted setup import. |
+| W00.00 | P0 | — | TEST-01 | OWNER_TEST_PASS | Verify HEAD and owner native run | Record actual SHA, TOTAL/OK/ERROR/time; expected 271 is not a pass. Run actual AIGMos.py startup, onboarding, Expose return. |
+| W00.01 | P0 | W00.00 | BOOT-04, STATE-05, D1 | ACCEPTED | Close protected configuration import boundary | Synthetic config/config.json tests: direct path, recursive directory, symbol-resolved source and selected source alias cannot read protected configuration. Preserve permitted setup import. |
 | W00.02 | P0 | W00.00 | F02, screenshot supplement | OPEN | Recover exact historical revisions and command bodies | Map 48 displayed labels to concrete commands, source refs, syntax, effects, roots, targets and tests; distinguish unavailable source from verified implementation. No invented math/EXP/domain operations. |
 | W00.03 | P0 | W00.02 | TEST-02, MODULE-03 | OPEN | Establish requirement trace matrix | Audit exact latest Model, reused locked contracts and owner decisions per task; record conflicts and explicit equivalents. Preserve unlocked status. |
 | W00.04 | P0 | W00.01 | SEC-01, D9 | OPEN | Error/Log configuration and inspection | Validate limits/modes, mandatory failed CS trace even off, redaction, actor when AC active, authorized diagnostics; decide durable vs volatile policy from contracts. |
@@ -149,7 +149,8 @@ Source pins: legacy Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63
 | W00.00 | 1b4282df633ced6e880a85d5ae3d7aa25bcba137 | Native CS group aliases and one regression | BLOCKED: owner result pending; expected 268 | Owner baseline, then W00.01. |
 | W00.00 | f05c8f91a47d807a7d2356a61d58868eb216c6cd | Owner startup screenshot, native TEST selected in actual BOOT and one BUILD regression | BLOCKED: native output and interactive Expose acceptance pending; expected 269 | Owner `test all` in AIGMos, then W00.01. |
 | W00.00 | 8cc536b98bb96ba94de442f34136dd4a3d044f84 | Missing TEST → TEST_RUNNER interface; preserve validator diagnostic | BLOCKED: owner retest pending; expected 269 | Start AIGMos and run `test all`. |
-| W00.01 | This protected import increment; parent 8cc536b | CLEAN-005, A19-016; 2 BUILD regressions | IMPLEMENTED_TEST_PENDING; expected 271; owner directed continuation before baseline result | W00.02 evidence recovery; native retest remains outstanding. |
+| W00.01 | b865855bf90e75f451d88af58eaa295355dfdeec | CLEAN-005, A19-016; 2 BUILD regressions | IMPLEMENTED_TEST_PENDING; expected 271; owner directed continuation before baseline result | W00.02 evidence recovery; native retest remains outstanding. |
+| W00.00 / W00.01 | b865855bf90e75f451d88af58eaa295355dfdeec | Owner: TOTAL 271 / OK 271 / ERROR 0 / 4233.113 ms | W00.00 OWNER_TEST_PASS; W00.01 ACCEPTED in local CP scope | W00.02; interactive onboarding/Expose return remains open. |
 
 ### W00.00 baseline gate and W00.01 read-only preparation (2026-12-05)
 
@@ -185,6 +186,10 @@ Changed paths: system/lib/build/local_profile.py, AIGMos.py, this worklist and t
 Read the exact current protected config and root config contracts, ConfigLoader, existing import/code.py, normal and onboarding bindings and BUILD tests at parent 8cc536b; prior pinned 1.8 evidence above remains applicable. Protect the installation root's config/ and config.json, as well as trusted selected source roots, in the existing collect path before file reads or tree mutation. Literal, exact symbol and alias sources share the boundary; selected alias cannot grant config access. Reject an entire candidate if traversal reaches protected config, including alias to a parent tree. Protect resolved config root/file identities in addition to lexical locations. Preserve current filename extensions, UTF-8 bytes/entry/depth bounds, permitted #SETUPS resource import, and atomic STATE replace_tree. Onboarding passes the installation root even when its resource source is the checkout. Conservative implementation choice: reject multiply linked regular source files because hard links can alias protected inodes; no protected-file scan or content access. This remains a trusted non-concurrently-modified local POSIX filesystem policy, not a proof against hostile filesystem races, bind mounts, arbitrary external copies or other future FILE/export commands (W03.01/W07.06). Nested public resource filenames config.json are permitted when outside protected locations.
 
 New cases: BUILD.local_import_protected_config (actual BOOT/CS direct, recursive, symbol and hard-link rejection, destination unchanged, allowed resource), BUILD.import_selected_source_policy (actual CS dispatcher with isolated state fixture, alias/root/recursive/checkout and symbol rejection plus allowed alias). Expected 271 (269 + 2); no tests run here. Owner instructed moving the TODO list forward; W00.00 baseline is still BLOCKED, no pass inferred. W00.01 IMPLEMENTED_TEST_PENDING; W00.02 next for evidence recovery. Changed paths: system/library/commands/import/code.py, AIGMos.py, tests/system/test_build.py, this worklist and handover JSON. No changes to Model/main/Q, no new dependency.
+
+### Owner native acceptance (2026-12-05)
+
+Owner reported exactly `TOTAL 271 | OK 271 | ERROR 0 | 4233.113 ms`. Branch HEAD verified as b865855bf90e75f451d88af58eaa295355dfdeec; result associated with the requested runtime, not independently attested local checkout SHA. W00.00 native gate OWNER_TEST_PASS; interactive onboarding/Expose return still requires owner evidence. W00.01 ACCEPTED for current local CP import scope because the suite includes actual BOOT/CS regression plus selected source alias fixture. No claims beyond the documented filesystem threat model. The previous startup correction and actual-runtime test integration are covered by this suite. No new runtime changes or tests in this documentation increment. Next W00.02.
 
 ## Definition of release readiness
 

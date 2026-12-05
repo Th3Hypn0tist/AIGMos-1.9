@@ -6,7 +6,7 @@
   "repository": "Th3Hypn0tist/AIGMos-1.9",
   "branch": "dev/q-qc-runtime",
   "baseline_audit_commit": "ce3924d142ea8537be511581886ee30a76be406d",
-  "latest_runtime_commit": "8cc536b98bb96ba94de442f34136dd4a3d044f84",
+  "latest_runtime_commit": "b865855bf90e75f451d88af58eaa295355dfdeec",
   "read_first": [
     "development/FOUNDATION_WORKLIST_v0.2.0.md",
     "development/BASIC_CAPABILITY_AUDIT_v0.1.0.md",
@@ -39,24 +39,25 @@
       "W00.02",
       "W00.03"
     ],
-    "note": "Owner directed continuation without native output; W00.00 remains BLOCKED, W00.01 IMPLEMENTED_TEST_PENDING; worklist status SSOT.",
+    "note": "W00.00 OWNER_TEST_PASS (interactive acceptance pending); W00.01 ACCEPTED in local CP scope. Next W00.02.",
     "status_counts": {
       "OPEN": 72,
-      "BLOCKED": 1,
-      "IMPLEMENTED_TEST_PENDING": 1,
-      "ACCEPTED": 0
+      "OWNER_TEST_PASS": 1,
+      "ACCEPTED": 1
     }
   },
   "tests": {
     "last_owner_confirmed": {
-      "commit": "dcf4d46e5b35c1b92c3f55ad03e02c52fca6863d",
-      "total": 258,
-      "ok": 258,
+      "commit": "b865855bf90e75f451d88af58eaa295355dfdeec",
+      "total": 271,
+      "ok": 271,
       "error": 0,
-      "ms": 2782.802
+      "ms": 4233.113,
+      "association": "requested runtime; owner local SHA not supplied",
+      "raw": "TOTAL 271 | OK 271 | ERROR 0 | 4233.113 ms"
     },
     "current_expected": 271,
-    "current_verified": false,
+    "current_verified": true,
     "owner_runs": true,
     "commands": [
       "git pull --ff-only",
@@ -72,7 +73,14 @@
       "ter",
       "expose"
     ],
-    "note": "Actual AIGMos CS; expected 271 (two new protected-import regressions), not verified."
+    "note": "Owner confirmed 271/271 through requested AIGMos CS baseline; interactive onboarding/Expose return remains unverified.",
+    "previous_owner_confirmed": {
+      "commit": "dcf4d46e5b35c1b92c3f55ad03e02c52fca6863d",
+      "total": 258,
+      "ok": 258,
+      "error": 0,
+      "ms": 2782.802
+    }
   },
   "constraints": [
     "A19-002 and CLEAN-001: restore 1.8 functionality across union of valid builds, reuse working code and specifications; no unnecessary rewrites.",
@@ -97,11 +105,11 @@
     "D5: normal runtime has single CS View, not ViewSession; shared editor and no real multi-panel QMON.",
     "D6–D9: renderer/wrap/focus gaps, provisioning marker across DBs, Expose validation order, Error/Log config gap."
   ],
-  "resume_instruction": "Run owner native baseline in AIGMos.py CS (test all), expected 271; W00.00 remains blocked, W00.01 implemented test pending. Owner directed continuation, next W00.02 historical evidence then W00.03. Do not mark accepted without evidence. Verify current HEAD and commit with expected-head guard.",
+  "resume_instruction": "Owner native baseline passed 271/271 at requested runtime b865855; W00.00 OWNER_TEST_PASS (interactive onboarding/Expose return pending), W00.01 ACCEPTED in local CP scope. Continue W00.02 historical evidence then W00.03. Verify current HEAD; preserve source pins and worklist evidence; no unsupported acceptance.",
   "limitations": [
     "Audit is not exhaustive contract/test verification; screenshot revision and full subcommands unresolved.",
     "No new runtime code or tests in this handover/worklist commit.",
-    "Expected 267 cases not run by assistant; official CW validation and actual MP/live acceptance pending.",
+    "Owner confirmed 271 native cases; no assistant execution, official CW validation or actual MP/live acceptance.",
     "Task priorities and prerequisites are planning choices, not approved canonical dependency or semantic changes."
   ],
   "baseline_check": {
@@ -131,7 +139,7 @@
       "CS.native_group_aliases"
     ],
     "ordinary_runtime_changed": false,
-    "owner_result": "pending"
+    "owner_result": "PASS in 271-case suite"
   },
   "test_runtime_increment": {
     "parent": "1b4282df633ced6e880a85d5ae3d7aa25bcba137",
@@ -140,7 +148,7 @@
     "new_cases": [
       "BUILD.local_native_test_command"
     ],
-    "owner_result": "pending",
+    "owner_result": "PASS in 271-case suite",
     "catalog": "tests/system/native_catalog.py",
     "scope": "selected CP checkout; full emitted resource closure pending"
   },
@@ -156,7 +164,7 @@
       "development/AIGMos-1.9-handover-2026-12-05-v0.2.0.json"
     ],
     "new_cases": [],
-    "owner_result": "pending",
+    "owner_result": "PASS in 271-case suite",
     "expected_total": 269
   },
   "protected_import_increment": {
@@ -176,8 +184,9 @@
       "BUILD.local_import_protected_config",
       "BUILD.import_selected_source_policy"
     ],
-    "owner_result": "pending",
+    "owner_result": "PASS",
     "expected_total": 271,
-    "limitations": "Trusted local filesystem; no hostile concurrent mutation or mount alias guarantees. Future FILE/export policy pending. Multiply linked regular source files refused."
+    "limitations": "Trusted local filesystem; no hostile concurrent mutation or mount alias guarantees. Future FILE/export policy pending. Multiply linked regular source files refused.",
+    "tested_commit": "b865855bf90e75f451d88af58eaa295355dfdeec"
   }
 }
