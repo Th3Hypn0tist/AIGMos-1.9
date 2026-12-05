@@ -3,8 +3,9 @@
 Read this and development/FOUNDATION_19.md first in a new session.
 Active repository Th3Hypn0tist/AIGMos-1.9, branch dev/q-qc-runtime.
 Runtime baseline (latest code commit):
-0d7c40719af5cc83b469305eb40645ee921e0e18
-tree edddfa4b98f5aae197b55108e5386378f6dbe5cf.
+93d4ec196fae51702b906a70e9b7707a3cf686da
+tree d42fe13c2b67fb63bae523d692581030ab3e5657.
+Latest native owner report 256/256, 2647.377 ms; see final acceptance note.
 This handover commit changes documentation only. Verify branch HEAD
 before work; do not assume HEAD equals runtime baseline.
 
@@ -400,3 +401,22 @@ interactive curses not yet tested. Existing menu host uses arrow selection
 and Enter, Esc back/cancel; full direct shortcut handling, general
 scheduler-safe runtime dialogs, resource closure and physical pruning open.
 No Model, Q or HardCore changes. No assistant-side test execution.
+
+## Owner acceptance — F09.1 / F10.2 (2026-12-05)
+
+Owner reports:
+- F09.1: TOTAL 252 | OK 252 | ERROR 0 | 2100.724 ms.
+- F10.2: TOTAL 256 | OK 256 | ERROR 0 | 2647.377 ms.
+Associated with requested baselines 5d892a5a0e247ad330a2a1b530cb9e6b3b7dbcf9 and 93d4ec196fae51702b906a70e9b7707a3cf686da, respectively. No independent local SHA attestation.
+Native View, headless onboarding, configuration publication, cancellation,
+first normal BOOT and persistent restart cases passed. Interactive terminal
+acceptance remains pending. Earlier pending counts in dated notes are historical.
+
+Next gate: launch the actual AIGMos.py on a fresh isolated instance directory
+with a terminal, not the development host. Choose setup, optionally adjust
+queue capacities, choose Create local CP configuration, select Create
+configuration and confirm. Verify CS prompt, get $system.setup:initialized,
+ls #SETUPS:menupanel:onboarding:menu, and persist a test value across restart.
+Cancel in a separate fresh instance to confirm config.json is not created.
+Do not overwrite or delete any existing instance configuration. No new code
+changes or assistant-side test execution in this documentation commit.

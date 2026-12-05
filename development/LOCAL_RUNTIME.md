@@ -1,6 +1,6 @@
 # AIGMos.py — first local CP runtime
 
-Status: UNLOCKED, owner acceptance pending. This is the actual BOOT and
+Status: UNLOCKED, native owner acceptance 256/256; interactive onboarding acceptance pending. This is the actual BOOT and
 HardCore runtime, not development_host.py and not a production-ready full
 build. Initial console is POSIX CP (e.g. Debian).
 
@@ -64,9 +64,8 @@ Actual owner acceptance pending; no assistant-side tests executed.
 The development fixture now explicitly selects structured STATE and a
 separate #SETUPS SQLite binding. In an already provisioned local instance,
 `import.code library/setups #SETUPS` imports raw text retaining filenames.
-No automatic first-boot import or configuration creation yet. The
-onboarding tool remains the installation owner. See FOUNDATION_19.md.
-Expected suite 237, owner execution pending.
+F10.1 historical increment; automatic first-boot import and configuration
+creation were subsequently implemented in F10.2. See below.
 
 ## F10.2 — actual first-install local Onboarding
 
@@ -114,3 +113,22 @@ interactive curses not yet tested. Existing menu host uses arrow selection
 and Enter, Esc back/cancel; full direct shortcut handling, general
 scheduler-safe runtime dialogs, resource closure and physical pruning open.
 No Model, Q or HardCore changes. No assistant-side test execution.
+
+## Owner acceptance — F09.1 / F10.2 (2026-12-05)
+
+Owner reports:
+- F09.1: TOTAL 252 | OK 252 | ERROR 0 | 2100.724 ms.
+- F10.2: TOTAL 256 | OK 256 | ERROR 0 | 2647.377 ms.
+Associated with requested baselines 5d892a5a0e247ad330a2a1b530cb9e6b3b7dbcf9 and 93d4ec196fae51702b906a70e9b7707a3cf686da, respectively. No independent local SHA attestation.
+Native View, headless onboarding, configuration publication, cancellation,
+first normal BOOT and persistent restart cases passed. Interactive terminal
+acceptance remains pending. Earlier pending counts in dated notes are historical.
+
+Next gate: launch the actual AIGMos.py on a fresh isolated instance directory
+with a terminal, not the development host. Choose setup, optionally adjust
+queue capacities, choose Create local CP configuration, select Create
+configuration and confirm. Verify CS prompt, get $system.setup:initialized,
+ls #SETUPS:menupanel:onboarding:menu, and persist a test value across restart.
+Cancel in a separate fresh instance to confirm config.json is not created.
+Do not overwrite or delete any existing instance configuration. No new code
+changes or assistant-side test execution in this documentation commit.

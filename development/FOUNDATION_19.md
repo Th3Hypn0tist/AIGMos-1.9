@@ -3,8 +3,10 @@
 Status: UNLOCKED development plan, not a canonical contract.
 Date: 2026-12-05
 Branch: dev/q-qc-runtime
-Last owner-verified runtime: 5e0a2d7b1c900e5b44e979a95d73735be6577ced
-Native tests: 248/248, 1985.384 ms (owner report 2026-12-05).
+Last owner-verified runtime: 93d4ec196fae51702b906a70e9b7707a3cf686da
+Native tests: 256/256, 2647.377 ms (owner report 2026-12-05).
+Previous owner runtime: 5d892a5a0e247ad330a2a1b530cb9e6b3b7dbcf9; 252/252, 2100.724 ms.
+Previous owner runtime: 5e0a2d7b1c900e5b44e979a95d73735be6577ced; 248/248, 1985.384 ms.
 Previous owner runtime: 4af98f9698e2e0c106717333cbc8f7ae23d8f567; 243/243, 1949.105 ms.
 Previous owner runtime: c23c4dbb299ea9290dcbb5865119ae60980f65cf; 237/237, 1868.528 ms.
 Previous owner runtime: 7cf450f25b549e33cf035bd0b801c8a34050a23a; 228/228, 936.330 ms.
@@ -29,7 +31,7 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 
 | ID | Workstream | State |
 | --- | --- | --- |
-| F00 | AIGMos.py selected local CP runtime and real console | OWNER_TEST_PASS / first-install onboarding missing |
+| F00 | AIGMos.py selected local CP runtime and real console | OWNER_TEST_PASS / interactive onboarding acceptance pending |
 | F01 | Bounded local source snapshot, ordinary source closure, native isolation regressions | OWNER_TEST_PASS |
 | F02 | Historical feature and command inventory against actual current tree and latest contracts | IN_PROGRESS |
 | F03 | Full CS parser/symbol grammar, typed args and exact command dispatch | IN_PROGRESS / F03.1–2 OWNER_TEST_PASS |
@@ -38,8 +40,8 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 | F06 | Generic persistent state, TER execution journal, interrupted step and queue recovery | OPEN |
 | F07 | REST parity, OSC, static webserver and other historical Expose inventory/implementation | OPEN |
 | F08 | Reuse LMTS/KE standalone panel primitives; MenuPanel menu/dialog structure | IN_PROGRESS / F08.1–2 OWNER_TEST_PASS |
-| F09 | View engine, panel registry, .tmpl composition and persistent view instances | IN_PROGRESS / F09.1 OWNER_TEST_PENDING |
-| F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | IN_PROGRESS / F10.2 OWNER_TEST_PENDING |
+| F09 | View engine, panel registry, .tmpl composition and persistent view instances | IN_PROGRESS / F09.1 OWNER_TEST_PASS |
+| F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | IN_PROGRESS / F10.2 OWNER_TEST_PASS; interactive acceptance pending |
 | F11 | Full source ownership/dependency audit, external adapter isolation, resource and CS reference validation | OPEN |
 | F12 | Complete snapshot, selected target resource closure, physical CodeMarkup pruning | OPEN |
 | F13 | Power-loss and adapter durability acceptance, live foundation interfaces and target MP device validation | OPEN |
@@ -613,3 +615,22 @@ interactive curses not yet tested. Existing menu host uses arrow selection
 and Enter, Esc back/cancel; full direct shortcut handling, general
 scheduler-safe runtime dialogs, resource closure and physical pruning open.
 No Model, Q or HardCore changes. No assistant-side test execution.
+
+## Owner acceptance — F09.1 / F10.2 (2026-12-05)
+
+Owner reports:
+- F09.1: TOTAL 252 | OK 252 | ERROR 0 | 2100.724 ms.
+- F10.2: TOTAL 256 | OK 256 | ERROR 0 | 2647.377 ms.
+Associated with requested baselines 5d892a5a0e247ad330a2a1b530cb9e6b3b7dbcf9 and 93d4ec196fae51702b906a70e9b7707a3cf686da, respectively. No independent local SHA attestation.
+Native View, headless onboarding, configuration publication, cancellation,
+first normal BOOT and persistent restart cases passed. Interactive terminal
+acceptance remains pending. Earlier pending counts in dated notes are historical.
+
+Next gate: launch the actual AIGMos.py on a fresh isolated instance directory
+with a terminal, not the development host. Choose setup, optionally adjust
+queue capacities, choose Create local CP configuration, select Create
+configuration and confirm. Verify CS prompt, get $system.setup:initialized,
+ls #SETUPS:menupanel:onboarding:menu, and persist a test value across restart.
+Cancel in a separate fresh instance to confirm config.json is not created.
+Do not overwrite or delete any existing instance configuration. No new code
+changes or assistant-side test execution in this documentation commit.
