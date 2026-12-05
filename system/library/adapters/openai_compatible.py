@@ -13,7 +13,7 @@ import os
 import ssl
 import time
 from urllib.parse import urlsplit
-from system.cm.q.structured import check_schema, decode, encode, validate
+from system.lib.structured import check_schema, decode, encode, validate
 from system.cm.q.profiles import _digest
 
 

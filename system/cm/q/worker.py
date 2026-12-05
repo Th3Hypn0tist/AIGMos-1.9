@@ -13,7 +13,7 @@ import time
 from system.hc.cs.parser import parse_line
 from system.hc.cs.outcome import Outcome, failure
 from system.lib.contracts.errors import Error
-from system.cm.q.structured import check_schema, decode, encode, validate, _json_value
+from system.lib.structured import check_schema, decode, encode, validate, _json_value
 
 
 class Worker:

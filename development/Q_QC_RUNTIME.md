@@ -1297,3 +1297,24 @@ Owner requested one source root system/cm/. Moved 13 Python files from system/{a
 ## HardCore source relocation — 2026-12-05
 
 Owner requested system/hc/ as the shared HardCore source root. Moved all eight Python files belonging to CS, STATE, INPUT, TER and EXPOSE from direct system/ subdirectories to system/hc/. Updated qualified imports and source path references in current Python sources and tests. No compatibility copies or behavioral changes. BOOT, config, scheduler, System Lib and CM layout unchanged. Canonical Model unchanged. Expected native inventory remains 164 (159 verified; System1 and layout migrations pending owner regression). Next #T registry.
+
+
+## #T initial read-only tool registry — 2026-12-05
+
+Owner verified 164/164, 60.617 ms at f54746b4d402a42a3f7ee302352c253152e88e83. Shared schema
+implementation moved from Q into system/lib/structured.py. Initial
+physical #T loader in system/lib/tools.py, selected dispatch gate in
+system/library/tool_dispatch.py. Source authority: historical locked
+#T contract blob b3c9bfbe7711eb5dd010d705f62e4c8dff718cf9 and T-01/T-02.
+Registry supports exact path-derived IDs, system namespace, branch
+locks, closed schemas and fixed CS tokens plus one final JSON value.
+No arbitrary CS string supplied by the model. Trusted composition pins
+the whole descriptor; explicit selection is not authorization. Actual
+restricted CS dispatch rechecks originating actor, command, tool execute
+and fixed resource read permissions. Output validation, redaction hook,
+volatile rate limit, synchronous elapsed deadline, audit hook and dry-run.
+No model/tool loop or public registry command added. Only read-only
+descriptor subset enabled. Mutation, confirmations, provider tool-call
+encoding, active cancellation and complete historical contract coverage
+remain open. Four new tests; expected total 168. No assistant-side test run.
+Next: AC-filtered model catalog, classifier, evidence review, Q/QT.

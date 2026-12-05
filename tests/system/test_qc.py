@@ -6,7 +6,7 @@ from system.cm.q.queue import AliasQueue
 from system.cm.q.profiles import Profiles
 from system.cm.q.roles import Roles
 from system.cm.q.worker import Worker
-from system.cm.q.structured import decode, validate, check_schema
+from system.lib.structured import decode, validate, check_schema
 from system.hc.cs.outcome import success
 from system.lib.contracts.errors import ErrorSystem
 

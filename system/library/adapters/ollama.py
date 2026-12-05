@@ -11,7 +11,7 @@ or direct storage access. Only trusted composition holds this adapter.
 import http.client
 import json
 import time
-from system.cm.q.structured import decode, encode
+from system.lib.structured import decode, encode
 from system.cm.q.profiles import _digest
 
 

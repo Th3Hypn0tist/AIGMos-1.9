@@ -4,7 +4,7 @@ import json
 import time
 from system.library.adapters.ollama import Ollama
 from system.library.adapters.openai_compatible import OpenAIChat, CompatibleHTTP
-from system.cm.q.structured import decode, validate
+from system.lib.structured import decode, validate
 
 
 def main():

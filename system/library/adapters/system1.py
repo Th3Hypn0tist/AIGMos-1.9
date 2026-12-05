@@ -14,7 +14,7 @@ import json
 import math
 import time
 from system.cm.q.profiles import _digest
-from system.cm.q.structured import encode, decode
+from system.lib.structured import encode, decode
 
 
 MAX_STATE = 1600

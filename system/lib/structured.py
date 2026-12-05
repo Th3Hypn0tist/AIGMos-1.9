@@ -1,7 +1,7 @@
 # deps: []
 # libs: []
 # target: CP
-"""Bounded strict JSON schema subset for structured QC (Q-03).
+"""Shared bounded strict JSON schema subset (Q-03 / T-01 / T-02).
 
 Unsupported schema keywords fail closed before inference. This is not a
 general JSON Schema implementation. No coercion, repair or extraction
