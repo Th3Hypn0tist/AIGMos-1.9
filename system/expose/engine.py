@@ -40,6 +40,11 @@ class Expose:
                       self.active[name].endpoint() if name in self.active and self.state == "active" else None)
                      for name in sorted(self.bindings))
 
+    def poll_steps(self):
+        """Optional cooperative transport steps; no protocol dependencies."""
+        return tuple(self.bindings[name].step for name in sorted(self.bindings)
+                     if callable(getattr(self.bindings[name], "step", None)))
+
     def close(self):
         failed = False
         for name in sorted(self.active, reverse=True):

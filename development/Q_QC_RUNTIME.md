@@ -633,3 +633,38 @@ unselected, config); expected suite inventory 104, not a PASS claim.
 Owner runs git pull, python3 development_host.py, test all.
 REST is next only after verification. Prior unreferenced tree superseded
 by this candidate; canonical Model unchanged.
+
+
+## REST candidate delivery — 2026-12-05
+
+Owner requested continuation. No EXP target output has been supplied;
+98/98 remains the latest verified baseline. EXP and REST candidates
+require target regression together. This continuation does not certify EXP.
+
+Implemented A19-032..038 deterministic mapping in
+system/library/expose/rest.py and explicit loopback-only cooperative CP
+HTTP binding in rest_http_cp.py. GET uses restricted shared CS to read
+?REST:<path>. # mode POST validates strict JSON, writes #REST:<path>
+through the fixed set operation, then evaluates the configured exact
+response if present. No configured response yields HTTP 204; configured
+response failure after write remains failure, without rollback.
+$ mode has no write capability or structured mount requirement.
+No arbitrary CS proxy or endpoint registry. Slash-separated ASCII
+segments map to colon-separated symbols; traversal, percent encoding,
+empty segments, query strings and injected symbol syntax rejected.
+Bounded body, duplicate JSON members and non-finite numbers rejected.
+HTTP JSON errors are sanitized; no raw request logging or CORS.
+
+Selected BOOT Expose factory and generic cooperative poll steps preserve
+HardCore protocol independence. Named local binding and port are distinct.
+AC-selected BOOT still rejects all Expose setup: authenticated Expose
+requires a later dedicated authority/lifecycle package. Local listener is
+not safe against untrusted local processes and not a production endpoint.
+CP stdlib only. MP transport, total request deadline, rate limiting,
+production configuration/response presence source, build pruning,
+authenticated Expose, TLS and official CW correspondence remain open.
+Response presence callback must be trusted and exact; not a new route
+registry. HTTP status framing and factory ABI remain UNLOCKED.
+Five native REST cases added, including owner-target loopback lifecycle.
+Expected inventory 109 (98 baseline + 6 EXP + 5 REST), no PASS claim.
+Next: owner runs test all; correct failures before DWH/PostgreSQL.

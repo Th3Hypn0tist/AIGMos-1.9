@@ -73,7 +73,7 @@ class Boot:
                  owners=None, input_sources=None, expose_bindings=None,
                  reader=None, script_reader=None, access_setup=None,
                  persist_activation=None, ter_context_setup=None,
-                 contextual_command_setup=None):
+                 contextual_command_setup=None, expose_setup=None):
         self._errors = ErrorSystem()
         self._logging = LogSystem()
         self._errors.bind_failed_cs_sink(self._logging.record_failure)
@@ -95,6 +95,7 @@ class Boot:
         self._owners = {} if owners is None else owners
         self._input_sources = {} if input_sources is None else input_sources
         self._expose_bindings = {} if expose_bindings is None else expose_bindings
+        self._expose_setup = expose_setup
         self._access_setup = access_setup
         self._access_active = False
         self._persist_activation = persist_activation
@@ -149,7 +150,7 @@ class Boot:
                 not selected_ac or not self._access_active
                 or not callable(self._ter_context_setup)):
             self._fail("BOOT_AC_TER", "TER actor binding requires active AccessCore at boot")
-        if selected_ac and self._expose_bindings:
+        if selected_ac and (self._expose_bindings or self._expose_setup is not None):
             self._fail("BOOT_AC_EXPOSE", "Authenticated Expose binding unavailable")
         state_config = root["state"]
         backend = state_config.get("backend", "file" if self._target == "MP" else "sqlite")
@@ -244,6 +245,16 @@ class Boot:
             if type(name) is not str or registry.resolve(name) is None:
                 self._fail("BOOT_COMMAND", "Unknown predicate command")
             read_only.add(name)
+        if self._expose_setup is not None:
+            if not callable(self._expose_setup):
+                self._fail("BOOT_EXPOSE", "Invalid Expose composition")
+            bindings = self._expose_setup(
+                root, components, self._errors, self._cs.execute,
+                self._cs.execute_restricted)
+            if type(bindings) is not dict:
+                self._fail("BOOT_EXPOSE", "Invalid Expose binding declarations")
+            for name in sorted(bindings):
+                self._expose.register(name, bindings[name])
         definitions = self._restore(state, components)
         if type(definitions) not in (tuple, list) or len(definitions) != 3:
             self._fail("BOOT_TER", "Invalid restored definitions")
@@ -262,7 +273,8 @@ class Boot:
                         self._fail("BOOT_AC_SCRIPT", "Authenticated boot script unavailable")
                     self._cs.execute(line).require_success()
         self._scheduler = Scheduler((inputs.step, ter.trigger_step,
-                                     ter.event_step, ter.runner_step))
+                                     ter.event_step, ter.runner_step)
+                                    + self._expose.poll_steps())
         self._expose.start()
 
     def execute(self, line, credential=None):
