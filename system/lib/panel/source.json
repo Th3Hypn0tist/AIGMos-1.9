@@ -1,0 +1,101 @@
+{
+  "name": "AIGMos Panel primitives",
+  "source": {
+    "repository": "Th3Hypn0tist/KnownledgeEngine",
+    "commit": "a1b0b9b588235dc1eb3963c0cb2c66f57cf749bc",
+    "upstream_repository": "Th3Hypn0tist/LMTS",
+    "upstream_commit": "659921bcbdedd56fc45cdc607dd1cf80c6def0ea"
+  },
+  "files": [
+    {
+      "path": "system/lib/panel/model.py",
+      "source_path": "lib/aigmos_panel/model.py",
+      "git_blob_sha": "83ccfa639d84340eda791b1618bc6de58d0b9cbe",
+      "changes": [
+        "AIGMos source header"
+      ]
+    },
+    {
+      "path": "system/lib/panel/layout.py",
+      "source_path": "lib/aigmos_panel/layout.py",
+      "git_blob_sha": "19101c8d3f35648cb74a517b82910fd0e495ea9c",
+      "changes": [
+        "AIGMos source header"
+      ]
+    },
+    {
+      "path": "system/lib/panel/tab_registry.py",
+      "source_path": "lib/aigmos_panel/tab_registry.py",
+      "git_blob_sha": "deded2ee959323ffd3f6176b939c681809d6119b",
+      "changes": [
+        "AIGMos source header"
+      ]
+    },
+    {
+      "path": "system/lib/panel/shortcut_registry.py",
+      "source_path": "lib/aigmos_panel/shortcut_registry.py",
+      "git_blob_sha": "0563af55a6bd032f4555fd747e40bc80504a3460",
+      "changes": [
+        "AIGMos source header"
+      ]
+    },
+    {
+      "path": "system/lib/panel/events.py",
+      "source_path": "lib/aigmos_panel/events.py",
+      "git_blob_sha": "7856759bf7a08e5717ce91163b4411a4221f63c6",
+      "changes": [
+        "AIGMos source header"
+      ]
+    },
+    {
+      "path": "system/lib/panel/modals.py",
+      "source_path": "lib/aigmos_panel/modals.py",
+      "git_blob_sha": "9d0aa9a7540b94008f78078a0b64097a7ad90dd4",
+      "changes": [
+        "AIGMos source header",
+        "Move open notification inside cleanup guard; failed subscriber must not strand modal ownership."
+      ]
+    },
+    {
+      "path": "system/lib/panel/curses_host.py",
+      "source_path": "lib/aigmos_panel/curses_host.py",
+      "git_blob_sha": "12980aafdf8c8d5f824d82e69747de7a6766b515",
+      "changes": [
+        "AIGMos source header"
+      ]
+    },
+    {
+      "path": "system/lib/panel/split_host.py",
+      "source_path": "lib/aigmos_panel/split_host.py",
+      "git_blob_sha": "bc2d6dde7a876d1d72da374dd3407248da5ac875",
+      "changes": [
+        "AIGMos source header"
+      ]
+    },
+    {
+      "path": "system/lib/panel/registry_split_host.py",
+      "source_path": "lib/aigmos_panel/registry_split_host.py",
+      "git_blob_sha": "d3eb9d84d7932a6aca762b94ca2d47d0935de119",
+      "changes": [
+        "AIGMos source header"
+      ]
+    },
+    {
+      "path": "system/lib/panel/path_dialog.py",
+      "source_path": "lib/aigmos_panel/path_dialog.py",
+      "git_blob_sha": "59f98bea451ef3b0c6700ce5a4705ebf87855087",
+      "changes": [
+        "AIGMos source header"
+      ]
+    },
+    {
+      "path": "system/lib/panel/preview_dialog.py",
+      "source_path": "lib/aigmos_panel/preview_dialog.py",
+      "git_blob_sha": "3f5136cac003ed50e694dbbd450d282cc1f9ddd5",
+      "changes": [
+        "AIGMos source header"
+      ]
+    }
+  ],
+  "package": "Explicit submodule imports; no lazy dynamic import or eager curses initialization."
+}
