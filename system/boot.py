@@ -52,7 +52,11 @@ def _root_valid(root):
 
 
 class Boot:
-    """One-use trusted lifecycle owner; local CS only until AC integration.
+    """One-use trusted lifecycle owner; selected synchronous AC composition.
+
+    access_setup is a trusted build-selected factory returning (boundary,
+    guarded command state). It must bind live IAM and canonical resources.
+    Active AC rejects restored TER and boot scripts until actor binding exists.
 
     factories: {name: (factory, interface_names)}; MEM always required.
     command_setup receives private services only in trusted composition
@@ -65,7 +69,7 @@ class Boot:
     def __init__(self, target, root, standard, required, basic_mount,
                  factories, command_setup, restore, check_dependencies,
                  owners=None, input_sources=None, expose_bindings=None,
-                 reader=None, script_reader=None):
+                 reader=None, script_reader=None, access_setup=None):
         self._errors = ErrorSystem()
         self._logging = LogSystem()
         self._errors.bind_failed_cs_sink(self._logging.record_failure)
@@ -86,6 +90,8 @@ class Boot:
         self._owners = {} if owners is None else owners
         self._input_sources = {} if input_sources is None else input_sources
         self._expose_bindings = {} if expose_bindings is None else expose_bindings
+        self._access_setup = access_setup
+        self._access_active = False
         self._reader = reader
         self._script_reader = _boot_script if script_reader is None else script_reader
 
@@ -125,7 +131,8 @@ class Boot:
         ac_config = root.get("ac", {})
         if type(ac_config) is not dict or type(ac_config.get("enabled", False)) is not bool:
             self._fail("BOOT_AC_CONFIG", "Invalid AccessCore configuration")
-        if ac_config.get("enabled", False):
+        self._access_active = ac_config.get("enabled", False)
+        if self._access_active and not callable(self._access_setup):
             self._fail("BOOT_AC_REQUIRED", "Active AccessCore composition unavailable")
         state_config = root["state"]
         backend = state_config.get("backend", "file" if self._target == "MP" else "sqlite")
@@ -156,7 +163,14 @@ class Boot:
                       state_config.get("structured", False))
 
         registry = CommandRegistry()
-        self._cs = Dispatcher(registry, self._errors, self._logging)
+        if self._access_active:
+            boundary, command_state = self._access_setup(root, components, state, self._errors)
+            if boundary is None or command_state is None or command_state is state:
+                self._fail("BOOT_AC_REQUIRED", "Guarded composition unavailable")
+            self._cs = boundary
+        else:
+            command_state = state
+            self._cs = Dispatcher(registry, self._errors, self._logging)
         read_only = set()
 
         def validate_command(command, predicate):
@@ -177,10 +191,12 @@ class Boot:
         for name in sorted(self._expose_bindings):
             self._expose.register(name, self._expose_bindings[name])
 
-        names = self._setup(registry, state, ter, self._expose)
+        names = self._setup(registry, command_state, ter, self._expose)
         if type(names) not in (tuple, list):
             self._fail("BOOT_COMMAND", "Invalid predicate command declaration")
         registry.seal()
+        if self._access_active:
+            self._cs.bind(registry, self._logging)
         for name in names:
             if type(name) is not str or registry.resolve(name) is None:
                 self._fail("BOOT_COMMAND", "Unknown predicate command")
@@ -188,6 +204,8 @@ class Boot:
         definitions = self._restore(state, components)
         if type(definitions) not in (tuple, list) or len(definitions) != 3:
             self._fail("BOOT_TER", "Invalid restored definitions")
+        if self._access_active and any(definitions):
+            self._fail("BOOT_AC_TER", "Authenticated TER composition unavailable")
         ter.reload(*definitions)
 
         script = self._script_reader(self._root)
@@ -197,14 +215,18 @@ class Boot:
             for line in script.splitlines():
                 line = line.strip()
                 if line:
+                    if self._access_active:
+                        self._fail("BOOT_AC_SCRIPT", "Authenticated boot script unavailable")
                     self._cs.execute(line).require_success()
         self._scheduler = Scheduler((inputs.step, ter.trigger_step,
                                      ter.event_step, ter.runner_step))
         self._expose.start()
 
-    def execute(self, line):
+    def execute(self, line, credential=None):
         if self._phase != "active":
             self._fail("BOOT_LIFECYCLE", "Runtime not active")
+        if self._access_active:
+            return self._cs.execute(line, credential)
         return self._cs.execute(line)
 
     def step(self):
