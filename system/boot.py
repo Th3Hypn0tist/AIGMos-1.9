@@ -76,7 +76,8 @@ class Boot:
                  persist_activation=None, ter_context_setup=None,
                  contextual_command_setup=None, expose_setup=None,
                  state_setup=None, adapter_interfaces=None,
-                 authenticated_expose_setup=None, mounted_command_setup=None):
+                 authenticated_expose_setup=None, mounted_command_setup=None,
+                 deferred_setup=None):
         self._errors = ErrorSystem()
         self._logging = LogSystem()
         self._errors.bind_failed_cs_sink(self._logging.record_failure)
@@ -94,6 +95,8 @@ class Boot:
         self._setup = command_setup
         self._contextual_setup = contextual_command_setup
         self._mounted_command_setup = mounted_command_setup
+        self._deferred_setup = deferred_setup
+        self._deferred = None
         self._restore = restore
         self._check_dependencies = check_dependencies
         self._owners = {} if owners is None else owners
@@ -164,6 +167,10 @@ class Boot:
                 not selected_ac or not self._access_active
                 or not callable(self._authenticated_expose_setup)):
             self._fail("BOOT_AC_EXPOSE", "Authenticated Expose requires active AC at boot")
+        if self._deferred_setup is not None and (
+                not selected_ac or not self._access_active
+                or not callable(self._deferred_setup)):
+            self._fail("BOOT_AC_REQUIRED", "Deferred service requires active AC")
         state_config = root["state"]
         backend = state_config.get("backend", "file" if self._target == "MP" else "sqlite")
         if type(backend) is not str or backend not in self._factories:
@@ -278,6 +285,12 @@ class Boot:
                                   else self._cs.restricted)
             self._mounted_command_setup(registry, self._mounts, self._errors,
                                         authorize_mounted, restricted_mounted)
+        if self._deferred_setup is not None:
+            self._deferred = self._deferred_setup
+            self._deferred(registry, boundary, components, self._errors)
+            if not all(callable(getattr(self._deferred, name, None))
+                       for name in ("step", "close")):
+                self._fail("BOOT_DEPENDENCY", "Invalid deferred service lifecycle")
         registry.seal()
         if selected_ac:
             self._cs.bind(registry, self._logging)
@@ -337,7 +350,8 @@ class Boot:
                     self._cs.execute(line).require_success()
         self._scheduler = Scheduler((inputs.step, ter.trigger_step,
                                      ter.event_step, ter.runner_step)
-                                    + self._expose.poll_steps())
+                                    + self._expose.poll_steps()
+                                    + ((self._deferred.step,) if self._deferred is not None else ()))
         self._expose.start()
 
     def execute(self, line, credential=None):
@@ -360,7 +374,7 @@ class Boot:
 
     def _cleanup(self):
         failed = False
-        for service in (self._expose, self._mounts):
+        for service in (self._expose, self._deferred, self._mounts):
             if service is not None:
                 try:
                     service.close()
@@ -373,6 +387,7 @@ class Boot:
             except Exception:
                 failed = True
         self._expose = None
+        self._deferred = None
         self._mounts = None
         self._scheduler = None
         self._cs = None

@@ -27,7 +27,8 @@ def build(root, standard, required, basic_mount, *, security, declare_state,
           validate_batch=None, expression_sources=None, expression_resource=None,
           authenticated_expose_setup=None, ter_context_setup=None,
           select_psql=False, adapter_extensions=None, owners=None,
-          input_sources=None, reader=None, script_reader=None):
+          input_sources=None, reader=None, script_reader=None,
+          deferred_setup=None):
     """Build selected secured CP foundation; caller invokes start/close.
 
     security is the explicitly provisioned SecurityComposition instance.
@@ -103,4 +104,5 @@ def build(root, standard, required, basic_mount, *, security, declare_state,
                 ter_context_setup=ter_context_setup,
                 authenticated_expose_setup=authenticated_expose_setup,
                 mounted_command_setup=mounted if cw_mounts else None,
-                adapter_interfaces={"cw": CW_INTERFACE} if cw_mounts else None)
+                adapter_interfaces={"cw": CW_INTERFACE} if cw_mounts else None,
+                deferred_setup=deferred_setup)

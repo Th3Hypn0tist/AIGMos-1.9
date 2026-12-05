@@ -4,6 +4,7 @@
 """Cooperative TER, once-mode development ABI. UNLOCKED."""
 from system.lib.contracts.errors import Error
 from system.cs.parser import parse_line
+from system.cs.outcome import PendingOutcome
 
 
 class TER:
@@ -77,7 +78,7 @@ class TER:
         # Keep old runner state for admitted snapshots, including removed definitions.
         for name in r:
             if name not in self.runners:
-                self.runners[name] = {"started": False, "queue": [], "job": None, "index": 0}
+                self.runners[name] = {"started": False, "queue": [], "job": None, "index": 0, "pending": None}
         self.definitions = (t, e, r)
         self.previous = previous
         self._trigger_actors = trigger_actors
@@ -123,6 +124,11 @@ class TER:
         if name not in self.runners:
             self.fail("TER_RUNNER")
         runner = self.runners[name]
+        pending = runner["pending"]
+        if pending is not None:
+            if pending.poll() is None and pending.cancel() is not True:
+                self.fail("TER_INFLIGHT")
+            runner["pending"] = None
         runner["started"] = False
         runner["job"] = None
         runner["index"] = 0
@@ -166,8 +172,25 @@ class TER:
             if event is not None:
                 self._authorize(actor, "event", event)
             self._authorize(actor, "runner", name)
-            self._execute(routine[runner["index"]], actor).require_success()
+            pending = runner["pending"]
+            if pending is not None:
+                result = pending.poll()
+                if result is None:
+                    return
+                runner["pending"] = None
+                result.require_success()
+            else:
+                result = self._execute(routine[runner["index"]], actor).require_success()
+                if isinstance(result, PendingOutcome):
+                    runner["pending"] = result
+                    return
         except Exception:
+            pending = runner["pending"]
+            if pending is not None:
+                # A revocation/failure may not silently abandon live work.
+                if pending.poll() is None and pending.cancel() is not True:
+                    self.fail("TER_INFLIGHT")
+                runner["pending"] = None
             runner["job"] = None
             runner["index"] = 0
             raise

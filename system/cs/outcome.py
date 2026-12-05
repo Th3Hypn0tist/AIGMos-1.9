@@ -70,3 +70,28 @@ def success(value=_ABSENT):
 def failure(error):
     """Wrap an existing shared Error without a new diagnostic event."""
     return Outcome("ERROR", error=error)
+
+
+class PendingOutcome(Outcome):
+    """Successful admission, not terminal execution (RT-10, UNLOCKED).
+
+    CSo projects only the receipt. Poll/cancel are private trusted host/
+    Runner capabilities, never command parameters or serialized data.
+    poll returns None while pending, otherwise a terminal Outcome.
+    """
+    def __init__(self, receipt, poll, cancel):
+        if not callable(poll) or not callable(cancel):
+            raise ValueError("Invalid pending completion")
+        super().__init__("OK", value=receipt)
+        self._poll = poll
+        self._cancel = cancel
+
+    def poll(self):
+        result = self._poll()
+        if result is not None and (not isinstance(result, Outcome)
+                                  or isinstance(result, PendingOutcome)):
+            raise ValueError("Invalid terminal completion")
+        return result
+
+    def cancel(self):
+        return self._cancel()

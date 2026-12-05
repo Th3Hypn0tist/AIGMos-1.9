@@ -1,0 +1,171 @@
+# deps: ["Q", "HC.CS", "AC"]
+# libs: ["ERROR"]
+# target: CP
+"""Selected QC service on the existing BOOT / CS / AC lifecycle.
+
+No raw STATE, no extra scheduler. Trusted providers must terminate
+synchronously and enforce transport timeouts. Completion is volatile,
+bounded and scoped to the originating local identity.
+"""
+from system.q.queue import AliasQueue
+from system.q.profiles import Profiles, owner_validator
+from system.q.worker import Worker
+from system.q.structured import encode, decode
+from system.cs.outcome import PendingOutcome, success, failure
+from system.lib.contracts.errors import Error
+
+
+def address(value):
+    return (type(value) is str and len(value) > 1 and value[0] in "$#"
+            and all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.:" for c in value[1:])
+            and all(value[1:].split(":")))
+
+
+class QCService:
+    def __init__(self, providers, locality, roles, prepare, resource,
+                 validate_result, capacity=16, history_limit=128):
+        if (type(providers) is not dict or type(locality) is not dict
+                or set(providers) != set(locality)
+                or not all(callable(fn) for fn in (prepare, resource, validate_result))
+                or type(capacity) is not int or capacity < 1
+                or type(history_limit) is not int or history_limit < 1):
+            raise ValueError("Invalid QC service")
+        self.providers = dict(providers)
+        self.locality = dict(locality)
+        self.roles = roles
+        self.prepare = prepare
+        self.resource = resource
+        self.validate_result = validate_result
+        self.capacity = capacity
+        self.history_limit = history_limit
+        self.queue = None
+        self._actors = {}
+        self._records = {}
+        self._completed = []
+        self._cursor = 0
+
+    def validator(self):
+        return owner_validator(self.locality)
+
+    def __call__(self, registry, boundary, components, errors):
+        if self.queue is not None:
+            raise ValueError("Fresh QC service required")
+        self.errors = errors
+        self.boundary = boundary
+        self.profiles = Profiles(components.get("q"), self.locality)
+        self.aliases = self.profiles.aliases()
+        self.queue = AliasQueue(self.aliases, self.capacity, self.history_limit, errors)
+        self.worker = Worker(self.queue, self.profiles, self.roles, self.providers,
+                             self._prepare, self._authorize, self._resolve,
+                             self.validate_result, self._publish, errors)
+        for alias in self.aliases:
+            name = "qc" if alias == "default" else "qc." + alias
+            registry.register(name, self._handler(name, alias), effect="control")
+            if alias == "default":
+                registry.register("qc.default", self._handler("qc.default", alias),
+                                  effect="control")
+        registry.register("qc.status", self._status, effect="read")
+
+    def _fail(self, code):
+        self.errors.fail(code, "QC service operation rejected", "Q")
+
+    def _handler(self, name, alias):
+        def run(raw, context):
+            parts = raw.split(None, 1)
+            if len(parts) != 2 or not address(parts[0]):
+                self._fail("Q_ARGUMENT")
+            actor = self.boundary.capture_deferred(name)
+            try:
+                profile = self.profiles.resolve(alias)
+                if not self._allow(actor, "start", profile, {"target": parts[0]}):
+                    self._fail("AC_DENIED")
+                number = self.queue.enqueue(name + " " + raw, actor)
+            except BaseException:
+                actor.close()
+                raise
+            record = {"user": actor.user, "outcome": None, "status": "pending"}
+            self._records[number] = record
+            self._actors[number] = actor
+            return PendingOutcome({"request_id": number, "status": "pending"},
+                                  lambda: record["outcome"],
+                                  lambda: self._cancel(number))
+        return run
+
+    def _allow(self, actor, phase, profile, plan):
+        if not actor.valid() or not actor.command("set"):
+            return False
+        for action, kind, value in (("infer", "model", profile),
+                                    ("write", "target", plan["target"])):
+            ident = self.resource(kind, value)
+            if type(ident) is not str or not actor.authorize(action, ident):
+                return False
+        if phase != "start":
+            ident = self.resource("role", plan["role"])
+            if type(ident) is not str or not actor.authorize("read", ident):
+                return False
+        return True
+
+    def _authorize(self, job, phase, profile, plan):
+        return self._allow(job.context, phase, profile, plan)
+
+    def _resolve(self, job, symbol):
+        if not address(symbol):
+            self._fail("Q_ARGUMENT")
+        return job.context.execute("get " + symbol, restricted=True).require_success().value
+
+    def _prepare(self, job, prompt):
+        # The trusted domain compiler receives only guarded read capability.
+        return self.prepare(job.alias, prompt, lambda symbol: self._resolve(job, symbol))
+
+    def _publish(self, job, target, value):
+        if not address(target):
+            self._fail("Q_ARGUMENT")
+        outcome = job.context.execute("set " + target + " " + encode(value))
+        outcome.require_success()
+        return success(value)
+
+    def _complete(self, number, outcome, status):
+        record = self._records[number]
+        record["outcome"], record["status"] = outcome, status
+        self._actors.pop(number).close()
+        self._completed.append(number)
+        if len(self._completed) > self.history_limit:
+            self._records.pop(self._completed.pop(0), None)
+
+    def _cancel(self, number):
+        if not self.queue.cancel_waiting(number):
+            return False
+        try:
+            self._fail("Q_CANCELLED")
+        except Error as error:
+            self._complete(number, failure(error), "cancelled")
+        return True
+
+    def _status(self, raw, context):
+        if not raw.isdigit() or len(raw) > 20:
+            self._fail("Q_ARGUMENT")
+        number = int(raw)
+        record = self._records.get(number)
+        if record is None or record["user"] != self.boundary.current_identity():
+            self._fail("AC_DENIED")
+        # No model payload or protected data is exposed by status.
+        return success({"request_id": number, "status": record["status"]})
+
+    def step(self):
+        if self.queue is None:
+            return
+        alias = self.aliases[self._cursor]
+        self._cursor = (self._cursor + 1) % len(self.aliases)
+        result = self.worker.step(alias)
+        if result is not None:
+            number, outcome = result
+            status = self.queue.history()[-1][3]
+            self._complete(number, outcome, status)
+
+    def close(self):
+        if self.queue is None:
+            return
+        for number in tuple(self._actors):
+            if not self._cancel(number):
+                self._fail("Q_ACTIVE")
+        self.queue.close()

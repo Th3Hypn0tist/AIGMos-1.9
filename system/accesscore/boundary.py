@@ -174,6 +174,29 @@ class AccessBoundary:
 
         return execute
 
+    def capture_deferred(self, command):
+        """Trusted selected service only; opaque volatile actor binding.
+
+        No new authority: capture is permitted only during an unrestricted
+        active invocation. Every later use checks the original principal
+        and command permission against live IAM/AC.
+        """
+        if (not self._active or not self._enabled or self._activation_failed
+                or self.restricted() or not self._command_allowed(command)):
+            self._errors.fail("AC_DENIED", "Deferred context denied", "AC")
+        local = self._access._local_identity(self._credential)
+        if local is None:
+            self._errors.fail("AC_DENIED", "Deferred context denied", "AC")
+        return _DeferredActor(self, self._credential, local[0], command)
+
+    def current_identity(self):
+        if not self._active or not self._enabled or self._activation_failed:
+            self._errors.fail("AC_DENIED", "Identity unavailable", "AC")
+        local = self._access._local_identity(self._credential)
+        if local is None:
+            self._errors.fail("AC_DENIED", "Identity unavailable", "AC")
+        return local[0]
+
     def ter_context(self, trigger_credential, canonical_control):
         """Trusted composition only; selected active AC, never a CS command.
 
@@ -244,6 +267,45 @@ class AccessBoundary:
         and adapters whose key semantics are known may use this facade.
         """
         return _GuardedState(self, state, canonical_resource)
+
+
+class _DeferredActor:
+    """Private, nonserializable-by-contract service capability.
+
+    The owning service discards it at terminal completion; no credential
+    is returned to the caller. Only trusted service code may invoke it.
+    """
+    def __init__(self, boundary, credential, user, command):
+        self._boundary = boundary
+        self._credential = credential
+        self.user = user
+        self._command = command
+
+    def valid(self):
+        b = self._boundary
+        try:
+            if (not b._enabled or b._activation_failed or b._dispatcher is None
+                    or self._credential is None):
+                return False
+            local = b._access._local_identity(self._credential)
+            return (local is not None and local[0] == self.user
+                    and b._access.command(self._credential, self._command) == "allow")
+        except Exception:
+            return False
+
+    def command(self, name):
+        return self.valid() and self._boundary._access.command(self._credential, name) == "allow"
+
+    def authorize(self, action, resource):
+        return self.valid() and self._boundary._access.decide(self._credential, action, resource) == "allow"
+
+    def execute(self, line, restricted=False):
+        if not self.valid() or self._boundary._active:
+            self._boundary._errors.fail("AC_DENIED", "Deferred execution denied", "AC")
+        return self._boundary.execute_authenticated(line, self._credential, restricted)
+
+    def close(self):
+        self._credential = None
 
 
 class _TERContext:

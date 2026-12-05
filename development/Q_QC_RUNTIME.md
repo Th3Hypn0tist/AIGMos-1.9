@@ -1095,3 +1095,49 @@ authority/correlation/deadline and schema subset). Expected inventory
 145 (136 verified + 5 pending profile/role + 4 new QC). No assistant-side
 tests. Next: selected live actor/CS ingress and completion integration,
 then provider adapters and #T. Canonical Model unchanged.
+
+
+## Verified QC baseline; selected QC service and deferred completion — 2026-12-05
+
+Owner target output for runtime commit `9d326540580c950719f0c1486d98701397db1370`:
+```
+TOTAL 145 | OK 145 | ERROR 0 | 50.331 ms
+```
+Confirms all profile, role and worker native cases.
+
+Added generic BOOT deferred service selection and lifecycle, with active
+AC required. HardCore has no Q-specific imports. Selected service uses
+the existing cooperative scheduler; no extra worker thread or scheduler.
+QCService registers exact configured qc alias commands, qc.default and
+qc.status. Admission returns PendingOutcome with a request receipt,
+not an inference result. The trusted host and existing TER Runner poll
+the exact private completion capability. Runner does not advance until
+terminal success; terminal error stops the routine. Waiting cancellation
+on stop/close prevents publication. Active cancellation requires actual
+termination; no claim that a blocking provider can be interrupted.
+
+Selected AccessBoundary captures an opaque volatile credential and the
+original local IAM principal and command. Live checks at dequeue,
+inference and completion reject revocation and changed principal.
+QC service requires model infer, role read, target write and originating
+command plus actual set permission; resolves symbols via restricted CS
+get and publishes exactly one typed value via normal CS set. No raw
+STATE access, generated grant or credential projection. The trusted
+resource resolver must return canonical identities, not inferred grants.
+Status is scoped to the originating local identity and contains no
+payload. Terminal records are bounded; host-held private completion
+capabilities remain usable after history eviction. Host is trusted and
+must not serialize/expose these capabilities to other subjects.
+
+Four native cases cover actual BOOT/AC/CS integration, deferred input
+resolution, typed result publication, revocation/rebinding, Runner
+await/failure and waiting cancellation/close. Expected inventory 149.
+No assistant-side execution. PendingOutcome and receipt/status grammar,
+volatile completion retention and generic deferred_setup are UNLOCKED.
+Only $/# targets and exact read symbols supported in this increment;
+& references, Q chat, QT/tool loops, alias collision reconciliation,
+production domain compiler, actual transport deadlines and native
+provider adapters remain open. Provider invocation still synchronous
+within scheduler step; no live parallel backend execution. Next:
+Ollama adapter, actual model inventory/pin checks and structured
+request transport, then OpenAI and System1. Canonical Model unchanged.
