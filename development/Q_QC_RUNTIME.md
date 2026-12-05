@@ -184,7 +184,7 @@ Network protocol and key rotation details remain candidate design.
   nested activation denial, TER actor separation and mid-routine revocation.
   Owner confirmed 90/90 PASS.
   No full integration acceptance.
-- [ ] AC.08/10: candidate resource/action declarations, grant/revoke and membership management implemented; eight new native cases pending (98 total).
+- [ ] AC.08/10: candidate resource/action declarations, grant/revoke and membership management implemented; eight new native cases passed (98/98 total, owner report).
 - [ ] AC.16/17/20/21/22/23/25/27/28: remaining
   EXP, adapters, protected configuration, audit identity, topology, build
   pruning, end-to-end integration and synchronization work.
@@ -506,3 +506,104 @@ worklist. ESP8266 and other hardware work remains in development/TODO.md.
 ## Security management candidate
 
 HardCore has zero dependencies on IAM or AC. HardCore remains MP-compatible; IAM/AC MP support is optional. Management requires explicit independent mutation authority, active AC and top-level CS. Exact grant removal is not explicit deny. Parent policy mutations remain blocked pending synchronization. Uncertain persistence fails closed until restart. Production authority provisioning, identity retirement, dynamic declarations and reconciliation with older explicit-deny contracts remain open. Command grammar and CW correspondence remain UNLOCKED. Native tests run on Linux target only.
+
+
+## Session handover — 2026-12-05 (latest continuation point)
+
+**Verified runtime baseline:** `827662e928fea6f22a58ed76af76776acf93d498`
+on `Th3Hypn0tist/AIGMos-1.9`, branch `dev/q-qc-runtime`.
+Owner's Linux target output:
+```
+TOTAL 98 | OK 98 | ERROR 0 | 25.908 ms
+```
+This supersedes all earlier pending-test notes for the 98-case baseline.
+No assistant-side test execution or official CW validation. Main untouched.
+This handover commit changes documentation only.
+
+### Working method (owner requirements)
+
+- Implement a coherent work package, native regression tests and updated
+  worklist together; publish one verified branch update. Do not stop at an
+  unreferenced Git tree. Verify commit/ref success before reporting delivery.
+- Use GitHub tools directly; never run executable tests in the assistant
+  environment or GitHub. Owner runs `git pull && python3 development_host.py`
+  then `test all` or the changed group at CS>. No redundant runs for
+  documentation-only changes. Report actual owner output, not predicted PASS.
+- HardCore has **zero dependencies** on IAM, AC or EXP. No optional reverse
+  dependency either. Generic CS effect restriction may live in HC.CS, but
+  no EXP/AC imports or feature-specific hooks there. BOOT/trusted composition
+  wires optional features. HardCore always MP-compatible; IAM and AC MP
+  support optional, CP required. AIGMos itself zero external dependencies;
+  external adapters may use justified external drivers.
+- Model remains UNLOCKED, pinned CW_CORE 1.6.0 (CCF 2.6.0, NT 1.19.0,
+  Rules 4.4.0). Legacy source header dialect MP means CP+MP; candidate
+  CodeMarkup MP/CP/BOTH is separate. Do not claim validation or lock.
+- Foundation first: EXP, REST, DWH, PostgreSQL, authenticated Expose and
+  IAM/AC integration; Q/QC, Role, #T, Ollama, OpenAI and System1 jointly
+  refined with KE, not initial foundation delivery blockers.
+
+### Last delivered security work
+
+Exact ResourceRegistry, sealed CS declaration binding, ac.grant/ac.revoke,
+iam.memberships.set, independent mutation authority, private persistence
+and fail-closed uncertain writes. Eight new native cases passed, including
+SQLite restart, nested management denial, command visibility and live
+membership effects. See system/accesscore/{engine,boundary,resources}.py,
+system/iam/engine.py, system/library/commands/security.py and
+tests/system/test_accesscore.py. No implicit admin or tier-derived rights.
+No automatic BOOT registration of management commands. Actual production
+authority provisioning and private store wiring still open; callbacks are
+trusted composition, not proven production authority. Parent policy mutation
+blocked; parent group membership owned by parent. Local grant removal is
+not explicit deny; older LOCKED capability contract has explicit deny
+precedence, unresolved. ID retirement, atomic Identity/Portfolio registration,
+parent counterpart creation/sync/revocation, topology and live session
+integration remain open. No user/identity creation commands yet.
+
+### Next work package: EXP (not published)
+
+Canonical source: Model/CTRCT/EXP/{EXP_CLASSIFICATION,EXP_DEFINITION_SOURCE,
+EXP_EVALUATION,EXP_EFFECT_BOUNDARY}.cw (A19-025..031). EXP is optional
+System Lib, not HC or Core Module. Exact named definition -> shared CS ->
+actual CSo data result; ? is dynamic projection, not definition storage.
+No mandatory #EXP, independent parser/dispatcher, ancestor fallback or
+table engine. Config selects definition source/adapter/path; shape UNLOCKED.
+Only read/compute/result effects; unknown/write/control denied before
+redactor and handler, nested calls cannot widen the restriction.
+Preserve current authenticated actor and resource authorization, including
+the expression identity itself. No separate EXP execution engine.
+
+A first unreferenced candidate Git tree
+`80ee5e2eabd8edf7bc9905dabc44d423bf02ba2d` was successfully created
+against the verified baseline tree `08315ea3e6e3e27826e09f544d4ab88c3cc370b3`.
+It contains candidate changes to system/cs/dispatcher.py,
+system/accesscore/boundary.py, system/library/commands/basic.py:
+generic restricted execution counter, AC registry effect forwarding,
+restricted invocation-scoped nested executor, get ? routing and basic
+command effect declarations. **Not committed or tested.** Inspect/rebase
+or reconstruct from the actual current branch. A subsequent create_tree
+attempt for system/boot.py and system/lib/expressions.py returned no SHA;
+do not assume it exists. No EXP tests or branch update yet.
+
+Candidate EXP design to review: Expressions(config, sources, execute,
+authorize, errors), config {source,path}, selected trusted factory
+returns exact lookup(name)->CS line or None. Authorize exact ? identity
+before lookup. Detect cycles, provisional depth 16, propagate shared
+Error, require actual payload (including false/0/null), never bool
+found/executed or bare OK. Use existing CS parse/dispatch. Candidate
+BOOT contextual command_setup factory would bind shared restricted
+executor and selected expression source; avoid introducing a feature
+dependency in HC. Do not trust caller-supplied executor/authority.
+For AC composition use invocation-scoped restricted nested capability,
+not a new credential or raw dispatcher. For non-AC use shared restricted
+dispatcher. Review whether denied AC commands retain AC_DENIED rather
+than being converted to CS_EFFECT in restricted scope. Check ls > and
+other read-labelled handlers for side effects, ensure trusted handlers
+cannot bypass effect checks via raw state or nested calls. All candidate
+ABI choices remain UNLOCKED. No REST until EXP path is verified.
+
+Next action: finish EXP end-to-end selected BOOT composition and native
+tests (exact lookup, actual result, missing/malformed, recursion, denied
+effects before handler/redactor, nested scope, live AC actor and resource
+denial, no EXP build), update development_host test group and worklist,
+then commit and update dev/q-qc-runtime atomically. Owner runs target tests.
