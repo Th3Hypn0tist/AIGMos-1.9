@@ -714,3 +714,55 @@ Next foundation package: PostgreSQL adapter using actual mount and
 declared interface contracts, no arbitrary SQL/implicit schema creation,
 no replacement of basic SQLite STATE. Keep database and CW authority
 separate. Owner runs test all on target before further acceptance.
+
+
+## Verified local DWH baseline; PostgreSQL candidate — 2026-12-05
+
+Owner target output for runtime commit `383dd91da312562e17951d151d440ced57300cf5`:
+```
+TOTAL 113 | OK 113 | ERROR 0 | 30.935 ms
+```
+Supersedes local DWH pending-test note. No assistant-side execution.
+
+Implemented system/library/adapters/psql.py against DB-01/A19-058.
+One fresh connection and explicit pre-existing table per selected mount,
+e.g. #PSQL:index:entries:0001 and #PSQL:knowledge:entries:0001.
+The actual mount registry selects the adapter; no separate routing.
+Candidate storage profile maps a single text primary key to NOT NULL
+jsonb. Checks database, relation, column types, deterministic collation
+and primary key; no CREATE/ALTER/DROP, implicit migration or fallback.
+Read-only by default; typed JSON, parameterized data, validated quoted
+identifiers, bounded navigation, explicit transactions. Failed operation
+rolls back; uncertain commit or failed rollback invalidates connection.
+Never retries a mutation. Basic CP STATE remains SQLite by default.
+
+Only the selected external adapter factory imports psycopg (version 3
+API); protected DSN supplied via explicitly named environment variable.
+Driver and actual database are external dependencies, not mandatory
+AIGMos/HardCore dependencies. Database transport/TLS/role configuration
+is operator-owned; use least-privilege roles and explicitly configured
+libpq security. No connection credentials in CS or diagnostics.
+
+Five native PSQL cases use scripted DB-API doubles; expected inventory
+118. These do not establish live driver/server compatibility. Opt-in
+owner live smoke is separate from test all:
+```bash
+python3 -m tests.psql_live --dsn-env AIGMOS_PSQL_SMOKE_DSN \
+  --database aigmos_smoke --schema public --table entries \
+  --key-column item --value-column payload
+```
+If module resolution conflicts with an installed tests package, run
+`PYTHONPATH=. python3 tests/psql_live.py` with the same arguments.
+Use only an explicitly provisioned disposable test database/table,
+with text primary key item and payload jsonb NOT NULL. Add --write
+only to test insert/read/delete on that disposable table. No automatic
+DDL. The smoke checks absence of a fresh unique key; on uncertain
+write it reports the key for operator inspection, never retries.
+Actual KE CWStore/reader schemas are NOT this candidate storage table.
+DB-02, bounded revision-checked CW transaction capability, source and
+knowledge production bindings, CW declaration provider and live
+PostgreSQL validation remain open. No implicit conversion of KE CW
+data, migration, or schema invention. All ABI choices UNLOCKED.
+Next: authenticated Expose, then production IAM/AC integration; resolve
+DB-02 against actual KE/CWStore implementation before foundation
+acceptance. Owner runs native test all and separate live smoke.
