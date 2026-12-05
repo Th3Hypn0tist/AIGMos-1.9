@@ -61,7 +61,8 @@
       "source_path": "lib/aigmos_panel/curses_host.py",
       "git_blob_sha": "12980aafdf8c8d5f824d82e69747de7a6766b515",
       "changes": [
-        "AIGMos source header"
+        "AIGMos source header",
+        "Restore parent screen in finally after every modal exit; preserve parent backing buffer."
       ]
     },
     {
@@ -93,7 +94,8 @@
       "source_path": "lib/aigmos_panel/preview_dialog.py",
       "git_blob_sha": "3f5136cac003ed50e694dbbd450d282cc1f9ddd5",
       "changes": [
-        "AIGMos source header"
+        "AIGMos source header",
+        "Restore parent screen in finally after every modal exit; preserve parent backing buffer."
       ]
     }
   ],

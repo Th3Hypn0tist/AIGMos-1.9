@@ -3,8 +3,9 @@
 Status: UNLOCKED development plan, not a canonical contract.
 Date: 2026-12-05
 Branch: dev/q-qc-runtime
-Last owner-verified runtime: 07e7d72f0b79cf5131b674c28eed29372aab41e3
-Native tests: 257/257, 2657.368 ms (owner report 2026-12-05).
+Last owner-verified runtime: dcf4d46e5b35c1b92c3f55ad03e02c52fca6863d
+Native tests: 258/258, 2782.802 ms (owner screenshot 2026-12-05).
+Previous owner runtime: 07e7d72f0b79cf5131b674c28eed29372aab41e3; 257/257, 2657.368 ms.
 Previous owner runtime: 93d4ec196fae51702b906a70e9b7707a3cf686da; 256/256, 2647.377 ms.
 Previous owner runtime: 5d892a5a0e247ad330a2a1b530cb9e6b3b7dbcf9; 252/252, 2100.724 ms.
 Previous owner runtime: 5e0a2d7b1c900e5b44e979a95d73735be6577ced; 248/248, 1985.384 ms.
@@ -42,7 +43,7 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 | F07 | REST parity, OSC, static webserver and other historical Expose inventory/implementation | OPEN |
 | F08 | Reuse LMTS/KE standalone panel primitives; MenuPanel menu/dialog structure | IN_PROGRESS / F08.1–2 OWNER_TEST_PASS |
 | F09 | View engine, panel registry, .tmpl composition and persistent view instances | IN_PROGRESS / F09.1 OWNER_TEST_PASS |
-| F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | IN_PROGRESS / F10.4 OWNER_TEST_PENDING |
+| F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | IN_PROGRESS / F10.4 OWNER_TEST_PASS; modal repaint fix pending |
 | F11 | Full source ownership/dependency audit, external adapter isolation, resource and CS reference validation | OPEN |
 | F12 | Complete snapshot, selected target resource closure, physical CodeMarkup pruning | OPEN |
 | F13 | Power-loss and adapter durability acceptance, live foundation interfaces and target MP device validation | OPEN |
@@ -706,3 +707,22 @@ provision and cancellation regressions adapted to explicit startup choice.
 Expected TOTAL 258; prior native owner acceptance 257/257. No Model, HC,
 AC or Q changes. No assistant-side test execution or interactive curses
 acceptance. Actual child test execution remains operator acceptance.
+
+## F10.4 acceptance and modal repaint correction
+
+Owner screenshot of actual onboarding Test all shows PASS, exit 0,
+TOTAL 258 | OK 258 | ERROR 0 | 2782.802 ms, and the startup dialog returned.
+However the closed preview pixels remained underneath the new modal.
+F10.4 native suite and actual test/report/return path accepted; visual
+cleanup failed. Independent local SHA not attested; associated baseline
+dcf4d46e5b35c1b92c3f55ad03e02c52fca6863d.
+
+Fix at reusable Panel primitive layer, not only onboarding: restore the
+parent window buffer with touchwin, clearok(True), refresh in finally
+for select, multiselect, integer, text, progress and preview. Directory
+picker already uses select/text. Normal return, cancellation and exception
+all use the same restoration; do not erase parent View content. No changes
+to CS/STATE or config behavior. Update copied source provenance. One new
+simulated-window regression checks return, cancellation, failure and
+preservation of the parent buffer; expected 259. Actual curses repaint
+acceptance remains owner pending; no assistant-side test execution.

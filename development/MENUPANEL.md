@@ -332,3 +332,22 @@ provision and cancellation regressions adapted to explicit startup choice.
 Expected TOTAL 258; prior native owner acceptance 257/257. No Model, HC,
 AC or Q changes. No assistant-side test execution or interactive curses
 acceptance. Actual child test execution remains operator acceptance.
+
+## F10.4 acceptance and modal repaint correction
+
+Owner screenshot of actual onboarding Test all shows PASS, exit 0,
+TOTAL 258 | OK 258 | ERROR 0 | 2782.802 ms, and the startup dialog returned.
+However the closed preview pixels remained underneath the new modal.
+F10.4 native suite and actual test/report/return path accepted; visual
+cleanup failed. Independent local SHA not attested; associated baseline
+dcf4d46e5b35c1b92c3f55ad03e02c52fca6863d.
+
+Fix at reusable Panel primitive layer, not only onboarding: restore the
+parent window buffer with touchwin, clearok(True), refresh in finally
+for select, multiselect, integer, text, progress and preview. Directory
+picker already uses select/text. Normal return, cancellation and exception
+all use the same restoration; do not erase parent View content. No changes
+to CS/STATE or config behavior. Update copied source provenance. One new
+simulated-window regression checks return, cancellation, failure and
+preservation of the parent buffer; expected 259. Actual curses repaint
+acceptance remains owner pending; no assistant-side test execution.

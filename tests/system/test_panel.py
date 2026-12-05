@@ -400,3 +400,99 @@ PANEL_CASES += (
     ("VIEW.template", test_view_template),
     ("VIEW.lifecycle", test_view_lifecycle),
 )
+
+
+def test_modal_screen_cleanup():
+    """Simulate independent popup pixels surviving window destruction."""
+    import curses
+    from system.lib.panel.curses_host import CursesViewHost
+    from system.lib.panel.preview_dialog import choose_with_preview
+
+    class Screen:
+        def __init__(self):
+            self.buffer = "parent view"
+            self.visible = self.buffer
+            self.touched = False
+            self.clear = False
+            self.restores = 0
+
+        def getmaxyx(self):
+            return 40, 140
+
+        def touchwin(self):
+            self.touched = True
+
+        def clearok(self, flag):
+            self.clear = flag
+
+        def refresh(self):
+            assert self.touched and self.clear
+            self.visible = self.buffer
+            self.touched = self.clear = False
+            self.restores += 1
+
+    class Popup:
+        def keypad(self, flag):
+            pass
+
+        def erase(self):
+            pass
+
+        def box(self):
+            pass
+
+        def addnstr(self, *args):
+            pass
+
+        def move(self, *args):
+            pass
+
+        def timeout(self, value):
+            pass
+
+        def refresh(self):
+            screen.visible = "popup pixels"
+
+        def get_wch(self):
+            if isinstance(key, Exception):
+                raise key
+            return key
+
+        def getch(self):
+            return self.get_wch()
+
+    screen = Screen()
+    host = CursesViewHost("Test", lambda: [], lambda: "")
+    old_newwin, old_cursor = curses.newwin, curses.curs_set
+    curses.newwin = lambda *args: Popup()
+    curses.curs_set = lambda value: None
+    try:
+        cases = (
+            (lambda: host.choose(screen, "Startup", ["Test all", "Setup"]), "\n", 0),
+            (lambda: choose_with_preview(screen, "Results", ["Back"],
+                                         lambda index: ["TOTAL 258 | OK 258"]),
+             "\n", 0),
+            (lambda: host.choose(screen, "Startup", ["Test all", "Setup"]), "\x1b", None),
+            (lambda: choose_with_preview(screen, "Results", ["Back"], lambda index: []),
+             "\x1b", None),
+            (lambda: host.choose_many(screen, "Select", ["A"]), "\n", set()),
+            (lambda: host.input_integer(screen, "Capacity", default=64), "\n", 64),
+            (lambda: host.input_multiline(screen, "Name", initial="Demo"), curses.KEY_F2, "Demo"),
+            (lambda: host.progress_dialog(screen, "Progress", lambda: ["Done"],
+                                          lambda: True), 10, None),
+        )
+        for operation, key, expected in cases:
+            before = screen.restores
+            assert operation() == expected
+            assert screen.restores == before + 1 and screen.visible == "parent view"
+        key = RuntimeError("fixture input failure")
+        before = screen.restores
+        rejects(lambda: choose_with_preview(screen, "Results", ["Back"], lambda index: []),
+                RuntimeError)
+        assert screen.restores == before + 1 and screen.visible == "parent view"
+    finally:
+        curses.newwin, curses.curs_set = old_newwin, old_cursor
+
+
+PANEL_CASES += (("PANEL.modal_screen_cleanup", test_modal_screen_cleanup),)
+
