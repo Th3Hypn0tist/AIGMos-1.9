@@ -163,26 +163,31 @@ Network protocol and key rotation details remain candidate design.
 - [ ] AC.11: selected synchronous AccessBoundary wraps the sealed command
   registry used by the unchanged shared dispatcher. Denial precedes handler
   and redactor execution. Credential remains outside diagnostic context.
-  Candidate implemented; target verification pending.
+  Candidate implemented; owner reported native tests passing.
 - [ ] AC.12/13: guarded storage facade resolves mount/key and requires an
   authoritative canonical resource mapping; read/write checks and filtered
   navigation implemented for trusted selected handlers. Delete denied pending
   action semantics. Raw STATE remains private; general domain coverage open.
 - [ ] AC.14/15: nested CS and TER identity propagation remain open. No implicit
   system identity, no unattended authenticated execution.
-- [ ] AC.18/19: active BOOT composition and persistent activation remain open.
-  Current BOOT rejects ac.enabled=true before opening storage rather than
-  silently running without AC. Invalid enable configuration is rejected.
+- [ ] AC.18/19: selected BOOT composition and one-way ac.activate implemented.
+  CP durable config writer available through trusted persist_activation binding.
+  Missing authority fails closed; uncertain write latches CS closed.
+  New activation tests pending; MP writer and production composition open.
 - [ ] AC.24: five new native cases registered under test ac: commands,
   resources, revocation, ancestor ceiling, required-AC boot rejection.
-  Target results pending; no claim of integration acceptance.
+  Owner reported existing suite passing. Three additional cases now cover
+  activation/restart, persistence failure and stale config. Run test ac on
+  target; new results pending. No claim of full integration acceptance.
 - [ ] AC.08/10/16/17/20/21/22/23/25/27/28: remaining registry, management,
   EXP, adapters, protected configuration, audit identity, topology, build
   pruning, end-to-end integration and synchronization work.
 - [ ] AC.29–34: network trust work remains open.
 
 The facade is a candidate selected composition, not a second CS engine.
-It does not yet replace general BOOT/TER command setup. The current storage
+Selected BOOT uses the guarded facade; TER commands omitted when unavailable.
+Selected AC still rejects restored TER, Expose bindings and boot scripts.
+CP writer assumes exclusive ownership of the trusted installation directory. The current storage
 fixture uses exact resource identities, not a proof of CW lineage or alias
 resolution. No generic resource resolver or structural write authority is
 inferred from address syntax. Headers and model correspondence remain
