@@ -6,10 +6,11 @@
 UNLOCKED, synchronous single-threaded execution only. The trusted owner
 registers only handlers with guarded capabilities; no raw STATE or
 adapter handles may be captured by user-reachable handlers. No listener,
-TER identity propagation or runtime activation is implemented here.
+TER identity propagation is implemented here. Activation is one-way.
 """
 
 from system.cs.dispatcher import Dispatcher
+from system.cs.outcome import success
 
 
 class _Registry:
@@ -44,6 +45,45 @@ class AccessBoundary:
         self._credential = None
         self._dispatcher = None
         self._registry = None
+        self._enabled = True
+        self._activation_prepared = False
+        self._activation_failed = False
+        self._persist = None
+
+    def prepare_activation(self, registry, enabled, persist):
+        """Trusted BOOT only; disabled mode is a local trusted composition.
+
+        No exposed input can call the disabled-mode CS surface. An ambiguous
+        persistence failure blocks further commands until a fresh BOOT.
+        """
+        if (self._activation_prepared or self._dispatcher is not None
+                or type(enabled) is not bool
+                or (not enabled and not callable(persist))):
+            raise ValueError("Invalid activation composition")
+        self._activation_prepared = True
+        self._enabled = enabled
+        self._persist = persist
+        if not enabled:
+            registry.register("ac.activate", self._activate, effect="control")
+
+    def _activate(self, arguments, context):
+        if (arguments or not self._active or self._enabled
+                or self._activation_failed or self._persist is None):
+            self._errors.fail("AC_ACTIVATION", "Activation unavailable", "AC", cs=context)
+        # Latch before invoking the writer: no return to disabled execution
+        # after a possibly committed write, including a failed callback.
+        self._activation_failed = True
+        try:
+            committed = self._persist() is True
+        except Exception:
+            committed = False
+        if not committed:
+            self._errors.fail("AC_ACTIVATION", "Activation persistence failed; restart required",
+                              "AC", cs=context)
+        self._enabled = True
+        self._persist = None
+        self._activation_failed = False
+        return success()
 
     def bind(self, registry, logging):
         if self._dispatcher is not None:
@@ -66,6 +106,12 @@ class AccessBoundary:
             self._active = False
 
     def _command_allowed(self, name):
+        if not self._active or self._activation_failed:
+            return False
+        if not self._enabled:
+            return True
+        if name == "ac.activate":
+            return False
         try:
             return (self._active and self._credential is not None
                     and self._access.command(self._credential, name) == "allow")
@@ -74,18 +120,26 @@ class AccessBoundary:
 
     def visible_commands(self, credential):
         """Trusted help/tool projection; not a grant or raw registry view."""
-        if self._registry is None or credential is None:
+        if self._registry is None or self._activation_failed:
+            return ()
+        if not self._enabled:
+            return self._registry.names()
+        if credential is None:
             return ()
         result = []
         for name in self._registry.names():
             try:
-                if self._access.command(credential, name) == "allow":
+                if name != "ac.activate" and self._access.command(credential, name) == "allow":
                     result.append(name)
             except Exception:
                 pass
         return tuple(result)
 
     def _resource_allowed(self, action, resource):
+        if not self._active or self._activation_failed:
+            return False
+        if not self._enabled:
+            return True
         try:
             return (self._active and self._credential is not None
                     and self._access.decide(self._credential, action,
@@ -114,8 +168,10 @@ class _GuardedState:
         self._canonical = canonical_resource
 
     def _allowed(self, action, address, profile):
-        if not self._boundary._active:
+        if not self._boundary._active or self._boundary._activation_failed:
             return False
+        if not self._boundary._enabled:
+            return True
         try:
             mount, key = self._state.resource_identity(address, profile)
             resource = self._canonical(mount, key)
@@ -136,7 +192,10 @@ class _GuardedState:
         self._state.set(address, value)
 
     def delete(self, address):
-        # Delete authorization semantics remain unresolved.
+        if (self._boundary._active and not self._boundary._enabled
+                and not self._boundary._activation_failed):
+            return self._state.delete(address)
+        # Active delete authorization semantics remain unresolved.
         self._boundary._errors.fail("AC_DENIED", "Access denied", "AC")
 
     def list_entries(self, address):
