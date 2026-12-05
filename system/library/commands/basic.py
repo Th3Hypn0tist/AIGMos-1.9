@@ -10,7 +10,7 @@ import json
 from system.cs.outcome import success
 
 
-def register(registry, errors, state, ter, expose):
+def register(registry, errors, state, ter, expose, expressions=None):
     def fail():
         errors.fail("CS_ARGUMENT", "Invalid command arguments", "CS.BASIC")
 
@@ -22,6 +22,8 @@ def register(registry, errors, state, ter, expose):
 
     def get(raw, context):
         address = one(raw)
+        if address.startswith("?") and expressions is not None:
+            return success(expressions.evaluate(address))
         present, value = state.get_entry(address)
         if not present:
             errors.fail("STATE_MISSING", "State entry does not exist", "CS.BASIC")
@@ -78,11 +80,14 @@ def register(registry, errors, state, ter, expose):
         return success(present and type(actual) is type(expected)
                        and actual == expected)
 
-    for name, handler in (("get", get), ("set", set_value), ("delete", delete),
-                          ("ls", ls), ("state.eq", compare)):
-        registry.register(name, handler)
+    # ls may invoke a transport endpoint callback; it is not classified
+    # as a restricted read until that callback contract is verified.
+    for name, handler, effect in (("get", get, "read"), ("set", set_value, "write"),
+                                 ("delete", delete, "write"), ("ls", ls, "unclassified"),
+                                 ("state.eq", compare, "compute")):
+        registry.register(name, handler, effect=effect)
     if ter is not None:
         for name, handler in (("run.start", start), ("run.stop", stop),
                               ("run.flush", flush), ("event.emit", emit)):
-            registry.register(name, handler)
+            registry.register(name, handler, effect="control")
     return ("get", "ls", "state.eq")

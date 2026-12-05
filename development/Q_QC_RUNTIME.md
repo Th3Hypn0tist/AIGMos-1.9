@@ -607,3 +607,29 @@ tests (exact lookup, actual result, missing/malformed, recursion, denied
 effects before handler/redactor, nested scope, live AC actor and resource
 denial, no EXP build), update development_host test group and worklist,
 then commit and update dev/q-qc-runtime atomically. Owner runs target tests.
+
+
+## EXP candidate delivery — 2026-12-05
+
+Implemented selected BOOT composition for optional EXP, exact configured
+source lookup, canonical expression-resource authorization before lookup,
+shared restricted CS execution, typed CSo payload preservation, and
+recursion/missing/malformed/empty-result rejection. Generic HC.CS effect
+ceiling permits read/compute/result and is inherited by nested dispatch.
+AC denial precedes effect/handler/redactor resolution; guarded STATE
+mutations reject restricted execution. HC has no EXP or AC imports.
+
+Candidate ABI remains UNLOCKED: root exp {source,path}, trusted source
+factory and canonical resource resolver, contextual command setup,
+recursion depth 16. ls remains unclassified under the restricted ceiling
+because its Expose endpoint callback has not been established read-only.
+Trusted handlers and providers must honor effect declarations; this is
+not a Python sandbox. Non-AC trusted handlers still receive raw STATE.
+Production definition provider and canonical resource mapping remain open.
+No general deployment or physical pruning claim.
+
+Six native EXP cases registered (results, failures, effects, access,
+unselected, config); expected suite inventory 104, not a PASS claim.
+Owner runs git pull, python3 development_host.py, test all.
+REST is next only after verification. Prior unreferenced tree superseded
+by this candidate; canonical Model unchanged.

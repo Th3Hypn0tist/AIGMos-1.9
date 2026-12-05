@@ -17,19 +17,16 @@ class _Registry:
         self._boundary = boundary
         self._registry = registry
 
-    def resolve(self, name):
-        # Deny before exposing registry metadata or invoking redactors.
+    def resolve_execution(self, name, context):
+        # Deny before exposing registry metadata, effects or redactors.
         if not self._boundary._command_allowed(name):
-            return self._denied, None
-        return self._registry.resolve(name)
-
-    def _denied(self, arguments, context):
-        self._boundary._errors.fail("AC_DENIED", "Access denied",
-                                    "AC", cs=context)
+            self._boundary._errors.fail("AC_DENIED", "Access denied",
+                                        "AC", cs=context)
+        return self._registry.resolve_execution(name, context)
 
 
 class AccessBoundary:
-    """Trusted selected composition; uses the original Dispatcher unchanged.
+    """Trusted selected composition; uses the shared Dispatcher.
 
     The credential is opaque and private, never an identity asserted in
     command arguments, a handler context, or a log record. The AC identity
@@ -129,7 +126,7 @@ class AccessBoundary:
             self._errors.fail("AC_DENIED", "Management denied", "AC")
         return local[0]
 
-    def nested_executor(self):
+    def nested_executor(self, restricted=False):
         """Trusted handler capability for this synchronous invocation only.
 
         No credential parameter: every nested command uses the current
@@ -146,7 +143,9 @@ class AccessBoundary:
                 self._errors.fail("AC_CONTEXT", "Nested execution unavailable", "AC")
             self._depth += 1
             try:
-                return self._dispatcher.execute(line)
+                execute = (self._dispatcher.execute_restricted if restricted
+                           else self._dispatcher.execute)
+                return execute(line)
             finally:
                 self._depth -= 1
 
@@ -192,6 +191,13 @@ class AccessBoundary:
             except Exception:
                 pass
         return tuple(result)
+
+    def restricted(self):
+        return self._dispatcher is not None and self._dispatcher.restricted()
+
+    def authorize_resource(self, action, resource):
+        """Trusted, invocation-local check of an already resolved identity."""
+        return self._resource_allowed(action, resource)
 
     def _resource_allowed(self, action, resource):
         if not self._active or self._activation_failed:
@@ -287,10 +293,14 @@ class _GuardedState:
         return self._state.get_entry(address)
 
     def set(self, address, value):
+        if self._boundary.restricted():
+            self._boundary._errors.fail("CS_EFFECT", "Storage mutation not permitted", "AC")
         self._require("write", address, "storage")
         self._state.set(address, value)
 
     def delete(self, address):
+        if self._boundary.restricted():
+            self._boundary._errors.fail("CS_EFFECT", "Storage mutation not permitted", "AC")
         if (self._boundary._active and not self._boundary._enabled
                 and not self._boundary._activation_failed):
             return self._state.delete(address)

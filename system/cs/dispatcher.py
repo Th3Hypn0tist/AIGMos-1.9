@@ -22,6 +22,18 @@ class Dispatcher:
         self._errors = errors
         self._logging = logging
         self._counter = 0
+        self._restriction_depth = 0
+
+    def restricted(self):
+        return self._restriction_depth > 0
+
+    def execute_restricted(self, line):
+        """Generic synchronous read/compute/result effect ceiling."""
+        self._restriction_depth += 1
+        try:
+            return self.execute(line)
+        finally:
+            self._restriction_depth -= 1
 
     def execute(self, line):
         self._counter += 1
@@ -34,11 +46,14 @@ class Dispatcher:
                 self._errors.fail("CS_PARSE", "Invalid command input",
                                   "HC.CS", cs=context)
             context["command"] = name
-            definition = self._registry.resolve(name)
+            definition = self._registry.resolve_execution(name, context)
             if definition is None:
                 self._errors.fail("CS_UNKNOWN", "Unknown command",
                                   "HC.CS", cs=context)
-            handler, redact = definition
+            handler, redact, effect = definition
+            if self.restricted() and effect not in ("read", "compute", "result"):
+                self._errors.fail("CS_EFFECT", "Command effect not permitted",
+                                  "HC.CS", cs=context)
             if redact is not None:
                 context["parameters"] = redact(arguments)
             result = handler(arguments, context)

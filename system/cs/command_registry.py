@@ -36,6 +36,12 @@ class CommandRegistry:
             raise ValueError("Command registry not sealed")
         return self._commands.get(name)
 
+    def resolve_execution(self, name, context):
+        definition = self.resolve(name)
+        if definition is None:
+            return None
+        return definition[0], definition[1], self.effect(name)
+
     def effect(self, name):
         """Explicit trusted effect declaration; unknown is not read-only."""
         if not self._sealed:

@@ -72,7 +72,8 @@ class Boot:
                  factories, command_setup, restore, check_dependencies,
                  owners=None, input_sources=None, expose_bindings=None,
                  reader=None, script_reader=None, access_setup=None,
-                 persist_activation=None, ter_context_setup=None):
+                 persist_activation=None, ter_context_setup=None,
+                 contextual_command_setup=None):
         self._errors = ErrorSystem()
         self._logging = LogSystem()
         self._errors.bind_failed_cs_sink(self._logging.record_failure)
@@ -88,6 +89,7 @@ class Boot:
         self._basic = basic_mount
         self._factories = factories
         self._setup = command_setup
+        self._contextual_setup = contextual_command_setup
         self._restore = restore
         self._check_dependencies = check_dependencies
         self._owners = {} if owners is None else owners
@@ -217,9 +219,22 @@ class Boot:
         for name in sorted(self._expose_bindings):
             self._expose.register(name, self._expose_bindings[name])
 
-        names = self._setup(registry, command_state,
-                            None if selected_ac and ter_context is None else ter,
-                            None if selected_ac else self._expose)
+        command_ter = None if selected_ac and ter_context is None else ter
+        command_expose = None if selected_ac else self._expose
+        if self._contextual_setup is None:
+            names = self._setup(registry, command_state, command_ter, command_expose)
+        else:
+            if self._setup is not None or not callable(self._contextual_setup):
+                self._fail("BOOT_COMMAND", "Ambiguous command composition")
+            if selected_ac:
+                execute_restricted = lambda line: boundary.nested_executor(restricted=True)(line)
+                authorize = boundary.authorize_resource
+            else:
+                execute_restricted = self._cs.execute_restricted
+                authorize = lambda action, resource: True
+            names = self._contextual_setup(
+                registry, command_state, command_ter, command_expose,
+                root, components, self._errors, execute_restricted, authorize)
         if type(names) not in (tuple, list):
             self._fail("BOOT_COMMAND", "Invalid predicate command declaration")
         registry.seal()
