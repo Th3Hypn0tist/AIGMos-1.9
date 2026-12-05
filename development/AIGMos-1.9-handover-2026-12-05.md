@@ -142,3 +142,13 @@ unless state.backend is explicitly selected. The new MEM test fixture
 omitted explicit=True; correct the fixture, not BOOT or runtime policy.
 No test cases added or removed. Expected TOTAL 220, owner retest pending.
 Last confirmed full pass remains 214. No assistant-side test execution.
+
+## F03.1 owner acceptance
+
+Owner report 2026-12-05: TOTAL 220 | OK 220 | ERROR 0 | 909.633 ms.
+Associated with requested corrected baseline 74803e3cfc0c38065c7ebe20ec3fe66cdc4aa008.
+F03.1 native owner gate passed; no independent local SHA attestation.
+
+F03.2 implementation follows: direct $/# assignment maps to selected set,
+with guarded exact-entry reads and writes, 4 new native cases. Expected
+224. See FOUNDATION_19.md. No Model/Q modifications; owner tests only.

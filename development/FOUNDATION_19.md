@@ -3,8 +3,9 @@
 Status: UNLOCKED development plan, not a canonical contract.
 Date: 2026-12-05
 Branch: dev/q-qc-runtime
-Last owner-verified runtime: 0d7c40719af5cc83b469305eb40645ee921e0e18
-Native tests: 214/214, 896.743 ms (owner report 2026-12-05).
+Last owner-verified runtime: 74803e3cfc0c38065c7ebe20ec3fe66cdc4aa008
+Native tests: 220/220, 909.633 ms (owner report 2026-12-05).
+Previous owner runtime: 0d7c40719af5cc83b469305eb40645ee921e0e18; 214/214, 896.743 ms.
 Previous baseline: 8276991d6023f588fe737d2f68d33955ddbdbc04; 206/206, 623.753 ms.
 
 ## Scope and owner decisions
@@ -25,7 +26,7 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 | --- | --- | --- |
 | F01 | Bounded local source snapshot, ordinary source closure, native isolation regressions | OWNER_TEST_PASS |
 | F02 | Historical feature and command inventory against actual current tree and latest contracts | IN_PROGRESS |
-| F03 | Full CS parser/symbol grammar, typed args and exact command dispatch | IN_PROGRESS / F03.1 OWNER_TEST_PENDING |
+| F03 | Full CS parser/symbol grammar, typed args and exact command dispatch | IN_PROGRESS / F03.2 OWNER_TEST_PENDING |
 | F04 | Recursive system/user command registration and complete command base | OPEN |
 | F05 | Restore recursive command help and existing help resources | OPEN |
 | F06 | Generic persistent state, TER execution journal, interrupted step and queue recovery | OPEN |
@@ -265,3 +266,33 @@ unless state.backend is explicitly selected. The new MEM test fixture
 omitted explicit=True; correct the fixture, not BOOT or runtime policy.
 No test cases added or removed. Expected TOTAL 220, owner retest pending.
 Last confirmed full pass remains 214. No assistant-side test execution.
+
+## F03.1 owner acceptance
+
+Owner report 2026-12-05: TOTAL 220 | OK 220 | ERROR 0 | 909.633 ms.
+Associated with requested corrected baseline 74803e3cfc0c38065c7ebe20ec3fe66cdc4aa008.
+F03.1 native owner gate passed; no independent local SHA attestation.
+
+## F03.2 — direct STATE assignment, bounded slice
+
+Restore `$system:boot = value` and `#...:entry.json = value` via the
+existing selected `set` command, not a second dispatcher or separate
+permission. parse_line canonicalizes direct $/# assignment before exact
+registry resolution; BOOT admission uses the same parser. The `set`
+handler accepts the normalized address + `=` + RHS form as well as its
+existing JSON form. This explicit equivalence is a development decision
+for the bounded slice. No effect or AC rule changes; guarded STATE checks
+both source read and destination write, restricted execution denies set.
+Legacy RHS behavior: unquoted literal text remains text, paired outer
+quotes removed, exact $/# reference copies the existing typed non-null
+entry. Empty literal accepted. The explicit `set address JSON` retains
+its typed JSON behavior. Unsupported recognized symbol references fail;
+no implicit execution, branch materialization or other symbol roots
+implemented here. Legacy spelling uses ASCII alphanumeric/dot/underscore
+segments separated by colon; this is for assignment recognition only,
+not a global STATE grammar change. Existing multi-colon keys unchanged.
+F03.2 does not settle null reference semantics beyond legacy non-null
+behavior, interpolation, full symbol grammar, other owners' assignments
+or direct execution. No new dependencies, no Q or Model changes.
+Four new cases (2 CS, 1 BOOT, 1 AC); expected TOTAL 224, actual pending.
+No assistant-side test execution.

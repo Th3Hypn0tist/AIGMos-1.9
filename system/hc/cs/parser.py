@@ -12,7 +12,13 @@ evaluation and raw structured payloads remain separate owner logic.
 def parse_line(line):
     if type(line) is not str or any(c in line for c in ("\n", "\r", "\x00")):
         raise ValueError("Invalid CSi")
-    parts = line.strip().split(None, 1)
+    clean = line.strip()
+    if clean.startswith(("$", "#")) and "=" in clean:
+        target, value = parse_assignment(clean)
+        # Assignment is syntactic sugar for the selected write command.
+        # BOOT admission and AC see the same exact command identity.
+        return "set", target + " =" + (" " + value if value else "")
+    parts = clean.split(None, 1)
     if not parts:
         raise ValueError("Empty CSi")
     return parts[0], parts[1] if len(parts) == 2 else ""
@@ -83,3 +89,25 @@ def parse_arguments(raw, exact=None, min_args=None, max_args=None):
             or (max_args is not None and count > max_args)):
         raise ValueError("Invalid argument count")
     return args
+
+
+def is_symbol_reference(text, roots="$#&%!@|"):
+    """Legacy reference spelling only; storage ownership is not decided here."""
+    if type(text) is not str or len(text) < 2 or text[0] not in roots:
+        return False
+    alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._"
+    return all(part and all(char in alphabet for char in part)
+               for part in text[1:].split(":"))
+
+
+def parse_assignment(line):
+    """Split once, preserve literal RHS, do not read or write STATE."""
+    if type(line) is not str or any(c in line for c in ("\n", "\r", "\x00")):
+        raise ValueError("Invalid assignment")
+    if "=" not in line:
+        raise ValueError("Missing assignment operator")
+    target, value = line.split("=", 1)
+    target = target.strip()
+    if not is_symbol_reference(target, "$#"):
+        raise ValueError("Invalid assignment target")
+    return target, value.strip()

@@ -21,7 +21,7 @@ from system.library.adapters.mem import create_adapter as mem
 from system.boot import Boot
 
 
-def fixture():
+def fixture(basic=False):
     errors = ErrorSystem()
     logging = LogSystem()
     iam = IAM({"users": {"u": {"groups": ["g"]}, "v": {"groups": []}},
@@ -52,10 +52,14 @@ def fixture():
     guarded = boundary.guarded_state(state, lambda mount, key:
                                      mount + ":" + key if key else mount)
     registry = CommandRegistry()
-    registry.register("get", lambda raw, ctx: success(guarded.get_entry(raw)))
-    registry.register("set", lambda raw, ctx: success(guarded.set(raw, 9)))
-    registry.register("ls", lambda raw, ctx: success(guarded.list_entries(raw)))
-    registry.register("delete", lambda raw, ctx: success(guarded.delete(raw)))
+    if basic:
+        register(registry, errors, guarded, None, None)
+        boundary.prepare_activation(registry, True, None)
+    else:
+        registry.register("get", lambda raw, ctx: success(guarded.get_entry(raw)))
+        registry.register("set", lambda raw, ctx: success(guarded.set(raw, 9)))
+        registry.register("ls", lambda raw, ctx: success(guarded.list_entries(raw)))
+        registry.register("delete", lambda raw, ctx: success(guarded.delete(raw)))
     registry.register("hidden", lambda raw, ctx: success("secret"))
     registry.seal()
     boundary.bind(registry, logging)
@@ -532,3 +536,37 @@ AC_CASES += (("AC.resource_declarations", test_resource_declarations),
              ("AC.management_nested", test_management_nested),
              ("AC.management_command", test_management_command),
              ("AC.management_restart", test_management_restart))
+
+
+def test_assignment_boundary():
+    b, iam, ac, state, mounts = fixture(basic=True)
+    target = "#STORE:public:value"
+    source = "#STORE:public:private"
+    try:
+        # Same command permission and write resource as explicit set.
+        assert b.execute(target + " = blocked", "session-v").is_failure()
+        assert b.execute(target + " = blocked").is_failure()
+        assert state.get_entry(target) == (True, 1)
+        assert not b.execute(target + " = allowed", "session-u").is_failure()
+        assert state.get_entry(target) == (True, "allowed")
+        # A permitted destination must not expose an unreadable source.
+        assert b.execute(target + " = " + source, "session-u").is_failure()
+        assert state.get_entry(target) == (True, "allowed")
+        policy = ac.snapshot()
+        policy["resources"][source] = {"read": {"user": ["u"]}}
+        ac.replace_policy(policy)
+        assert not b.execute(target + " = " + source, "session-u").is_failure()
+        assert state.get_entry(target) == (True, 2)
+        restricted = b.execute_authenticated(target + " = denied", "session-u",
+                                             restricted=True)
+        assert restricted.is_failure() and restricted.error.record["code"] == "CS_EFFECT"
+        policy = ac.snapshot()
+        del policy["commands"]["set"]
+        ac.replace_policy(policy)
+        assert b.execute(target + " = blocked", "session-u").is_failure()
+        assert state.get_entry(target) == (True, 2)
+    finally:
+        mounts.close()
+
+
+AC_CASES += (("AC.assignment_boundary", test_assignment_boundary),)

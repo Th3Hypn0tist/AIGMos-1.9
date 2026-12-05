@@ -206,6 +206,37 @@ def test_basic_quoted_arguments():
             boot.close()
 
 
+def test_basic_assignment():
+    with tempfile.TemporaryDirectory() as root:
+        boot = fixture(root, backend="mem", explicit=True)
+        try:
+            boot.start()
+            for line, expected in (
+                ("$system:boot = value", "value"),
+                ("$system:boot=a=b", "a=b"),
+                ('$system:boot = "$other:key"', "$other:key"),
+                ("$system:boot =", ""),
+                ("$system:boot = 30", "30"),
+            ):
+                check(not boot.execute(line).is_failure(), "Assignment failed")
+                check(boot.execute("get $system:boot").value == expected,
+                      "Literal assignment changed")
+            check(not boot.execute('set $system.config:source {"x":1}').is_failure(),
+                  "Typed source setup")
+            check(not boot.execute("$system:boot = $system.config:source").is_failure(),
+                  "Reference copy")
+            check(boot.execute("get $system:boot").value == {"x": 1}, "Typed copy")
+            for line in ("$system:boot = $missing:key", "$system:boot = &routine",
+                         "$system:boot = #unselected:value", "$system: = broken"):
+                check(boot.execute(line).is_failure(), "Invalid reference accepted")
+            check(boot.execute("get $system:boot").value == {"x": 1},
+                  "Failed assignment changed destination")
+            check(not boot.execute("set $system:boot 30").is_failure(), "JSON setter")
+            check(boot.execute("get $system:boot").value == 30, "JSON type changed")
+        finally:
+            boot.close()
+
+
 BOOT_CASES = (
     ("BOOT.cp_default", test_boot_cp_default),
     ("BOOT.mp_selection", test_boot_mp_selection),
@@ -215,5 +246,6 @@ BOOT_CASES = (
     ("BOOT.script_failure", test_boot_script_failure),
     ("BOOT.basic_commands", test_basic_commands),
     ("BOOT.basic_quoted_arguments", test_basic_quoted_arguments),
+    ("BOOT.basic_assignment", test_basic_assignment),
     ("BOOT.ter", test_boot_ter),
 )

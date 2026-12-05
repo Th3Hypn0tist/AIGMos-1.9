@@ -144,3 +144,16 @@ remain to inventory without editing Q. F02 overall not complete.
 
 F03.1 restores legacy quote and count behavior for opt-in single-argument
 handlers; see FOUNDATION_19.md. No assertion of full parity.
+
+## F02/F03.2 legacy assignment source evidence
+
+Read legacy system/lib/symbols.py, system/state/api.py, engine.py and
+request.py at 20383e681dd49f3be33070dba41bbcdc4034ef63. Legacy symbol
+spelling uses ASCII [A-Za-z0-9._]+ colon-separated segments; assignment
+resolver strips paired outer quotes, resolves a complete bare symbol
+and rejects null, otherwise returns literal text. Legacy STATE passes
+value to the selected adapter. Restore a bounded exact-entry $/# copy,
+not the legacy implicit branch reconstruction or direct recursive
+execution. See FOUNDATION_19.md for explicit development decisions.
+F02 remains IN_PROGRESS; other roots/handlers and legacy branch semantics
+still require evidence and reconciliation.

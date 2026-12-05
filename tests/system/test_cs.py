@@ -6,7 +6,7 @@
 from system.hc.cs.command_registry import CommandRegistry
 from system.hc.cs.dispatcher import Dispatcher
 from system.hc.cs.outcome import success
-from system.hc.cs.parser import parse_line, parse_arguments
+from system.hc.cs.parser import parse_line, parse_arguments, parse_assignment
 from system.lib.contracts.errors import ErrorSystem
 from system.lib.contracts.logging import LogSystem
 
@@ -171,8 +171,32 @@ def test_argv_invalid():
     check(cs.execute('sample "open').cso() == '"open', "Raw handler changed")
 
 
+def test_assignment_parse():
+    for line, expected in (
+        ("$system:boot = value", ("set", "$system:boot = value")),
+        ("#SETUPS:menu:entry.json=a=b", ("set", "#SETUPS:menu:entry.json = a=b")),
+        ("$system.config:empty =", ("set", "$system.config:empty =")),
+        ('sample {"a":"b=c"}', ("sample", '{"a":"b=c"}')),
+        ("$system:boot", ("$system:boot", "")),
+    ):
+        check(parse_line(line) == expected, "Assignment dispatch changed")
+    check(parse_assignment(" #FILES:file.json = a=b ") ==
+          ("#FILES:file.json", "a=b"), "Assignment split")
+
+
+def test_assignment_invalid():
+    cs, _, _ = fixture()
+    for line in ("$=x", "$a::b = x", "#a b = x", "$a: = x",
+                 "$a = x\nsample"):
+        result = cs.execute(line)
+        check(result.is_failure() and result.error.record["code"] == "CS_PARSE",
+              "Invalid assignment accepted")
+
+
 CASES = (
     ("CS.parser", test_parser),
+    ("CS.assignment_parse", test_assignment_parse),
+    ("CS.assignment_invalid", test_assignment_invalid),
     ("CS.argv_quotes", test_argv_quotes),
     ("CS.argv_escapes", test_argv_escapes),
     ("CS.argv_literal_symbols", test_argv_literal_symbols),
