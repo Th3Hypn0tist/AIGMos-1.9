@@ -7,10 +7,10 @@ No raw STATE, no extra scheduler. Trusted providers must terminate
 synchronously and enforce transport timeouts. Completion is volatile,
 bounded and scoped to the originating local identity.
 """
-from system.q.queue import AliasQueue
-from system.q.profiles import Profiles, owner_validator
-from system.q.worker import Worker
-from system.q.structured import encode, decode
+from system.cm.q.queue import AliasQueue
+from system.cm.q.profiles import Profiles, owner_validator
+from system.cm.q.worker import Worker
+from system.cm.q.structured import encode, decode
 from system.cs.outcome import PendingOutcome, success, failure
 from system.lib.contracts.errors import Error
 

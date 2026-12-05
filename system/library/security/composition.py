@@ -8,9 +8,9 @@ identity, structural, lineage and mutation providers are trusted build
 inputs. Parent HTTP session verification uses the existing IAM client,
 never username, tier, token text or remote ID as a local identity.
 """
-from system.iam.engine import IAM
-from system.accesscore.engine import AccessCore
-from system.accesscore.boundary import AccessBoundary
+from system.cm.iam.engine import IAM
+from system.cm.accesscore.engine import AccessCore
+from system.cm.accesscore.boundary import AccessBoundary
 from system.lib.private_store import PrivateStore
 from system.library.commands.security import register
 

@@ -8,7 +8,7 @@ owner smoke test exercises the actual PostgreSQL driver and server.
 """
 import json
 from system.boot import Boot
-from system.dwh.state import DWHState
+from system.cm.dwh.state import DWHState
 from system.library.adapters.mem import create_adapter as mem
 from system.library.adapters.psql import PostgreSQLAdapter
 from system.library.commands.basic import register

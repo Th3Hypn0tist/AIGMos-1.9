@@ -10,8 +10,8 @@ automatic remote services. The build selection is trusted Python, not
 executable configuration or a public CS command.
 """
 from system.boot import Boot
-from system.dwh.state import DWHState
-from system.dwh.cw import CWAccess, CW_INTERFACE
+from system.cm.dwh.state import DWHState
+from system.cm.dwh.cw import CWAccess, CW_INTERFACE
 from system.lib.expressions import Expressions
 from system.library.commands.basic import register as basic
 from system.library.commands.cw import register as cw_commands
@@ -19,7 +19,7 @@ from system.library.adapters.mem import create_adapter as mem
 from system.library.adapters.sqlite import create_adapter as sqlite
 from system.library.adapters.psql_cw import create_adapter as psql_cw
 from system.library.adapters.psql import create_adapter as psql
-from system.accesscore.activation_cp import persist_activation
+from system.cm.accesscore.activation_cp import persist_activation
 
 
 def build(root, standard, required, basic_mount, *, security, declare_state,

@@ -2,7 +2,7 @@
 # libs: ["ERROR"]
 # target: CP
 """Native Q alias queue regressions; no backend or network."""
-from system.q.queue import AliasQueue, Job
+from system.cm.q.queue import AliasQueue, Job
 from system.lib.contracts.errors import Error, ErrorSystem
 
 

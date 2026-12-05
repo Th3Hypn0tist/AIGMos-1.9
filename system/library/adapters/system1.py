@@ -13,8 +13,8 @@ contract. The selected role schema still validates the typed result in QC.
 import json
 import math
 import time
-from system.q.profiles import _digest
-from system.q.structured import encode, decode
+from system.cm.q.profiles import _digest
+from system.cm.q.structured import encode, decode
 
 
 MAX_STATE = 1600

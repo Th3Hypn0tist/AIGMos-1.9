@@ -6,7 +6,7 @@ import json
 from system.library.adapters.system1 import System1, normalize, compile_questions, batches
 from system.library.adapters.ollama import LocalHTTP, Ollama
 from tests.system.test_qc_service import fixture, advance
-from system.q.roles import Roles
+from system.cm.q.roles import Roles
 
 REF = "#ROLES:review.role"
 DEF = {"name": "Topics", "items": [

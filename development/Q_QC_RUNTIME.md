@@ -1289,3 +1289,7 @@ Updated worklist: native System1 candidate published; next #T registry,
 then AC-filtered inventory, generic classifier/evidence review,
 Q/QT and concurrent execution, KE integration. Existing live Foundation
 and inference acceptance gates remain open. Canonical Model unchanged.
+
+## Core Module source relocation — 2026-12-05
+
+Owner requested one source root system/cm/. Moved 13 Python files from system/{accesscore,iam,dwh,q}/ to system/cm/{accesscore,iam,dwh,q}/; all current Python sources and tests inspected for old qualified paths and updated where needed. No compatibility copies, behavioral changes or new tests. HardCore, BOOT, shared System Lib and adapter/command composition paths unchanged. Earlier entries record historical paths. This is physical grouping, not a dependency-class validation or permission change. The optional structured STATE implementation is not extracted in this pass. Expected suite remains 164 (159 verified; System1 five pending). Run test all on owner target after pull. Next #T registry.

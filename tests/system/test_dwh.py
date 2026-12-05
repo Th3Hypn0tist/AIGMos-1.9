@@ -4,9 +4,9 @@
 """Native local DWH admission and actual CS/AC integration."""
 import json
 from system.boot import Boot
-from system.dwh.state import DWHState
-from system.accesscore.boundary import AccessBoundary
-from system.accesscore.engine import AccessCore
+from system.cm.dwh.state import DWHState
+from system.cm.accesscore.boundary import AccessBoundary
+from system.cm.accesscore.engine import AccessCore
 from system.lib.contracts.errors import Error
 from system.library.adapters.mem import MemAdapter, create_adapter
 from system.library.commands.basic import register

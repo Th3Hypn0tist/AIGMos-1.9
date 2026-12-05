@@ -4,8 +4,8 @@
 """Native EXP candidate regressions; execute on owner Linux target."""
 import json
 from system.boot import Boot
-from system.accesscore.boundary import AccessBoundary
-from system.accesscore.engine import AccessCore
+from system.cm.accesscore.boundary import AccessBoundary
+from system.cm.accesscore.engine import AccessCore
 from system.library.adapters.mem import create_adapter as mem
 from system.library.commands.basic import register
 from system.lib.expressions import Expressions

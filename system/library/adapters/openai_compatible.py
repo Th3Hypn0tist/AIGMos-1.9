@@ -13,8 +13,8 @@ import os
 import ssl
 import time
 from urllib.parse import urlsplit
-from system.q.structured import check_schema, decode, encode, validate
-from system.q.profiles import _digest
+from system.cm.q.structured import check_schema, decode, encode, validate
+from system.cm.q.profiles import _digest
 
 
 class CompatibleHTTP:

@@ -4,13 +4,13 @@
 """Native selected QC service and Runner completion integration."""
 import json
 from system.boot import Boot
-from system.accesscore.engine import AccessCore
-from system.accesscore.boundary import AccessBoundary
+from system.cm.accesscore.engine import AccessCore
+from system.cm.accesscore.boundary import AccessBoundary
 from system.cs.outcome import PendingOutcome
 from system.library.adapters.mem import create_adapter as mem
 from system.library.commands.basic import register
-from system.q.roles import Roles
-from system.q.service import QCService
+from system.cm.q.roles import Roles
+from system.cm.q.service import QCService
 from system.lib.contracts.errors import Error
 
 REF = "#ROLES:review.role"

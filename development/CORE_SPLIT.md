@@ -133,3 +133,7 @@ TER-ketju toimii **Core.BUS/CORE.CS-rajapintojen kautta**, ei core-moduulien kes
 - [ ] TER:n Core.BUS-injektiorajapinnat ja ilman Core-moduuli→Core-moduuli -reunoja toimiva suoritus.
 - [ ] Muistissa toimivan STATE:n minimi vs. SQLite/psql-pysyvyys.
 - [ ] Oikea MicroPython-/C6-budjetti, käynnistys ja moduulien dynaamisen latauksen raja.
+
+## Current source layout correction — 2026-12-05
+
+The owner selects system/cm/ for Core Modules, superseding the earlier core_modules/ directory proposal. Current implementation groups moved: accesscore, iam, dwh, q. The earlier proposed split of TER into separate Core Modules is historical and superseded by A19-005/A19-008 (TER is one HardCore mechanism). This migration does not certify dependency closure or reclassify shared libraries, transport implementations or HardCore. See MODULE_PATHS.md for the active layout.

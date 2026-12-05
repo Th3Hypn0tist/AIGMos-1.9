@@ -5,11 +5,11 @@
 import json
 import os
 import tempfile
-from system.accesscore.activation_cp import persist_activation
+from system.cm.accesscore.activation_cp import persist_activation
 from system.library.commands.basic import register
-from system.accesscore.engine import AccessCore
-from system.accesscore.boundary import AccessBoundary
-from system.iam.engine import IAM
+from system.cm.accesscore.engine import AccessCore
+from system.cm.accesscore.boundary import AccessBoundary
+from system.cm.iam.engine import IAM
 from system.cs.command_registry import CommandRegistry
 from system.cs.outcome import success
 from system.lib.contracts.errors import ErrorSystem, Error
@@ -360,7 +360,7 @@ AC_CASES += (("AC.nested_scope", test_nested_scope),
 
 def management_fixture(authority, writer=None, iam_writer=None, ancestors=(),
                        policy=None, identities=None):
-    from system.accesscore.resources import ResourceRegistry
+    from system.cm.accesscore.resources import ResourceRegistry
     from system.library.commands.security import register as security_register
     errors = ErrorSystem()
     if identities is None:
@@ -394,7 +394,7 @@ def management_fixture(authority, writer=None, iam_writer=None, ancestors=(),
 
 
 def test_resource_declarations():
-    from system.accesscore.resources import ResourceRegistry
+    from system.cm.accesscore.resources import ResourceRegistry
     r = ResourceRegistry()
     r.register("#DATA", ("read",))
     assert not r.allows("#DATA", "read")

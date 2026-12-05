@@ -4,9 +4,9 @@
 """Native authenticated ingress tests; no remote service required."""
 import json
 from system.boot import Boot
-from system.iam.engine import IAM
-from system.accesscore.engine import AccessCore
-from system.accesscore.boundary import AccessBoundary
+from system.cm.iam.engine import IAM
+from system.cm.accesscore.engine import AccessCore
+from system.cm.accesscore.boundary import AccessBoundary
 from system.library.adapters.mem import create_adapter as mem
 from system.library.commands.basic import register
 from system.lib.expressions import Expressions

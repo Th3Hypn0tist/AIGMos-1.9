@@ -9,14 +9,14 @@ requires the owner to provision the selected database and role.
 """
 import json
 from system.boot import Boot
-from system.dwh.cw import CWAccess, CW_INTERFACE
+from system.cm.dwh.cw import CWAccess, CW_INTERFACE
 from system.library.commands.cw import register as register_cw
 from system.library.commands.basic import register
 from system.library.adapters.mem import create_adapter as mem
 from system.library.adapters.psql_cw import CWPostgreSQLAdapter, batch, PIN
 from system.lib.contracts.errors import ErrorSystem
-from system.accesscore.engine import AccessCore
-from system.accesscore.boundary import AccessBoundary
+from system.cm.accesscore.engine import AccessCore
+from system.cm.accesscore.boundary import AccessBoundary
 
 
 class Adapter:

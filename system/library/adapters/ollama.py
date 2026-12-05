@@ -11,8 +11,8 @@ or direct storage access. Only trusted composition holds this adapter.
 import http.client
 import json
 import time
-from system.q.structured import decode, encode
-from system.q.profiles import _digest
+from system.cm.q.structured import decode, encode
+from system.cm.q.profiles import _digest
 
 
 _ROUTES = {"/api/tags", "/api/ps", "/api/generate", "/api/chat", "/v1/systemone"}

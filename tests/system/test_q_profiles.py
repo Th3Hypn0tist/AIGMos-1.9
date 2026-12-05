@@ -9,8 +9,8 @@ from system.boot import Boot
 from system.lib.contracts.errors import Error, ErrorSystem
 from system.library.adapters.mem import create_adapter as mem
 from system.library.commands.basic import register
-from system.q.profiles import Profiles, owner_validator
-from system.q.roles import Roles
+from system.cm.q.profiles import Profiles, owner_validator
+from system.cm.q.roles import Roles
 
 
 PROVIDERS = {"ollama": "local", "openai": "remote", "system1": "local"}

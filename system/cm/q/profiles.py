@@ -8,7 +8,7 @@ or grant surface. config/q.json contains the alias map (q.default is its
 default entry). No fallback, role-derived model selection or credentials.
 Provider-specific endpoint/secret setup belongs to selected adapters.
 """
-from system.q.queue import alias_name
+from system.cm.q.queue import alias_name
 
 
 def _text(value):
