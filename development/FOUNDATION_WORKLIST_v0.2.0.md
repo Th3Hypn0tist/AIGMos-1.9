@@ -215,6 +215,10 @@ Recovered the incomplete review and recorded [REQUIREMENT_PRIMITIVE_TRACE_v0.1.0
 
 Owner clarified that TER does not need EXP for anything. Recorded D-017, removed W03.08 from W04.02 prerequisites and removed restricted CS/EXP wording. TER predicates are TER-owned; existing CS boundary remains. Add explicit EXP-absent selected-build acceptance to W04.02. This corrects the planning conflict identified in the first primitive trace, not a runtime change. W00.03 remains IN_PROGRESS; 271/271 latest native result unchanged. No Model/main changes or new tests.
 
+### W00.03 – second primitive trace increment
+
+Extended REQUIREMENT_PRIMITIVE_TRACE_v0.1.0.md with existing TER, adapter, security, View/Panel, Expose/REST, provisioning and build owner interfaces. Confirmed HC.TER header has only HC.CS and ERROR dependencies; retained D-017. Identified adapter validation/navigation as consolidation candidates requiring body comparison, and missing replace_tree in inspected guarded/DWH facades and FILE/PSQL adapters. W00.03 remains IN_PROGRESS: remaining shard/pinned contract/helper/test mapping incomplete (connector call budget reached). W00.04 has relevant first-pass evidence and is the next implementation candidate, with W00.03 trace continuing where needed. No runtime edits or tests; 271/271 remains current. Status counts unchanged.
+
 ## Definition of release readiness
 
 All applicable tasks accepted or explicitly owner-approved replacement/defer with target and scope. No unresolved P0 defect. Actual local and selected artifacts boot; real CS, persistence/recovery, View and Expose integration pass; selected secured CP and actual MP hardware gates recorded. Every legacy command/family and contract requirement maps to source and test evidence. Pinned official CW validation and owner acceptance precede any LOCKED declaration. No completion claim based solely on a native test count.

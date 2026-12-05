@@ -47,7 +47,7 @@
       "W00.03",
       "W00.04"
     ],
-    "note": "W00.03 IN_PROGRESS; first primitive correspondence recorded. W00.00 interactive acceptance pending.",
+    "note": "W00.03 IN_PROGRESS; second source interface trace recorded. W00.04 relevant first-pass evidence available; next implementation candidate, remaining W00.03 evidence still tracked.",
     "status_counts": {
       "OPEN": 70,
       "IN_PROGRESS": 1,
@@ -118,7 +118,7 @@
     "D5: normal runtime has single CS View, not ViewSession; shared editor and no real multi-panel QMON.",
     "D6–D9: renderer/wrap/focus gaps, provisioning marker across DBs, Expose validation order, Error/Log config gap."
   ],
-  "resume_instruction": "Continue W00.03 primitive correspondence. D-017: TER has no EXP dependency; W04.02 planning conflict resolved. Preserve D-016 and current 271/271 baseline. W00.04 follows relevant trace. Interactive W00.00 acceptance pending.",
+  "resume_instruction": "Continue D-016 and D-017. W00.03 partial trace recorded; W00.04 Error/Log configuration and shared helper consolidation is next implementation candidate after checking exact existing BOOT/AC paths. Finish remaining contract/helper/test trace as needed before related implementation. Owner 271/271; W00.00 interactive acceptance pending.",
   "limitations": [
     "Audit is not exhaustive contract/test verification; screenshot revision and full subcommands unresolved.",
     "No new runtime code or tests in this handover/worklist commit.",
@@ -234,7 +234,13 @@
     "remaining": "Full shard, source, pinned USER/Expose and test correspondence; no complete primitive count.",
     "resolved_planning_conflicts": [
       "D-017: removed W03.08 from W04.02 and restricted CS/EXP wording; TER mechanism independent of EXP."
-    ]
+    ],
+    "second_increment": {
+      "parent": "a5fbaeb7a860726d75d59a132a4bdd91d03b91a7",
+      "scope": "TER, adapter, security, View/Panel, Expose/REST, provisioning and build owner interface correspondence",
+      "remaining": "Full pinned contract, remaining shard, helper-body and test mapping",
+      "status": "partial"
+    }
   },
   "ter_exp_decision": {
     "id": "D-017",
