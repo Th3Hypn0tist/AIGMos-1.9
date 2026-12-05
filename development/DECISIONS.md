@@ -57,6 +57,10 @@ Tämä tiedosto erottaa **vahvistetut** linjaukset ehdotuksista ja avoimista suu
 
 **Kehitysportti:** ennen kunkin toiminnon toteutusta jäljitetään vaatimus → nykyinen/puuttuva primitiivi → omistaja → kuluttajat → riippuvuudet → testit. W00.03:n vaatimusmatriisi laajennetaan sisältämään tämä jäljitettävyys. Uutta rinnakkaista toteutusta ei luoda jo toteutetulle semantiikalle. Tarkat primitiivit johdetaan lähdeaineistosta, niitä ei keksitä ennakkoon.
 
+### D-017 — TER ei tarvitse EXP:tä
+
+**Päätös (2026-12-05):** TER ei tarvitse EXP:tä mihinkään. Tämä koskee koko TER-mekanismia, ei vain trigger-predikaatteja. TER:n toteutuksella, käyttöönotolla, testauksella ja build-sulkeumalla ei saa olla EXP-riippuvuutta. Triggerin predikaatit kuuluvat TER:iin (A19-010); TER käyttää olemassa olevaa CS-rajapintaa (A19-009). EXP on valinnainen System Lib (A19-025). EXP:n valinta tai puuttuminen ei saa vaikuttaa TER:n perustoiminnallisuuteen. Erillinen valinnainen CS-komento voi käyttää EXP:tä omana deklaroituna riippuvuutenaan, mutta se ei tee EXP:stä TER:n mekanismiriippuvuutta. Primitivisointi ei muuta tätä rajaa.
+
 ## Avoimet päätökset
 
 - **O-001:** `#`-puutilan sijoitus: Core vai USE? Lähtöhypoteesi on USE, ei vielä lukittu.

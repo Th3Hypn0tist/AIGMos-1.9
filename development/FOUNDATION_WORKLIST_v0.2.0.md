@@ -19,6 +19,8 @@ A19-002 / CLEAN-001: modularize and optimize actual 1.8; preserve demonstrated c
 
 **D-016 — Primitive-first migration (owner clarification, 2026-12-05):** no one-to-one legacy command copying; primitivize all restored behavior so the same semantic operation is implemented only once. Before implementation, compare legacy algorithms with existing 1.9 primitives, identify semantic duplicates across command families, assign a single owning implementation and explicit consumer dependencies, and compose commands through the existing authorized interfaces. Do not merge distinct semantics or move optional functionality into HardCore just because it is shared. Preserve selected build boundaries and original test expectations. W00.03 maps requirement → existing/missing primitive → owner → consumers → dependencies → tests. Per-feature work must resolve that mapping before adding code. See [DECISIONS.md](DECISIONS.md), D-016.
 
+**D-017 — TER requires no EXP:** Applies to the entire TER mechanism, not only predicates. No implementation, build, boot, testing or scheduling prerequisite on EXP. Optional EXP-consuming CS commands retain their own selection/dependency requirements; they are not TER mechanism dependencies. Preserve A19-009/010/025 and test TER with EXP absent.
+
 Status vocabulary: OPEN / IN_PROGRESS / IMPLEMENTED_TEST_PENDING / OWNER_TEST_PASS / BLOCKED / ACCEPTED. Use ACCEPTED only after relevant real selected runtime/target acceptance, not fixture presence. Each task records evidence refs, changed paths, commit SHA, new regressions, actual test result, remaining blocker and next task. One coherent increment at a time; update this table and handover pointer. Dependencies below are proposed scheduling prerequisites, not a new runtime dependency graph; independent rows may be completed earlier only after evidence gates. P0/P1 are proposed priority, not architecture classifications. Every row must be mapped to actual current contract/source before implementation; audit refs below refer to BASIC_CAPABILITY_AUDIT_v0.1.0.md.
 
 Source pins: legacy Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63; reused USER/Expose Th3Hypn0tist/AIGMos_docs@535c1dacfc4ee72f1fbc00dedea3f3672178dbe2. Screenshot /help supplement dated by filename 2026-06-28, exact revision unknown. Model pin must be rechecked, prior CW_CORE 1.6.0 / CCF 2.6.0 / NT 1.19.0 / Rules 4.4.0. Older uploaded specs are not current validation authority.
@@ -76,7 +78,7 @@ Source pins: legacy Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63
 | Task | Priority | Prerequisites | Audit refs | Status | Work | Acceptance |
 | --- | --- | --- | --- | --- | --- | --- |
 | W04.01 | P0 | W02.01, W02.05 | TER-01, TER-02, D2 | OPEN | Durable TER definition owners | Separate triggers.json/events.json/runners.json (A19-044/056), validate full candidate reference closure; actual BOOT restore not empty fixture; no initial accidental firing. |
-| W04.02 | P0 | W04.01, W03.08 | TER-03 | OPEN | Trigger predicates and expression evaluation | Restore expression predicates, unchanged/rising edge semantics per contract; restricted CS/EXP and no direct state writes. |
+| W04.02 | P0 | W04.01 | TER-03 | OPEN | TER-owned trigger predicates | Restore existing TER predicates and unchanged/rising edge semantics via restricted CS; no EXP dependency or direct STATE writes. Verify with EXP absent from selected build. |
 | W04.03 | P0 | W04.02 | TER-03, screenshot trig.reset | OPEN | onchange, cron, pulse, reset | Port legacy clock/pulse/change behavior; deterministic tests for edges, timing, reset and restart. MP-compatible subset selected explicitly. |
 | W04.04 | P0 | W04.01, W04.02 | TER-04 | OPEN | trig/on/emit public definition and dispatch | Protected creation/removal/reload and event admission; current Trigger→Event→Runner chain, no legacy direct dispatch bypass. |
 | W04.05 | P0 | W04.01, W02.01 | TER-05 | OPEN | run and routine admission | Execute actual single command and & routine through authorized Runner; run.start alone is not admission; snapshot immutable admitted steps, bounds and errors. |
@@ -208,6 +210,10 @@ Owner clarified that legacy code cannot generally be copied unchanged: all funct
 ### W00.03 – first primitive trace increment
 
 Recovered the incomplete review and recorded [REQUIREMENT_PRIMITIVE_TRACE_v0.1.0.md](REQUIREMENT_PRIMITIVE_TRACE_v0.1.0.md). Verified actual Model 0.6.4 root and specification_ref, read selected foundation requirements, inspected current CS/STATE/Error/Logging/BOOT and other source declarations. Confirmed duplicate diagnostic copy and buffer trim helpers; also found a planning dependency to review (TER predicates independent of EXP under A19-010). No new runtime or dependency decisions; W00.03 IN_PROGRESS, remaining trace across View/Expose/USER/build, full source/test correspondence and reused pinned contracts. Last owner native 271/271 unchanged. Changed paths: primitive trace, worklist, handover. This is a partial evidence increment, not a completed primitive inventory.
+
+### W00.03 – TER/EXP dependency correction
+
+Owner clarified that TER does not need EXP for anything. Recorded D-017, removed W03.08 from W04.02 prerequisites and removed restricted CS/EXP wording. TER predicates are TER-owned; existing CS boundary remains. Add explicit EXP-absent selected-build acceptance to W04.02. This corrects the planning conflict identified in the first primitive trace, not a runtime change. W00.03 remains IN_PROGRESS; 271/271 latest native result unchanged. No Model/main changes or new tests.
 
 ## Definition of release readiness
 
