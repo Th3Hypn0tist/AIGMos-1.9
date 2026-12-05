@@ -10,7 +10,7 @@ Active task queue for foundation work. This supersedes the older *execution orde
 - Last owner-confirmed native test: 271/271, ERROR 0, 4233.113 ms, associated with requested runtime `b865855bf90e75f451d88af58eaa295355dfdeec` (owner did not supply local SHA). Previous confirmed: 258/258, 2782.802 ms, dcf4d46e5b35c1b92c3f55ad03e02c52fca6863d.
 - Audit: 58 capability rows (4 present, 29 partial, 21 missing, 3 not selected, 1 unverified); 48 historical command/family labels, 9 concrete findings. Audit counts are not task counts or completion percentages.
 - Current native expectation and actual owner result match: 271. Includes the native runtime CS integration and both protected-import regressions. Independent local SHA attestation and interactive onboarding/Expose return evidence are still absent.
-- Current: 2 ACCEPTED (W00.01–02), 1 OWNER_TEST_PASS (W00.00), 71 OPEN. Historical source label coverage 48/48 (35 Git pin + 13 owner archive). Checked runtime HEAD `b865855bf90e75f451d88af58eaa295355dfdeec`.
+- Current: 2 ACCEPTED (W00.01–02), 1 OWNER_TEST_PASS (W00.00), 1 IN_PROGRESS (W00.03), 70 OPEN. Historical source label coverage 48/48 (35 Git pin + 13 owner archive). Checked runtime HEAD `b865855bf90e75f451d88af58eaa295355dfdeec`.
 - **Next: W00.03 requirement trace matrix.** Owner native gate passed. W00.00 interactive onboarding/Expose return remains outstanding; no full acceptance claimed. W00.01 accepted for the current trusted local CP import boundary only, not future FILE/export or hostile filesystem behavior. W00.02–03 remain source evidence gates.
 
 ## Rules and acceptance
@@ -30,7 +30,7 @@ Source pins: legacy Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63
 | W00.00 | P0 | — | TEST-01 | OWNER_TEST_PASS | Verify HEAD and owner native run | Record actual SHA, TOTAL/OK/ERROR/time; expected 271 is not a pass. Run actual AIGMos.py startup, onboarding, Expose return. |
 | W00.01 | P0 | W00.00 | BOOT-04, STATE-05, D1 | ACCEPTED | Close protected configuration import boundary | Synthetic config/config.json tests: direct path, recursive directory, symbol-resolved source and selected source alias cannot read protected configuration. Preserve permitted setup import. |
 | W00.02 | P0 | W00.00 | F02, screenshot supplement | ACCEPTED | Recover exact historical revisions and command bodies | Map 48 displayed labels to concrete commands, source refs, syntax, effects, roots, targets and tests; distinguish unavailable source from verified implementation. No invented math/EXP/domain operations. |
-| W00.03 | P0 | W00.02 | TEST-02, MODULE-03 | OPEN | Establish requirement and primitive trace matrix | Audit exact latest Model, reused locked contracts and owner decisions per task; record conflicts and explicit equivalents. Map semantic primitives across consumers, existing implementation or gap, single owner, declared dependencies, targets and tests; no duplicate implementation. Preserve unlocked status. |
+| W00.03 | P0 | W00.02 | TEST-02, MODULE-03 | IN_PROGRESS | Establish requirement and primitive trace matrix | Audit exact latest Model, reused locked contracts and owner decisions per task; record conflicts and explicit equivalents. Map semantic primitives across consumers, existing implementation or gap, single owner, declared dependencies, targets and tests; no duplicate implementation. Preserve unlocked status. |
 | W00.04 | P0 | W00.01 | SEC-01, D9 | OPEN | Error/Log configuration and inspection | Validate limits/modes, mandatory failed CS trace even off, redaction, actor when AC active, authorized diagnostics; decide durable vs volatile policy from contracts. |
 
 ## W01 — CS and symbol owners
@@ -204,6 +204,10 @@ Owner supplied new(2).zip, SHA-256 9c4d1a0223549f501eca64e3cc35b01d9cb00cabee271
 ### W00.03 preparation — owner primitive-first decision
 
 Owner clarified that legacy code cannot generally be copied unchanged: all functionality is primitivized so nothing is implemented twice. Recorded D-016 in DECISIONS.md, added the primitive correspondence gate to W00.03 and every implementation increment, and updated handover. This supersedes any earlier suggestion of COPY as a migration strategy. Existing 1.9 primitives are preferred; extract missing shared logic from legacy evidence at the proper owner, preserve distinct semantics and authorized interfaces. No actual primitive inventory claimed yet. W00.03 remains OPEN and next. No runtime edits or tests; 271/271 remains current. Status counts unchanged.
+
+### W00.03 – first primitive trace increment
+
+Recovered the incomplete review and recorded [REQUIREMENT_PRIMITIVE_TRACE_v0.1.0.md](REQUIREMENT_PRIMITIVE_TRACE_v0.1.0.md). Verified actual Model 0.6.4 root and specification_ref, read selected foundation requirements, inspected current CS/STATE/Error/Logging/BOOT and other source declarations. Confirmed duplicate diagnostic copy and buffer trim helpers; also found a planning dependency to review (TER predicates independent of EXP under A19-010). No new runtime or dependency decisions; W00.03 IN_PROGRESS, remaining trace across View/Expose/USER/build, full source/test correspondence and reused pinned contracts. Last owner native 271/271 unchanged. Changed paths: primitive trace, worklist, handover. This is a partial evidence increment, not a completed primitive inventory.
 
 ## Definition of release readiness
 

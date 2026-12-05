@@ -16,7 +16,7 @@
   "source_pins": {
     "legacy": "Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63",
     "reused_contracts": "Th3Hypn0tist/AIGMos_docs@535c1dacfc4ee72f1fbc00dedea3f3672178dbe2",
-    "cw": "CW_CORE 1.6.0 / CCF 2.6.0 / NT 1.19.0 / Rules 4.4.0; recheck Model root pin",
+    "cw": "Model 0.6.4, unlocked; actual root specification_ref git-blob:Th3Hypn0tist/CW/spec_sets/CW_CORE_v1.6.0.json@3b712798e8a21a15c4981119188f340a335334b7; README CCF 2.6.0 / NT 1.19.0 / Rules 4.4.0",
     "additional_help": "Owner screenshot, filename 2026-06-28; exact Git revision unknown; transcription in audit",
     "supplemental_archive": {
       "filename": "new(2).zip",
@@ -47,9 +47,10 @@
       "W00.03",
       "W00.04"
     ],
-    "note": "W00.02 accepted source mapping 48/48; W00.03 next with owner D-016 primitive-first correspondence gate. W00.00 interactive acceptance pending.",
+    "note": "W00.03 IN_PROGRESS; first primitive correspondence recorded. W00.00 interactive acceptance pending.",
     "status_counts": {
-      "OPEN": 71,
+      "OPEN": 70,
+      "IN_PROGRESS": 1,
       "OWNER_TEST_PASS": 1,
       "ACCEPTED": 2
     }
@@ -115,7 +116,7 @@
     "D5: normal runtime has single CS View, not ViewSession; shared editor and no real multi-panel QMON.",
     "D6–D9: renderer/wrap/focus gaps, provisioning marker across DBs, Expose validation order, Error/Log config gap."
   ],
-  "resume_instruction": "W00.03 next: requirement and primitive trace matrix under D-016 (DECISIONS.md). Compare current 1.9 and legacy Git/archive source, identify shared primitives and their single owners, consumers, dependency/target constraints and tests. Do not copy entire legacy command implementations or duplicate existing primitives. No new runtime changes; 271/271 owner result remains current.",
+  "resume_instruction": "Read first primitive trace and finish W00.03 remaining correspondence; preserve D-016, explicit boundaries and 271/271 native baseline. W00.04 Error/Log config and confirmed helper consolidation next after relevant trace; no acceptance implied. W00.00 interactive acceptance pending.",
   "limitations": [
     "Audit is not exhaustive contract/test verification; screenshot revision and full subcommands unresolved.",
     "No new runtime code or tests in this handover/worklist commit.",
@@ -218,5 +219,18 @@
     "status": "confirmed implementation principle; concrete primitive mapping pending",
     "decision_path": "development/DECISIONS.md",
     "gate_task": "W00.03"
+  },
+  "primitive_trace": {
+    "path": "development/REQUIREMENT_PRIMITIVE_TRACE_v0.1.0.md",
+    "source_commit": "caa123f77d9eb77ccc480f657bd95acd77a73cad",
+    "status": "IN_PROGRESS",
+    "confirmed_duplicates": [
+      "diagnostic recursive copy",
+      "newest-N buffer trim"
+    ],
+    "planning_conflicts": [
+      "W04.02 prerequisite W03.08 vs A19-010 predicate independence"
+    ],
+    "remaining": "Full shard, source, pinned USER/Expose and test correspondence; no complete primitive count."
   }
 }
