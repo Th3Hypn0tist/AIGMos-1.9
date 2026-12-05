@@ -157,3 +157,12 @@ not the legacy implicit branch reconstruction or direct recursive
 execution. See FOUNDATION_19.md for explicit development decisions.
 F02 remains IN_PROGRESS; other roots/handlers and legacy branch semantics
 still require evidence and reconciliation.
+
+## F04.1 correspondence increment
+
+The legacy command directory at 20383e681 contains flat get.py, set.py,
+import_code.py, export_code.py and other concrete command files. Latest
+owner path rule supersedes flat underscore family names. Current BASIC
+commands are now bound from concrete paths via register_source; nine
+handlers moved, no new command semantics. See FOUNDATION_19.md for
+exact migration boundaries. F02 remains incomplete.

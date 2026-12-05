@@ -152,3 +152,14 @@ F03.1 native owner gate passed; no independent local SHA attestation.
 F03.2 implementation follows: direct $/# assignment maps to selected set,
 with guarded exact-entry reads and writes, 4 new native cases. Expected
 224. See FOUNDATION_19.md. No Model/Q modifications; owner tests only.
+
+## F03.2 owner acceptance
+
+Owner report 2026-12-05: TOTAL 224 | OK 224 | ERROR 0 | 911.547 ms.
+Associated with requested baseline 8125354936a45a75c7d040e52ab3fc944dfcaafb.
+F03.2 native gate passed. No independent local SHA attestation.
+
+F04.1: selected source-path registry and nine concrete BASIC command
+files; static build mapping updated, four new native cases. Expected 228;
+actual pending. F02/F03 remain active. Current runtime HEAD has changed;
+verify branch before work. Model/Q untouched.

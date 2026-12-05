@@ -3,8 +3,9 @@
 Status: UNLOCKED development plan, not a canonical contract.
 Date: 2026-12-05
 Branch: dev/q-qc-runtime
-Last owner-verified runtime: 74803e3cfc0c38065c7ebe20ec3fe66cdc4aa008
-Native tests: 220/220, 909.633 ms (owner report 2026-12-05).
+Last owner-verified runtime: 8125354936a45a75c7d040e52ab3fc944dfcaafb
+Native tests: 224/224, 911.547 ms (owner report 2026-12-05).
+Previous owner runtime: 74803e3cfc0c38065c7ebe20ec3fe66cdc4aa008; 220/220, 909.633 ms.
 Previous owner runtime: 0d7c40719af5cc83b469305eb40645ee921e0e18; 214/214, 896.743 ms.
 Previous baseline: 8276991d6023f588fe737d2f68d33955ddbdbc04; 206/206, 623.753 ms.
 
@@ -26,8 +27,8 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 | --- | --- | --- |
 | F01 | Bounded local source snapshot, ordinary source closure, native isolation regressions | OWNER_TEST_PASS |
 | F02 | Historical feature and command inventory against actual current tree and latest contracts | IN_PROGRESS |
-| F03 | Full CS parser/symbol grammar, typed args and exact command dispatch | IN_PROGRESS / F03.2 OWNER_TEST_PENDING |
-| F04 | Recursive system/user command registration and complete command base | OPEN |
+| F03 | Full CS parser/symbol grammar, typed args and exact command dispatch | IN_PROGRESS / F03.1–2 OWNER_TEST_PASS |
+| F04 | Recursive system/user command registration and complete command base | IN_PROGRESS / F04.1 OWNER_TEST_PENDING |
 | F05 | Restore recursive command help and existing help resources | OPEN |
 | F06 | Generic persistent state, TER execution journal, interrupted step and queue recovery | OPEN |
 | F07 | REST parity, OSC, static webserver and other historical Expose inventory/implementation | OPEN |
@@ -296,3 +297,37 @@ behavior, interpolation, full symbol grammar, other owners' assignments
 or direct execution. No new dependencies, no Q or Model changes.
 Four new cases (2 CS, 1 BOOT, 1 AC); expected TOTAL 224, actual pending.
 No assistant-side test execution.
+
+## F03.2 owner acceptance
+
+Owner report 2026-12-05: TOTAL 224 | OK 224 | ERROR 0 | 911.547 ms.
+Associated with requested baseline 8125354936a45a75c7d040e52ab3fc944dfcaafb.
+F03.2 native gate passed. No independent local SHA attestation.
+
+## F04.1 — concrete basic command files and selected path binding
+
+Begin F04 in parallel with remaining F02/F03. Restore the owner-confirmed
+recursive source-path convention. Pure HC mapping derives exact command
+identity from /system/library/commands/...py or /library/commands/...py;
+user commands receive u. prefix. No file discovery or imports in registry.
+Trusted register_source binds a supplied handler, stores source metadata,
+keeps exact duplicate detection, seal and existing effect/redaction ABI.
+System u namespace reserved, traversal/empty/dotted path components and
+__init__.py rejected. Development choice: ASCII Python identifier path
+components for static imports; no global restriction on prior registry
+names. Explicit selected source paths are trusted inputs, not verified by
+filesystem at this boundary. Existing register remains for legacy owners.
+
+Move all nine BASIC handlers to their concrete recursive files. Existing
+basic.py is a transitional non-executable composition only, using static
+imports and the shared argument helpers. Current public command names,
+effects, predicate declarations, guarded STATE and TER callbacks preserved.
+No Q/AC/Model changes. No new dependencies. Build test ownership includes
+all new concrete files under the existing provisional BASIC owner, preserving
+static closure and existing test probes; per-command physical pruning and
+full installation manifest remain F11/F12 work. User-path binding tested
+with trusted fixture handlers, not actual file discovery/import; selected
+user source loading and full command migration remain open. No help format
+invented. F03 remaining symbol semantics and F02 remain active.
+Four additional native cases (3 CS, 1 BOOT), expected TOTAL 228. Owner
+must execute tests; no assistant-side runs.

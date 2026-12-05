@@ -3,7 +3,7 @@
 # target: CP
 """Native CS regression cases, executed only on the target by test cs."""
 
-from system.hc.cs.command_registry import CommandRegistry
+from system.hc.cs.command_registry import CommandRegistry, command_name_from_source
 from system.hc.cs.dispatcher import Dispatcher
 from system.hc.cs.outcome import success
 from system.hc.cs.parser import parse_line, parse_arguments, parse_assignment
@@ -193,6 +193,65 @@ def test_assignment_invalid():
               "Invalid assignment accepted")
 
 
+def test_command_source_names():
+    for path, name in (
+        ("/system/library/commands/foo.py", "foo"),
+        ("/system/library/commands/foo/bar/baz.py", "foo.bar.baz"),
+        ("/library/commands/foo.py", "u.foo"),
+        ("/library/commands/foo/bar/baz.py", "u.foo.bar.baz"),
+    ):
+        check(command_name_from_source(path) == name, "Wrong command identity")
+
+
+def test_command_source_invalid():
+    for path in (
+        "/system/library/commands/../foo.py",
+        "/system/library/commands/a//b.py",
+        "/system/library/commands/a.b.py",
+        "/system/library/commands/u/foo.py",
+        "/system/library/commands/u.py",
+        "/library/commands/__init__.py",
+        "/library/commands/foo.json",
+        "/library/commands/foo\\bar.py",
+        "/other/commands/foo.py",
+        "library/commands/foo.py",
+        "/library/commands/foo.py\x00",
+    ):
+        try:
+            command_name_from_source(path)
+        except ValueError:
+            continue
+        raise AssertionError("Invalid source accepted: " + path)
+
+
+def test_command_source_registry():
+    registry = CommandRegistry()
+    system = "/system/library/commands/foo.py"
+    child = "/system/library/commands/foo/bar.py"
+    user = "/library/commands/foo.py"
+    for path, name in ((system, "foo"), (child, "foo.bar"), (user, "u.foo")):
+        check(registry.register_source(path, lambda raw, ctx: success(raw),
+                                       effect="read") == name, "Binding name")
+    try:
+        registry.register("foo", lambda raw, ctx: success())
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Cross-binding duplicate accepted")
+    registry.seal()
+    check(registry.names() == ("foo", "foo.bar", "u.foo"), "Registry inventory")
+    check(registry.source_path("foo.bar") == child, "Source identity lost")
+    check(registry.resolve("foo.bar.baz") is None, "Parent fallback")
+    check(registry.resolve("u.foo.bar") is None, "Namespace fallback")
+    check(registry.source_path("foo.bar.baz") is None, "Invented source path")
+    try:
+        registry.register_source("/library/commands/new.py", lambda r, c: success())
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Sealed registry mutated")
+
+
 CASES = (
     ("CS.parser", test_parser),
     ("CS.assignment_parse", test_assignment_parse),
@@ -209,4 +268,7 @@ CASES = (
     ("CS.malformed", test_malformed),
     ("CS.logging_success", test_logging_success),
     ("CS.registry", test_registry),
+    ("CS.command_source_names", test_command_source_names),
+    ("CS.command_source_invalid", test_command_source_invalid),
+    ("CS.command_source_registry", test_command_source_registry),
 )

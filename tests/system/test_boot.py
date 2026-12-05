@@ -6,6 +6,7 @@ import json
 import os
 import tempfile
 from system.boot import Boot
+from system.hc.cs.command_registry import CommandRegistry
 from system.lib.contracts.errors import Error, ErrorSystem
 from system.library.adapters.mem import create_adapter as mem
 from system.library.adapters.file import create_adapter as file
@@ -237,6 +238,29 @@ def test_basic_assignment():
             boot.close()
 
 
+def test_basic_source_bindings():
+    registry = CommandRegistry()
+    names = register(registry, ErrorSystem(), object(), object(), None)
+    registry.seal()
+    expected = ("delete", "event.emit", "get", "ls", "run.flush",
+                "run.start", "run.stop", "set", "state.eq")
+    check(registry.names() == expected, "Basic command surface changed")
+    for name in expected:
+        check(registry.source_path(name) ==
+              "/system/library/commands/" + name.replace(".", "/") + ".py",
+              "Concrete command source missing")
+    check(names == ("get", "ls", "state.eq"), "Predicate declaration changed")
+    check(registry.effect("set") == "write", "Set effect changed")
+    check(registry.effect("state.eq") == "compute", "Compute effect changed")
+    check(registry.resolve("basic") is None, "Composition is executable")
+    check(registry.resolve("run") is None, "Family is executable")
+    minimal = CommandRegistry()
+    register(minimal, ErrorSystem(), object(), None, None)
+    minimal.seal()
+    check(minimal.names() == ("delete", "get", "ls", "set", "state.eq"),
+          "Pruned TER command registered")
+
+
 BOOT_CASES = (
     ("BOOT.cp_default", test_boot_cp_default),
     ("BOOT.mp_selection", test_boot_mp_selection),
@@ -247,5 +271,6 @@ BOOT_CASES = (
     ("BOOT.basic_commands", test_basic_commands),
     ("BOOT.basic_quoted_arguments", test_basic_quoted_arguments),
     ("BOOT.basic_assignment", test_basic_assignment),
+    ("BOOT.basic_source_bindings", test_basic_source_bindings),
     ("BOOT.ter", test_boot_ter),
 )

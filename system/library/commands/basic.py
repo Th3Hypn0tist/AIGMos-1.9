@@ -1,14 +1,22 @@
 # deps: ["HC.CS"]
 # libs: ["ERROR"]
 # target: MP
-"""Selected basic commands, trusted composition receives private callbacks.
+"""Transitional trusted composition of selected concrete basic commands.
 
-UNLOCKED grammar candidate. No adapter handles, raw config, path access,
-authorization grants or command evaluation from JSON values.
+This file is not an executable command. Only explicitly imported and
+registered source files enter the exact CS registry. No source scanning,
+callback loading or permission from path existence.
 """
-import json
-from system.hc.cs.outcome import success
-from system.hc.cs.parser import parse_arguments, is_symbol_reference
+from system.hc.cs.parser import parse_arguments
+from system.library.commands.get import bind as bind_get
+from system.library.commands.set import bind as bind_set
+from system.library.commands.delete import bind as bind_delete
+from system.library.commands.ls import bind as bind_ls
+from system.library.commands.state.eq import bind as bind_state_eq
+from system.library.commands.run.start import bind as bind_run_start
+from system.library.commands.run.stop import bind as bind_run_stop
+from system.library.commands.run.flush import bind as bind_run_flush
+from system.library.commands.event.emit import bind as bind_event_emit
 
 
 def register(registry, errors, state, ter, expose, expressions=None):
@@ -24,92 +32,23 @@ def register(registry, errors, state, ter, expose, expressions=None):
             fail()
         return parts[0]
 
-    def get(raw, context):
-        address = one(raw)
-        if address.startswith("?") and expressions is not None:
-            return success(expressions.evaluate(address))
-        present, value = state.get_entry(address)
-        if not present:
-            errors.fail("STATE_MISSING", "State entry does not exist", "CS.BASIC")
-        return success(value)
-
-    def set_value(raw, context):
-        parts = raw.split(None, 1)
-        if len(parts) != 2:
-            fail()
-        address, raw_value = parts
-        if raw_value == "=" or raw_value.startswith("= "):
-            if not is_symbol_reference(address, "$#"):
-                fail()
-            text = raw_value[1:].strip()
-            # Preserve the legacy literal assignment convention; typed
-            # JSON remains the explicit set command's existing grammar.
-            if len(text) >= 2 and text[0] in ('"', "'") and text[-1] == text[0]:
-                value = text[1:-1]
-            elif is_symbol_reference(text):
-                if not is_symbol_reference(text, "$#"):
-                    fail()
-                present, value = state.get_entry(text)
-                if not present or value is None:
-                    errors.fail("STATE_MISSING", "Assignment source unavailable", "CS.BASIC")
-            else:
-                value = text
-        else:
-            try:
-                value = json.loads(raw_value)
-            except ValueError:
-                fail()
-        state.set(address, value)
-        return success()
-
-    def delete(raw, context):
-        state.delete(one(raw))
-        return success()
-
-    def ls(raw, context):
-        address = one(raw)
-        if address == ">":
-            if expose is None:
-                errors.fail("CS_UNAVAILABLE", "Expose unavailable", "CS.BASIC")
-            return success(list(expose.inventory()))
-        return success(state.list_entries(address))
-
-    def start(raw, context):
-        ter.start(one(raw))
-        return success()
-
-    def stop(raw, context):
-        ter.stop(one(raw))
-        return success()
-
-    def flush(raw, context):
-        ter.stop(one(raw), flush=True)
-        return success()
-
-    def emit(raw, context):
-        ter.emit(one(raw))
-        return success()
-
-    def compare(raw, context):
-        parts = raw.split(None, 1)
-        if len(parts) != 2:
-            fail()
-        try:
-            expected = json.loads(parts[1])
-        except ValueError:
-            fail()
-        present, actual = state.get_entry(parts[0])
-        return success(present and type(actual) is type(expected)
-                       and actual == expected)
-
-    # ls may invoke a transport endpoint callback; it is not classified
-    # as a restricted read until that callback contract is verified.
-    for name, handler, effect in (("get", get, "read"), ("set", set_value, "write"),
-                                 ("delete", delete, "write"), ("ls", ls, "unclassified"),
-                                 ("state.eq", compare, "compute")):
-        registry.register(name, handler, effect=effect)
+    registry.register_source("/system/library/commands/get.py",
+                             bind_get(errors, state, one, expressions), effect="read")
+    registry.register_source("/system/library/commands/set.py",
+                             bind_set(errors, state, fail), effect="write")
+    registry.register_source("/system/library/commands/delete.py",
+                             bind_delete(state, one), effect="write")
+    registry.register_source("/system/library/commands/ls.py",
+                             bind_ls(errors, state, expose, one), effect="unclassified")
+    registry.register_source("/system/library/commands/state/eq.py",
+                             bind_state_eq(state, fail), effect="compute")
     if ter is not None:
-        for name, handler in (("run.start", start), ("run.stop", stop),
-                              ("run.flush", flush), ("event.emit", emit)):
-            registry.register(name, handler, effect="control")
+        registry.register_source("/system/library/commands/run/start.py",
+                                 bind_run_start(ter, one), effect="control")
+        registry.register_source("/system/library/commands/run/stop.py",
+                                 bind_run_stop(ter, one), effect="control")
+        registry.register_source("/system/library/commands/run/flush.py",
+                                 bind_run_flush(ter, one), effect="control")
+        registry.register_source("/system/library/commands/event/emit.py",
+                                 bind_event_emit(ter, one), effect="control")
     return ("get", "ls", "state.eq")
