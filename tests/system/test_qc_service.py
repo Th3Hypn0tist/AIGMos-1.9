@@ -16,7 +16,7 @@ from system.lib.contracts.errors import Error
 REF = "#ROLES:review.role"
 
 
-def fixture(routine=False, enabled=True, catalog=None):
+def fixture(routine=False, enabled=True, catalog=None, role_resource=REF):
     roles = Roles({REF: {"kind": "role", "protocol": "fixture",
                         "version": 1, "role_id": "review",
                         "system_prompt": "Review evidence.",
@@ -65,10 +65,12 @@ def fixture(routine=False, enabled=True, catalog=None):
             "$source": {"read": {"user": ["a"]}, "write": {"user": ["a"]}},
             "$out": {"read": {"all": True}, "write": {"user": ["a"]}},
             "$done": {"read": {"all": True}, "write": {"user": ["a"]}},
-            REF: {"read": {"user": ["a"]}},
             "model:fixture": {"infer": {"user": ["a"]}},
             "event:e": {"write": {"user": ["a"]}},
             "runner:r": {"write": {"user": ["a"]}}}
+        # Exact selected role grant; fixture only. None tests denial.
+        if role_resource is not None:
+            resources[role_resource] = {"read": {"user": ["a"]}}
         if catalog is not None:
             commands["q.models"] = {"execute": {"all": True}}
             resources["inventory:ollama"] = {"read": {"all": True}}

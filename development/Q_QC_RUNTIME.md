@@ -1470,3 +1470,20 @@ Updated worklist: generic classifier verified; review candidate
 published; next Q/QT actual chat/tool runtime, bounded concurrent
 backend execution, cancellation, KE integration and live acceptance.
 Main and canonical Model unchanged.
+
+
+## Review fixture correction — 2026-12-05
+
+Owner reported REVIEW.qc_review: Error ('AC_DENIED', 'QC execution rejected')
+at system/lib/contracts/errors.py:77 for commit `801810d7d4e03331d3a334896eae49407da30708`. Source inspection:
+the shared test fixture granted read only to #ROLES:review.role, but the
+new Review test selects #ROLES:system:evidence_review.role. QC's exact live
+role-read authorization correctly denies that mismatch before inference.
+Corrected test composition to explicitly select the exact role resource
+grant for principal a. Existing fixture default remains unchanged.
+Added a missing-role-grant negative scenario to REVIEW.qc_review, asserting
+AC_DENIED, zero provider calls and unchanged target. Revocation continues
+to assert AC_DENIED. No runtime, AC policy semantics, production grants,
+or canonical Model changes. No additional test case count; expected 180,
+last confirmed complete baseline 176. Owner rerun pending; no assistant-side
+execution. Q/QT remains next after clean baseline.

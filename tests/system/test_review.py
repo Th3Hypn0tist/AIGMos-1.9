@@ -100,8 +100,9 @@ def test_feedback():
 
 
 def test_qc_review():
-    for fault in ("none", "quote", "target", "revoked"):
-        boot, service, _, state, trace = fixture()
+    for fault in ("none", "quote", "target", "role_denied", "revoked"):
+        boot, service, _, state, trace = fixture(
+            role_resource=None if fault == "role_denied" else REF)
         try:
             roles, task, plan = binding()
             service.worker._roles = roles
@@ -127,8 +128,10 @@ def test_qc_review():
                 assert boot.execute("get $out", "token-a").value == result.value
             else:
                 assert result.is_failure()
+                if fault in ("role_denied", "revoked"):
+                    assert result.error.record["code"] == "AC_DENIED"
                 assert boot.execute("get $out", "token-b").value is True
-            assert len(trace) == (0 if fault == "target" else 1)
+            assert len(trace) == (0 if fault in ("target", "role_denied") else 1)
             assert boot.execute("get $done", "token-b").value is False
             if trace:
                 assert trace[0]["input"]["TEXT"] == TEXT
