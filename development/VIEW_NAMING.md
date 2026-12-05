@@ -147,3 +147,33 @@ only the CS template's three-row renderer, not arbitrary panel layouts or
 persistent View state. Three added native cases, expected 262 (258 owner
 confirmed, one modal cleanup test pending, three new). Actual curses
 rendering acceptance and modal repaint acceptance remain pending.
+
+## F09.3 — restore recursive layout geometry rather than fixed CS rows
+
+Owner noted the new View was far from 1.8. Inspected pinned legacy
+parser.py, definitions.py, render.py, module_api.py, border/payload and
+instance/binding/persistence surfaces. Replace the initial flattened
+vertical parser with a bounded recursive layout/row/cell tree (including
+implicit cells, direct text, nested rows, percentages h/w). Adapt the
+1.8 minimum/scalable measurement and percentage allocation algorithms.
+View.layout(width,height) returns renderer-independent placements.
+Trusted panel factories still resolve all types before instantiation;
+no dynamic imports or authority from templates. Preserve existing
+parse_template flat projection for callers. Bounds 128 panels, 512
+nodes, depth 32, viewport up to 8192 cells per axis. Explicit malformed
+percentages and mixed direct/explicit cell content rejected.
+
+CS host no longer assumes three fixed rectangles: consume View.layout
+placements, respect per-panel border/align/flow, and compute input
+cursor within the editor rectangle. Template may reorder or nest the
+selected panel types; one editor per session remains required. Panel
+measurement provides (minimum_height, scalable_y), with border added
+by layout engine. CS label centering specified in .tmpl, not screen
+geometry. Actual renderer still selected CP terminal; text wrapping,
+width-sensitive text measurement, persistent view handles/bindings,
+general per-panel input focus and legacy Q/list panels remain open.
+This is geometry parity work, not a claim of full 1.8 engine parity.
+One new regression covering nested percentage allocation, resize and
+fixed-height rows, plus updated parser acceptance. Expected TOTAL 263
+(258 confirmed; previous four new cases and this one pending).
+No assistant-side execution, no Model/HC/Q changes.

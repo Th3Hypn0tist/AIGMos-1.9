@@ -157,6 +157,9 @@ class ConsolePanel:
     def __init__(self, kind, session):
         self.kind, self.session = kind, session
 
+    def measure(self, width):
+        return (1, self.kind == "monitor")
+
     def frame(self):
         session = self.session
         if self.kind == "monitor":
@@ -171,19 +174,22 @@ class ConsolePanel:
 def compose_console(engine_type, registry_type, template, session):
     registry = registry_type()
     for kind, expected in (("monitor", {"target": "|"}),
-                           ("label", {"input": "|:title", "border": "1"}),
+                           ("label", {"input": "|:title"}),
                            ("cs", {"target": "|"})):
         def factory(attrs, kind=kind, expected=expected):
-            if attrs != expected:
-                raise ValueError("Unsupported console panel attributes")
+            binding = {key: value for key, value in attrs.items()
+                       if key not in ("border", "align", "flow")}
+            if binding != expected:
+                raise ValueError("Unsupported console panel binding")
             return ConsolePanel(kind, session)
         registry.register(kind, factory)
     registry.seal()
     view = engine_type(registry).compose(template)
     try:
-        if [view.panel(key).kind for key, _ in view.frames()] != ["monitor", "label", "cs"]:
-            raise ValueError("Unsupported console panel composition")
-        view.focus("cs")
+        editors = [key for key, _ in view.frames() if view.panel(key).kind == "cs"]
+        if len(editors) != 1:
+            raise ValueError("Console requires one command editor")
+        view.focus(editors[0])
         return view
     except BaseException:
         view.close()
@@ -256,30 +262,56 @@ def run_console(view, session):
             if snapshot != previous:
                 previous = snapshot
                 screen.erase()
-                if height >= 5 and width >= 12:
-                    body = height - 4
-                    lines = frames[0][1].lines
-                    end = max(0, len(lines) - session.scroll)
-                    visible = lines[max(0, end - body):end]
-                    for y, line in enumerate(visible, start=body-len(visible)):
-                        draw(y, 0, line, width - 1)
-                    draw(body, 0, "+" + "-" * (width-2) + "+", width)
-                    label = clip(frames[1][1].lines[0], width-4)
-                    x = max(1, (width - cells(label)) // 2)
-                    draw(body+1, 0, "|", 1)
-                    draw(body+1, x, label, width-x-1, curses.A_BOLD)
-                    draw(body+1, width-1, "|", 1)
-                    draw(body+2, 0, "+" + "-" * (width-2) + "+", width)
-                    draw(height-1, 0, "CS> ", 4, curses.A_BOLD)
-                    text, cursor = session.viewport(width-5)
-                    draw(height-1, 4, text, width-5)
-                    try:
-                        curses.curs_set(1)
-                        screen.move(height-1, min(width-1, cursor+4))
-                    except curses.error:
-                        pass
-                else:
-                    draw(0, 0, "Resize terminal", max(0, width-1))
+                cursor_position = None
+                if height >= 2 and width >= 2:
+                    by_id = dict(frames)
+                    for identity, attrs, rect in view.layout(width, height):
+                        x, y, w, h = rect
+                        border = attrs.get("border", "").lower() in ("1", "true", "yes", "on")
+                        if border:
+                            if w < 3 or h < 3:
+                                continue
+                            draw(y, x, "+" + "-" * (w-2) + "+", w)
+                            draw(y+h-1, x, "+" + "-" * (w-2) + "+", w)
+                            for dy in range(1, h-1):
+                                draw(y+dy, x, "|", 1)
+                                draw(y+dy, x+w-1, "|", 1)
+                            x, y, w, h = x+1, y+1, w-2, h-2
+                        kind = view.panel(identity).kind if identity is not None else "text"
+                        if kind == "cs":
+                            prompt = clip("CS> ", max(0, w-1))
+                            draw(y+h-1, x, prompt, w, curses.A_BOLD)
+                            text, cursor = session.viewport(max(1, w-cells(prompt)))
+                            draw(y+h-1, x+cells(prompt), text, max(0, w-cells(prompt)))
+                            cursor_position = (y+h-1, min(x+w-1, x+cells(prompt)+cursor))
+                            continue
+                        lines = by_id[identity].lines if identity is not None else (attrs["text"],)
+                        if kind == "monitor":
+                            end = max(0, len(lines) - session.scroll)
+                            lines = lines[:end]
+                        flow = attrs.get("flow", "bottom")
+                        if flow == "top":
+                            visible = lines[:h]
+                            offset = 0
+                        elif flow == "middle":
+                            begin = max(0, (len(lines)-h)//2)
+                            visible = lines[begin:begin+h]
+                            offset = max(0, (h-len(visible))//2)
+                        else:
+                            visible = lines[-h:]
+                            offset = h-len(visible)
+                        for dy, line in enumerate(visible, start=offset):
+                            text = clip(line, w)
+                            align = attrs.get("align", "left")
+                            dx = (max(0, (w-cells(text))//2) if align == "center"
+                                  else max(0, w-cells(text)) if align == "right" else 0)
+                            draw(y+dy, x+dx, text, w-dx)
+                try:
+                    curses.curs_set(int(cursor_position is not None))
+                    if cursor_position is not None:
+                        screen.move(*cursor_position)
+                except curses.error:
+                    pass
                 screen.refresh()
             try:
                 key = screen.get_wch()

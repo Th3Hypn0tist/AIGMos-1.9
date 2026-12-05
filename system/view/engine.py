@@ -3,15 +3,17 @@
 # target: CP
 """Selected View composition and instance lifecycle (UNLOCKED).
 
-Keep .tmpl and legacy layout/row/cell syntax. Initial binding supports
-vertical rows, one panel per row. No template-driven imports or authority.
+Restore the 1.8 recursive row/cell tree and measure/allocate geometry.
+No template-driven imports or authority.
 """
 import re
 from system.lib.panel.layout import LayoutPane
 from system.lib.panel.model import ViewFrame
 
 MAX_TEMPLATE_BYTES = 65536
-MAX_PANELS = 9
+MAX_PANELS = 128
+MAX_NODES = 512
+MAX_DEPTH = 32
 _TAG = re.compile(r'<(/?)([A-Za-z_][A-Za-z0-9_-]*)([^<>]*)>')
 _ATTR = re.compile(r"""\s+([A-Za-z_][A-Za-z0-9_.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+))""")
 _ID = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]*\Z")
@@ -33,51 +35,234 @@ def _attrs(raw):
     return result
 
 
-def parse_template(raw):
-    """Bounded legacy vertical-row subset; unsupported layouts fail closed."""
+def parse_layout(raw):
+    """Preserve the 1.8 layout tree instead of flattening it into rows."""
     if type(raw) is not str or len(raw.encode("utf-8")) > MAX_TEMPLATE_BYTES:
         raise ValueError("Invalid view template")
-    stack, rows, ids = [], [], set()
-    title = None
-    pos = 0
+    raw = raw.strip()
+    if raw.startswith("<row"):
+        raw = "<layout>" + raw + "</layout>"
+    root = None
+    stack, specs, ids = [], [], set()
+    pos = count = 0
+
+    def append(node):
+        nonlocal count
+        count += 1
+        if count > MAX_NODES:
+            raise ValueError("Too many layout nodes")
+        if not stack:
+            raise ValueError("Unexpected layout content")
+        stack[-1]["children"].append(node)
+
+    def text_between(value):
+        value = " ".join(value.split())
+        if value:
+            if "<" in value or ">" in value:
+                raise ValueError("Invalid template content")
+            append({"type": "text", "value": value})
+
     for match in _TAG.finditer(raw):
-        if raw[pos:match.start()].strip():
-            raise ValueError("Unexpected view content")
+        text_between(raw[pos:match.start()])
         pos = match.end()
         closing, tag, tail = match.groups()
         if closing:
-            if tail.strip() or not stack or stack[-1] != tag:
+            if tail.strip() or not stack or stack[-1]["type"] != tag:
                 raise ValueError("Invalid closing tag")
             stack.pop()
-            if tag in ("row", "cell") and not rows[-1]:
-                raise ValueError("Empty view row or cell")
             continue
         attrs = _attrs(tail)
-        if tag == "layout":
-            if stack or title is not None or set(attrs) != {"title"} or not attrs["title"].strip():
-                raise ValueError("Invalid layout root")
-            title = attrs["title"]
-            stack.append(tag)
-        elif tag == "row":
-            if stack != ["layout"] or attrs or len(rows) >= MAX_PANELS:
-                raise ValueError("Unsupported view row")
-            rows.append([])
-            stack.append(tag)
-        elif tag == "cell":
-            if stack != ["layout", "row"] or attrs or rows[-1]:
-                raise ValueError("Unsupported view cell")
-            stack.append(tag)
+        if tag in ("layout", "row", "cell"):
+            node = {"type": tag, "attrs": attrs, "children": []}
+            parent = stack[-1]["type"] if stack else None
+            if tag == "layout":
+                if root is not None or stack:
+                    raise ValueError("Invalid layout root")
+                root = node
+            else:
+                if ((tag == "row" and parent not in ("layout", "row", "cell"))
+                        or (tag == "cell" and parent != "row")):
+                    raise ValueError("Invalid container placement")
+                append(node)
+                key = "h" if tag == "row" else "w"
+                if key in attrs:
+                    if not attrs[key].isascii() or not attrs[key].isdigit() or int(attrs[key]) > 100:
+                        raise ValueError("Invalid layout percentage")
+            stack.append(node)
+            if len(stack) > MAX_DEPTH:
+                raise ValueError("Layout depth exceeded")
         else:
-            if stack not in (["layout", "row"], ["layout", "row", "cell"]) or rows[-1]:
-                raise ValueError("Unsupported panel placement")
-            instance = attrs.pop("id", tag + "_" + str(len(rows)))
-            if not _ID.fullmatch(instance) or instance in ids:
+            if not stack or stack[-1]["type"] not in ("row", "cell"):
+                raise ValueError("Invalid panel placement")
+            instance = attrs.pop("id", tag + "_" + str(len(specs) + 1))
+            if not _ID.fullmatch(instance) or instance in ids or len(specs) >= MAX_PANELS:
                 raise ValueError("Invalid or duplicate panel instance")
             ids.add(instance)
-            rows[-1].append((tag, instance, attrs))
-    if raw[pos:].strip() or stack or title is None or not rows:
+            specs.append((tag, instance, attrs))
+            append({"type": "panel", "id": instance})
+
+    text_between(raw[pos:])
+    if stack or root is None or not root["children"] or not specs:
         raise ValueError("Incomplete view template")
-    return title, tuple(row[0] for row in rows)
+
+    def normalize(row):
+        children = row["children"]
+        if not children:
+            raise ValueError("Empty view row")
+        explicit = [child for child in children if child["type"] == "cell"]
+        if explicit and len(explicit) != len(children):
+            raise ValueError("Mixed cells and direct row content")
+        row["cells"] = explicit or [{"type": "cell", "attrs": {}, "children": children}]
+        del row["children"]
+        for cell in row["cells"]:
+            if not cell["children"]:
+                raise ValueError("Empty view cell")
+            for child in cell["children"]:
+                if child["type"] == "row":
+                    normalize(child)
+
+    for row in root["children"]:
+        if row["type"] != "row":
+            raise ValueError("Layout requires rows")
+        normalize(row)
+    title = root["attrs"].get("title", "View")
+    if not title.strip():
+        raise ValueError("Invalid layout title")
+    return title, tuple(specs), root
+
+
+def parse_template(raw):
+    """Compatibility projection for callers that only need panel identities."""
+    title, specs, _ = parse_layout(raw)
+    return title, specs
+
+
+# Allocation semantics adapted from 1.8 system/layout/render.py.
+def _split(total, count):
+    if not count:
+        return []
+    base, rem = divmod(total, count)
+    return [base + (i < rem) for i in range(count)]
+
+
+def _shrink(total, minima):
+    if total <= 0:
+        return [0] * len(minima)
+    result = [0] * len(minima)
+    for i in range(min(total, len(result))):
+        result[i] = 1
+    remaining = total - sum(result)
+    while remaining and any(result[i] < n for i, n in enumerate(minima)):
+        for i, n in enumerate(minima):
+            if remaining and result[i] < n:
+                result[i] += 1
+                remaining -= 1
+    return result
+
+
+def _distribute(total, infos):
+    minima = [max(1, item[0]) for item in infos]
+    if total < sum(minima):
+        return _shrink(total, minima)
+    leftover = total - sum(minima)
+    scalable = [i for i, item in enumerate(infos) if item[1]]
+    if not scalable and minima:
+        scalable = [len(minima) - 1]
+    for i, extra in zip(scalable, _split(leftover, len(scalable))):
+        minima[i] += extra
+    return minima
+
+
+def _allocate(total, nodes, key, infos=None):
+    sizes = [None] * len(nodes)
+    explicit, unspecified = [], []
+    for i, node in enumerate(nodes):
+        if key in node["attrs"]:
+            pct = int(node["attrs"][key])
+            sizes[i] = max(int(pct > 0), (total * pct + 50) // 100)
+            explicit.append(i)
+        else:
+            unspecified.append(i)
+    remaining = total - sum(sizes[i] for i in explicit)
+    if remaining < 0:
+        for i, size in zip(explicit, _shrink(total, [sizes[i] for i in explicit])):
+            sizes[i] = size
+        for i in unspecified:
+            sizes[i] = 0
+    elif unspecified:
+        allocation = (_split(remaining, len(unspecified)) if infos is None else
+                      _distribute(remaining, [infos[i] for i in unspecified]))
+        for i, size in zip(unspecified, allocation):
+            sizes[i] = size
+    elif sizes:
+        sizes[-1] += remaining
+    return sizes
+
+
+def _border(attrs):
+    return attrs.get("border", "").lower() in ("1", "true", "yes", "on")
+
+
+def plan_layout(tree, specs, panels, width, height):
+    """Renderer-independent geometry. No terminal access or callback discovery."""
+    if (type(width) is not int or type(height) is not int
+            or not 0 <= width <= 8192 or not 0 <= height <= 8192):
+        raise ValueError("Invalid viewport")
+    attrs_by_id = {identity: attrs for _, identity, attrs in specs}
+    by_id = dict(panels)
+    placements = []
+
+    def widths(row, w):
+        return _allocate(w, row["cells"], "w")
+
+    def measure(child, w):
+        kind = child["type"]
+        if kind == "text":
+            return max(1, (len(child["value"]) + max(1, w) - 1) // max(1, w)), False
+        if kind == "row":
+            infos = [cell_measure(cell, cw) for cell, cw in zip(child["cells"], widths(child, w))]
+            return max(item[0] for item in infos), any(item[1] for item in infos)
+        identity = child["id"]
+        border = 2 if _border(attrs_by_id[identity]) else 0
+        method = getattr(by_id[identity], "measure", None)
+        info = method(max(1, w - border)) if callable(method) else (1, True)
+        if (type(info) is not tuple or len(info) != 2 or type(info[0]) is not int
+                or not 1 <= info[0] <= 8192 or type(info[1]) is not bool):
+            raise ValueError("Invalid panel measure contract")
+        return info[0] + border, info[1]
+
+    def cell_measure(cell, w):
+        infos = [measure(child, w) for child in cell["children"]]
+        return sum(item[0] for item in infos), any(item[1] for item in infos)
+
+    def row_plan(row, x, y, w, h):
+        if not w or not h:
+            return
+        cx = x
+        for cell, cw in zip(row["cells"], widths(row, w)):
+            if cw:
+                children = cell["children"]
+                heights = _distribute(h, [measure(child, cw) for child in children])
+                cy = y
+                for child, ch in zip(children, heights):
+                    if ch:
+                        if child["type"] == "row":
+                            row_plan(child, cx, cy, cw, ch)
+                        elif child["type"] == "panel":
+                            identity = child["id"]
+                            placements.append((identity, dict(attrs_by_id[identity]), (cx, cy, cw, ch)))
+                        else:
+                            placements.append((None, {"text": child["value"]}, (cx, cy, cw, ch)))
+                    cy += ch
+            cx += cw
+
+    rows = tree["children"]
+    heights = _allocate(height, rows, "h", [measure(row, width) for row in rows])
+    y = 0
+    for row, h in zip(rows, heights):
+        row_plan(row, 0, y, width, h)
+        y += h
+    return tuple(placements)
 
 
 class PanelRegistry:
@@ -104,8 +289,9 @@ class PanelRegistry:
 
 class View:
     """One view instance. Panel type identity is separate from instance ID."""
-    def __init__(self, title, panels):
+    def __init__(self, title, panels, tree, specs):
         self.title = title
+        self._tree, self._specs = tree, specs
         self._panels = panels
         self._focus = panels[0][0]
         self._closed = False
@@ -134,6 +320,10 @@ class View:
         if not all(isinstance(frame, ViewFrame) for _, frame in frames):
             raise ValueError("Invalid panel frame")
         return frames
+
+    def layout(self, width, height):
+        self._active()
+        return plan_layout(self._tree, self._specs, self._panels, width, height)
 
     def panes(self):
         self._active()
@@ -174,7 +364,7 @@ class ViewEngine:
         self._registry = registry
 
     def compose(self, template):
-        title, specs = parse_template(template)
+        title, specs, tree = parse_layout(template)
         bindings = [(identity, self._registry.factory(tag), attrs)
                     for tag, identity, attrs in specs]
         panels = []
@@ -186,7 +376,7 @@ class ViewEngine:
                 panels.append((identity, panel))
                 if not callable(getattr(panel, "frame", None)):
                     raise ValueError("Invalid panel instance")
-            return View(title, tuple(panels))
+            return View(title, tuple(panels), tree, specs)
         except BaseException:
             _close(panels)
             raise

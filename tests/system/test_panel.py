@@ -352,12 +352,12 @@ def test_view_template():
     assert title == "Help Bot" and [row[0] for row in specs] == ["label", "q", "cs"]
     assert specs[0][2]["border"] == "1"
     for template in (
-        '<layout title="X"><row><label id="x"><label></row></layout>',
+        '<layout title="X"><row><label id="x"><cell><label></cell></row></layout>',
         '<layout title="X"><row><label id="x"></row><row><label id="x"></row></layout>',
         '<layout title="X"><row><label input="a" input="b"></row></layout>',
         '<layout title="X"><row></row></layout>',
         '<layout title="X"><row><label></row></layout>junk',
-        '<layout title="X"><row><cell><label></cell><cell><label></cell></row></layout>',
+        '<layout title="X"><row><cell w="101"><label></cell></row></layout>',
     ):
         rejects(lambda: parse_template(template))
 
@@ -575,4 +575,50 @@ PANEL_CASES += (
     ("PANEL.cs_view_session", test_cs_view_session),
     ("PANEL.cs_splash", test_cs_splash),
 )
+
+
+def test_recursive_view_geometry():
+    registry = PanelRegistry()
+
+    class Panel:
+        def __init__(self, attrs):
+            self.attrs = attrs
+
+        def frame(self):
+            return ViewFrame("Test", "", ())
+
+        def measure(self, width):
+            return 1, self.attrs.get("fixed") != "1"
+
+    registry.register("monitor", Panel)
+    registry.register("label", Panel)
+    registry.seal()
+    engine = ViewEngine(registry)
+    template = ('<layout title="Geometry"><row h="75"><cell w="25">'
+                '<monitor id="left"></cell><cell><row h="50">'
+                '<monitor id="upper"></row><row><monitor id="lower">'
+                '</row></cell></row><row><label id="footer" border=1 fixed=1>'
+                '</row></layout>')
+    view = engine.compose(template)
+    try:
+        assert {key: rect for key, _, rect in view.layout(80, 40)} == {
+            "left": (0, 0, 20, 30), "upper": (20, 0, 60, 15),
+            "lower": (20, 15, 60, 15), "footer": (0, 30, 80, 10)}
+        assert {key: rect for key, _, rect in view.layout(100, 20)} == {
+            "left": (0, 0, 25, 15), "upper": (25, 0, 75, 8),
+            "lower": (25, 8, 75, 7), "footer": (0, 15, 100, 5)}
+        for key, attrs, (x, y, w, h) in view.layout(1, 1):
+            assert 0 <= x < 1 and 0 <= y < 1 and x+w <= 1 and y+h <= 1
+    finally:
+        view.close()
+    view = engine.compose('<row><monitor id="body"></row>'
+                          '<row><label id="label" border=1 fixed=1></row>')
+    try:
+        assert {key: rect for key, _, rect in view.layout(80, 24)} == {
+            "body": (0, 0, 80, 21), "label": (0, 21, 80, 3)}
+    finally:
+        view.close()
+
+
+PANEL_CASES += (("VIEW.recursive_geometry", test_recursive_view_geometry),)
 
