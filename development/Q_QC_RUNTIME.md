@@ -805,3 +805,47 @@ production persistence and credential lifecycle are separate work.
 Next: production IAM/AC composition and session binding, then actual
 CWStore capability closure; do not treat fixture session map as
 production authentication or DB-02 as complete.
+
+
+## Verified authenticated Expose; selected IAM/AC persistence composition — 2026-12-05
+
+Owner confirmed tests OK for runtime commit
+`233d57467f932a23d740e8ecd7309410201ce0f9` (expected inventory 121).
+No exact output line or elapsed time was supplied. This is native
+regression confirmation, not live TLS or parent IAM validation.
+
+Added system/library/security/composition.py: explicit selected BOOT
+factory joining IAM, AccessCore, private stores, canonical resource
+providers and independently authorized management registration. Private
+IAM/AC records must already exist and match instance identity; no default
+policy, automatic user creation or implicit administrator. Unknown
+persisted principals reject composition. Private adapter must be a
+dedicated trusted instance outside general STATE mounts; its lifecycle
+is now closed by BOOT on failure and shutdown. Opening/provisioning
+physical storage and filesystem permissions remain installation
+responsibilities. Existing SQLite adapter may create an empty table
+on a missing file, but BOOT rejects absent security records.
+Management remains opt-in and exact mutation authority is supplied
+independently of command grants.
+
+Local IAM mode requires a selected live session verifier. Parent mode
+uses the existing IAMHTTPClient.me for live token validation and exact
+existing local identity linkage, never parent ID/username/tier as local
+identity, and never materializes a user merely from a session.
+Parent membership/group authority must be explicitly supplied; the
+existing PHP me endpoint alone does not provide that contract. No offline
+fallback, grant inheritance or token persistence added. Parent linkage
+and group synchronization, counterpart creation, atomic registration,
+identity retirement, local credential provider, session rotation and
+IAM/AC server endpoints remain open. No new external dependencies.
+
+Three native SECURITY cases: private SQLite restart and management
+authority, missing/wrong-instance record rejection, parent session
+mapping and live membership/revocation using scripted IAM transport
+and parent group provider. Expected inventory 124, not a PASS claim.
+No assistant-side executable tests. Production provisioning and live
+aigm.fi integration still require explicit configuration and verified
+parent group interface. No claim of production-ready security.
+All ABI choices UNLOCKED. Next: inspect actual KE CWStore interfaces
+and implement DB-02 scoped revision/transaction capability, then
+foundation acceptance and remaining live integration gates.

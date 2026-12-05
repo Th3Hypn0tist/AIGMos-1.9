@@ -158,6 +158,16 @@ class IAM:
             return _id(value) and value in self._data["groups"]
         return kind == "all" and value is None
 
+    def local_for_parent(self, parent_id):
+        """Exact existing identity binding; never create or infer a user."""
+        self._require_available()
+        if self._parent is None or not _id(parent_id):
+            return None
+        for uid, user in self._data["users"].items():
+            if user["parent_id"] == parent_id:
+                return uid
+        return None
+
     def resolve(self, credential):
         try:
             self._require_available()

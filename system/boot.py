@@ -103,6 +103,7 @@ class Boot:
         self._expose_setup = expose_setup
         self._authenticated_expose_setup = authenticated_expose_setup
         self._access_setup = access_setup
+        self._access_cleanup = None
         self._access_active = False
         self._persist_activation = persist_activation
         self._ter_context_setup = ter_context_setup
@@ -206,6 +207,9 @@ class Boot:
                 self._fail("BOOT_STATE", "Selected state boundary unavailable")
         registry = CommandRegistry()
         if selected_ac:
+            cleanup = getattr(self._access_setup, "close", None)
+            if callable(cleanup):
+                self._access_cleanup = cleanup
             boundary, command_state = self._access_setup(root, components, selected_state, self._errors)
             if (boundary is None or command_state is None or command_state is state
                     or command_state is selected_state
@@ -351,6 +355,12 @@ class Boot:
                     service.close()
                 except Exception:
                     failed = True
+        if self._access_cleanup is not None:
+            cleanup, self._access_cleanup = self._access_cleanup, None
+            try:
+                cleanup()
+            except Exception:
+                failed = True
         self._expose = None
         self._mounts = None
         self._scheduler = None
