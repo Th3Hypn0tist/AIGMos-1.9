@@ -894,3 +894,7 @@ updates and concrete transport integration remain pending. No new
 dependencies or Model changes. Existing Expose test now checks separate
 View identity, reopening, return and port/order actions. One additional
 ViewSession regression; expected TOTAL 267, owner execution pending.
+
+## F02 — Basic capability audit v0.1.0 (2026-12-05)
+
+See [BASIC_CAPABILITY_AUDIT_v0.1.0.md](BASIC_CAPABILITY_AUDIT_v0.1.0.md), pinned to b1cc617. 58 capability rows and 35 legacy command entries compared, nine concrete findings. 4 PRESENT (source evidence only), 29 PARTIAL, 21 MISSING, 3 NOT_SELECTED, 1 UNVERIFIED. Existing 1.8 implementation is migration input, not a reason to invent replacements. P0 includes protected import gap, & and runtime symbol ownership, real TER definition/admission, generic View session, actual Expose providers and full selected artifact closure. Audit-only commit; no code or Model edits. Current expected 267 native tests remain unverified; last owner-confirmed 258. F02 remains IN_PROGRESS pending full command/contract/test correspondence. Proposed sequence in audit, not a new locked contract.
