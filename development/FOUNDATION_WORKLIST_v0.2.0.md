@@ -2,16 +2,16 @@
 
 2026-12-05 | UNLOCKED development plan | branch dev/q-qc-runtime
 
-Active task queue for foundation work. This supersedes the older *execution order* in FOUNDATION_19.md/TODO.md, not the architecture decisions or canonical contracts. The audit remains evidence; this is the execution/status SSOT for this restoration phase. Baseline audit HEAD ce3924d142ea8537be511581886ee30a76be406d; latest owner-tested runtime 75a41f837b8497297efa0779a57b45b18f3604e1.
+Active task queue for foundation work. This supersedes the older *execution order* in FOUNDATION_19.md/TODO.md, not the architecture decisions or canonical contracts. The audit remains evidence; this is the execution/status SSOT for this restoration phase. Baseline audit HEAD ce3924d142ea8537be511581886ee30a76be406d; latest owner-tested runtime 973709d23b4a9dfe2cdfa56ff31363a4ab70f8af.
 
 ## Progress
 
 - 74 actionable tasks in 9 workstreams, all OPEN at creation (remaining acceptance work, not a claim that existing code is absent).
-- Last owner-confirmed native test: 275/275, ERROR 0, 4494.014 ms, associated with requested runtime `75a41f837b8497297efa0779a57b45b18f3604e1` (owner did not supply local SHA). Previous: 271/271, 4233.113 ms.
+- Last owner-confirmed native test: 276/276, ERROR 0, 3778.080 ms, associated with requested runtime `973709d23b4a9dfe2cdfa56ff31363a4ab70f8af` (owner did not supply local SHA). Previous: 275/275, 4494.014 ms.
 - Audit: 58 capability rows (4 present, 29 partial, 21 missing, 3 not selected, 1 unverified); 48 historical command/family labels, 9 concrete findings. Audit counts are not task counts or completion percentages.
-- Current native expectation: 276 (+1 lazy group regression); last owner-confirmed result 275, including the four diagnostic cases. Independent local SHA attestation and interactive onboarding/Expose return evidence are still absent.
-- Current: 2 ACCEPTED (W00.01–02), 1 OWNER_TEST_PASS (W00.00), 2 IN_PROGRESS (W00.03–04), 69 OPEN. Historical source label coverage 48/48 (35 Git pin + 13 owner archive). Checked tested runtime HEAD `75a41f837b8497297efa0779a57b45b18f3604e1`.
-- **Next: owner native retest of lazy fixture loading, then W00.04 remaining diagnostic work and W00.03 trace.** Previous native gate passed. W00.00 interactive onboarding/Expose return remains outstanding; no full acceptance claimed. W00.01 accepted for the current trusted local CP import boundary only, not future FILE/export or hostile filesystem behavior. W00.02–03 remain source evidence gates.
+- Current native expectation and owner result match: 276/276, including the four diagnostic cases and lazy group regression. Observed suite time reduction 715.934 ms (15.93%). Independent local SHA attestation and interactive onboarding/Expose return evidence are still absent.
+- Current: 2 ACCEPTED (W00.01–02), 1 OWNER_TEST_PASS (W00.00), 2 IN_PROGRESS (W00.03–04), 69 OPEN. Historical source label coverage 48/48 (35 Git pin + 13 owner archive). Checked tested runtime HEAD `973709d23b4a9dfe2cdfa56ff31363a4ab70f8af`.
+- **Next: W00.04 remaining diagnostic work and W00.03 trace.** Lazy fixture optimization owner-tested 276/276. Previous native gate passed. W00.00 interactive onboarding/Expose return remains outstanding; no full acceptance claimed. W00.01 accepted for the current trusted local CP import boundary only, not future FILE/export or hostile filesystem behavior. W00.02–03 remain source evidence gates.
 
 ## Rules and acceptance
 
@@ -234,6 +234,10 @@ Optimization: existing test command resolves group sources lazily; native_catalo
 ### Panel binding ownership observation (owner 2026-12-05)
 
 AIGMos.py onboard() imports MenuPanel and manually calls registry.register("menupanel", menu_factory(MenuPanel, execute)); ViewEngine.compose already resolves the template's panel through PanelRegistry.factory. The gap is selected provider binding responsibility in the launcher, not missing registry resolution. W05.02–03 and W08.02 must unify selected Panel registration for onboarding, console and other Views. No hardcoded per-View implementation imports in launcher; no unconditional optional panel imports in generic ViewEngine/PanelRegistry; trusted selected build declares and binds providers, template only references selected identities. Existing menu_factory in menu_host and console factory branches in cs_host must be traced before relocation, not simply hidden under another import. No new registry or discovery mechanism introduced in this increment. Panel runtime unchanged.
+
+### Owner performance retest — 276/276
+
+Owner reported TOTAL 276 | OK 276 | ERROR 0 | 3778.080 ms, associated with requested runtime 973709d23b4a9dfe2cdfa56ff31363a4ab70f8af (local SHA not supplied). SLOWEST: BUILD.onboarding_provision 289.275 ms; BUILD.local_import_code 282.087 ms; BUILD.local_runtime_fail_closed 265.626 ms. Compared with prior owner run 275/275 at 4494.014 ms: suite wall-clock time decreased 715.934 ms (15.93%), local_import_code 160.368 ms (36.25%), onboarding_provision 108.024 ms (27.19%). local_native_test_command is no longer in the top three; exact new timing not supplied. These are single-run end-to-end comparisons; no repeated benchmark or independent phase timing, and deferred group loading remains outside the inner case timer. No claim that all improvement is attributable exclusively to one change. Lazy fixture regression and full native suite passed; no runtime edits in this evidence increment. W00.03/04 remain IN_PROGRESS, W00.00 interactive acceptance pending. Panel binding correction remains W05.02–03/W08.02. Continue W00.04 remaining actor/authorized diagnostic work with relevant contract evidence.
 
 ## Definition of release readiness
 
