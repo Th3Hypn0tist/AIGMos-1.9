@@ -25,7 +25,7 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 | --- | --- | --- |
 | F01 | Bounded local source snapshot, ordinary source closure, native isolation regressions | OWNER_TEST_PASS |
 | F02 | Historical feature and command inventory against actual current tree and latest contracts | IN_PROGRESS |
-| F03 | Full CS parser/symbol grammar, typed args and exact command dispatch | OPEN |
+| F03 | Full CS parser/symbol grammar, typed args and exact command dispatch | IN_PROGRESS / F03.1 OWNER_TEST_PENDING |
 | F04 | Recursive system/user command registration and complete command base | OPEN |
 | F05 | Restore recursive command help and existing help resources | OPEN |
 | F06 | Generic persistent state, TER execution journal, interrupted step and queue recovery | OPEN |
@@ -232,3 +232,27 @@ was a misinterpretation and is superseded. Historical file-text storage is
 source evidence; this clarification does not decide JSON decoding/storage
 semantics. The general import.code path remains the only setup importer.
 Atomicity and replacement safety remain open implementation requirements.
+
+## F03.1 — opt-in argument tokenizer
+
+F02 remains IN_PROGRESS; begin the unambiguous parser slice without
+waiting for unresolved feature details. Read legacy parser/command_args
+and current HC.CS, BOOT, basic commands, AC boundary and native fixtures.
+Add a pure MP-compatible argument tokenizer in existing parser.py, no
+new dependencies or imports in HC. Legacy POSIX shlex quoting/escape
+semantics for supported single-line input, optional argument counts;
+no shell execution, comments, symbol expansion or evaluation. Preserve
+parse_line and the raw handler ABI. Selected basic single-argument
+commands opt in (get, delete, ls, run.start/stop/flush, event.emit).
+Set/state.eq, CW JSON tails, Q and other raw handlers are unchanged.
+No change to the dispatcher, sealed registry, effect classification,
+resource authorization, TER admission or Model. Native regressions:
+5 CS cases plus 1 BOOT case (quotes, escapes, literal symbols/filenames,
+arity, malformed input, raw payload compatibility, actual basic command
+read/list/delete and rejection before mutation). Expected TOTAL 220;
+actual pending owner execution. No assistant-side tests executed.
+Compatibility decision: unquoted backslash in opted-in argv is an
+escape, consistent with the legacy shlex behavior. Literal backslashes
+require quoting/escaping; not a new symbol grammar restriction. Full
+symbol/assignment grammar, raw-tail argument bindings, path convention,
+help and registry composition remain open.

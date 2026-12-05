@@ -8,6 +8,7 @@ authorization grants or command evaluation from JSON values.
 """
 import json
 from system.hc.cs.outcome import success
+from system.hc.cs.parser import parse_arguments
 
 
 def register(registry, errors, state, ter, expose, expressions=None):
@@ -15,8 +16,11 @@ def register(registry, errors, state, ter, expose, expressions=None):
         errors.fail("CS_ARGUMENT", "Invalid command arguments", "CS.BASIC")
 
     def one(raw):
-        parts = raw.split()
-        if len(parts) != 1:
+        try:
+            parts = parse_arguments(raw, exact=1)
+        except ValueError:
+            fail()
+        if not parts[0]:
             fail()
         return parts[0]
 

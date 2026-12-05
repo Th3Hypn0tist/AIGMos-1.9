@@ -6,7 +6,7 @@
 from system.hc.cs.command_registry import CommandRegistry
 from system.hc.cs.dispatcher import Dispatcher
 from system.hc.cs.outcome import success
-from system.hc.cs.parser import parse_line
+from system.hc.cs.parser import parse_line, parse_arguments
 from system.lib.contracts.errors import ErrorSystem
 from system.lib.contracts.logging import LogSystem
 
@@ -122,8 +122,62 @@ def test_registry():
         raise AssertionError("Sealed registry changed")
 
 
+
+def reject_arguments(raw, **bounds):
+    try:
+        parse_arguments(raw, **bounds)
+    except ValueError:
+        return
+    raise AssertionError("Invalid argument tail accepted")
+
+
+def test_argv_quotes():
+    check(parse_arguments('one "two words" \x27three words\x27 "" a"b"c') ==
+          ["one", "two words", "three words", "", "abc"], "Quoted argv")
+
+
+def test_argv_escapes():
+    check(parse_arguments(r'a\ b "x\"y" "x\qy" "x\\y"') ==
+          ["a b", 'x"y', r"x\qy", r"x\y"], "Escape grammar")
+    check(parse_arguments(r"'x\y'") == [r"x\y"], "Single quotes")
+
+
+def test_argv_literal_symbols():
+    raw = "$system.config:boot #SETUPS:menu:entry.json &work !trigger @event"
+    check(parse_arguments(raw) == raw.split(), "Symbol or filename altered")
+    check(parse_arguments('"; echo nope" "$(bad)"') ==
+          ["; echo nope", "$(bad)"], "Literal text evaluated")
+
+
+def test_argv_bounds():
+    check(parse_arguments("", exact=0) == [], "Empty argv")
+    check(parse_arguments("one two", min_args=1, max_args=2) ==
+          ["one", "two"], "Argument range")
+    reject_arguments("one two", exact=1)
+    reject_arguments("", min_args=1)
+    reject_arguments("one two", max_args=1)
+    reject_arguments("one", exact=True)
+    reject_arguments("one", min_args=2, max_args=1)
+
+
+def test_argv_invalid():
+    for raw in ('"open', "'open", "tail\\", '"tail\\', "a\nb",
+                "a\rb", "a\x00b", None):
+        reject_arguments(raw)
+    # Quoted and structured payloads stay raw unless a handler opts in.
+    check(parse_line('sample {"text":"a b"}') ==
+          ("sample", '{"text":"a b"}'), "Raw payload changed")
+    cs, _, _ = fixture()
+    check(cs.execute('sample "open').cso() == '"open', "Raw handler changed")
+
+
 CASES = (
     ("CS.parser", test_parser),
+    ("CS.argv_quotes", test_argv_quotes),
+    ("CS.argv_escapes", test_argv_escapes),
+    ("CS.argv_literal_symbols", test_argv_literal_symbols),
+    ("CS.argv_bounds", test_argv_bounds),
+    ("CS.argv_invalid", test_argv_invalid),
     ("CS.payloads", test_payloads),
     ("CS.no_payload", test_no_payload),
     ("CS.failure_trace", test_failure_trace),

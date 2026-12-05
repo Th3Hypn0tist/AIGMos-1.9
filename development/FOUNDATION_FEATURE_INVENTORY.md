@@ -111,3 +111,36 @@ was a misinterpretation and is superseded. Historical file-text storage is
 source evidence; this clarification does not decide JSON decoding/storage
 semantics. The general import.code path remains the only setup importer.
 Atomicity and replacement safety remain open implementation requirements.
+
+## F02 source continuation — current CS binding and Model evidence
+
+Read current Model/model.cw: identity version 0.6.4, UNLOCKED,
+specification_ref git-blob:Th3Hypn0tist/CW/spec_sets/CW_CORE_v1.6.0.json@3b712798e8a21a15c4981119188f340a335334b7.
+Model/README.md lists CCF 2.6.0, NodeTypes 1.19.0, Rules 4.4.0.
+Root pin checked, actual CW specification blob and validator not run.
+A19-002 preserves applicable existing semantics; CLEAN-001 requires union
+of valid selected builds, not every feature in MP. A19-011 initial scope
+is not the complete release parity requirement.
+
+Current exact bindings inspected before F03.1:
+
+| Owner/source | Current command surface | Arguments / effect boundary |
+|---|---|---|
+| basic.py | get, delete, ls, set, state.eq | get/delete/ls one address; ls also >; set/state.eq address + raw JSON; effects read/write/unclassified/write/compute |
+| basic.py with TER | run.start, run.stop, run.flush, event.emit | one name, control effect; selected TER only |
+| cw.py | cw.revision, cw.entity, cw.property, cw.list, cw.apply | exact bound mount then JSON object, strict required/optional fields; first four read, apply write |
+| security.py | ac.grant, ac.revoke, iam.memberships.set | explicit management setup; control effects |
+| accesscore/boundary.py | ac.activate | trusted activation setup, control effect |
+| test.py | test | exact group or all, CP developer composition |
+
+BOOT supplies guarded state when AC is selected, registers through trusted
+composition and seals the registry; TER validates exact names and a
+selected predicate allowlist. No source path grants authority. Existing
+STATE accepts multiple colon segments in some dollar addresses (e.g.
+$ I input tests written as $I:sensor:data); do not rewrite these silently
+or infer new nested-key semantics from the KV list clarification. Current
+STATE tests also establish dot-named lists and colon keys. Q registrations
+remain to inventory without editing Q. F02 overall not complete.
+
+F03.1 restores legacy quote and count behavior for opt-in single-argument
+handlers; see FOUNDATION_19.md. No assertion of full parity.

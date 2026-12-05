@@ -124,3 +124,12 @@ was a misinterpretation and is superseded. Historical file-text storage is
 source evidence; this clarification does not decide JSON decoding/storage
 semantics. The general import.code path remains the only setup importer.
 Atomicity and replacement safety remain open implementation requirements.
+
+## F03.1 continuation
+
+Runtime implementation increment: opt-in HC argv tokenizer, selected basic
+single-argument handlers, 5 CS + 1 BOOT native regressions. See
+FOUNDATION_19.md. Expected 220; last owner-confirmed 214 at 0d7c407.
+Verify current HEAD before running, no tests by assistant. F02 remains
+active in parallel. Previous runtime baseline above is historical, not
+current runtime HEAD after this increment. No changes to Model or Q.

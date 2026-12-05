@@ -178,6 +178,34 @@ def test_boot_ter():
             boot.close()
 
 
+
+def test_basic_quoted_arguments():
+    with tempfile.TemporaryDirectory() as root:
+        boot = fixture(root, backend="mem")
+        try:
+            boot.start()
+            check(not boot.execute('set $system.config:boot "ready now"').is_failure(),
+                  "Raw JSON setter changed")
+            check(boot.execute('get "$system.config:boot"').cso() == "ready now",
+                  "Quoted KV address")
+            check(boot.execute("ls '$system.config'").cso() == ["boot"],
+                  "Quoted KV list")
+            for line in ('delete "$system.config:boot" extra',
+                         'delete "$system.config:boot', 'delete ""'):
+                result = boot.execute(line)
+                check(result.is_failure() and
+                      result.error.record["code"] == "CS_ARGUMENT",
+                      "Malformed command accepted")
+            check(boot.execute("get $system.config:boot").cso() == "ready now",
+                  "Malformed delete changed state")
+            check(not boot.execute('delete "$system.config:boot"').is_failure(),
+                  "Quoted delete failed")
+            check(boot.execute("get $system.config:boot").is_failure(),
+                  "Delete did not take effect")
+        finally:
+            boot.close()
+
+
 BOOT_CASES = (
     ("BOOT.cp_default", test_boot_cp_default),
     ("BOOT.mp_selection", test_boot_mp_selection),
@@ -186,5 +214,6 @@ BOOT_CASES = (
     ("BOOT.fail_closed", test_boot_fail_closed),
     ("BOOT.script_failure", test_boot_script_failure),
     ("BOOT.basic_commands", test_basic_commands),
+    ("BOOT.basic_quoted_arguments", test_basic_quoted_arguments),
     ("BOOT.ter", test_boot_ter),
 )
