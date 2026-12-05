@@ -145,3 +145,35 @@ Current local ordinary registry: get/set/delete/ls/state.eq/run.start/run.stop/r
 6. Close module manifests, full resource and source dependencies, selected build emission, CP/MP deployment, live security/durability acceptance and Model correspondence. Q enhancement remains deferred.
 
 Priorities are proposed, not newly approved design. Parallelizable implementation can be scheduled only after dependency/owner mapping. Keep original source contracts unchanged. Audit is not full per-line contract verification, complete test mapping or an official CW validation. Need further exact command semantics and full contract-by-contract evidence, including latest owner decisions not yet in repo. Do not extrapolate feature completion from fixture tests or from file presence.
+
+## Owner-provided additional command evidence (screenshot, 2026-12-05)
+
+The owner supplied a /help screenshot after the pinned 1.8 tree comparison. It is broader than that snapshot (its filename indicates 2026-06-28; exact Git revision not established). Treat it as additional historical functionality evidence, not proof of implementation at the pinned revision or an instruction to copy the old syntax unmodified. Screenshot plus pinned inventory yields 48 distinct displayed command/family labels, not the number of concrete commands. 13 additional labels: bot, dmx.out, eval, export, import.table, math, osc, package, shopping, test, trig.reset, um, web. Family labels do not imply executable root commands in 1.9. Full subcommand set remains to inspect.
+
+| Label | Screenshot syntax / description | Current finding | Follow-up |
+|---|---|---|---|
+| add | add[.val\|.line] <target> <source> | MISSING | Additional append modes; inspect exact source. |
+| bot | bot.role.train\|bot.role.validate <role_ref> q.<alias> <goal_ref> [suite_ref] [scope_ref] [output_ref] | DEFERRED | Existing bot role capabilities; preserve, not new Q development. |
+| dmx.out | Send a validated #MEM:DMX:<universe>:<sub> frame as ArtDMX/DMX output. | MISSING | Optional output module; separate from Expose ingress. |
+| emit | emit @event \| emit !trigger | PARTIAL | Current event.emit only; trigger emission missing. |
+| eval | eval [<$\|#\|& output>] <?expression> [inputs...] | PARTIAL | Expressions exists; explicit eval command and input/output binding not shown. |
+| export | export exp [replace] | MISSING | Expression export; reconcile family root into concrete command path, not implicit fallback. |
+| get | get <output> <symbol> | PARTIAL | Current get <address> returns CSo; explicit output form missing. |
+| import.table | import.table [--dry-run] <csv_source> #target:table | MISSING | CSV import, dry-run, table validation. |
+| ls | ls [target\|prefix*] | PARTIAL | Optional target and wildcard/prefix semantics need correspondence. |
+| map.files | map.files #input [$output] | MISSING | Optional explicit output. |
+| map.structure | map.structure #input [$output] | MISSING | Optional explicit output. |
+| math | math.<op> <output> <values...> | MISSING | Exact selected operations and result target; operation set not evidenced by screenshot. |
+| osc | osc.send <host> <port> <address> <arg1> [arg2 ...] | MISSING | Outbound optional capability; not EXPOSE. |
+| package | package.<status\|list\|install\|remove\|check> optional data packages | MISSING | Optional data package lifecycle; verify contract/source. |
+| q | q[.alias] <target> [scope_binding] <prompt...> | DEFERRED | Preserve target/scope semantics; exact current selected interface audit pending. |
+| qc | qc[.<alias>[.r.<role_path>]] <output> [scope_binding] <prompt...> | DEFERRED | Preserve role/scope/explicit output; verify current equivalent. |
+| reload | reload [help\|roles\|role <name>\|prompts\|routines\|exp [path]\|layout\|config\|commands\|adapters\|inputs\|all] | MISSING | EXP reload included; protected owner loader. |
+| shopping | shopping.<op> [payload_symbol] | UNVERIFIED | Screenshot evidence only; classify optional domain package, not HC or mandatory foundation. |
+| test | test <contracts\|system\|exp\|usermodules\|tools\|all> | PARTIAL | Native test command exists in developer composition; verify these groups. |
+| trig | trig !name <expression> | MISSING | Full trigger declaration surface. |
+| trig.reset | trig.reset !trigger | MISSING | Reset operation; verify trigger state/pulse semantics. |
+| um | um.check/add/update/ls/info/rm/pack user modules | MISSING | Manifest-driven USER lifecycle; exact concrete commands to verify. |
+| web | web.start [port] [bind_ip] \| web.stop \| web.status | MISSING | Legacy static web lifecycle; reconcile named service contract, not mandatory listener. |
+
+Critical additions to foundation order: explicit output-target form of get, native eval and EXP reload/export, math operations, import.table, trigger reset, package and USER module lifecycle, DMX/OSC output, and web lifecycle. Existing contract and source evidence must establish exact semantics before implementing. Shopping is optional domain functionality, not a foundational dependency; bot/Q enhancements remain deferred. No runtime changes or tests executed. The earlier 35-entry table is the pinned Git comparison only, not the complete historical feature set.
