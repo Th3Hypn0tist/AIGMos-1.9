@@ -103,3 +103,12 @@ No Q changes necessary to start these tasks.
 Current runtime code remains at 0d7c407. F01 owner gate passed;
 F02 is active. The parser evidence addendum in FOUNDATION_FEATURE_INVENTORY.md
 records further source comparison. No further runtime code modified.
+
+## Owner clarification — $ symbol grammar
+
+Owner clarification 2026-12-05: `$` symbols are dot-separated names only
+(e.g. `$SYSTEM.boot`); `:` is not a separator in a `$` name. Do not infer
+a nested structure from dots or introduce colon-addressed KV keys into the
+CS grammar. Existing CLEAN-003 wording includes a colon-key convention;
+record this discrepancy for explicit Model reconciliation. Runtime and
+Model are unchanged by this documentation update.

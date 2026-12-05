@@ -210,3 +210,12 @@ baseline, sources, inventory findings and next implementation steps.
 F01 native owner test passed. F02 source comparison continues; inventory
 is not complete. See FOUNDATION_FEATURE_INVENTORY.md for parser evidence.
 This update changes documentation only.
+
+## Owner clarification — $ symbol grammar
+
+Owner clarification 2026-12-05: `$` symbols are dot-separated names only
+(e.g. `$SYSTEM.boot`); `:` is not a separator in a `$` name. Do not infer
+a nested structure from dots or introduce colon-addressed KV keys into the
+CS grammar. Existing CLEAN-003 wording includes a colon-key convention;
+record this discrepancy for explicit Model reconciliation. Runtime and
+Model are unchanged by this documentation update.

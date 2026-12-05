@@ -80,11 +80,21 @@ Read exact current source at aafa066a (runtime unchanged from 0d7c407):
   foundation restoration direction; no Model mutation or implicit override.
 - Model/CTRCT/CS/CS_HARD_FAIL.cw CSO-04/05: ERROR hard-fails CS, shared Error
   System Lib; failure recorded in Error Buffer and one invocation trace in Log Buffer.
-- Model/CTRCT/STATE/KV_SYMBOL_ROOT.cw CLEAN-003: named KV root uses dot,
-  e.g. $SYSTEM.boot; colon addresses keys within that list. Per-owner names
-  remain unlocked. Do not copy historical root parsing without this distinction.
+- Model/CTRCT/STATE/KV_SYMBOL_ROOT.cw CLEAN-003 historically states that
+  colon addresses keys inside a named KV list. This wording conflicts with
+  the latest owner clarification below and must not be copied as current
+  grammar. Preserve the evidence; reconcile explicitly.
 
 Open: symbol handler/resolver/value grammar, current dispatch and permission
 paths, exact latest per-command input/output conventions, Model pin verification,
 and complete feature/test matrix. These findings are development evidence,
 not a canonical contract or authorization to change the Model.
+
+## Owner clarification — $ symbol grammar
+
+Owner clarification 2026-12-05: `$` symbols are dot-separated names only
+(e.g. `$SYSTEM.boot`); `:` is not a separator in a `$` name. Do not infer
+a nested structure from dots or introduce colon-addressed KV keys into the
+CS grammar. Existing CLEAN-003 wording includes a colon-key convention;
+record this discrepancy for explicit Model reconciliation. Runtime and
+Model are unchanged by this documentation update.
