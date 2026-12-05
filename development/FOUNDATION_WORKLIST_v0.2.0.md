@@ -9,7 +9,8 @@ Active task queue for foundation work. This supersedes the older *execution orde
 - 74 actionable tasks in 9 workstreams, all OPEN at creation (remaining acceptance work, not a claim that existing code is absent).
 - Last owner-confirmed native test: 258/258, 2782.802 ms, dcf4d46e5b35c1b92c3f55ad03e02c52fca6863d. Current expected 267 is unverified.
 - Audit: 58 capability rows (4 present, 29 partial, 21 missing, 3 not selected, 1 unverified); 48 historical command/family labels, 9 concrete findings. Audit counts are not task counts or completion percentages.
-- **Next: W00.00, then W00.01.** Owner runs tests; record exact output and fix regressions before feature work. W00.02–03 are source evidence gates, not permission to redesign.
+- Current: 0 ACCEPTED, 1 BLOCKED (W00.00), 73 OPEN. HEAD checked at `e110d18e9b657013586de714efb74cd0902bfc2d`; comparison to runtime `b1cc61785cb3e5e33e1b6c5cb886793f1756f01b` shows documentation-only changes. No push workflow runs returned for checked HEAD.
+- **Next: owner baseline W00.00, then W00.01.** Owner runs native tests and interactive startup/onboarding/Expose return. Record SHA, exact output and observations; fix regressions before implementation. W00.02–03 remain source evidence gates.
 
 ## Rules and acceptance
 
@@ -23,7 +24,7 @@ Source pins: legacy Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63
 
 | Task | Priority | Prerequisites | Audit refs | Status | Work | Acceptance |
 | --- | --- | --- | --- | --- | --- | --- |
-| W00.00 | P0 | — | TEST-01 | OPEN | Verify HEAD and owner native run | Record actual SHA, TOTAL/OK/ERROR/time; expected 267 is not a pass. Run actual AIGMos.py startup, onboarding, Expose return. |
+| W00.00 | P0 | — | TEST-01 | BLOCKED | Verify HEAD and owner native run | Record actual SHA, TOTAL/OK/ERROR/time; expected 267 is not a pass. Run actual AIGMos.py startup, onboarding, Expose return. |
 | W00.01 | P0 | W00.00 | BOOT-04, STATE-05, D1 | OPEN | Close protected configuration import boundary | Synthetic config/config.json tests: direct path, recursive directory, symbol-resolved source and selected source alias cannot read protected configuration. Preserve permitted setup import. |
 | W00.02 | P0 | W00.00 | F02, screenshot supplement | OPEN | Recover exact historical revisions and command bodies | Map 48 displayed labels to concrete commands, source refs, syntax, effects, roots, targets and tests; distinguish unavailable source from verified implementation. No invented math/EXP/domain operations. |
 | W00.03 | P0 | W00.02 | TEST-02, MODULE-03 | OPEN | Establish requirement trace matrix | Audit exact latest Model, reused locked contracts and owner decisions per task; record conflicts and explicit equivalents. Preserve unlocked status. |
@@ -143,6 +144,16 @@ Source pins: legacy Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63
 | Task | Commit | Evidence / tests | Result | Remaining / next |
 | --- | --- | --- | --- | --- |
 | — | ce3924d | Audit baseline only | No new tests | W00.00 |
+| W00.00 | This documentation increment; parent e110d18 | Branch HEAD verified; runtime comparison documentation-only; no push workflow runs returned. | BLOCKED: owner native/interactive results not received; 267 expected, 258/258 last confirmed. No runtime edits or assistant-side test execution. | Owner baseline, then W00.01. |
+
+### W00.00 baseline gate and W00.01 read-only preparation (2026-12-05)
+
+- Checked branch HEAD: `e110d18e9b657013586de714efb74cd0902bfc2d`; runtime baseline unchanged at `b1cc61785cb3e5e33e1b6c5cb886793f1756f01b`. Three intervening commits compared; only development documentation changed.
+- Owner commands: `git pull --ff-only`, `git rev-parse HEAD`, `python3 development_host.py test all`, `python3 AIGMos.py`. Record TOTAL/OK/ERROR/time, startup, onboarding (if applicable on a fresh instance), and Expose View return. Do not remove or overwrite installed configuration to exercise onboarding. Existing owner-confirmed result remains 258/258; 267 is expected only. No regression assessment possible before actual output.
+- W00.01 evidence read at checked HEAD: `Model/CTRCT/CONFIG/PROTECTED_CONFIG_ACCESS.cw` (CLEAN-005), `Model/CTRCT/CONFIG/ROOT_CONFIG.cw` (A19-016), `system/library/commands/import/code.py`, `tests/system/test_build.py` (BUILD.local_import_code, BUILD.local_import_rejects). The current collect() walks regular files under its root without excluding protected configuration; bind() routes both ordinary and selected alias sources to collect(). Preserve current atomic replace_tree, bounds, filename extensions and generic #SETUPS import.
+- Historical evidence read at `Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63`: `system/cs/commands/import_code.py`, `system/cs/lib/file_import.py`, `docs/specs/IMPORT_EXPORT.md`. The actual historical handler supports source-first literal/symbol path and # destination, with deterministic text collection and subtree replacement; older prose examples differ from actual handler. Do not restore legacy clear-before-write or extension-only authorization as the 1.9 boundary.
+- Next implementation is a correction to the existing common source-policy path, not a new import mechanism. Verify selected alias root handling and normal binding before editing; synthetic negative tests must cover direct, directory, symbol-resolved and alias paths; rejected imports leave destination unchanged and setup import remains permitted. Exact policy implementation deferred until baseline gate.
+- Changed paths in this increment: this worklist and the v0.2.0 handover JSON only. No new tests, no changes to Model/main/Q or dependency decisions. Baseline status is blocked by required owner evidence, not by a known failing test.
 
 ## Definition of release readiness
 

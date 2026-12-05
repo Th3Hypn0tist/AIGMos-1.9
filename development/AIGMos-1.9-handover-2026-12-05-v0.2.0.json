@@ -34,14 +34,19 @@
     "path": "development/FOUNDATION_WORKLIST_v0.2.0.md",
     "tasks": 74,
     "workstreams": 9,
-    "all_open": true,
+    "all_open": false,
     "next": [
       "W00.00",
       "W00.01",
       "W00.02",
       "W00.03"
     ],
-    "note": "Proposed execution order; status SSOT in worklist, not this snapshot."
+    "note": "W00.00 blocked on owner native and interactive evidence; worklist remains status SSOT.",
+    "status_counts": {
+      "OPEN": 73,
+      "BLOCKED": 1,
+      "ACCEPTED": 0
+    }
   },
   "tests": {
     "last_owner_confirmed": {
@@ -55,7 +60,8 @@
     "current_verified": false,
     "owner_runs": true,
     "commands": [
-      "git pull",
+      "git pull --ff-only",
+      "git rev-parse HEAD",
       "python3 development_host.py test all",
       "python3 AIGMos.py"
     ]
@@ -83,11 +89,24 @@
     "D5: normal runtime has single CS View, not ViewSession; shared editor and no real multi-panel QMON.",
     "D6–D9: renderer/wrap/focus gaps, provisioning marker across DBs, Expose validation order, Error/Log config gap."
   ],
-  "resume_instruction": "Verify current branch HEAD; read worklist and audit before edits. Begin W00.00 owner test gate and W00.01 protected import correction. Read exact pinned source and requirements for each task. Commit coherent increments with expected-head guard; verify HEAD, update status and handover after each. Do not invent test results. Report blockers/decisions in final response.",
+  "resume_instruction": "Verify current branch HEAD; W00.00 HEAD/runtime comparison recorded, owner native and interactive result pending. Record exact owner SHA/output/startup/onboarding/Expose return and fix baseline regressions before W00.01. Read exact pinned source and requirements for each task. Commit coherent increments with expected-head guard; verify HEAD, update status and handover after each. Do not invent test results. Report blockers/decisions in final response.",
   "limitations": [
     "Audit is not exhaustive contract/test verification; screenshot revision and full subcommands unresolved.",
     "No new runtime code or tests in this handover/worklist commit.",
     "Expected 267 cases not run by assistant; official CW validation and actual MP/live acceptance pending.",
     "Task priorities and prerequisites are planning choices, not approved canonical dependency or semantic changes."
-  ]
+  ],
+  "baseline_check": {
+    "checked_head": "e110d18e9b657013586de714efb74cd0902bfc2d",
+    "runtime_commit": "b1cc61785cb3e5e33e1b6c5cb886793f1756f01b",
+    "comparison": "documentation-only; three intervening commits",
+    "push_workflow_runs_returned": 0,
+    "owner_result": "pending",
+    "status": "BLOCKED",
+    "runtime_changed": false,
+    "changed_paths": [
+      "development/FOUNDATION_WORKLIST_v0.2.0.md",
+      "development/AIGMos-1.9-handover-2026-12-05-v0.2.0.json"
+    ]
+  }
 }
