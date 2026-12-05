@@ -531,8 +531,9 @@ def test_cs_view_session():
 
 def test_cs_splash():
     import curses
-    from system.view.cs_host import splash
+    from system.view.cs_host import GREETING, splash, cells
     events = []
+    drawn = []
 
     class Screen:
         def getmaxyx(self):
@@ -545,6 +546,7 @@ def test_cs_splash():
             assert flag
 
         def addnstr(self, y, x, text, width):
+            drawn.append((y, x, text))
             if "The HGI Command Surface" in text:
                 events.append("greeting")
 
@@ -562,6 +564,11 @@ def test_cs_splash():
     finally:
         curses.curs_set = old_cursor
     assert events == ["clear", "greeting", "refresh", "step", "key", "clear", "refresh"]
+    art = GREETING[:-2]
+    art_x = (100 - max(cells(line) for line in art)) // 2
+    assert [row[2] for row in drawn[:len(art)]] == list(art)
+    assert all(row[1] == art_x for row in drawn[:len(art)])
+    assert drawn[len(art)+1][1] == (100 - len("The HGI Command Surface")) // 2
 
 
 PANEL_CASES += (

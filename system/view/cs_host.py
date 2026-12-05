@@ -203,15 +203,21 @@ def splash(screen, tick):
             previous = (height, width)
             screen.erase()
             screen.clearok(True)
-            lines = GREETING + ("", "Press any key to continue")
+            # ASCII art is one fixed-width block, not individually centered
+            # lines. Preserve every leading space from the original greeting.
+            art = GREETING[:-2]
+            art_width = max(cells(line) for line in art)
+            art_x = max(0, (width - art_width) // 2)
+            lines = art + ("", GREETING[-1].strip(), "", "Press any key to continue")
             y = max(0, (height - len(lines)) // 2)
             for offset, line in enumerate(lines):
                 if y + offset >= height:
                     break
-                text = clip(line, max(0, width-1))
+                x = art_x if offset < len(art) else max(0, (width - cells(line)) // 2)
+                available = max(0, width - x - 1)
+                text = clip(line, available)
                 try:
-                    screen.addnstr(y+offset, max(0, (width-cells(text))//2),
-                                   text, max(0, width-1))
+                    screen.addnstr(y+offset, x, text, available)
                 except curses.error:
                     pass
             screen.refresh()

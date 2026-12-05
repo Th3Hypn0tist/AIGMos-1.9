@@ -533,3 +533,13 @@ only the CS template's three-row renderer, not arbitrary panel layouts or
 persistent View state. Three added native cases, expected 262 (258 owner
 confirmed, one modal cleanup test pending, three new). Actual curses
 rendering acceptance and modal repaint acceptance remain pending.
+
+## F09.2 greeting alignment correction
+
+Owner screenshot confirms interactive splash reached; ASCII glyphs distorted
+because each line was independently centered. Center original 1.8 art as a
+single block using its maximum cell width and identical x coordinate on
+all seven rows. Preserve leading whitespace; center tagline and continue
+prompt separately. Extend existing splash regression to check exact art and
+common origin. Test count unchanged (expected 262). Interactive repaint and
+native suite acceptance still pending. No runtime or Model changes.
