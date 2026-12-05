@@ -1,0 +1,6 @@
+{
+  "label": "Select boot interfaces and order",
+  "shortcut": "o",
+  "command": "setup.expose.order",
+  "order": 10
+}

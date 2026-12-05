@@ -1,0 +1,5 @@
+{
+  "type": "select",
+  "title": "Expose boot order",
+  "options": "$onboarding:expose_order_options"
+}

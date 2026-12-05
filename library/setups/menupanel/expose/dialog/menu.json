@@ -1,0 +1,5 @@
+{
+  "type": "select",
+  "title": "Expose",
+  "options": "$onboarding:expose_menu_options"
+}

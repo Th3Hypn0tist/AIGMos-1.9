@@ -281,6 +281,36 @@ def test_expose_rollback():
     check(not first.open and not second.open, "Partial startup leaked")
 
 
+def test_expose_order():
+    events = []
+    class TracedBinding:
+        def __init__(self, name):
+            self.name = name
+        def start(self):
+            events.append(("start", self.name))
+        def endpoint(self):
+            return self.name
+        def close(self):
+            events.append(("close", self.name))
+        def step(self):
+            events.append(("step", self.name))
+    expose = Expose(ErrorSystem())
+    for name in (">a", ">b", ">c"):
+        expose.register(name, TracedBinding(name))
+    rejects(lambda: expose.configure_order([">a", ">a"]), "EXPOSE_CONFIG")
+    rejects(lambda: expose.configure_order([">unknown"]), "EXPOSE_CONFIG")
+    expose.configure_order([">c", ">a"])
+    expose.start()
+    for step in expose.poll_steps():
+        step()
+    check(expose.inventory() == ((">a", True, ">a"), (">b", False, None),
+                                 (">c", True, ">c")), "Selection inventory")
+    expose.close()
+    check(events == [("start", ">c"), ("start", ">a"),
+                     ("step", ">c"), ("step", ">a"),
+                     ("close", ">a"), ("close", ">c")], "Configured order ignored")
+
+
 def test_scheduler():
     errors = ErrorSystem()
     seen = []
@@ -336,5 +366,6 @@ HC_CASES = (
     ("HC.TER.round_robin", test_ter_round_robin),
     ("HC.EXPOSE.lifecycle", test_expose_lifecycle),
     ("HC.EXPOSE.rollback", test_expose_rollback),
+    ("HC.EXPOSE.order", test_expose_order),
     ("HC.scheduler", test_scheduler),
 )

@@ -1,0 +1,6 @@
+{
+  "label": "Expose",
+  "shortcut": "x",
+  "command": "setup.expose.open",
+  "order": 25
+}

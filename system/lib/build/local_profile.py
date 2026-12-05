@@ -56,7 +56,11 @@ GROUPS = (
     ("VIEW_MENU_HOST","system",("system/view/menu_host.py",)),
     ("SETUP","system",("system/library/commands/setup/configure.py",
                        "system/library/commands/setup/commit.py",
-                       "system/library/commands/setup/test.py")),
+                       "system/library/commands/setup/test.py",
+                       "system/library/commands/setup/expose/open.py",
+                       "system/library/commands/setup/expose/order.py",
+                       "system/library/commands/setup/expose/ports.py")),
+    ("EXPOSE_PORTS","system_lib",("system/lib/expose_ports.py",)),
     ("ONBOARD_CONFIG","system_lib",("system/lib/onboarding.py",)),
 )
 OWNERSHIP = {p: owner for owner, category, paths in GROUPS for p in paths}
@@ -66,12 +70,12 @@ INTERFACES = (("HC.CS","LOGGING"),("HC.STATE","MOUNT_REGISTRY"),
               ("HC.TER","HC.CS"),("BASIC","HC.CS"),("IMPORT.CODE","HC.CS"),("MENUPANEL","PANEL_LIB"),("DIALOG","PANEL_LIB"),("DIALOG","HC.CS"),("VIEW_ENGINE","PANEL_LIB"),("VIEW_MENU_HOST","PANEL_LIB"),("SETUP","HC.CS"),("SETUP","ONBOARD_CONFIG"),("HELP","HC.CS"),("CS_VIEW","PANEL_LIB"))
 ROOTS = ("BOOT","BASIC","MEM")
 PLATFORM = ("json","math","os","secrets","stat","sqlite3","pathlib","fnmatch",
-            "__future__","dataclasses","collections","typing","threading","curses","re","tempfile","ipaddress","unicodedata")
+            "__future__","dataclasses","collections","typing","threading","curses","re","tempfile","ipaddress","unicodedata","socket","sys")
 LOCAL_CP_ROOTS = ROOTS + ("SQLITE", "IMPORT.CODE", "HELP")
 CS_VIEW_ROOTS = LOCAL_CP_ROOTS + ("VIEW_ENGINE", "CS_VIEW")
 PANEL_CP_ROOTS = LOCAL_CP_ROOTS + ("MENUPANEL", "DIALOG")
 VIEW_CP_ROOTS = PANEL_CP_ROOTS + ("VIEW_ENGINE", "VIEW_MENU_HOST")
-ONBOARD_CP_ROOTS = VIEW_CP_ROOTS + ("SETUP", "ONBOARD_CONFIG")
+ONBOARD_CP_ROOTS = VIEW_CP_ROOTS + ("SETUP", "ONBOARD_CONFIG", "EXPOSE_PORTS")
 
 
 def selection(snap, target, roots=ROOTS):

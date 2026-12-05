@@ -1,0 +1,6 @@
+{
+  "label": "Current ports",
+  "shortcut": "p",
+  "command": "setup.expose.ports",
+  "order": 20
+}

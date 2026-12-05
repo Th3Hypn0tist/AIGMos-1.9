@@ -40,10 +40,10 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 | F04 | Recursive system/user command registration and complete command base | IN_PROGRESS / F04.1–2 OWNER_TEST_PASS |
 | F05 | Restore recursive command help and existing help resources | IN_PROGRESS / local help subset |
 | F06 | Generic persistent state, TER execution journal, interrupted step and queue recovery | OPEN |
-| F07 | REST parity, OSC, static webserver and other historical Expose inventory/implementation | OPEN |
+| F07 | REST parity, OSC, static webserver and other historical Expose inventory/implementation | IN_PROGRESS / F07.1 ordered lifecycle and port inventory |
 | F08 | Reuse LMTS/KE standalone panel primitives; MenuPanel menu/dialog structure | IN_PROGRESS / F08.1–2 OWNER_TEST_PASS |
 | F09 | View engine, panel registry, .tmpl composition and persistent view instances | IN_PROGRESS / F09.4 OWNER_TEST_PENDING |
-| F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | IN_PROGRESS / F10.4 OWNER_TEST_PASS; modal repaint fix pending |
+| F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | IN_PROGRESS / F10.5 Expose menu; OWNER_TEST_PENDING |
 | F11 | Full source ownership/dependency audit, external adapter isolation, resource and CS reference validation | OPEN |
 | F12 | Complete snapshot, selected target resource closure, physical CodeMarkup pruning | OPEN |
 | F13 | Power-loss and adapter durability acceptance, live foundation interfaces and target MP device validation | OPEN |
@@ -838,3 +838,37 @@ templates as historical regression fixtures, including |CODER:code.
 No special-case renderer or new Panel type for CODER. QMON projects
 existing instances without creating new bots. Runtime implementation
 and acceptance remain open. Documentation clarification only.
+
+## F07.1 / F10.5 — Expose MenuPanel and startup order
+
+Owner requests a separate Expose MenuPanel, also accessible from
+Onboarding, to select boot bindings and their order. Show currently
+occupied ports with known protocol-specific service names.
+New #SETUPS:menupanel:expose resource is opened from Setup / Expose.
+Boot order uses an explicit ordered subset of build-selected identities.
+Draft stored in volatile STATE; final config.json.expose.boot_order is
+an array (UNLOCKED provisional shape). No config write until existing
+onboarding review and explicit commit. BOOT validates configured order
+against the trusted registered bindings before restore/boot script;
+HC.EXPOSE starts and polls only selected entries in requested order,
+closes in reverse actual startup order, and preserves legacy sorted
+order if no explicit list is present. Empty list starts none. No
+transport dependencies added to Hardcore.
+
+Port inventory is Linux /proc/net read-only TCP LISTEN and bound UDP,
+IPv4/IPv6, protocol + port + local address + service label from common
+conventions and OS service database. No socket probing, process
+identification or claim that a port not shown is available. Partial or
+truncated tables are reported. Snapshot refreshed per action.
+
+Current selected local checkout has no integrated production transport
+provider. Existing REST candidates require explicit EXP/REST binding
+composition; OSC etc remain unselected. Accordingly the actual menu
+permits an empty boot order only in this build; no fictitious selectable
+transports or network startup. Generic ordered selection accepts
+trusted catalogs when integrated. Standalone installed-instance Expose
+configuration entrypoint and targeted config update are still pending;
+current separate MenuPanel works from Onboarding. No generic runtime
+config writer, no new network listener or AC bypass. Model unchanged.
+Two additional native cases: ordered Expose lifecycle and menu/port
+inventory; expected TOTAL 266. Owner test execution pending.

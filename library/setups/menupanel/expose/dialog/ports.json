@@ -1,0 +1,8 @@
+{
+  "type": "preview",
+  "title": "Current ports",
+  "options": [
+    "Back"
+  ],
+  "preview": "$onboarding:expose_port_report"
+}

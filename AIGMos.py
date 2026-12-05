@@ -35,7 +35,7 @@ POLL_SECONDS = 0.01
 def _local_config(config, components):
     """Reject optional configuration not owned by this explicit selection."""
     if components or set(config) - {"instance_name", "ip", "group",
-                                    "state", "event", "runner", "input", "ac"}:
+                                    "state", "event", "runner", "input", "ac", "expose"}:
         return False
     # Retain legacy config compatibility: identity fields are optional for
     # existing installations, explicit in every newly provisioned one.
@@ -62,7 +62,8 @@ def _local_config(config, components):
             or set(config["event"]) != {"capacity"}
             or set(config["runner"]) - {"capacity", "modes"}
             or config.get("input", {}) not in ({}, {"root": "$I"})
-            or config.get("ac", {}) not in ({}, {"enabled": False})):
+            or config.get("ac", {}) not in ({}, {"enabled": False})
+            or config.get("expose", {}) not in ({}, {"boot_order": []})):
         return False
     for name, binding in bindings.items():
         if type(binding) is not dict or set(binding) != {"adapter", "config"}:
@@ -122,7 +123,7 @@ def _native_test_report():
     return result.returncode == 0 and bool(totals), report
 
 
-def onboard(root, run_view=None, run_tests=None):
+def onboard(root, run_view=None, run_tests=None, port_reader=None):
     """Explicit local onboarding on a volatile composition of actual BOOT.
 
     No persistent runtime, network, AC emulation or scheduler execution.
@@ -134,6 +135,10 @@ def onboard(root, run_view=None, run_tests=None):
     from system.library.commands.setup.configure import bind as bind_configure
     from system.library.commands.setup.commit import bind as bind_commit
     from system.library.commands.setup.test import bind as bind_test
+    from system.library.commands.setup.expose.open import bind as bind_expose_open
+    from system.library.commands.setup.expose.order import bind as bind_expose_order
+    from system.library.commands.setup.expose.ports import bind as bind_expose_ports
+    from system.lib.expose_ports import port_lines
     from system.library.panels.menupanel import MenuPanel
     from system.view.engine import ViewEngine, PanelRegistry
     from system.view.menu_host import menu_factory, run_menu
@@ -160,7 +165,7 @@ def onboard(root, run_view=None, run_tests=None):
         candidate = configuration(draft["event"], draft["runner"],
                                   **{field: draft[field] for field in
                                      ("instance_name", "ip", "group",
-                                      "state_path", "setups_path")})
+                                      "state_path", "setups_path", "expose_order")})
         if not _local_dependencies(root, candidate, {}):
             raise ValueError("Invalid selected configuration")
         for mount in ("$SQLITE", "#SETUPS"):
@@ -180,6 +185,24 @@ def onboard(root, run_view=None, run_tests=None):
                 lambda config: _local_dependencies(root, config, {}))
         committed = True
 
+    def open_expose_menu():
+        panel = MenuPanel("#SETUPS:menupanel:expose", execute)
+        panel.refresh()
+        while True:
+            children = panel.children()
+            options = [item.label for item in children] + ["Back"]
+            execute("set $onboarding:expose_menu_options " +
+                    json.dumps(options)).require_success()
+            choice = execute("dialog #SETUPS:menupanel:expose:dialog:menu.json").require_success().value
+            if choice is None or choice == len(children):
+                if panel.frame().title == "expose":
+                    return
+                panel.back()
+            else:
+                result = panel.select(children[choice].shortcut)
+                if result is not None:
+                    result.require_success()
+
     def commands(registry, state, ter, expose, config, components,
                  errors, restricted, authorize):
         names = register(registry, errors, state, None, None)
@@ -194,6 +217,15 @@ def onboard(root, run_view=None, run_tests=None):
         registry.register_source("/system/library/commands/setup/test.py",
                                  bind_test(errors, execute, _native_test_report if run_tests is None
                                            else run_tests), effect="control")
+        registry.register_source("/system/library/commands/setup/expose/open.py",
+                                 bind_expose_open(errors, open_expose_menu), effect="control")
+        # No concrete transport is selected by this local runtime profile.
+        # Do not advertise fixture or unselected listeners as usable.
+        registry.register_source("/system/library/commands/setup/expose/order.py",
+                                 bind_expose_order(errors, execute, ()), effect="write")
+        registry.register_source("/system/library/commands/setup/expose/ports.py",
+                                 bind_expose_ports(errors, execute, port_lines if port_reader is None
+                                                   else port_reader), effect="control")
         return names
 
     def read(address):

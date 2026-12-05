@@ -331,6 +331,11 @@ class Boot:
                 self._fail("BOOT_AC_EXPOSE", "Invalid authenticated Expose bindings")
             for name in sorted(bindings):
                 self._expose.register(name, bindings[name])
+        expose_config = root.get("expose", {})
+        if type(expose_config) is not dict:
+            self._fail("BOOT_EXPOSE", "Invalid Expose configuration")
+        if "boot_order" in expose_config:
+            self._expose.configure_order(expose_config["boot_order"])
         definitions = self._restore(state, components)
         if type(definitions) not in (tuple, list) or len(definitions) != 3:
             self._fail("BOOT_TER", "Invalid restored definitions")

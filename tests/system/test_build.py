@@ -131,7 +131,7 @@ def test_real_closure():
     mp = selection(snap, "MP")
     check(cp["selected"] == mp["selected"], "Shared source selection changed")
     check(set(cp["selected"]) == {p for p, owner in OWNERSHIP.items()
-          if owner not in ("FILE", "SQLITE", "IMPORT.CODE", "PANEL_LIB", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "SETUP", "ONBOARD_CONFIG", "HELP", "CS_VIEW")},
+          if owner not in ("FILE", "SQLITE", "IMPORT.CODE", "PANEL_LIB", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "SETUP", "ONBOARD_CONFIG", "HELP", "CS_VIEW", "EXPOSE_PORTS")},
           "Unexpected closure")
     check("system/cm/q/worker.py" in cp["excluded"], "Q inclusion")
     check("system/cm/accesscore/engine.py" in cp["excluded"], "AC inclusion")
@@ -381,7 +381,7 @@ def test_onboarding_closure():
     before = selection(snap, "CP", VIEW_CP_ROOTS)
     after = selection(snap, "CP", ONBOARD_CP_ROOTS)
     expected = {p for p, owner in OWNERSHIP.items()
-                if owner in ("SETUP", "ONBOARD_CONFIG")}
+                if owner in ("SETUP", "ONBOARD_CONFIG", "EXPOSE_PORTS")}
     check(set(after["selected"]) - set(before["selected"]) == expected,
           "Onboarding source closure")
     check(expected.issubset(before["excluded"]), "Onboarding not excludable")
@@ -587,6 +587,50 @@ def test_local_cs_view_help():
         check("setup.commit" not in result.stdout, "Unselected command listed")
 
 
+def test_expose_menu_ports():
+    import os
+    from AIGMos import onboard
+    from system.lib.expose_ports import parse_socket_table, port_lines
+    if os.name != "posix":
+        return
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        (root / "tcp").write_text("header\n 0: 00000000:0016 00000000:0000 0A\n"
+                                  " 1: 00000000:0050 00000000:0000 01\n", encoding="ascii")
+        (root / "udp").write_text("header\n 0: 00000000:14E9 00000000:0000 07\n", encoding="ascii")
+        report = port_lines(root)
+        check(any("22" in line and "ssh" in line for line in report), "Known TCP port")
+        check(not any("http" in line for line in report), "Non-listening TCP shown")
+        check(any("5353" in line and "mdns" in line for line in report), "UDP port")
+        check(any("Unavailable tables" in line for line in report), "Partial scan hidden")
+
+    choices = iter([1, 0, 1, 0, 0, 2, 1])
+    titles = []
+    class Renderer:
+        def interact(self, kind, title, data):
+            titles.append(title)
+            if title == "Current ports":
+                check(data["preview"][0] == ["fixture ports"], "Port report")
+                return 0
+            return next(choices)
+
+    def run(view, bind, finished, start):
+        bind(Renderer())
+        check(start() is True, "Setup menu unavailable")
+        panel = view.panel()
+        panel.select("1")
+        panel.select("x").require_success()
+        check(not finished(), "Expose menu wrote config")
+        return False
+
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        check(not onboard(root, run, port_reader=lambda: ["fixture ports"]), "Unexpected commit")
+        check(not list(root.iterdir()), "Expose menu wrote files")
+    check(titles == ["AIGMos Onboarding", "Expose", "Expose", "Current ports",
+                     "Expose", "Expose boot order", "Expose", "Expose"], "Expose navigation")
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -610,4 +654,5 @@ BUILD_CASES = (
     ("BUILD.onboarding_full_config_validation", test_onboarding_full_config_validation),
     ("BUILD.onboarding_start_menu", test_onboarding_start_menu),
     ("BUILD.local_cs_view_help", test_local_cs_view_help),
+    ("BUILD.expose_menu_ports", test_expose_menu_ports),
 )

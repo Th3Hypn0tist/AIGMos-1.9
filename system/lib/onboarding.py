@@ -20,12 +20,20 @@ DRAFT_DEFAULTS = {
     "setups_path": "setups.sqlite",
     "event": 64,
     "runner": 64,
+    "expose_order": [],
 }
 
 
 def valid_draft(field, value):
     if field not in DRAFT_DEFAULTS:
         return False
+    if field == "expose_order":
+        return (type(value) is list and len(value) <= 128
+                and all(type(name) is str and name.startswith(">") and len(name) > 1
+                        and len(name) <= 128 and all(c.isascii() and
+                            (c.isalnum() or c in "._:->") for c in name)
+                        for name in value)
+                and len(set(value)) == len(value))
     if field in ("event", "runner"):
         return type(value) is int and CAPACITY_MIN <= value <= CAPACITY_MAX
     if (type(value) is not str or not value or value != value.strip()
@@ -44,10 +52,11 @@ def valid_draft(field, value):
 
 def configuration(event_capacity, runner_capacity, *, instance_name="AIGMos",
                   ip="127.0.0.1", group="local", state_path="state.sqlite",
-                  setups_path="setups.sqlite"):
+                  setups_path="setups.sqlite", expose_order=None):
     draft = dict(instance_name=instance_name, ip=ip, group=group,
                  state_path=state_path, setups_path=setups_path,
-                 event=event_capacity, runner=runner_capacity)
+                 event=event_capacity, runner=runner_capacity,
+                 expose_order=[] if expose_order is None else expose_order)
     if not all(valid_draft(field, value) for field, value in draft.items()):
         raise ValueError("Invalid configuration draft")
     return {
@@ -65,6 +74,7 @@ def configuration(event_capacity, runner_capacity, *, instance_name="AIGMos",
         "event": {"capacity": event_capacity},
         "runner": {"capacity": runner_capacity, "modes": "once"},
         "input": {"root": "$I"},
+        "expose": {"boot_order": list(draft["expose_order"])},
         "ac": {"enabled": False},
     }
 
