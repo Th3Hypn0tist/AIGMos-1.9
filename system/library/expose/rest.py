@@ -80,8 +80,8 @@ class Rest:
         except Error:
             return self._error(status, code)
 
-    def _read_json(self, suffix):
-        outcome = self._read("?REST:" + suffix).require_success()
+    def _read_json(self, suffix, read):
+        outcome = read("?REST:" + suffix).require_success()
         if not outcome.payload_present:
             self._fail("REST_RESULT", "Response payload missing")
         return 200, _json(outcome.value)
@@ -93,6 +93,9 @@ class Rest:
         A failed configured response after a successful write is a failure,
         not an implicit rollback or a missing-response success.
         """
+        return self._handle(method, path, body, content_type, self._read, self._write)
+
+    def _handle(self, method, path, body, content_type, read, write):
         if self._busy:
             return self.reject(503, "REST_BUSY")
         self._busy = True
@@ -110,7 +113,7 @@ class Rest:
             if method == "GET":
                 if body:
                     return self.reject(400, "REST_BODY")
-                return self._read_json(suffix)
+                return self._read_json(suffix, read)
             if content_type != "application/json":
                 return self.reject(415, "REST_CONTENT_TYPE")
             try:
@@ -122,9 +125,9 @@ class Rest:
             response = self._responds("?REST:" + suffix)
             if type(response) is not bool:
                 self._fail("REST_CONFIG", "Invalid response selection")
-            self._write("#REST:" + suffix, value).require_success()
+            write("#REST:" + suffix, value).require_success()
             if response:
-                return self._read_json(suffix)
+                return self._read_json(suffix, read)
             return 204, b""
         except Error as error:
             code = error.record.get("code")
@@ -163,3 +166,56 @@ def from_cs(mode, execute_restricted, errors, execute=None, responds=None,
         return execute("set " + address + " " + _json(value).decode("ascii"))
 
     return Rest(mode, read, errors, write, responds, max_body_bytes)
+
+
+def _valid_credential(credential):
+    # Candidate IAM session transport grammar, opaque to REST.
+    return (type(credential) is str and 0 < len(credential) <= 1024
+            and all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for c in credential))
+
+
+class AuthenticatedRest(Rest):
+    """Same REST mapping, live IAM admission, scoped CS ingress.
+
+    The credential belongs only to the current call; no stored actor,
+    alternate identity lookup, fallback credential or policy cache.
+    Every actual CS execution rechecks IAM and AC independently.
+    """
+
+    def __init__(self, mode, execute_restricted, errors, authenticated,
+                 execute=None, responds=None, max_body_bytes=1048576):
+        if not callable(authenticated) or not callable(execute_restricted):
+            raise ValueError("Authenticated REST requires explicit ingress")
+        if (mode == "$" and execute is not None
+                or mode == "#" and not callable(execute)):
+            raise ValueError("Invalid authenticated write capability")
+        self._authenticated = authenticated
+        self._restricted_ingress = execute_restricted
+        self._ingress = execute
+        # The inherited public unauthenticated route must never receive
+        # an executable read/write capability.
+        super().__init__(mode, self._unavailable, errors,
+                         self._unavailable if mode == "#" else None,
+                         responds, max_body_bytes)
+
+    def _unavailable(self, *args):
+        self._fail("AC_DENIED", "Access denied")
+
+    def handle(self, method, path, body=b"", content_type=None, credential=None):
+        try:
+            allowed = (_valid_credential(credential)
+                       and self._authenticated(credential) is True)
+        except Exception:
+            allowed = False
+        if not allowed:
+            return self.reject(401, "REST_AUTH")
+
+        def read(address):
+            return self._restricted_ingress("get " + address, credential)
+
+        def write(address, value):
+            return self._ingress("set " + address + " " +
+                                 _json(value).decode("ascii"), credential)
+
+        return self._handle(method, path, body, content_type, read,
+                            write if self.mode == "#" else None)

@@ -1,13 +1,15 @@
 # deps: []
 # libs: ["REST"]
 # target: CP
-"""Explicit local CP REST listener, cooperative and non-threaded.
+"""Cooperative CP REST bindings: trusted local HTTP or authenticated TLS.
 
-No TLS, remote bind, CORS or authentication in this development package.
-The named Expose binding is independent of its TCP port. Authenticated
-Expose is a separate work package; never bind this listener remotely.
+No CORS, threading, redirect, plain HTTP credential fallback, or inferred
+identity. Authenticated binding explicitly selects IP and host authority.
 """
 from http.server import BaseHTTPRequestHandler, HTTPServer
+import ssl
+import ipaddress
+from system.library.expose.rest import AuthenticatedRest, _valid_credential
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -38,12 +40,23 @@ class _Handler(BaseHTTPRequestHandler):
         mapping = self.server.mapping
         # Reject DNS rebinding and cross-origin browser requests.
         port = self.server.server_port
-        hosts = ("127.0.0.1:" + str(port), "localhost:" + str(port))
+        hosts = self.server.allowed_hosts
+        scheme = self.server.scheme
         host = self.headers.get_all("Host") or []
         origin = self.headers.get_all("Origin") or []
         if (len(host) != 1 or host[0] not in hosts
-                or (origin and origin != ["http://" + host[0]])):
+                or (origin and origin != [scheme + "://" + host[0]])):
             return self._reply(mapping.reject(403, "REST_ORIGIN"))
+        credential = None
+        authorization = self.headers.get_all("Authorization") or []
+        if self.server.scheme == "https":
+            if (len(authorization) != 1
+                    or not authorization[0].startswith("Bearer ")
+                    or not _valid_credential(authorization[0][7:])):
+                return self._reply(mapping.reject(401, "REST_AUTH"))
+            credential = authorization[0][7:]
+        elif authorization:
+            return self._reply(mapping.reject(400, "REST_AUTH_TRANSPORT"))
         raw = self.requestline.split()
         if len(raw) != 3 or raw[1] != self.path:
             return self._reply(mapping.reject(400, "REST_PATH"))
@@ -68,8 +81,12 @@ class _Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(length) if length else b""
         if len(body) != length:
             return self._reply(mapping.reject(400, "REST_BODY"))
-        self._reply(mapping.handle(self.command, self.path, body,
-                                   types[0] if len(types) == 1 else None))
+        content_type = types[0] if len(types) == 1 else None
+        if self.server.scheme == "https":
+            self._reply(mapping.handle(self.command, self.path, body,
+                                       content_type, credential=credential))
+        else:
+            self._reply(mapping.handle(self.command, self.path, body, content_type))
 
     do_GET = _handle
     do_POST = _handle
@@ -81,6 +98,12 @@ class _Server(HTTPServer):
     def get_request(self):
         connection, address = super().get_request()
         connection.settimeout(1.0)
+        if self.scheme == "https":
+            try:
+                connection = self.tls.wrap_socket(connection, server_side=True)
+            except BaseException:
+                connection.close()
+                raise
         return connection, address
 
     def handle_error(self, request, client_address):
@@ -90,6 +113,8 @@ class _Server(HTTPServer):
 
 class LocalRESTBinding:
     def __init__(self, mapping, port):
+        if isinstance(mapping, AuthenticatedRest):
+            raise ValueError("Authenticated REST requires TLS")
         if type(port) is not int or not 1 <= port <= 65535:
             raise ValueError("Invalid REST port")
         self._mapping = mapping
@@ -101,6 +126,8 @@ class LocalRESTBinding:
             raise ValueError("REST already active")
         server = _Server(("127.0.0.1", self._port), _Handler)
         server.mapping = self._mapping
+        server.scheme = "http"
+        server.allowed_hosts = ("127.0.0.1:" + str(self._port), "localhost:" + str(self._port))
         server.timeout = 0
         self._server = server
 
@@ -118,3 +145,53 @@ class LocalRESTBinding:
         self._server = None
         if server is not None:
             server.server_close()
+
+
+class AuthenticatedRESTBinding(LocalRESTBinding):
+    """Explicit TLS server identity, bearer sessions verified by live IAM.
+
+    TLS private key and certificate are trusted installation inputs.
+    No plaintext listener is created. IPv4 only in this candidate.
+    The host allowlist is explicit and independent of bind address.
+    """
+    def __init__(self, mapping, port, certfile, keyfile, allowed_hosts,
+                 bind_ip="127.0.0.1"):
+        if (not isinstance(mapping, AuthenticatedRest)
+                or type(port) is not int or not 1 <= port <= 65535
+                or type(bind_ip) is not str
+                or type(allowed_hosts) not in (tuple, list) or not allowed_hosts
+                or any(type(host) is not str or not host
+                       or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-:"
+                              for c in host) for host in allowed_hosts)
+                or type(certfile) is not str or not certfile
+                or type(keyfile) is not str or not keyfile):
+            raise ValueError("Invalid authenticated REST binding")
+        if ipaddress.ip_address(bind_ip).version != 4:
+            raise ValueError("IPv4 binding required")
+        self._mapping = mapping
+        self._port = port
+        self._bind = bind_ip
+        self._hosts = tuple(allowed_hosts)
+        self._certfile = certfile
+        self._keyfile = keyfile
+        self._server = None
+
+    def start(self):
+        if self._server is not None:
+            raise ValueError("REST already active")
+        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.minimum_version = ssl.TLSVersion.TLSv1_2
+        tls.load_cert_chain(self._certfile, self._keyfile)
+        server = _Server((self._bind, self._port), _Handler)
+        server.mapping = self._mapping
+        server.scheme = "https"
+        server.allowed_hosts = self._hosts
+        server.tls = tls
+        server.timeout = 0
+        self._server = server
+
+    def endpoint(self):
+        if self._server is not None:
+            return {"bind_ip": self._bind, "port": self._port,
+                    "transport": "tcp", "scheme": "https",
+                    "mode": self._mapping.mode, "authenticated": True}

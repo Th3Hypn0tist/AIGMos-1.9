@@ -5,7 +5,8 @@
 
 UNLOCKED, synchronous single-threaded execution only. The trusted owner
 registers only handlers with guarded capabilities; no raw STATE or
-adapter handles may be captured by user-reachable handlers. No listener. Optional volatile TER context. Activation is one-way.
+adapter handles may be captured by user-reachable handlers. Optional
+volatile TER context and authenticated ingress. Activation is one-way.
 """
 
 from system.cs.dispatcher import Dispatcher
@@ -95,6 +96,26 @@ class AccessBoundary:
                                       self._errors, logging)
 
     def execute(self, line, credential=None):
+        return self._execute(line, credential, False)
+
+    def authenticated(self, credential):
+        """Live IAM admission, not a command or resource grant."""
+        if (not self._activation_prepared or not self._enabled
+                or self._activation_failed or self._dispatcher is None
+                or self._active or credential is None):
+            return False
+        try:
+            return self._access._local_identity(credential) is not None
+        except Exception:
+            return False
+
+    def execute_authenticated(self, line, credential, restricted=False):
+        """Trusted Expose ingress; never enters disabled/superuser mode."""
+        if not self.authenticated(credential):
+            self._errors.fail("AC_DENIED", "Access denied", "AC")
+        return self._execute(line, credential, restricted)
+
+    def _execute(self, line, credential, restricted):
         if self._dispatcher is None or self._active:
             self._errors.fail("AC_CONTEXT", "Execution context unavailable", "AC")
         self._active = True
@@ -102,7 +123,9 @@ class AccessBoundary:
         self._depth = 1
         self._credential = credential
         try:
-            return self._dispatcher.execute(line)
+            execute = (self._dispatcher.execute_restricted if restricted
+                       else self._dispatcher.execute)
+            return execute(line)
         finally:
             self._credential = None
             self._frame = None

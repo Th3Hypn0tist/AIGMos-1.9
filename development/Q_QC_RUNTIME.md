@@ -766,3 +766,42 @@ data, migration, or schema invention. All ABI choices UNLOCKED.
 Next: authenticated Expose, then production IAM/AC integration; resolve
 DB-02 against actual KE/CWStore implementation before foundation
 acceptance. Owner runs native test all and separate live smoke.
+
+
+## Verified PostgreSQL native baseline; authenticated Expose candidate — 2026-12-05
+
+Owner target output for runtime commit `5aae2d726019986d720fdee0dfb73828309285df`:
+```
+TOTAL 118 | OK 118 | ERROR 0 | 31.813 ms
+```
+This verifies native scripted PostgreSQL driver tests, not live database
+compatibility. Live smoke and actual CW transaction interface remain open.
+
+Authenticated Expose now uses separate trusted BOOT composition with
+active AC required at boot. Existing unauthenticated Expose composition
+remains rejected with selected AC. Lifecycle-bound ingress rechecks live
+IAM identity, then shared CS performs command/resource checks; no grant
+from admission. GET uses restricted CS, POST fixed set and optional
+restricted get, same mapping as existing REST. Bearer credential is
+request-local; no actor cache, raw command API or identity from payload.
+Expired/revoked/unknown sessions denied; no disabled-AC fallback.
+CP HTTPS binding uses stdlib TLS server context, TLS >=1.2, explicit
+certificate/key and allowed Host values, loopback default, explicit IPv4
+bind. No plaintext credential fallback or CORS. No network listener
+unless selected and provisioned. Old local HTTP binding rejects
+AuthenticatedRest and Authorization headers.
+
+Candidate bearer token grammar matches existing IAMHTTPClient token
+grammar. HTTP 401 admission, 403 AC denial and existing response status
+framing remain UNLOCKED. No new dependencies in HardCore or AIGMos.
+Three new native cases: live IAM/AC fixture admission and revocation,
+POST authorization, disabled AC and missing TLS identity rejection.
+Expected inventory 121; no assistant execution or PASS claim.
+Actual TLS handshake/client trust and production IAM session provider
+not yet validated. No production exposure claim: total request deadline,
+rate limits, peer policy, server certificate provisioning and live TLS
+acceptance remain open. IAM/AC server endpoints, parent topology/sync,
+production persistence and credential lifecycle are separate work.
+Next: production IAM/AC composition and session binding, then actual
+CWStore capability closure; do not treat fixture session map as
+production authentication or DB-02 as complete.

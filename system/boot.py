@@ -57,7 +57,8 @@ class Boot:
     access_setup is a trusted build-selected factory returning (boundary,
     guarded command state). It must bind live IAM and canonical resources.
     Selected AC accepts TER only with explicit ter_context_setup and active
-    AC at boot. Expose and boot scripts remain blocked. persist_activation
+    AC at boot. Expose requires explicit authenticated composition;
+    boot scripts remain blocked. persist_activation
     is a trusted narrow writer (root_path, expected_root) -> True.
 
     factories: {name: (factory, interface_names)}; MEM always required.
@@ -74,7 +75,8 @@ class Boot:
                  reader=None, script_reader=None, access_setup=None,
                  persist_activation=None, ter_context_setup=None,
                  contextual_command_setup=None, expose_setup=None,
-                 state_setup=None, adapter_interfaces=None):
+                 state_setup=None, adapter_interfaces=None,
+                 authenticated_expose_setup=None):
         self._errors = ErrorSystem()
         self._logging = LogSystem()
         self._errors.bind_failed_cs_sink(self._logging.record_failure)
@@ -99,6 +101,7 @@ class Boot:
         self._state_setup = state_setup
         self._adapter_interfaces = {} if adapter_interfaces is None else adapter_interfaces
         self._expose_setup = expose_setup
+        self._authenticated_expose_setup = authenticated_expose_setup
         self._access_setup = access_setup
         self._access_active = False
         self._persist_activation = persist_activation
@@ -155,6 +158,10 @@ class Boot:
             self._fail("BOOT_AC_TER", "TER actor binding requires active AccessCore at boot")
         if selected_ac and (self._expose_bindings or self._expose_setup is not None):
             self._fail("BOOT_AC_EXPOSE", "Authenticated Expose binding unavailable")
+        if self._authenticated_expose_setup is not None and (
+                not selected_ac or not self._access_active
+                or not callable(self._authenticated_expose_setup)):
+            self._fail("BOOT_AC_EXPOSE", "Authenticated Expose requires active AC at boot")
         state_config = root["state"]
         backend = state_config.get("backend", "file" if self._target == "MP" else "sqlite")
         if type(backend) is not str or backend not in self._factories:
@@ -271,6 +278,29 @@ class Boot:
                 self._cs.execute_restricted)
             if type(bindings) is not dict:
                 self._fail("BOOT_EXPOSE", "Invalid Expose binding declarations")
+            for name in sorted(bindings):
+                self._expose.register(name, bindings[name])
+        if self._authenticated_expose_setup is not None:
+            if not all(callable(getattr(boundary, name, None)) for name in
+                       ("authenticated", "execute_authenticated")):
+                self._fail("BOOT_AC_EXPOSE", "Authenticated ingress unavailable")
+            def ingress(line, credential):
+                if self._phase != "active":
+                    self._fail("BOOT_LIFECYCLE", "Runtime not active")
+                return boundary.execute_authenticated(line, credential)
+
+            def restricted_ingress(line, credential):
+                if self._phase != "active":
+                    self._fail("BOOT_LIFECYCLE", "Runtime not active")
+                return boundary.execute_authenticated(line, credential, restricted=True)
+
+            def authenticated(credential):
+                return self._phase == "active" and boundary.authenticated(credential)
+
+            bindings = self._authenticated_expose_setup(
+                root, components, self._errors, ingress, restricted_ingress, authenticated)
+            if type(bindings) is not dict:
+                self._fail("BOOT_AC_EXPOSE", "Invalid authenticated Expose bindings")
             for name in sorted(bindings):
                 self._expose.register(name, bindings[name])
         definitions = self._restore(state, components)
