@@ -4,17 +4,22 @@ Status: UNLOCKED, owner acceptance pending. This is the actual BOOT and
 HardCore runtime, not development_host.py and not a production-ready full
 build. Initial console is POSIX CP (e.g. Debian).
 
-From repository root, create a local config only if one does not exist:
+## Installation / first startup
 
-    cp -n development/config.local.json.example config.json
+Owner clarification (2026-12-05): the onboarding tool creates config.json.
+Manual copying of the example is not the installation workflow. The example
+is retained as a development/test fixture only. Do not silently generate
+configuration in AIGMos.py or the ConfigLoader. The first-install onboarding
+System View is not implemented yet; without its output a new instance
+correctly fails with CONFIG_READ. Existing valid installations may start:
+
     python3 AIGMos.py
 
-If an existing config belongs to another selected composition, do not
-overwrite it. Use a separate installation root instead:
+Or select an already provisioned installation root:
 
-    mkdir -p local-instance
-    cp -n development/config.local.json.example local-instance/config.json
     python3 AIGMos.py --root local-instance
+
+No existing configuration is overwritten or reset by normal startup.
 
 Example commands:
 

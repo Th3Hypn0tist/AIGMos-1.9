@@ -26,7 +26,7 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 
 | ID | Workstream | State |
 | --- | --- | --- |
-| F00 | AIGMos.py selected local CP runtime and real console | OWNER_TEST_PENDING |
+| F00 | AIGMos.py selected local CP runtime and real console | OWNER_TEST_PENDING / first-install onboarding missing |
 | F01 | Bounded local source snapshot, ordinary source closure, native isolation regressions | OWNER_TEST_PASS |
 | F02 | Historical feature and command inventory against actual current tree and latest contracts | IN_PROGRESS |
 | F03 | Full CS parser/symbol grammar, typed args and exact command dispatch | IN_PROGRESS / F03.1–2 OWNER_TEST_PASS |
@@ -36,7 +36,7 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 | F07 | REST parity, OSC, static webserver and other historical Expose inventory/implementation | OPEN |
 | F08 | Reuse LMTS/KE standalone panel primitives; MenuPanel menu/dialog structure | DEFINED / implementation OPEN |
 | F09 | View engine, panel registry, .tmpl composition and persistent view instances | OPEN |
-| F10 | Onboarding System View, first BOOT #SETUPS import and selected setup resources | DEFINED / implementation OPEN |
+| F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | DEFINED / PRIORITIZED |
 | F11 | Full source ownership/dependency audit, external adapter isolation, resource and CS reference validation | OPEN |
 | F12 | Complete snapshot, selected target resource closure, physical CodeMarkup pruning | OPEN |
 | F13 | Power-loss and adapter durability acceptance, live foundation interfaces and target MP device validation | OPEN |
@@ -390,3 +390,33 @@ fail-closed configuration, command failure and continued independent CS).
 F04.2's two new tests remain owner-pending; 228 confirmed, expected 233.
 No assistant-side test execution. See LOCAL_RUNTIME.md for exact commands.
 F00 is a worklist label, not a canonical dependency or new runtime layer.
+
+## Owner clarification — configuration provisioning (2026-12-05)
+
+The onboarding tool owns creation of config.json. The owner encountered
+CONFIG_READ when starting the newly added AIGMos.py before provisioning.
+The example configuration is development/test evidence, not an operator
+installation step. Supersede previous manual-copy startup instructions.
+Do not add silent default creation or fallback to ConfigLoader or normal
+BOOT. Preserve fail-closed handling of absent, unreadable and malformed
+configuration and do not overwrite existing configuration on startup.
+
+Prioritize the already-defined F08/F09/F10 onboarding path immediately
+for first-install usability: reusable Panel/MenuPanel and View host,
+selected pre-BOOT onboarding System View, explicit trusted configuration
+provisioning with validation against selected target/modules, then normal
+BOOT reads config.json. The existing JSON menu/dialog resource format
+and CS dispatch model remain in force. Pre-BOOT must not depend on an
+already initialized persistent #SETUPS or become a second runtime or
+unrestricted privileged command surface. First normal BOOT imports
+/library/setups/ via the common import.code, retaining filenames including
+.json. No separate persistent setup store or special importer.
+
+Pre-BOOT resource access and result binding, precise creation/commit and
+cancellation semantics, UI entry mechanism, missing-versus-invalid config
+handling and physical inclusion of onboarding need implementation design
+and tests. Do not interpret the missing file as consent to replace a
+malformed or existing file. These are open implementation details, not
+new locked contracts. F00 launcher code unchanged; new-instance acceptance
+blocked by missing onboarding. F04.2/F00 native tests remain pending;
+last confirmed 228, expected current suite 233. No tests run here.

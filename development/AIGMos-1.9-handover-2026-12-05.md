@@ -180,3 +180,33 @@ AIGMos.py added on the development branch. Read development/LOCAL_RUNTIME.md
 for config and runtime startup. F04.2 and F00 owner tests pending; last
 confirmed 228, expected total 233. No tests run by assistant. No Model/Q
 changes. F00 is initial local CP only, not full production provisioning.
+
+## Owner clarification — configuration provisioning (2026-12-05)
+
+The onboarding tool owns creation of config.json. The owner encountered
+CONFIG_READ when starting the newly added AIGMos.py before provisioning.
+The example configuration is development/test evidence, not an operator
+installation step. Supersede previous manual-copy startup instructions.
+Do not add silent default creation or fallback to ConfigLoader or normal
+BOOT. Preserve fail-closed handling of absent, unreadable and malformed
+configuration and do not overwrite existing configuration on startup.
+
+Prioritize the already-defined F08/F09/F10 onboarding path immediately
+for first-install usability: reusable Panel/MenuPanel and View host,
+selected pre-BOOT onboarding System View, explicit trusted configuration
+provisioning with validation against selected target/modules, then normal
+BOOT reads config.json. The existing JSON menu/dialog resource format
+and CS dispatch model remain in force. Pre-BOOT must not depend on an
+already initialized persistent #SETUPS or become a second runtime or
+unrestricted privileged command surface. First normal BOOT imports
+/library/setups/ via the common import.code, retaining filenames including
+.json. No separate persistent setup store or special importer.
+
+Pre-BOOT resource access and result binding, precise creation/commit and
+cancellation semantics, UI entry mechanism, missing-versus-invalid config
+handling and physical inclusion of onboarding need implementation design
+and tests. Do not interpret the missing file as consent to replace a
+malformed or existing file. These are open implementation details, not
+new locked contracts. F00 launcher code unchanged; new-instance acceptance
+blocked by missing onboarding. F04.2/F00 native tests remain pending;
+last confirmed 228, expected current suite 233. No tests run here.

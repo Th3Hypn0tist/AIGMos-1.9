@@ -116,3 +116,13 @@ was a misinterpretation and is superseded. Historical file-text storage is
 source evidence; this clarification does not decide JSON decoding/storage
 semantics. The general import.code path remains the only setup importer.
 Atomicity and replacement safety remain open implementation requirements.
+
+## Onboarding configuration ownership
+
+Owner clarification 2026-12-05: onboarding creates config.json. It must
+be possible to provision a new instance before normal BOOT can read the
+configuration or initialize persistent #SETUPS. Reuse the generic menu,
+dialog and View primitives; do not introduce a separate installation UI
+or store. The pre-BOOT trusted resource binding, result/commit semantics
+and entry mechanism are open; first normal BOOT still uses import.code
+for #SETUPS. No manual-copy installation procedure.
