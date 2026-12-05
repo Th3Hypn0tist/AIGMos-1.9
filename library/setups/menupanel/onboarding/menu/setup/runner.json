@@ -1,0 +1,6 @@
+{
+  "label": "Runner queue capacity",
+  "shortcut": "r",
+  "command": "setup.configure runner",
+  "order": 20
+}

@@ -39,7 +39,7 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 | F07 | REST parity, OSC, static webserver and other historical Expose inventory/implementation | OPEN |
 | F08 | Reuse LMTS/KE standalone panel primitives; MenuPanel menu/dialog structure | IN_PROGRESS / F08.1–2 OWNER_TEST_PASS |
 | F09 | View engine, panel registry, .tmpl composition and persistent view instances | IN_PROGRESS / F09.1 OWNER_TEST_PENDING |
-| F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | IN_PROGRESS / F10.1 OWNER_TEST_PASS |
+| F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | IN_PROGRESS / F10.2 OWNER_TEST_PENDING |
 | F11 | Full source ownership/dependency audit, external adapter isolation, resource and CS reference validation | OPEN |
 | F12 | Complete snapshot, selected target resource closure, physical CodeMarkup pruning | OPEN |
 | F13 | Power-loss and adapter durability acceptance, live foundation interfaces and target MP device validation | OPEN |
@@ -566,3 +566,50 @@ Separate VIEW_CP_ROOTS extends selected Panel closure; base runtime unchanged.
 4 new native cases (3 VIEW under panel + 1 BUILD), expected 252.
 No assistant-side test execution or Model/Q changes. Next F10.2 actual
 onboarding resources, pre-BOOT configuration creation and first setup import.
+
+## F10.2 — actual first-install local Onboarding
+
+Add bundled /library/setups/menupanel/onboarding menu and dialog JSON
+resources and system/library/views/onboarding/view.tmpl. Use the existing
+MenuPanel, ViewEngine, CursesDialogs and ordinary CS. AIGMos.py opens the
+onboarding System View only when config.json is absent and stdin/stdout
+are terminals. Existing or malformed configuration is never replaced;
+noninteractive missing config retains CONFIG_READ. Existing installation
+directory required; no silent defaults publication. Only the current
+selected local CP SQLite/MEM/#SETUPS profile, explicitly no AC. User may
+change event and runner capacities (1..9999; defaults 64) and explicitly
+confirm publication. No target/module selection or secure provisioning yet.
+
+Pre-BOOT uses a temporary in-memory composition of the actual Boot,
+State and CS with a trusted synthetic config reader, no boot.cs, no network,
+no scheduler execution, and no persistent database. Generic import.code
+populates volatile #SETUPS from the bundled resource tree. Draft capacities
+live in volatile STATE. setup.configure uses dialog and set through CS;
+setup.commit reads draft and confirms through dialog, then trusted writer
+validates against the selected local composition. Publish a mode-0600
+temporary file, fsync, atomic no-replace hardlink, unlink and directory
+fsync. No direct renderer write, no persistent secondary config store.
+After cancel, close transient composition without creating config.
+After commit, close it before ordinary BOOT.
+
+Normal BOOT imports the same bundled resources via common import.code
+before boot.cs if #SETUPS is selected, empty and initialization marker
+absent. Exact trusted bundled source binding supports a separate instance
+root; ordinary import source scope otherwise unchanged. A persisted
+$system.setup:initialized=true marker prevents reimport; preserve already
+nonempty legacy setup tree and mark initialized. Marker stored in basic
+SQLite, not a second registry. A crash before marker may cause repeat
+only when tree is empty; atomic replacement prevents partial imports.
+No automatic import after marker exists; explicit import.code for updates.
+Config publication and normal runtime initialization are separate gates:
+successful config creation does not guarantee storage/BOOT acceptance.
+Directory fsync failure after publication may leave a valid config;
+do not roll back or overwrite it. POSIX filesystem hardlink support required.
+
+4 additional BUILD native cases, expected TOTAL 256 (248 confirmed,
+4 F09.1 pending, 4 F10.2 new). Headless onboarding test injects a host
+driver, real CS, volatile Boot, persistent normal Boot/restart. Actual
+interactive curses not yet tested. Existing menu host uses arrow selection
+and Enter, Esc back/cancel; full direct shortcut handling, general
+scheduler-safe runtime dialogs, resource closure and physical pruning open.
+No Model, Q or HardCore changes. No assistant-side test execution.

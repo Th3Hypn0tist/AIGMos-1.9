@@ -1,5 +1,5 @@
-# deps: ["BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE"]
-# libs: ["ERROR", "SOURCE_SNAPSHOT", "LOCAL_PROFILE"]
+# deps: ["BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST"]
+# libs: ["ERROR", "SOURCE_SNAPSHOT", "LOCAL_PROFILE", "PANEL_LIB", "ONBOARD_CONFIG"]
 # target: CP
 """AIGMos 1.9 selected local CP checkout entrypoint (POSIX console).
 
@@ -8,16 +8,18 @@ CS input and advances the cooperative scheduler. No test fixtures, remote
 listeners, AC emulation, automatic configuration or extra runtime engine.
 """
 import argparse
+import json
+import shlex
 from importlib import import_module
 import os
 from pathlib import Path
 import select
 import sys
 
-from system.boot import Boot
+from system.boot import Boot, _root_valid, _boot_script
 from system.lib.contracts.errors import Error
 from system.lib.build.snapshot import Snapshot
-from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS
+from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS
 from system.library.commands.basic import register
 from system.library.adapters.mem import create_adapter as mem
 from system.library.adapters.sqlite import create_adapter as sqlite
@@ -64,6 +66,108 @@ def _local_config(config, components):
     return True
 
 
+def _local_dependencies(root, config, components):
+    if not _root_valid(config) or not _local_config(config, components):
+        return False
+    bindings = config["state"]["bindings"]
+    if "#SETUPS" in bindings:
+        basic = (root / bindings["$SQLITE"]["config"]["path"]).resolve()
+        setups = (root / bindings["#SETUPS"]["config"]["path"]).resolve()
+        if basic == setups or (basic.exists() and setups.exists()
+                               and os.path.samefile(basic, setups)):
+            return False
+    return True
+
+
+def onboard(root, run_view=None):
+    """Explicit local onboarding on a volatile composition of actual BOOT.
+
+    No persistent runtime, network, AC emulation or scheduler execution.
+    Close the temporary composition before normal BOOT is constructed.
+    """
+    from system.lib.onboarding import configuration, publish
+    from system.lib.panel.dialog import DialogSession
+    from system.library.commands.dialog import bind as bind_dialog
+    from system.library.commands.setup.configure import bind as bind_configure
+    from system.library.commands.setup.commit import bind as bind_commit
+    from system.library.panels.menupanel import MenuPanel
+    from system.view.engine import ViewEngine, PanelRegistry
+    from system.view.menu_host import menu_factory, run_menu
+
+    root = Path(root).resolve()
+    if not root.is_dir() or os.path.lexists(root / "config.json"):
+        raise ValueError("Onboarding requires an unprovisioned directory")
+    selection(Snapshot(SOURCE_ROOT), "CP", ONBOARD_CP_ROOTS)
+    import_code = import_module("system.library.commands.import.code")
+    temporary_config = {
+        "state": {"backend": "mem", "structured": True, "bindings": {
+            "$MEM": {"adapter": "mem", "config": {}},
+            "#SETUPS": {"adapter": "mem", "config": {}}}},
+        "event": {"capacity": 1}, "runner": {"capacity": 1},
+        "ac": {"enabled": False},
+    }
+    active = None
+    committed = False
+
+    def execute(line):
+        return boot.execute(line)
+
+    def commit(event, runner):
+        nonlocal committed
+        publish(root, configuration(event, runner),
+                lambda config: _local_dependencies(root, config, {}))
+        committed = True
+
+    def commands(registry, state, ter, expose, config, components,
+                 errors, restricted, authorize):
+        names = register(registry, errors, state, None, None)
+        registry.register_source("/system/library/commands/import/code.py",
+                                 import_code.bind(errors, state, SOURCE_ROOT), effect="write")
+        registry.register_source("/system/library/commands/dialog.py",
+                                 bind_dialog(errors, lambda: active), effect="control")
+        registry.register_source("/system/library/commands/setup/configure.py",
+                                 bind_configure(errors, execute), effect="write")
+        registry.register_source("/system/library/commands/setup/commit.py",
+                                 bind_commit(errors, execute, commit), effect="write")
+        return names
+
+    def read(address):
+        return execute("get " + address).require_success().value
+
+    def bind_dialogs(renderer):
+        nonlocal active
+        active = None if renderer is None else DialogSession(
+            "onboarding", renderer, read, execute)
+
+    boot = Boot("CP", str(root), ("$MEM", "#SETUPS"), ("#SETUPS",), "$MEM",
+                {"mem": (mem, ("storage", "navigation", "atomic_tree"))},
+                None, lambda state, components: ({}, {}, {}),
+                lambda config, components: config == temporary_config and not components,
+                reader=lambda path: json.dumps(temporary_config),
+                script_reader=lambda path: None, contextual_command_setup=commands,
+                adapter_interfaces={"atomic_tree": ("replace_tree",)})
+    try:
+        boot.start()
+        execute("import.code library/setups #SETUPS").require_success()
+        execute("set $onboarding:event 64").require_success()
+        execute("set $onboarding:runner 64").require_success()
+        registry = PanelRegistry()
+        registry.register("menupanel", menu_factory(MenuPanel, execute))
+        registry.seal()
+        template = (SOURCE_ROOT / "system/library/views/onboarding/view.tmpl").read_text(
+            encoding="utf-8")
+        view = ViewEngine(registry).compose(template)
+        try:
+            runner = run_menu if run_view is None else run_view
+            runner(view, bind_dialogs, lambda: committed)
+            return committed
+        finally:
+            bind_dialogs(None)
+            view.close()
+    finally:
+        boot.close()
+
+
 def build(root):
     """Bind the existing runtime to an explicitly validated local selection."""
     root = Path(root).resolve()
@@ -81,24 +185,39 @@ def build(root):
     def open_sqlite(path):
         return sqlite(str(root / path))
 
+    bundled = str(SOURCE_ROOT / "library/setups")
+    setup_enabled = False
+    initial_script = []
+
     def dependencies(config, components):
-        if not _local_config(config, components):
-            return False
-        bindings = config["state"]["bindings"]
-        if "#SETUPS" in bindings:
-            basic = (root / bindings["$SQLITE"]["config"]["path"]).resolve()
-            setups = (root / bindings["#SETUPS"]["config"]["path"]).resolve()
-            if basic == setups or (basic.exists() and setups.exists()
-                                   and os.path.samefile(basic, setups)):
-                return False
-        return True
+        return _local_dependencies(root, config, components)
+
+    def restore(state, components):
+        if setup_enabled:
+            present, value = state.get_entry("$system.setup:initialized")
+            if present and value is not True:
+                raise ValueError("Invalid setup initialization marker")
+            if not present:
+                # Preserve installations with an existing imported tree.
+                if not state.list_entries("#SETUPS"):
+                    initial_script.append("import.code " + shlex.quote(bundled) + " #SETUPS")
+                initial_script.append("set $system.setup:initialized true")
+        return {}, {}, {}
+
+    def scripts(path):
+        original = _boot_script(path)
+        return "\n".join(initial_script + ([original] if original is not None else [])) or None
 
     def commands(registry, state, ter, expose, config, components,
                  errors, execute, authorize):
+        nonlocal setup_enabled
         names = register(registry, errors, state, ter, expose)
-        if "#SETUPS" in config["state"]["bindings"]:
+        setup_enabled = "#SETUPS" in config["state"]["bindings"]
+        if setup_enabled:
             registry.register_source("/system/library/commands/import/code.py",
-                                     import_code.bind(errors, state, root), effect="write")
+                                     import_code.bind(errors, state, root,
+                                         {bundled: (SOURCE_ROOT, "library/setups")}),
+                                     effect="write")
         return names
 
     # No selected durable TER definition source yet. An empty definition
@@ -106,8 +225,8 @@ def build(root):
     return Boot("CP", str(root), ("$SQLITE", "$MEM", "#SETUPS"), (), "$SQLITE",
                 {"mem": (mem, ("storage", "navigation", "atomic_tree")),
                  "sqlite": (open_sqlite, ("storage", "navigation", "atomic_tree"))},
-                None, lambda state, components: ({}, {}, {}),
-                dependencies, contextual_command_setup=commands,
+                None, restore, dependencies, contextual_command_setup=commands,
+                script_reader=scripts,
                 adapter_interfaces={"atomic_tree": ("replace_tree",)})
 
 
@@ -181,7 +300,13 @@ def main(argv=None):
     boot = None
     status = 1
     try:
-        boot = build(args.root)
+        root = Path(args.root).resolve()
+        if (not os.path.lexists(root / "config.json")
+                and sys.stdin.isatty() and sys.stdout.isatty()):
+            if not onboard(root):
+                print("Onboarding cancelled; no configuration created.", file=sys.stderr)
+                return 1
+        boot = build(root)
         boot.start()
         status = console(boot, sys.stdin.fileno(), sys.stdin.isatty())
     except KeyboardInterrupt:

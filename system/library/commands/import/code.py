@@ -88,8 +88,9 @@ def collect(root, source):
     return items
 
 
-def bind(errors, state, source_root):
-    """Only trusted selection supplies filesystem root and STATE capability."""
+def bind(errors, state, source_root, selected_sources=None):
+    """Trusted roots, plus optional exact selected resource source bindings."""
+    sources = {} if selected_sources is None else dict(selected_sources)
     def handle(raw, context):
         try:
             source, target = parse_arguments(raw, exact=2)
@@ -99,7 +100,10 @@ def bind(errors, state, source_root):
                 present, source = state.get_entry(source)
                 if not present or type(source) is not str:
                     raise ValueError("Invalid source reference")
-            items = collect(source_root, source)
+            if source in sources:
+                items = collect(*sources[source])
+            else:
+                items = collect(source_root, source)
         except Error:
             raise
         except (OSError, ValueError):

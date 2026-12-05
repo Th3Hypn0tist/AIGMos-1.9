@@ -11,7 +11,7 @@ from system.lib.build.dependency_registry import (
 )
 from system.lib.build.dependency_validator import validate, ValidationError
 from system.lib.build.snapshot import Snapshot
-from system.lib.build.local_profile import OWNERSHIP, ROOTS, selection, LOCAL_CP_ROOTS, PANEL_CP_ROOTS, VIEW_CP_ROOTS
+from system.lib.build.local_profile import OWNERSHIP, ROOTS, selection, LOCAL_CP_ROOTS, PANEL_CP_ROOTS, VIEW_CP_ROOTS, ONBOARD_CP_ROOTS
 
 
 def check(condition, message):
@@ -131,7 +131,7 @@ def test_real_closure():
     mp = selection(snap, "MP")
     check(cp["selected"] == mp["selected"], "Shared source selection changed")
     check(set(cp["selected"]) == {p for p, owner in OWNERSHIP.items()
-          if owner not in ("FILE", "SQLITE", "IMPORT.CODE", "PANEL_LIB", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST")},
+          if owner not in ("FILE", "SQLITE", "IMPORT.CODE", "PANEL_LIB", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "SETUP", "ONBOARD_CONFIG")},
           "Unexpected closure")
     check("system/cm/q/worker.py" in cp["excluded"], "Q inclusion")
     check("system/cm/accesscore/engine.py" in cp["excluded"], "AC inclusion")
@@ -375,6 +375,112 @@ def test_view_closure():
             "Incompatible target")
 
 
+def test_onboarding_closure():
+    snap = real_snapshot()
+    before = selection(snap, "CP", VIEW_CP_ROOTS)
+    after = selection(snap, "CP", ONBOARD_CP_ROOTS)
+    expected = {p for p, owner in OWNERSHIP.items()
+                if owner in ("SETUP", "ONBOARD_CONFIG")}
+    check(set(after["selected"]) - set(before["selected"]) == expected,
+          "Onboarding source closure")
+    check(expected.issubset(before["excluded"]), "Onboarding not excludable")
+
+
+def test_onboarding_provision():
+    import os
+    import json
+    from AIGMos import onboard
+    if os.name != "posix":
+        return
+
+    class Renderer:
+        def interact(self, kind, title, data):
+            if kind == "integer":
+                return 32 if title.startswith("Event") else 48
+            return 1
+
+    def run(view, bind, finished):
+        bind(Renderer())
+        panel = view.panel()
+        panel.select("1")
+        check(panel.select("e").value == 32, "Event draft")
+        check(panel.select("r").value == 48, "Runner draft")
+        check(not finished(), "Premature commit")
+        check(panel.select("c").value is True and finished(), "Commit")
+        return True
+
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        check(onboard(root, run), "Onboarding failed")
+        cfg = json.loads((root / "config.json").read_text(encoding="utf-8"))
+        check(cfg["event"]["capacity"] == 32 and cfg["runner"]["capacity"] == 48,
+              "Draft not persisted")
+        check(not (root / "state.sqlite").exists() and not (root / "setups.sqlite").exists(),
+              "Pre-BOOT created runtime storage")
+        first = local_run(root, "ls #SETUPS:menupanel:onboarding:menu\n"
+                                "get $system.setup:initialized\n"
+                                "set #SETUPS:menupanel:onboarding:dialog:event.json \"custom\"\n")
+        check(first.returncode == 0, "First BOOT: " + first.stderr)
+        check(first.stdout.splitlines()[1:] == ["['setup']", "True", "OK"],
+              "Setup initialization")
+        second = local_run(root, "get #SETUPS:menupanel:onboarding:dialog:event.json\n")
+        check(second.returncode == 0 and second.stdout.splitlines()[1:] == ["custom"],
+              "Normal BOOT overwrote persistent setup")
+
+
+def test_onboarding_cancel_existing():
+    import os
+    from AIGMos import onboard
+    if os.name != "posix":
+        return
+
+    class Renderer:
+        def interact(self, kind, title, data):
+            return None
+
+    def run(view, bind, finished):
+        bind(Renderer())
+        panel = view.panel()
+        panel.select("1")
+        check(panel.select("e").value is None, "Cancelled draft")
+        check(panel.select("c").value is False and not finished(), "Cancelled commit")
+        return False
+
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        check(not onboard(root, run), "Cancelled onboarding succeeded")
+        check(not list(root.iterdir()), "Cancelled onboarding wrote files")
+        config = root / "config.json"
+        config.write_text("invalid", encoding="utf-8")
+        rejects(lambda: onboard(root, run), "unprovisioned")
+        check(config.read_text(encoding="utf-8") == "invalid", "Existing config replaced")
+        result = local_run(root, "")
+        check(result.returncode != 0 and "CONFIG_READ" in result.stderr,
+              "Invalid configuration silently recovered")
+
+
+def test_onboarding_publication():
+    import os
+    from system.lib.onboarding import configuration, publish
+    if os.name != "posix":
+        return
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        cfg = configuration(64, 64)
+        rejects(lambda: publish(root, cfg, lambda value: False), "Invalid selected")
+        check(not list(root.iterdir()), "Rejected config wrote files")
+        publish(root, cfg, lambda value: value == cfg)
+        before = (root / "config.json").read_bytes()
+        try:
+            publish(root, configuration(1, 1), lambda value: True)
+        except FileExistsError:
+            pass
+        else:
+            raise AssertionError("Configuration overwritten")
+        check((root / "config.json").read_bytes() == before, "Existing config changed")
+        check(len(list(root.iterdir())) == 1, "Temporary config leaked")
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -391,4 +497,8 @@ BUILD_CASES = (
     ("BUILD.local_import_rejects", test_local_import_rejects),
     ("BUILD.panel_closure", test_panel_closure),
     ("BUILD.view_closure", test_view_closure),
+    ("BUILD.onboarding_closure", test_onboarding_closure),
+    ("BUILD.onboarding_provision", test_onboarding_provision),
+    ("BUILD.onboarding_cancel_existing", test_onboarding_cancel_existing),
+    ("BUILD.onboarding_publication", test_onboarding_publication),
 )

@@ -1,0 +1,6 @@
+{
+  "label": "Create local CP configuration",
+  "shortcut": "c",
+  "command": "setup.commit",
+  "order": 30
+}

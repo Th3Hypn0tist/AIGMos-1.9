@@ -1,0 +1,9 @@
+{
+  "type": "select",
+  "title": "Create local CP / SQLite / MEM / SETUPS / no AC?",
+  "options": [
+    "Cancel",
+    "Create configuration"
+  ],
+  "selected": 0
+}

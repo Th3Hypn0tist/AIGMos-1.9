@@ -1,0 +1,6 @@
+{
+  "label": "Event queue capacity",
+  "shortcut": "e",
+  "command": "setup.configure event",
+  "order": 10
+}
