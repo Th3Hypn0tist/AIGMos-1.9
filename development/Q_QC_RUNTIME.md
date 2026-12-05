@@ -893,3 +893,41 @@ declaration/semantic validator, live PostgreSQL, IAM/TLS and integration
 acceptance remain open. No DB-02 completion or official CW validation
 claim. Candidate ABI remains UNLOCKED. Next: SQL adapter-specific
 regressions and selected foundation integration with real KE interfaces.
+
+
+## Verified scoped CW baseline; secured CP foundation integration — 2026-12-05
+
+Owner confirmed tests fine for runtime commit
+`f2e57d96ee872ed2fecec59fcfe789192b547c1c` (expected inventory 127).
+No exact output line or elapsed time supplied. No assistant-side tests.
+
+Added system/library/foundation_cp.py, explicit selected composition
+factory returning the existing Boot instance. CP basic SQLite/MEM,
+DWH, persistent SecurityComposition, optional EXP, selected PSQL/CW
+mounts and authenticated Expose bind through existing lifecycle.
+Protected composition requires active AC; no automatic grants,
+listener, plugin discovery or fallback. Existing BOOT remains available
+for other compositions, including trusted local and MP targets.
+Caller provides actual structural/evidence/identity authorities,
+configuration and dependency check. CW selected mounts require exact
+typed bindings and cannot use generic STATE storage.
+
+Added four native cases under cw_sql: scripted SQL adapter pin checks,
+revision-checked reads and read-only rejection, transactional apply
+including idempotent retry/conflict/uncertain commit, and secured
+foundation composition with actual SQLite private/basic state plus
+scripted PostgreSQL connections and IAM sessions. REST mapping exercises
+authenticated request -> EXP -> shared CS -> DWH/AC -> CW adapter;
+POST and independent index/knowledge revision authority are covered.
+Test-only synthetic artifact pins are temporarily patched in memory,
+not written into production sources. Expected inventory 131.
+
+No live TLS, PostgreSQL, IAM endpoint or real canonical semantic
+validator acceptance. The composition is a library integration
+surface, not a fully provisioned deployment or physically pruned
+release. No changes to KE or historical canonical model. No formal
+CW validation claim. Remaining foundation delivery gate: publish
+explicit integration usage/configuration, live read-only smoke on
+existing KE database, separately authorized disposable write smoke,
+production provider bindings and operational acceptance. Q/QC and
+other six joint KE targets are not foundation blockers.
