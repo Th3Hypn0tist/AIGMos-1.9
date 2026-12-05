@@ -92,8 +92,24 @@ class AccessBoundary:
         if self._access is not None:
             self._access.bind_commands(registry)
         self._registry = registry
+        self._errors.bind_actor_source(self._diagnostic_actor)
         self._dispatcher = Dispatcher(_Registry(self, registry),
                                       self._errors, logging)
+
+    def _diagnostic_actor(self):
+        """Local verified principal only; never credentials or group grants.
+
+        A diagnostic snapshot is not authorization. All decisions still
+        use the existing live IAM/AC path.
+        """
+        if (not self._active or not self._enabled or self._activation_failed
+                or self._access is None or self._credential is None):
+            return None
+        try:
+            local = self._access._local_identity(self._credential)
+            return None if local is None else local[0]
+        except Exception:
+            return None
 
     def execute(self, line, credential=None):
         return self._execute(line, credential, False)

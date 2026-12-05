@@ -39,6 +39,7 @@ class Dispatcher:
         self._counter += 1
         context = {"invocation_id": self._counter,
                    "command": "", "parameters": "[REDACTED]"}
+        previous = self._errors.begin_cs(context)
         try:
             try:
                 name, arguments = parse_line(line)
@@ -61,13 +62,13 @@ class Dispatcher:
                 self._errors.fail("CS_RESULT", "Invalid command outcome",
                                   "HC.CS", cs=context)
             result.require_success()
-            self._logging.record_success(context)
+            self._logging.record_success(context, self._errors.current_actor())
             return result
         except Error as error:
             # ErrorSystem may already have recorded the trace. Logging
             # deduplicates on the invocation ID. Never re-report the Error.
             try:
-                self._logging.record_failure(context)
+                self._logging.record_failure(context, self._errors.current_actor())
             except Exception:
                 pass
             return failure(error)
@@ -77,3 +78,5 @@ class Dispatcher:
                                   "HC.CS", cs=context)
             except Error as error:
                 return failure(error)
+        finally:
+            self._errors.end_cs(previous)

@@ -6,7 +6,7 @@
   "repository": "Th3Hypn0tist/AIGMos-1.9",
   "branch": "dev/q-qc-runtime",
   "baseline_audit_commit": "ce3924d142ea8537be511581886ee30a76be406d",
-  "latest_runtime_commit": "973709d23b4a9dfe2cdfa56ff31363a4ab70f8af",
+  "latest_runtime_commit": "b31d8cade901591931ec592404f8cc8989d942a2",
   "read_first": [
     "development/FOUNDATION_WORKLIST_v0.2.0.md",
     "development/BASIC_CAPABILITY_AUDIT_v0.1.0.md",
@@ -47,7 +47,7 @@
       "W00.04",
       "W00.03"
     ],
-    "note": "276/276 owner-confirmed lazy fixture optimization. W00.03/04 IN_PROGRESS; remaining diagnostics/trace and panel binding gap tracked. W00.00 interactive acceptance pending.",
+    "note": "W00.04 IN_PROGRESS: scoped CS error context and selected AC attribution implemented, native tests pending; authorized inspection/redaction and non-CS deferred attribution still open. W00.03 trace remains IN_PROGRESS.",
     "status_counts": {
       "OPEN": 69,
       "IN_PROGRESS": 2,
@@ -79,8 +79,8 @@
         }
       ]
     },
-    "current_expected": 276,
-    "current_verified": true,
+    "current_expected": 278,
+    "current_verified": false,
     "owner_runs": true,
     "commands": [
       "git pull --ff-only",
@@ -96,7 +96,7 @@
       "ter",
       "expose"
     ],
-    "note": "Owner confirmed 276/276 including lazy groups; suite time reduced 715.934 ms compared to previous run.",
+    "note": "276/276 owner baseline; two scoped diagnostic regressions added, expected 278 pending owner run.",
     "previous_owner_confirmed": {
       "commit": "75a41f837b8497297efa0779a57b45b18f3604e1",
       "total": 275,
@@ -148,7 +148,7 @@
     "D5: normal runtime has single CS View, not ViewSession; shared editor and no real multi-panel QMON.",
     "D6–D9: renderer/wrap/focus gaps, provisioning marker across DBs, Expose validation order, Error/Log config gap."
   ],
-  "resume_instruction": "Native owner 276/276, 3778.080 ms; continue W00.04 actor/authorized diagnostic correspondence and W00.03 trace. Panel binding gap tracked W05.02–03/W08.02. Preserve D-016/D-017. W00.00 interactive acceptance pending.",
+  "resume_instruction": "Run owner test all expected 278; scoped diagnostic increment pending. Continue W00.04 inspection policy and W00.03 trace, preserve D-016/D-017. W00.00 interactive acceptance pending. Panel binding gap tracked W05.02–03/W08.02.",
   "limitations": [
     "Audit is not exhaustive contract/test verification; screenshot revision and full subcommands unresolved.",
     "No new runtime code or tests in this handover/worklist commit.",
@@ -373,5 +373,23 @@
     ],
     "direction": "Unify trusted selected panel binding; remove launcher-specific concrete panel imports; no unconditional registry imports or new registry",
     "status": "OPEN"
+  },
+  "scoped_diagnostic_increment": {
+    "parent": "b31d8cade901591931ec592404f8cc8989d942a2",
+    "requirements": [
+      "ERROR-04",
+      "ERROR-05",
+      "LOG-03",
+      "A19-012",
+      "A19-072"
+    ],
+    "new_cases": [
+      "CS.scoped_error_context",
+      "AC.diagnostic_actor_modes"
+    ],
+    "expected_total": 278,
+    "owner_result": "pending",
+    "decision": "Synchronous invocation-entry verified local principal snapshot for diagnostics only; no authorization caching.",
+    "remaining": "Public diagnostic inspection/export and parameter classification policy; non-CS deferred attribution; no automatic persistence approved."
   }
 }

@@ -590,3 +590,72 @@ def test_management_source_bindings():
 
 
 AC_CASES += (("AC.management_source_bindings", test_management_source_bindings),)
+
+
+def test_diagnostic_actor_modes():
+    for mode in ("off", "cs", "ac"):
+        logging = LogSystem(mode=mode, ac_active=True)
+        errors = ErrorSystem(failed_cs_sink=logging.record_failure)
+        ac = AccessCore("local", {"commands": {
+            name: {"execute": {"all": True}} for name in ("ok", "lower", "outer")},
+            "resources": {}},
+            lambda token: ("local-u", ()) if token == "opaque-session" else None,
+            lambda resource: (resource,), lambda *args: "allow")
+        boundary = AccessBoundary(ac, errors)
+        registry = CommandRegistry()
+        registry.register("ok", lambda raw, ctx: success("OK"),
+                          redact=lambda raw: "[SAFE]")
+        def lower(raw, ctx):
+            errors.fail("LOWER", "Expected failure", "STATE")
+        registry.register("lower", lower)
+        registry.register("outer", lambda raw, ctx:
+                          boundary.nested_executor()("lower opaque-payload"))
+        boundary.prepare_activation(registry, True, None)
+        registry.seal()
+        boundary.bind(registry, logging)
+        assert not boundary.execute("ok opaque-payload", "opaque-session").is_failure()
+        nested = boundary.execute("outer", "opaque-session")
+        assert nested.is_failure() and nested.error.record["ac"] == "local-u"
+        denied = boundary.execute("denied opaque-payload", "opaque-session")
+        assert denied.is_failure() and denied.error.record["ac"] == "local-u"
+        invalid = boundary.execute("ok", "invalid-session")
+        assert invalid.is_failure() and "ac" not in invalid.error.record
+        rows = errors.snapshot()
+        assert len(rows) == 3 and rows[0]["cs"]["command"] == "lower"
+        traces = logging.snapshot()
+        failed = [row for row in traces if row["status"] == "ERROR"]
+        assert [row["command"] for row in failed] == ["lower", "outer", "denied", "ok"]
+        assert len({row["invocation_id"] for row in traces}) == len(traces)
+        if mode == "ac":
+            assert traces[0]["ac"] == "local-u"
+            assert all(row["ac"] == "local-u" for row in failed[:3])
+        else:
+            assert all("ac" not in row for row in traces)
+        assert "ac" not in failed[-1]
+        assert len(traces) == (4 if mode == "off" else 5)
+        assert "opaque-session" not in str(rows + traces)
+        assert "opaque-payload" not in str(rows + traces)
+        try:
+            errors.fail("OUTSIDE", "Expected non-CS failure", "BOOT")
+        except Error as error:
+            assert "cs" not in error.record and "ac" not in error.record
+        assert logging.snapshot() == traces
+
+    # AC selected but runtime-disabled must not invent an authenticated actor.
+    errors = ErrorSystem()
+    logging = LogSystem()
+    ac = AccessCore("local", {"commands": {}, "resources": {}},
+                    lambda token: ("local-u", ()),
+                    lambda resource: (resource,), lambda *args: "allow")
+    boundary = AccessBoundary(ac, errors)
+    registry = CommandRegistry()
+    registry.register("fail", lambda raw, ctx:
+                      errors.fail("LOWER", "Expected failure", "STATE"))
+    boundary.prepare_activation(registry, False, lambda: True)
+    registry.seal()
+    boundary.bind(registry, logging)
+    result = boundary.execute("fail", "opaque-session")
+    assert result.is_failure() and "ac" not in result.error.record
+
+
+AC_CASES += (("AC.diagnostic_actor_modes", test_diagnostic_actor_modes),)

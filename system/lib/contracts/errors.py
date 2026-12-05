@@ -27,6 +27,8 @@ class ErrorSystem:
         self._records = []
         self._limit = 0
         self._failed_cs_sink = None
+        self._cs_scope = None
+        self._actor_source = None
         self.configure(limit)
         self.bind_failed_cs_sink(failed_cs_sink)
 
@@ -42,6 +44,33 @@ class ErrorSystem:
             self.fail("ERROR_CONFIG", "Invalid failure trace sink", "ERROR")
         self._failed_cs_sink = sink
 
+    def bind_actor_source(self, source):
+        """Trusted composition binds a diagnostic identity source, not a grant."""
+        if source is not None and not callable(source):
+            self.fail("ERROR_CONFIG", "Invalid diagnostic identity source", "ERROR")
+        self._actor_source = source
+
+    def _read_actor(self):
+        if self._actor_source is None:
+            return None
+        try:
+            return _copy_record(self._actor_source())
+        except Exception:
+            # Diagnostic attribution must not replace the originating error.
+            return None
+
+    def begin_cs(self, context):
+        """Private synchronous invocation scope, including nested CS."""
+        previous = self._cs_scope
+        self._cs_scope = (context, self._read_actor())
+        return previous
+
+    def end_cs(self, previous):
+        self._cs_scope = previous
+
+    def current_actor(self):
+        return None if self._cs_scope is None else _copy_record(self._cs_scope[1])
+
     def _trim(self):
         trim(self._records, self._limit)
 
@@ -56,6 +85,16 @@ class ErrorSystem:
         caller only when AC is active and identity is available.
         The sink must deduplicate by invocation_id, not command text.
         """
+        # A lower-layer failure within an actual synchronous CS invocation
+        # inherits its safe context. No scope means no fabricated CS.
+        if self._cs_scope is not None:
+            context, scoped_actor = self._cs_scope
+            if cs is None:
+                cs = context
+            if scoped_actor is not None:
+                actor = scoped_actor
+        elif actor is None:
+            actor = self._read_actor()
         record = {"code": code, "message": message, "source": source}
         if actor is not None:
             record["ac"] = _copy_record(actor)

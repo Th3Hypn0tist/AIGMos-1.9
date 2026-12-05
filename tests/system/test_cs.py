@@ -349,6 +349,42 @@ def test_diagnostic_buffers():
           "Buffer ownership merged")
 
 
+def test_scoped_error_context():
+    from system.lib.contracts.errors import Error
+    errors = ErrorSystem()
+    logging = LogSystem(mode="off", limit=2)
+    errors.bind_failed_cs_sink(logging.record_failure)
+    registry = CommandRegistry()
+
+    def lower(raw, ctx):
+        errors.fail("LOWER", "Expected failure", "STATE")
+
+    def outer(raw, ctx):
+        return cs.execute("lower private")
+
+    registry.register("lower", lower)
+    registry.register("outer", outer)
+    registry.seal()
+    cs = Dispatcher(registry, errors, logging)
+    result = cs.execute("outer secret")
+    rows = errors.snapshot()
+    check(result.is_failure() and len(rows) == 1, "Nested failure duplicated")
+    check(rows[0]["cs"]["command"] == "lower" and
+          rows[0]["cs"]["parameters"] == "[REDACTED]", "Origin context lost")
+    traces = logging.snapshot()
+    check([row["command"] for row in traces] == ["lower", "outer"] and
+          len({row["invocation_id"] for row in traces}) == 2 and
+          all(row["status"] == "ERROR" for row in traces),
+          "Nested actual invocations must have distinct failure traces")
+    check(result.error.record["cs"]["command"] == "lower",
+          "Forwarded Error changed origin")
+    try:
+        errors.fail("OUTSIDE", "Expected non-CS failure", "BOOT")
+    except Error as error:
+        check("cs" not in error.record, "CS scope leaked outside invocation")
+    check(logging.snapshot() == traces, "Non-CS failure fabricated trace")
+
+
 CASES = (
     ("CS.parser", test_parser),
     ("CS.assignment_parse", test_assignment_parse),
@@ -371,4 +407,5 @@ CASES = (
     ("CS.native_group_aliases", test_native_group_aliases),
     ("CS.diagnostic_buffers", test_diagnostic_buffers),
     ("CS.native_lazy_groups", test_native_lazy_groups),
+    ("CS.scoped_error_context", test_scoped_error_context),
 )
