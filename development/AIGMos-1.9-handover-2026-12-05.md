@@ -133,3 +133,12 @@ FOUNDATION_19.md. Expected 220; last owner-confirmed 214 at 0d7c407.
 Verify current HEAD before running, no tests by assistant. F02 remains
 active in parallel. Previous runtime baseline above is historical, not
 current runtime HEAD after this increment. No changes to Model or Q.
+
+### F03.1 owner test correction
+
+Owner reported BOOT.basic_quoted_arguments failing with BOOT_BACKEND
+(Basic binding does not match selected backend). CP defaults to SQLite
+unless state.backend is explicitly selected. The new MEM test fixture
+omitted explicit=True; correct the fixture, not BOOT or runtime policy.
+No test cases added or removed. Expected TOTAL 220, owner retest pending.
+Last confirmed full pass remains 214. No assistant-side test execution.

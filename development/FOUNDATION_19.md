@@ -256,3 +256,12 @@ escape, consistent with the legacy shlex behavior. Literal backslashes
 require quoting/escaping; not a new symbol grammar restriction. Full
 symbol/assignment grammar, raw-tail argument bindings, path convention,
 help and registry composition remain open.
+
+### F03.1 owner test correction
+
+Owner reported BOOT.basic_quoted_arguments failing with BOOT_BACKEND
+(Basic binding does not match selected backend). CP defaults to SQLite
+unless state.backend is explicitly selected. The new MEM test fixture
+omitted explicit=True; correct the fixture, not BOOT or runtime policy.
+No test cases added or removed. Expected TOTAL 220, owner retest pending.
+Last confirmed full pass remains 214. No assistant-side test execution.

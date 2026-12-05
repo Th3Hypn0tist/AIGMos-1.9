@@ -181,7 +181,7 @@ def test_boot_ter():
 
 def test_basic_quoted_arguments():
     with tempfile.TemporaryDirectory() as root:
-        boot = fixture(root, backend="mem")
+        boot = fixture(root, backend="mem", explicit=True)
         try:
             boot.start()
             check(not boot.execute('set $system.config:boot "ready now"').is_failure(),
