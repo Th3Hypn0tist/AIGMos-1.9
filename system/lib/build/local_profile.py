@@ -32,15 +32,16 @@ GROUPS = (
     ("MEM","system",("system/library/adapters/mem.py",)),
     ("FILE","system",("system/library/adapters/file.py",)),
     ("SQLITE","system",("system/library/adapters/sqlite.py",)),
+    ("IMPORT.CODE","system",("system/library/commands/import/code.py",)),
 )
 OWNERSHIP = {p: owner for owner, category, paths in GROUPS for p in paths}
 CATEGORIES = {owner: category for owner, category, paths in GROUPS}
 INTERFACES = (("HC.CS","LOGGING"),("HC.STATE","MOUNT_REGISTRY"),
               ("MOUNT_REGISTRY","ADAPTER_REGISTRY"),("HC.INPUT","HC.STATE"),
-              ("HC.TER","HC.CS"),("BASIC","HC.CS"))
+              ("HC.TER","HC.CS"),("BASIC","HC.CS"),("IMPORT.CODE","HC.CS"))
 ROOTS = ("BOOT","BASIC","MEM")
-PLATFORM = ("json","math","os","secrets","stat","sqlite3")
-LOCAL_CP_ROOTS = ROOTS + ("SQLITE",)
+PLATFORM = ("json","math","os","secrets","stat","sqlite3","pathlib","fnmatch")
+LOCAL_CP_ROOTS = ROOTS + ("SQLITE", "IMPORT.CODE")
 
 
 def selection(snap, target, roots=ROOTS):

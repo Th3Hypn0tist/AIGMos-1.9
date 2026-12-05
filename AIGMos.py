@@ -1,4 +1,4 @@
-# deps: ["BOOT", "BASIC", "MEM", "SQLITE"]
+# deps: ["BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE"]
 # libs: ["ERROR", "SOURCE_SNAPSHOT", "LOCAL_PROFILE"]
 # target: CP
 """AIGMos 1.9 selected local CP checkout entrypoint (POSIX console).
@@ -8,6 +8,7 @@ CS input and advances the cooperative scheduler. No test fixtures, remote
 listeners, AC emulation, automatic configuration or extra runtime engine.
 """
 import argparse
+from importlib import import_module
 import os
 from pathlib import Path
 import select
@@ -35,9 +36,9 @@ def _local_config(config, components):
     bindings = state["bindings"]
     if (set(state) - {"backend", "structured", "bindings", "custom"}
             or state.get("backend", "sqlite") != "sqlite"
-            or state.get("structured", False) is not False
+            or state.get("structured", False) != ("#SETUPS" in bindings)
             or state.get("custom", [])
-            or set(bindings) - {"$SQLITE", "$MEM"}
+            or set(bindings) - {"$SQLITE", "$MEM", "#SETUPS"}
             or "$SQLITE" not in bindings
             or set(config["event"]) != {"capacity"}
             or set(config["runner"]) - {"capacity", "modes"}
@@ -72,20 +73,42 @@ def build(root):
     if not report["selected"] or report["validation"]["target"] != "CP":
         raise ValueError("Invalid local source selection")
 
+    # "import" is a Python keyword. The exact build-selected module path
+    # is a trusted literal, never derived from CS input or configuration.
+    # This checkout launcher is outside the current static source scope.
+    import_code = import_module("system.library.commands.import.code")
+
     def open_sqlite(path):
         return sqlite(str(root / path))
 
+    def dependencies(config, components):
+        if not _local_config(config, components):
+            return False
+        bindings = config["state"]["bindings"]
+        if "#SETUPS" in bindings:
+            basic = (root / bindings["$SQLITE"]["config"]["path"]).resolve()
+            setups = (root / bindings["#SETUPS"]["config"]["path"]).resolve()
+            if basic == setups or (basic.exists() and setups.exists()
+                                   and os.path.samefile(basic, setups)):
+                return False
+        return True
+
     def commands(registry, state, ter, expose, config, components,
                  errors, execute, authorize):
-        return register(registry, errors, state, ter, expose)
+        names = register(registry, errors, state, ter, expose)
+        if "#SETUPS" in config["state"]["bindings"]:
+            registry.register_source("/system/library/commands/import/code.py",
+                                     import_code.bind(errors, state, root), effect="write")
+        return names
 
     # No selected durable TER definition source yet. An empty definition
     # set is explicit for this profile, not a recovery implementation.
-    return Boot("CP", str(root), ("$SQLITE", "$MEM"), (), "$SQLITE",
-                {"mem": (mem, ("storage", "navigation")),
-                 "sqlite": (open_sqlite, ("storage", "navigation"))},
+    return Boot("CP", str(root), ("$SQLITE", "$MEM", "#SETUPS"), (), "$SQLITE",
+                {"mem": (mem, ("storage", "navigation", "atomic_tree")),
+                 "sqlite": (open_sqlite, ("storage", "navigation", "atomic_tree"))},
                 None, lambda state, components: ({}, {}, {}),
-                _local_config, contextual_command_setup=commands)
+                dependencies, contextual_command_setup=commands,
+                adapter_interfaces={"atomic_tree": ("replace_tree",)})
 
 
 def _diagnostic(error):

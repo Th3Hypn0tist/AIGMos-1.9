@@ -130,7 +130,8 @@ def test_real_closure():
     cp = selection(snap, "CP")
     mp = selection(snap, "MP")
     check(cp["selected"] == mp["selected"], "Shared source selection changed")
-    check(set(cp["selected"]) == set(OWNERSHIP) - {"system/library/adapters/file.py", "system/library/adapters/sqlite.py"},
+    check(set(cp["selected"]) == set(OWNERSHIP) - {"system/library/adapters/file.py", "system/library/adapters/sqlite.py",
+                                   "system/library/commands/import/code.py"},
           "Unexpected closure")
     check("system/cm/q/worker.py" in cp["excluded"], "Q inclusion")
     check("system/cm/accesscore/engine.py" in cp["excluded"], "AC inclusion")
@@ -140,7 +141,8 @@ def test_real_closure():
     check(cp == selection(snap, "CP", tuple(reversed(ROOTS))), "Nondeterministic closure")
     local = selection(snap, "CP", LOCAL_CP_ROOTS)
     check(set(local["selected"]) == set(cp["selected"]) |
-          {"system/library/adapters/sqlite.py"}, "Local CP closure")
+          {"system/library/adapters/sqlite.py", "system/library/commands/import/code.py"},
+          "Local CP closure")
     rejects(lambda: selection(snap, "MP", LOCAL_CP_ROOTS), "Incompatible target")
 
 
@@ -285,6 +287,68 @@ def test_local_runtime_cs_failure():
         check("CS_UNKNOWN" in result.stderr, "Missing shared CS diagnostic")
 
 
+def test_local_import_code():
+    import os
+    if os.name != "posix":
+        return
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        local_config(root)
+        source = root / "library/setups/menu"
+        source.mkdir(parents=True)
+        text = '{"label":"Test"}'
+        (source / "entry.json").write_text(text, encoding="utf-8")
+        (source / "old.py").write_text("pass", encoding="utf-8")
+        first = local_run(root, "set $system:count 42\n"
+                               "set #SETUPS:other:keep 1\n"
+                               "$source:path = library/setups/menu\n"
+                               "import.code $source:path #SETUPS:menu\n"
+                               "get #SETUPS:menu:entry.json\n")
+        check(first.returncode == 0, "Import failed: " + first.stderr)
+        check(first.stdout.splitlines()[1:] == ["OK", "OK", "OK", "OK", text],
+              "File text or command output changed")
+        (source / "old.py").unlink()
+        second = local_run(root, "import.code library/setups/menu #SETUPS:menu\n"
+                                "ls #SETUPS:menu\nget #SETUPS:other:keep\n"
+                                "get $system:count\n")
+        check(second.returncode == 0, "Reimport failed: " + second.stderr)
+        check(second.stdout.splitlines()[1:] == ["OK", "['entry.json']", "1", "42"],
+              "Replacement or isolation failed")
+        third = local_run(root, "get #SETUPS:menu:entry.json\n")
+        check(third.returncode == 0 and third.stdout.splitlines()[1:] == [text],
+              "Imported resource not durable")
+
+
+def test_local_import_rejects():
+    import os
+    if os.name != "posix":
+        return
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        local_config(root)
+        source = root / "files"
+        source.mkdir()
+        (source / "ok.json").write_text("{}", encoding="utf-8")
+        (source / "bad.txt").write_bytes(b"\xff")
+        (root / "empty").mkdir()
+        (root / "alias").symlink_to(source, target_is_directory=True)
+        result = local_run(root, "set #SETUPS:menu:keep 7\n"
+                                 "import.code files #SETUPS:menu\n"
+                                 "import.code empty #SETUPS:menu\n"
+                                 "import.code alias #SETUPS:menu\n"
+                                 "import.code ../outside #SETUPS:menu\n"
+                                 "get #SETUPS:menu:keep\n")
+        check(result.returncode == 1, "Invalid import accepted")
+        check(result.stdout.splitlines()[1:] ==
+              ["OK", "ERROR", "ERROR", "ERROR", "ERROR", "7"],
+              "Rejected import changed destination")
+        local_config(root, lambda cfg: cfg["state"]["bindings"]["#SETUPS"]
+                     ["config"].update(path="state.sqlite"))
+        alias = local_run(root, "")
+        check(alias.returncode != 0 and "BOOT_DEPENDENCY" in alias.stderr,
+              "Shared physical SQLite path accepted")
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -297,4 +361,6 @@ BUILD_CASES = (
     ("BUILD.local_runtime_restart", test_local_runtime_restart),
     ("BUILD.local_runtime_fail_closed", test_local_runtime_fail_closed),
     ("BUILD.local_runtime_cs_failure", test_local_runtime_cs_failure),
+    ("BUILD.local_import_code", test_local_import_code),
+    ("BUILD.local_import_rejects", test_local_import_rejects),
 )

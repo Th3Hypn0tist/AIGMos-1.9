@@ -126,3 +126,11 @@ dialog and View primitives; do not introduce a separate installation UI
 or store. The pre-BOOT trusted resource binding, result/commit semantics
 and entry mechanism are open; first normal BOOT still uses import.code
 for #SETUPS. No manual-copy installation procedure.
+
+## F10.1 implementation
+
+Generic CP local import.code and explicit atomic_tree STATE capability
+implemented; #SETUPS uses its own selected SQLite binding. Text values
+retain JSON filename and raw content. MenuPanel/dialog decoding remains
+consumer work. Automatic first BOOT and pre-BOOT onboarding not wired yet.
+See FOUNDATION_19.md for boundaries and tests.

@@ -36,7 +36,7 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 | F07 | REST parity, OSC, static webserver and other historical Expose inventory/implementation | OPEN |
 | F08 | Reuse LMTS/KE standalone panel primitives; MenuPanel menu/dialog structure | DEFINED / implementation OPEN |
 | F09 | View engine, panel registry, .tmpl composition and persistent view instances | OPEN |
-| F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | DEFINED / PRIORITIZED |
+| F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | IN_PROGRESS / F10.1 OWNER_TEST_PENDING |
 | F11 | Full source ownership/dependency audit, external adapter isolation, resource and CS reference validation | OPEN |
 | F12 | Complete snapshot, selected target resource closure, physical CodeMarkup pruning | OPEN |
 | F13 | Power-loss and adapter durability acceptance, live foundation interfaces and target MP device validation | OPEN |
@@ -420,3 +420,41 @@ malformed or existing file. These are open implementation details, not
 new locked contracts. F00 launcher code unchanged; new-instance acceptance
 blocked by missing onboarding. F04.2/F00 native tests remain pending;
 last confirmed 228, expected current suite 233. No tests run here.
+
+## F10.1 — generic import.code and atomic selected tree storage
+
+Restore source-first/destination-last `import.code <source> <#target>`
+from the pinned 1.8 file_import.py and import_code.py. Full filenames,
+including .json, are preserved; colon projects directories. Raw UTF-8
+text (including JSON text), not automatically decoded or executed.
+Literal path or exact $/# source reference. CP local selection only;
+source must be beneath the explicit installation root. Legacy default
+ignore patterns retained; custom ignore rules, other source roots and
+protected deployments remain open. No empty-tree destructive import,
+symlinks, nonregular files, ambiguous path components or traversal.
+Bounded collection before mutation: 16 MiB per file, 64 MiB total,
+8192 entries and depth 64. ASCII legacy symbol-compatible segments.
+Trusted local source tree must not be concurrently modified; no claim of
+hostile filesystem race resistance.
+
+STATE routes through the explicitly selected atomic_tree adapter profile,
+rejects nested declared mounts and relative key collisions. MEM stages
+before publishing; SQLite uses a single transaction with exact colon
+boundary. No fallback to per-entry mutation; no new AC/DWH facade access.
+Local example/test configuration explicitly binds #SETUPS to dedicated
+setups.sqlite, with structured STATE selected. Basic and setup SQLite
+physical paths may not alias. Existing simple local config remains valid
+without #SETUPS and has no import.code registration. No automatic config
+generation or first-BOOT import yet. First-boot provisioning remains F10.
+The concrete command file follows /system/library/commands/import/code.py.
+Python's import keyword necessitates an explicit literal module load in
+the trusted CP checkout launcher, outside current validated host scope;
+no user-derived import, no validator exception added. Build source closure
+includes the concrete CP file. Generated/static binding for keyword paths,
+full host validation and protected import authorization remain open.
+
+4 new cases: HC.STATE.atomic_tree, SQLITE.atomic_tree_rollback,
+BUILD.local_import_code and BUILD.local_import_rejects. Previous expected
+233, new expected 237; last owner-confirmed 228. Owner tests only.
+No Model or Q changes. Next F08/F09 generic Panel/MenuPanel/Dialog/View,
+then onboarding pre-BOOT and first normal BOOT setup import.

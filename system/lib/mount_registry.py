@@ -146,6 +146,13 @@ class MountRegistry:
                     selected = identity
         return selected
 
+    def has_descendant_mount(self, address):
+        """Detect declared nested boundaries, including unbound mounts."""
+        self._active()
+        if not _identity(address):
+            self._fail("MOUNT_ADDRESS", "Invalid logical address")
+        return any(identity.startswith(address + ":") for identity in self._known)
+
     def resolve_address(self, address):
         """Return (mount identity, adapter instance, remaining address).
 

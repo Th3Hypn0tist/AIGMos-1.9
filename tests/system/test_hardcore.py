@@ -296,8 +296,36 @@ def test_scheduler():
     check(seen == [1, 2, 1], "Scheduler fairness")
 
 
+def test_atomic_tree():
+    errors = ErrorSystem()
+    adapters = AdapterRegistry(errors)
+    adapters.register_interface("atomic_tree", ("replace_tree",))
+    adapters.register("mem", mem_factory,
+                      interfaces=("storage", "navigation", "atomic_tree"))
+    adapters.seal()
+    mounts = MountRegistry(errors, adapters, ("$MEM", "#A", "#A:nested", "#B"))
+    mounts.configure({name: {"adapter": "mem", "config": {}}
+                      for name in ("$MEM", "#A", "#B")})
+    state = State(errors, mounts, "$MEM", True)
+    try:
+        state.set("#A:scope:old", 1)
+        state.set("#A:scope2:keep", 2)
+        state.replace_tree("#A:scope", {"entry.json": "{}", "d:file.py": "pass"})
+        check(state.list_entries("#A:scope") == ["d", "entry.json"], "Tree replacement")
+        check(state.get_entry("#A:scope2:keep") == (True, 2), "Sibling deleted")
+        rejects(lambda: state.replace_tree("#A", {"x": "y"}), "STATE_TREE")
+        rejects(lambda: state.replace_tree("#A:scope", {"a": 1, "a:b": 2}), "STATE_TREE")
+        rejects(lambda: state.replace_tree("#A:scope", {"bad": object()}), "STATE_ADAPTER")
+        check(state.get_entry("#A:scope:entry.json") == (True, "{}"), "Failure changed tree")
+        state.replace_tree("#B", {"root.json": "[]"})
+        check(state.list_entries("#B") == ["root.json"], "Mount root replacement")
+    finally:
+        mounts.close()
+
+
 HC_CASES = (
     ("HC.STATE.routes", test_state_routes),
+    ("HC.STATE.atomic_tree", test_atomic_tree),
     ("HC.STATE.sqlite", test_state_sqlite),
     ("HC.STATE.minimal", test_state_minimal),
     ("HC.INPUT.gateway", test_input_gateway),

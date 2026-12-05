@@ -248,3 +248,33 @@ def test_navigation():
 
 
 SQLITE_CASES += (("SQLITE.navigation", test_navigation),)
+
+
+def test_atomic_tree_rollback():
+    with tempfile.TemporaryDirectory() as root:
+        path = os.path.join(root, "state.db")
+        adapter = SQLiteAdapter(path)
+        try:
+            adapter.set("scope:old", 1)
+            adapter.set("scope2:keep", 2)
+            with sqlite3.connect(path) as connection:
+                connection.execute("CREATE TRIGGER reject_bad BEFORE INSERT ON kv "
+                                   "WHEN NEW.symbol = 'scope:bad' "
+                                   "BEGIN SELECT RAISE(ABORT, 'fixture'); END")
+            expect_error(lambda: adapter.replace_tree(
+                "scope", {"scope:new": 3, "scope:bad": 4}), sqlite3.IntegrityError)
+            check(adapter.get_entry("scope:old") == (True, 1), "Delete not rolled back")
+            check(adapter.get_entry("scope:new") == (False, None), "Partial insert")
+            adapter.replace_tree("scope", {"scope:entry.json": "{}"})
+            check(adapter.get_entry("scope:old") == (False, None), "Stale file")
+            check(adapter.get_entry("scope2:keep") == (True, 2), "Sibling deleted")
+        finally:
+            adapter.close()
+        reopened = SQLiteAdapter(path)
+        try:
+            check(reopened.get_entry("scope:entry.json") == (True, "{}"), "Tree not durable")
+        finally:
+            reopened.close()
+
+
+SQLITE_CASES += (("SQLITE.atomic_tree_rollback", test_atomic_tree_rollback),)

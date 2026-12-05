@@ -153,6 +153,29 @@ class SQLiteAdapter:
                 children.add(symbol[len(prefix):].split(":", 1)[0])
         return sorted(children)
 
+    def replace_tree(self, prefix, rows):
+        """One SQLite transaction; exact colon boundary, no LIKE wildcard."""
+        conn = self._connection()
+        if (type(prefix) is not str or "\x00" in prefix
+                or type(rows) is not dict or not rows):
+            raise ValueError("Invalid tree replacement")
+        boundary = prefix + ":" if prefix else ""
+        prepared = []
+        for key, value in rows.items():
+            self._check(key)
+            if not key.startswith(boundary) or key == prefix:
+                raise ValueError("Tree key outside scope")
+            _validate(value)
+            prepared.append((key, json.dumps(value, ensure_ascii=True,
+                                             allow_nan=False, separators=(",", ":"))))
+        with conn:
+            if prefix:
+                conn.execute("DELETE FROM kv WHERE symbol = ? OR substr(symbol, 1, ?) = ?",
+                             (prefix, len(boundary), boundary))
+            else:
+                conn.execute("DELETE FROM kv")
+            conn.executemany("INSERT INTO kv(symbol, value) VALUES(?, ?)", prepared)
+
     def close(self):
         if self._conn is not None:
             conn = self._conn

@@ -56,3 +56,12 @@ poll; Windows/MP entrypoints and complete View host remain open.
 Native test suite remains in development_host.py, not in this runtime.
 Expected total 233 (228 owner-confirmed, 2 F04.2 pending + 3 new cases).
 Actual owner acceptance pending; no assistant-side tests executed.
+
+## Selected setup storage (F10.1)
+
+The development fixture now explicitly selects structured STATE and a
+separate #SETUPS SQLite binding. In an already provisioned local instance,
+`import.code library/setups #SETUPS` imports raw text retaining filenames.
+No automatic first-boot import or configuration creation yet. The
+onboarding tool remains the installation owner. See FOUNDATION_19.md.
+Expected suite 237, owner execution pending.

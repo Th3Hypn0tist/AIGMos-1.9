@@ -92,6 +92,24 @@ class MemAdapter:
                 children.add(symbol[len(prefix):].split(":", 1)[0])
         return sorted(children)
 
+    def replace_tree(self, prefix, rows):
+        """Replace one adapter subtree only after validating every value."""
+        self._ensure_open()
+        if (type(prefix) is not str or "\x00" in prefix
+                or type(rows) is not dict or not rows):
+            raise ValueError("Invalid tree replacement")
+        boundary = prefix + ":" if prefix else ""
+        prepared = {}
+        for key, value in rows.items():
+            self._check(key)
+            if not key.startswith(boundary) or key == prefix:
+                raise ValueError("Tree key outside scope")
+            prepared[key] = _copy(value)
+        replacement = {key: value for key, value in self._store.items()
+                       if prefix and key != prefix and not key.startswith(boundary)}
+        replacement.update(prepared)
+        self._store = replacement
+
     def close(self):
         self._store.clear()
         self._closed = True

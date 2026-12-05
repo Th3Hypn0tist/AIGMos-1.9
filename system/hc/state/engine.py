@@ -106,6 +106,35 @@ class State:
             self._fail("STATE_RESULT", "Invalid navigation result")
         return result
 
+    def replace_tree(self, address, entries):
+        """Explicit atomic_tree capability; selected local composition only.
+
+        entries maps relative colon-delimited file keys to values. No fallback
+        to individual writes. Protected facades must separately implement
+        authorization of every affected resource before exposing this method.
+        """
+        self._address(address)
+        if not address.startswith("#") or type(entries) is not dict or not entries:
+            self._fail("STATE_TREE", "Invalid tree replacement")
+        if self._mounts.has_descendant_mount(address):
+            self._fail("STATE_TREE", "Tree crosses a declared mount boundary")
+        identity, adapter, prefix = self._route(address, "atomic_tree")
+        rows = {}
+        for relative, value in entries.items():
+            if (type(relative) is not str or not relative
+                    or any(c.isspace() or c in "\x00$#/\\" for c in relative)
+                    or any(not part or part in (".", "..")
+                           for part in relative.split(":"))):
+                self._fail("STATE_TREE", "Invalid relative tree key")
+            parts = relative.split(":")
+            if any(":".join(parts[:i]) in entries for i in range(1, len(parts))):
+                self._fail("STATE_TREE", "Tree entry collision")
+            actual, _, key = self._route(address + ":" + relative, "atomic_tree")
+            if actual != identity or not key or key in rows:
+                self._fail("STATE_TREE", "Tree entry crosses mount boundary")
+            rows[key] = value
+        self._call(adapter.replace_tree, prefix, rows)
+
     def input_writer(self, root):
         """Trusted composition only; returns a write-only scoped callable.
 

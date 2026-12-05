@@ -1,7 +1,7 @@
 {
   "state": {
     "backend": "sqlite",
-    "structured": false,
+    "structured": true,
     "bindings": {
       "$SQLITE": {
         "adapter": "sqlite",
@@ -12,6 +12,12 @@
       "$MEM": {
         "adapter": "mem",
         "config": {}
+      },
+      "#SETUPS": {
+        "adapter": "sqlite",
+        "config": {
+          "path": "setups.sqlite"
+        }
       }
     }
   },
