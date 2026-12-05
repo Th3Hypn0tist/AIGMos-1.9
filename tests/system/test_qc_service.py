@@ -67,7 +67,7 @@ def fixture(routine=False, enabled=True, catalog=None, role_resource=REF, chats=
 
     def access(root, components, raw, errors):
         commands = {name: {"execute": {"all": True}}
-                    for name in ("get", "set", "qc", "qc.default", "qc.status",
+                    for name in ("get", "set", "qc", "qc.default", "qc.status", "qc.cancel",
                                  "run.start", "run.stop", "event.emit")}
         for alias in extra_aliases:
             commands["qc." + alias] = {"execute": {"all": True}}

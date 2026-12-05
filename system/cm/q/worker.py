@@ -61,6 +61,12 @@ class Worker:
         if self._clock() >= deadline:
             raise TimeoutError("QC deadline")
 
+    def cancelled(self, number):
+        try:
+            self._fail("Q_CANCELLED")
+        except Error as error:
+            return number, failure(error)
+
     def step(self, alias):
         flow = self.start(alias)
         return None if flow is None else drive(flow)

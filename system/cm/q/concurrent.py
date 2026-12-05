@@ -31,10 +31,13 @@ class Concurrent:
         flow = slot["flow"]
         while True:
             try:
+                slot["advancing"] = True
                 fn, args = flow.send(value) if error is None else flow.throw(error)
             except StopIteration as end:
                 self._active.pop(alias, None)
                 return end.value
+            finally:
+                slot["advancing"] = False
             try:
                 # The flow yields a trusted provider callable and a
                 # detached data argument tuple; never an actor or a flow.
@@ -54,6 +57,12 @@ class Concurrent:
             future = slot["future"]
             if not future.done():
                 return None
+            if slot["cancelling"]:
+                # Never resume the flow with the cancelled reply, even
+                # if inference completed successfully before cancellation.
+                slot["flow"].close()
+                del self._active[alias]
+                return self._worker.cancelled(slot["number"])
             try:
                 value = future.result()
             except Exception as exc:
@@ -76,9 +85,30 @@ class Concurrent:
         if flow is None:
             return None
         number = next(row[2] for row in self._queue.inventory() if row[0] == alias)
-        slot = {"flow": flow, "number": number, "group": group, "future": None}
+        slot = {"flow": flow, "number": number, "group": group, "future": None,
+                "cancelling": False, "advancing": False}
         self._active[alias] = slot
         return self._advance(alias, slot)
+
+    def cancel(self, number):
+        """Fence publication immediately; retain capacity until local drain.
+
+        Future.cancel only stops operations that have not started.
+        Running transport may finish normally; its result is discarded.
+        No provider-side cancellation or rollback is claimed.
+        """
+        self._check_owner()
+        if self._closed:
+            return False
+        for slot in self._active.values():
+            if slot["number"] != number:
+                continue
+            if slot["advancing"] or slot["future"] is None:
+                return False
+            slot["cancelling"] = True
+            slot["future"].cancel()
+            return True
+        return False
 
     def close(self):
         """Stop submission, wait for current provider operations, discard replies.

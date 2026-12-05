@@ -1638,3 +1638,36 @@ discard, tool dispatch owner. Expected 193. No assistant-side test run.
 Next: individual active cancellation and late-response isolation,
 streaming/live overlay, KE integration, live acceptance and canonical
 validation. Main and canonical Model unchanged.
+
+
+## Verified concurrent baseline; active cancellation and late-response fence — 2026-12-05
+
+Owner target output for runtime commit `fd522f407d987cd1262b67e5a1670b7e8f581e0e`:
+```
+TOTAL 193 | OK 193 | ERROR 0 | 292.478 ms
+```
+
+Active cancellation in the selected concurrent Q service now fences
+the suspended owner flow immediately. The current provider future is
+cancelled if not started; otherwise the local operation drains and its
+reply is discarded without resuming the flow. Alias, group and global
+capacity remain occupied until drain. Cancellation can also discard
+an already completed future before owner publication. No provider-side
+abort, remote rollback or forced thread termination is claimed.
+Previously executed read-only tools are not undone.
+
+Private PendingOutcome cancellation retains the host/Runner capability
+even after actor revocation. An explicitly registered qc.cancel command
+requires normal CS execution authorization and current owner identity;
+it returns cancelling or cancelled, not a claim of remote termination.
+Only terminal drain produces Q_CANCELLED and releases capacity. Waiting
+cancellation remains immediate. Terminal requests cannot be cancelled
+again. Synchronous execution remains non-interruptible during a provider
+call. No HC modifications.
+
+Four native cases (cancel): active drain and group capacity, completed
+future fencing, Runner stop during inference, late tool request isolation.
+Expected total 197. Owner execution pending; no assistant-side tests.
+Cancellation command name and receipt ABI are UNLOCKED.
+Next: streaming/live overlay, KE integration, live acceptance and
+canonical validation. Main and canonical Model unchanged.

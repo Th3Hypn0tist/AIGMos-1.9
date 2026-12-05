@@ -118,6 +118,7 @@ class QCService:
             if alias == "default":
                 registry.register("qt.default", self._handler("qt.default", alias), effect="control")
         registry.register("qc.status", self._status, effect="read")
+        registry.register("qc.cancel", self._cancel_command, effect="control")
         if self.catalog is not None:
             registry.register("q.models", self._models, effect="read")
         if self.parallelism:
@@ -196,13 +197,36 @@ class QCService:
             self._records.pop(self._completed.pop(0), None)
 
     def _cancel(self, number):
-        if not self.queue.cancel_waiting(number):
+        # Private completion capability (host/Runner) can always stop
+        # its own work, even after the original actor loses rights.
+        if self._concurrent is not None:
+            self._concurrent._check_owner()
+        record = self._records.get(number)
+        if record is None or record["outcome"] is not None:
             return False
-        try:
-            self._fail("Q_CANCELLED")
-        except Error as error:
-            self._complete(number, failure(error), "cancelled")
-        return True
+        if self.queue.cancel_waiting(number):
+            _, outcome = self.worker.cancelled(number)
+            self._complete(number, outcome, "cancelled")
+            return True
+        if self._concurrent is not None and self._concurrent.cancel(number):
+            record["status"] = "cancelling"
+            return True
+        return False
+
+    def _owned_record(self, raw):
+        if not raw.isascii() or not raw.isdigit() or len(raw) > 20:
+            self._fail("Q_ARGUMENT")
+        number = int(raw)
+        record = self._records.get(number)
+        if record is None or record["user"] != self.boundary.current_identity():
+            self._fail("AC_DENIED")
+        return number, record
+
+    def _cancel_command(self, raw, context):
+        number, record = self._owned_record(raw)
+        if not self._cancel(number):
+            self._fail("Q_CANCEL")
+        return success({"request_id": number, "status": record["status"]})
 
     def _models(self, raw, context):
         if raw:
@@ -219,12 +243,7 @@ class QCService:
         return success(result)
 
     def _status(self, raw, context):
-        if not raw.isdigit() or len(raw) > 20:
-            self._fail("Q_ARGUMENT")
-        number = int(raw)
-        record = self._records.get(number)
-        if record is None or record["user"] != self.boundary.current_identity():
-            self._fail("AC_DENIED")
+        number, record = self._owned_record(raw)
         # No model payload or protected data is exposed by status.
         return success({"request_id": number, "status": record["status"]})
 
@@ -245,10 +264,8 @@ class QCService:
             return
         if self._concurrent is not None:
             for number in self._concurrent.close():
-                try:
-                    self._fail('Q_CANCELLED')
-                except Error as error:
-                    self._complete(number, failure(error), 'cancelled')
+                _, outcome = self.worker.cancelled(number)
+                self._complete(number, outcome, "cancelled")
         for number in tuple(self._actors):
             if not self._cancel(number):
                 self._fail("Q_ACTIVE")
