@@ -69,7 +69,7 @@ OWNERSHIP = {p: owner for owner, category, paths in GROUPS for p in paths}
 CATEGORIES = {owner: category for owner, category, paths in GROUPS}
 INTERFACES = (("HC.CS","LOGGING"),("HC.STATE","MOUNT_REGISTRY"),
               ("MOUNT_REGISTRY","ADAPTER_REGISTRY"),("HC.INPUT","HC.STATE"),
-              ("HC.TER","HC.CS"),("BASIC","HC.CS"),("IMPORT.CODE","HC.CS"),("MENUPANEL","PANEL_LIB"),("DIALOG","PANEL_LIB"),("DIALOG","HC.CS"),("VIEW_ENGINE","PANEL_LIB"),("VIEW_MENU_HOST","PANEL_LIB"),("SETUP","HC.CS"),("SETUP","ONBOARD_CONFIG"),("HELP","HC.CS"),("TEST","HC.CS"),("CS_VIEW","PANEL_LIB"))
+              ("HC.TER","HC.CS"),("BASIC","HC.CS"),("IMPORT.CODE","HC.CS"),("MENUPANEL","PANEL_LIB"),("DIALOG","PANEL_LIB"),("DIALOG","HC.CS"),("VIEW_ENGINE","PANEL_LIB"),("VIEW_MENU_HOST","PANEL_LIB"),("SETUP","HC.CS"),("SETUP","ONBOARD_CONFIG"),("HELP","HC.CS"),("TEST","HC.CS"),("TEST","TEST_RUNNER"),("CS_VIEW","PANEL_LIB"))
 ROOTS = ("BOOT","BASIC","MEM")
 PLATFORM = ("json","math","os","secrets","stat","sqlite3","pathlib","fnmatch",
             "__future__","dataclasses","collections","typing","threading","curses","re","tempfile","ipaddress","unicodedata","socket","sys","time","traceback")

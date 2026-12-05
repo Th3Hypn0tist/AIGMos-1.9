@@ -147,7 +147,8 @@ Source pins: legacy Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63
 | — | ce3924d | Audit baseline only | No new tests | W00.00 |
 | W00.00 | d733168101c47b769f111a55360a9a65c83ac3e1 | Branch HEAD verified; runtime comparison documentation-only; no push workflow runs returned. | BLOCKED: owner native/interactive results not received; 267 expected, 258/258 last confirmed. No runtime edits or assistant-side test execution. | Owner baseline, then W00.01. |
 | W00.00 | 1b4282df633ced6e880a85d5ae3d7aa25bcba137 | Native CS group aliases and one regression | BLOCKED: owner result pending; expected 268 | Owner baseline, then W00.01. |
-| W00.00 | This runtime test integration; parent 1b4282df | Owner startup screenshot, native TEST selected in actual BOOT and one BUILD regression | BLOCKED: native output and interactive Expose acceptance pending; expected 269 | Owner `test all` in AIGMos, then W00.01. |
+| W00.00 | f05c8f91a47d807a7d2356a61d58868eb216c6cd | Owner startup screenshot, native TEST selected in actual BOOT and one BUILD regression | BLOCKED: native output and interactive Expose acceptance pending; expected 269 | Owner `test all` in AIGMos, then W00.01. |
+| W00.00 | This startup correction; parent f05c8f9 | Missing TEST → TEST_RUNNER interface; preserve validator diagnostic | BLOCKED: owner retest pending; expected 269 | Start AIGMos and run `test all`. |
 
 ### W00.00 baseline gate and W00.01 read-only preparation (2026-12-05)
 
@@ -171,6 +172,12 @@ Changed paths: development_host.py, system/library/commands/test.py, tests/syste
 Owner reports AIGMos already starts and shows a normal CS View; screenshot of `test all` shows CS_UNKNOWN. Delete `development_host.py`. Move the explicit case catalog to `tests/system/native_catalog.py` (library binding only, no entrypoint or dispatcher). The real selected CP checkout BOOT binds the existing `test` command, native runner and groups through its own registry, including pre-BOOT onboarding's test action. Report through ordinary CSo / shared Error, not stdout behind curses. Native fixture execution remains synchronous, isolated by the existing fixtures, and does not prove live runtime/device behavior. Test effect is control (not available through restricted predicate evaluation). TEST and TEST_RUNNER are explicitly selected CP source owners; baseline and MP selections omit them. Full test-resource closure outside system/ remains W08 work, as does live security selection. No new dependencies or Model/main/Q changes. One new BUILD regression for actual CS input and CS groups, help, unknown group failure and preserved state. Expected 269; owner test not executed here. The earlier development_host commands in historical notes are obsolete.
 
 Current operator workflow: `git pull --ff-only`, `git rev-parse HEAD`, `python3 AIGMos.py`, then `test all` in CS (or `test input`, `test cs`, etc.). No separate test host. Record native output and Expose return before W00.01.
+
+### W00.00 – correct native TEST selection startup regression
+
+Owner reports `ERROR: Local runtime composition or console failed` after f05c8f9. Static inspection identifies a definite selection error: `system/library/commands/test.py` declares TEST_RUNNER as a library dependency, but the explicit `local_profile.INTERFACES` omitted (TEST, TEST_RUNNER). The existing validator rejects that edge as `Forbidden dependency: TEST_RUNNER` before BOOT. Add only the missing explicit consumer/provider binding; no validation-policy relaxation. Surface precise ValidationError diagnostics at the launcher instead of masking them with the generic console error. The existing BUILD.real_closure and BUILD.local_native_test_command regressions cover this selection/startup; no additional cases. Expected 269, actual owner retest pending. The reported generic message alone does not establish that there are no other startup errors. Config and databases unchanged. W00.00 remains BLOCKED until owner output. W00.01 next.
+
+Changed paths: system/lib/build/local_profile.py, AIGMos.py, this worklist and the handover JSON. No tests run by assistant.
 
 ## Definition of release readiness
 

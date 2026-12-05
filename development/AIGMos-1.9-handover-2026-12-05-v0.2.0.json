@@ -6,7 +6,7 @@
   "repository": "Th3Hypn0tist/AIGMos-1.9",
   "branch": "dev/q-qc-runtime",
   "baseline_audit_commit": "ce3924d142ea8537be511581886ee30a76be406d",
-  "latest_runtime_commit": "pending current commit; resolve branch HEAD",
+  "latest_runtime_commit": "f05c8f91a47d807a7d2356a61d58868eb216c6cd",
   "read_first": [
     "development/FOUNDATION_WORKLIST_v0.2.0.md",
     "development/BASIC_CAPABILITY_AUDIT_v0.1.0.md",
@@ -144,5 +144,20 @@
     "owner_result": "pending",
     "catalog": "tests/system/native_catalog.py",
     "scope": "selected CP checkout; full emitted resource closure pending"
+  },
+  "startup_correction": {
+    "parent": "f05c8f91a47d807a7d2356a61d58868eb216c6cd",
+    "reported_error": "ERROR: Local runtime composition or console failed",
+    "static_defect": "TEST -> TEST_RUNNER explicit library interface missing",
+    "correction": "Add exact interface and surface ValidationError",
+    "changed_paths": [
+      "system/lib/build/local_profile.py",
+      "AIGMos.py",
+      "development/FOUNDATION_WORKLIST_v0.2.0.md",
+      "development/AIGMos-1.9-handover-2026-12-05-v0.2.0.json"
+    ],
+    "new_cases": [],
+    "owner_result": "pending",
+    "expected_total": 269
   }
 }

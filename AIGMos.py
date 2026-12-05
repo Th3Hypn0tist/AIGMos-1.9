@@ -1,5 +1,5 @@
 # deps: ["TEST", "BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "HELP", "CS_VIEW"]
-# libs: ["ERROR", "SOURCE_SNAPSHOT", "LOCAL_PROFILE", "PANEL_LIB", "ONBOARD_CONFIG"]
+# libs: ["ERROR", "DEPENDENCY_VALIDATOR", "SOURCE_SNAPSHOT", "LOCAL_PROFILE", "PANEL_LIB", "ONBOARD_CONFIG"]
 # target: CP
 """AIGMos 1.9 selected local CP checkout entrypoint (POSIX console).
 
@@ -21,6 +21,7 @@ import sys
 from system.boot import Boot, _root_valid, _boot_script
 from system.lib.contracts.errors import Error
 from system.lib.build.snapshot import Snapshot
+from system.lib.build.dependency_validator import ValidationError
 from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS
 from system.library.commands.basic import register
 from system.library.adapters.mem import create_adapter as mem
@@ -414,6 +415,10 @@ def main(argv=None):
         status = 130
     except Error as error:
         _diagnostic(error)
+    except ValidationError as error:
+        # Source validation diagnostics describe the selected source graph,
+        # not private runtime configuration. Preserve the precise failure.
+        print("ERROR: Source validation failed: " + str(error), file=sys.stderr)
     except (OSError, ValueError):
         print("ERROR: Local runtime composition or console failed", file=sys.stderr)
     finally:
