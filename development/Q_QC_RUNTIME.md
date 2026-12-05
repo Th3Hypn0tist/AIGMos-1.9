@@ -931,3 +931,18 @@ explicit integration usage/configuration, live read-only smoke on
 existing KE database, separately authorized disposable write smoke,
 production provider bindings and operational acceptance. Q/QC and
 other six joint KE targets are not foundation blockers.
+
+## Foundation development handover — 2026-12-05
+
+Owner verified runtime commit `b6dd800b5dfe4fe472625a286a3eae4e39d656bd`:
+```
+TOTAL 131 | OK 131 | ERROR 0 | 41.729 ms
+```
+Published development/FOUNDATION_CP_HANDOVER.md, explicit configuration
+example and tests/foundation_live.py opt-in acceptance probes. No runtime
+changes or new native cases in this delivery. Live probes not executed.
+Both example CW bindings are read-only by default; writes require separate
+explicit authority and validation. No production acceptance claim.
+Foundation development library delivery is available for KE integration;
+live acceptance and production provisioning remain open. Next development
+phase: joint KE integration and Q/QC, Role, #T, Ollama, OpenAI, System1.

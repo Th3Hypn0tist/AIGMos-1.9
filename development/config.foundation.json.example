@@ -1,0 +1,53 @@
+{
+  "state": {
+    "backend": "sqlite",
+    "structured": true,
+    "bindings": {
+      "$SQLITE": {
+        "adapter": "sqlite",
+        "config": {
+          "path": "/REPLACE/state.sqlite"
+        }
+      },
+      "#REST": {
+        "adapter": "mem",
+        "config": {}
+      },
+      "#KE:index": {
+        "adapter": "psql_cw",
+        "config": {
+          "dsn_env": "AIGMOS_CW_INDEX_DSN",
+          "database": "ke_cw_index",
+          "model_id": 1,
+          "identity": "REPLACE_INDEX_ID",
+          "version": "REPLACE_VERSION",
+          "writable": false
+        }
+      },
+      "#KE:knowledge": {
+        "adapter": "psql_cw",
+        "config": {
+          "dsn_env": "AIGMOS_CW_KNOWLEDGE_DSN",
+          "database": "ke_cw_knowledge",
+          "model_id": 1,
+          "identity": "REPLACE_KNOWLEDGE_ID",
+          "version": "REPLACE_VERSION",
+          "writable": false
+        }
+      }
+    }
+  },
+  "event": {
+    "capacity": 64
+  },
+  "runner": {
+    "capacity": 64
+  },
+  "ac": {
+    "enabled": true
+  },
+  "exp": {
+    "source": "deployment",
+    "path": "definitions"
+  }
+}
