@@ -3,9 +3,9 @@
 Status: UNLOCKED development plan, not a canonical contract.
 Date: 2026-12-05
 Branch: dev/q-qc-runtime
-Last owner-verified runtime: 8276991d6023f588fe737d2f68d33955ddbdbc04
-Native tests: 206/206, 623.753 ms.
-Next increment: 214 expected; owner execution pending.
+Last owner-verified runtime: 0d7c40719af5cc83b469305eb40645ee921e0e18
+Native tests: 214/214, 896.743 ms (owner report 2026-12-05).
+Previous baseline: 8276991d6023f588fe737d2f68d33955ddbdbc04; 206/206, 623.753 ms.
 
 ## Scope and owner decisions
 
@@ -23,7 +23,7 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 
 | ID | Workstream | State |
 | --- | --- | --- |
-| F01 | Bounded local source snapshot, ordinary source closure, native isolation regressions | OWNER_TEST_PENDING |
+| F01 | Bounded local source snapshot, ordinary source closure, native isolation regressions | OWNER_TEST_PASS |
 | F02 | Historical feature and command inventory against actual current tree and latest contracts | IN_PROGRESS |
 | F03 | Full CS parser/symbol grammar, typed args and exact command dispatch | OPEN |
 | F04 | Recursive system/user command registration and complete command base | OPEN |
@@ -39,7 +39,7 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 | F14 | Feature/implementation/test correspondence and pinned official CW validation | OPEN |
 | Q | Q/QC/QT enhancements and KE integration | DEFERRED / out of scope |
 
-F01 is the next native owner test gate. F02-F14 are proposed execution
+F01 native owner test gate passed; F02 is the active workstream. F02-F14 are proposed execution
 order, not a canonical dependency graph. Complete one coherent increment
 at a time. Full feature inventory is a prerequisite for release, and must
 record gaps rather than assume that historical code is the latest contract.
@@ -199,11 +199,14 @@ Run:
     python3 development_host.py
     CS> test all
 
-Expected: TOTAL 214. Actual: pending.
+Expected: TOTAL 214. Owner-reported actual:
+    TOTAL 214 | OK 214 | ERROR 0 | 896.743 ms
+Associated with the requested runtime baseline; no independent local checkout attestation.
 
 ## Session continuation
 
 See development/AIGMos-1.9-handover-2026-12-05.md for exact current
 baseline, sources, inventory findings and next implementation steps.
-F01 owner test still pending. F02 source comparison started; inventory
-is not complete. This session handover changes documentation only.
+F01 native owner test passed. F02 source comparison continues; inventory
+is not complete. See FOUNDATION_FEATURE_INVENTORY.md for parser evidence.
+This update changes documentation only.

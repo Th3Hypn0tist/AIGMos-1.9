@@ -10,10 +10,13 @@ before work; do not assume HEAD equals runtime baseline.
 
 ## Owner test gate
 
-Last owner-confirmed runtime commit
+Previous owner-confirmed runtime commit
 8276991d6023f588fe737d2f68d33955ddbdbc04:
 TOTAL 206 | OK 206 | ERROR 0 | 623.753 ms.
-Latest code increment adds 8 BUILD cases; expected 214, not verified.
+Current baseline 0d7c40719af5cc83b469305eb40645ee921e0e18:
+TOTAL 214 | OK 214 | ERROR 0 | 896.743 ms.
+Owner reported the expected 214-case result on 2026-12-05; F01 native gate passed.
+Association is based on the requested test baseline, not a local SHA attestation.
 Owner alone runs tests. Do not run tests on assistant side.
     git pull
     python3 development_host.py
@@ -80,7 +83,7 @@ No Q changes necessary to start these tasks.
 
 ## Next execution
 
-1. Owner test current build increment (214 expected).
+1. DONE: owner test current build increment (214/214).
 2. Complete F02 parity evidence using inventory; map latest grammar,
    symbol/assignment/output targets, help, import/export, TER modes,
    view/input/adapter/expose semantics and test evidence.
@@ -97,5 +100,6 @@ No Q changes necessary to start these tasks.
    when advancing branch; verify resulting HEAD. Report expected native
    count separately from owner-confirmed. Never claim background work.
 
-Current session ends with notes/inventory only after code commit 0d7c407.
-No owner test output for 214 received; no further runtime code modified.
+Current runtime code remains at 0d7c407. F01 owner gate passed;
+F02 is active. The parser evidence addendum in FOUNDATION_FEATURE_INVENTORY.md
+records further source comparison. No further runtime code modified.

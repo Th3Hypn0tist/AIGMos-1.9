@@ -25,7 +25,7 @@ A19-022/023: command/input/output/adapter/panel, View is composition.
 | Panels | legacy layout modules cs,label,list,monitor,q,qcue,qmon | no View/Panel package | F08/F09 non-Q parity |
 | Templates | cs,help,q,qcs,qcue,qmon,xx .tmpl | no .tmpl tree | F09 preserve Q fixtures, defer enhancements |
 | Persistence | legacy layout persistence/state/store, runner_store, trigger/store | SQLite and CP FILE, MEM volatile; TER restore callback; no execution journal | F06/F13 |
-| Build | source header / CodeMarkup contracts | bounded ordinary-source selected closure; tests pending | F11/F12 |
+| Build | source header / CodeMarkup contracts | bounded ordinary-source selected closure; 214/214 native owner tests passed | F11/F12 |
 | Q/QC/QT | legacy Q/QC, newer Q stack | existing current mechanisms | deferred enhancement |
 | IAM/AC/DWH | current platform scope | existing foundation code, live tests pending | F13/F14 |
 
@@ -53,3 +53,38 @@ per-command grammar/effect/permission/resource/target mapping, exact
 current registrations outside basic, full legacy feature evidence and
 test mapping, adapter/input/output/platform and build closure inventory.
 No full parity or implementation completeness claim.
+
+## F02 continuation — CS parser evidence (2026-12-05)
+
+Owner gate: TOTAL 214 | OK 214 | ERROR 0 | 896.743 ms, associated with
+runtime baseline 0d7c407. No assistant-side test execution.
+
+Read exact legacy source at 20383e681dd49f3be33070dba41bbcdc4034ef63:
+
+| Source | Demonstrated behavior | Restoration boundary |
+|---|---|---|
+| system/cs/parser.py | Distinct slash, direct executable symbol expansion, standalone view switch, symbol line, command dispatch; result output target is token 1 for result-producing handlers | Preserve applicable features through protected CS; no recursive execution bypass or unrestricted dynamic loading |
+| system/cs/command_args.py | Quoted argv with exact/min/max argument counts, raw command tail, output-symbol plus raw tail | Preserve distinction between tokenized and raw payload; legacy shlex is CP implementation evidence, not an HC dependency requirement |
+| system/cs/symbol_rules.py | Roots $ # & % ! @ and pipe, explicit allowed-root checks, optional bare roots, slash routes and view handles | Per-command role and root constraints, not universal write permission |
+| system/cs/symbols/assign.py | Split assignment at first equals; preserve subsequent equals in value; target/root/value/raw fields | Direct assignment is a protected CS operation; exact typed value semantics still to inventory |
+
+Read exact current source at aafa066a (runtime unchanged from 0d7c407):
+- system/hc/cs/parser.py: MP, no deps/libs; rejects non-string, CR/LF/NUL,
+  empty input; splits head and raw tail only.
+- system/hc/cs/command_registry.py: MP, no deps/libs; trusted registration,
+  seal before resolution, exact names, duplicate rejection, explicit effects
+  (unclassified/read/compute/result/write/control) and redaction hook.
+- Model/CTRCT/HARDCORE/CS_EXECUTION.cw A19-011: initial surface limited to
+  runtime/TER/module needs; do not restore legacy commands merely for compatibility.
+  Reconcile initial scope with CLEAN-001 release parity and the owner-confirmed
+  foundation restoration direction; no Model mutation or implicit override.
+- Model/CTRCT/CS/CS_HARD_FAIL.cw CSO-04/05: ERROR hard-fails CS, shared Error
+  System Lib; failure recorded in Error Buffer and one invocation trace in Log Buffer.
+- Model/CTRCT/STATE/KV_SYMBOL_ROOT.cw CLEAN-003: named KV root uses dot,
+  e.g. $SYSTEM.boot; colon addresses keys within that list. Per-owner names
+  remain unlocked. Do not copy historical root parsing without this distinction.
+
+Open: symbol handler/resolver/value grammar, current dispatch and permission
+paths, exact latest per-command input/output conventions, Model pin verification,
+and complete feature/test matrix. These findings are development evidence,
+not a canonical contract or authorization to change the Model.
