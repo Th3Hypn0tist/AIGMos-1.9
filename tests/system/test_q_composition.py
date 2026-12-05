@@ -73,7 +73,8 @@ def select(root, provider):
         chats={"default":Chat("$Q",CHAT,roles.pin(CHAT))})
 
 
-def installation(root, q, *, definition_read=True, config=None, missing=False):
+def installation(root, q, *, definition_read=True, config=None, missing=False,
+                 model_resource=MODEL):
     root = Path(root)
     (root/"config").mkdir()
     (root/"config.json").write_text(json.dumps({
@@ -84,11 +85,11 @@ def installation(root, q, *, definition_read=True, config=None, missing=False):
             {"default":PROFILE,"other":PROFILE} if config is None else config))
     policy = {
         "commands":{name:{"execute":{"user":["u"]}} for name in
-                    ("get","set","qc","qc.default","qc.other","qc.status","q","q.default")},
+                    ("get","set","qc","qc.default","qc.other","qc.status","qc.cancel","q","q.default","q.live")},
         "resources":{key:{action:{"user":["u"]} for action in actions} for key,actions in (
             ("$text",("read","write")),("$out",("read","write")),
             ("$Q:ch",("read","write")),("$definition",("write","read") if definition_read else ("write",)),
-            (ROLE,("read",)),(CHAT,("read",)),(MODEL,("infer",)))}}
+            (ROLE,("read",)),(CHAT,("read",)),(model_resource,("infer",)))}}
     path = str(root/"security.sqlite")
     private = sqlite(path)
     try:

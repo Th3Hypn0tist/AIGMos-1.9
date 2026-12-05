@@ -1759,3 +1759,30 @@ Expected total 205. No assistant-side tests executed.
 Next: standalone live acceptance and exact dependency/build and
 contract coverage audit, followed by canonical validation. No KE
 integration. Main and canonical Model unchanged.
+
+
+## Verified standalone composition; owner live acceptance harness — 2026-12-05
+
+Owner target output for runtime commit `a1535ba7503e6c31a9c687690266fd049870e3a8`:
+```
+TOTAL 205 | OK 205 | ERROR 0 | 549.757 ms
+```
+
+Added tests/q_runtime_live.py, an opt-in isolated local Ollama acceptance
+probe running the actual SelectedQ/protected CP foundation, private
+SQLite IAM/AC, scheduler, queue, provider and guarded CS publication.
+Explicit installed model name and digest required. Modes generate/chat
+(native structured QC), compatible (structured QC), q (plain compatible
+chat), stream (plain compatible SSE). Synthetic data only, temporary
+installation, no remote access, model downloads, application bindings,
+or retries. Test fixture only provisions the isolated policy. Denied
+admission and cross-user status checks included. Streaming observation
+is opportunistic; absence of a sampled partial frame is not proof of
+nonstreaming. No claim of live model acceptance without owner evidence.
+One native scripted harness regression, expected 206. No assistant-side
+tests. Existing foundation probes remain opt-in with explicit independent
+test resources; no KE integration.
+
+Next: owner live result and dependency/build boundary audit. Full
+contract coverage, physical pruning and canonical validation remain
+open. Main and canonical Model unchanged.

@@ -129,3 +129,23 @@ For independent local provider probe see `tests/ollama_live.py`.
 For existing foundation probes see `tests/foundation_live.py`.
 All live invocations require explicit selected resources and credentials;
 no private data is sent in the synthetic Ollama probe.
+
+
+### End-to-end local acceptance
+
+First list installed local model identities:
+```sh
+PYTHONPATH=. python3 tests/ollama_live.py
+```
+Then explicitly select a model and its exact digest:
+```sh
+PYTHONPATH=. python3 tests/q_runtime_live.py --model MODEL --digest DIGEST --mode generate
+```
+Other modes: chat (native structured QC), compatible (structured QC),
+q (plain compatible chat), stream (plain compatible SSE). Only select
+modes the model/provider supports. Budgets may be set explicitly using
+--num-ctx, --max-tokens, --timeout. No fallback or automatic model
+selection. The probe creates only a temporary isolated foundation,
+uses synthetic inputs, and checks actual CS/AC admission, completion
+and STATE. It does not validate production deployment or real data.
+One native scripted regression brings expected test all to 206.
