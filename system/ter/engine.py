@@ -7,10 +7,16 @@ from system.cs.parser import parse_line
 
 
 class TER:
-    def __init__(self, errors, execute, event_capacity, runner_capacity, validate_command):
+    def __init__(self, errors, execute, event_capacity, runner_capacity, validate_command,
+                 execution_context=None):
         self.errors = errors
         self.execute = execute
         self.validate_command = validate_command
+        self._context = execution_context
+        if execution_context is not None and not all(callable(getattr(execution_context, n, None))
+                for n in ("current", "trigger", "authorize", "execute")):
+            self.fail("TER_CONTEXT")
+        self._trigger_actors = {}
         if any(type(n) is not int or n < 1 for n in (event_capacity, runner_capacity)):
             self.fail("TER_CONFIG")
         self.event_capacity = event_capacity
@@ -23,6 +29,19 @@ class TER:
 
     def fail(self, code):
         self.errors.fail(code, "TER operation rejected", "HC.TER")
+
+    def _actor(self):
+        return None if self._context is None else self._context.current()
+
+    def _authorize(self, actor, kind, name):
+        if self._context is not None:
+            if self._context.authorize(actor, kind, name) is not True:
+                self.fail("TER_AUTHORITY")
+
+    def _execute(self, command, actor):
+        if self._context is None:
+            return self.execute(command)
+        return self._context.execute(actor, command)
 
     def reload(self, triggers, events, runners):
         # Candidate definitions: trigger -> (read-only predicate CS, event);
@@ -44,6 +63,7 @@ class TER:
             self.fail("TER_REFERENCE")
         t = {}
         previous = {}
+        trigger_actors = {}
         for name, spec in triggers.items():
             if type(spec) not in (tuple, list) or len(spec) != 2:
                 self.fail("TER_TRIGGER")
@@ -51,44 +71,55 @@ class TER:
             if type(event) is not str or event not in e or self.validate_command(command, True) is not True:
                 self.fail("TER_REFERENCE")
             t[name] = (command, event)
-            previous[name] = self.predicate(command)
+            actor = None if self._context is None else self._context.trigger(name)
+            trigger_actors[name] = actor
+            previous[name] = self.predicate(command, actor)
         # Keep old runner state for admitted snapshots, including removed definitions.
         for name in r:
             if name not in self.runners:
                 self.runners[name] = {"started": False, "queue": [], "job": None, "index": 0}
         self.definitions = (t, e, r)
         self.previous = previous
+        self._trigger_actors = trigger_actors
 
-    def predicate(self, command):
-        result = self.execute(command).require_success()
+    def predicate(self, command, actor=None):
+        result = self._execute(command, actor).require_success()
         if not result.payload_present or type(result.value) is not bool:
             self.fail("TER_PREDICATE")
         return result.value
 
     def emit(self, name):
+        self._emit(name, self._actor())
+
+    def _emit(self, name, actor):
+        self._authorize(actor, "event", name)
         _, events, routines = self.definitions
         if name not in events:
             self.fail("TER_EVENT")
         if len(self.events) >= self.event_capacity:
             self.fail("TER_EVENT_FULL")
         runner = events[name]
-        self.events.append((runner, routines[runner]))
+        self._authorize(actor, "runner", runner)
+        self.events.append((name, runner, routines[runner], actor))
 
     def trigger_step(self):
         for name in sorted(self.definitions[0]):
             command, event = self.definitions[0][name]
-            current = self.predicate(command)
+            actor = self._trigger_actors[name]
+            current = self.predicate(command, actor)
             old = self.previous[name]
             self.previous[name] = current
             if current and not old:
-                self.emit(event)
+                self._emit(event, actor)
 
     def start(self, name):
+        self._authorize(self._actor(), "runner", name)
         if name not in self.definitions[2]:
             self.fail("TER_RUNNER")
         self.runners[name]["started"] = True
 
     def stop(self, name, flush=False):
+        self._authorize(self._actor(), "runner", name)
         if name not in self.runners:
             self.fail("TER_RUNNER")
         runner = self.runners[name]
@@ -99,17 +130,22 @@ class TER:
             runner["queue"][:] = []
 
     def admit(self, name, routine):
+        self._admit(name, routine, self._actor(), None)
+
+    def _admit(self, name, routine, actor, event):
+        self._authorize(actor, "runner", name)
         runner = self.runners.get(name)
         if runner is None or not runner["started"]:
             self.fail("TER_STOPPED")
         if len(runner["queue"]) >= self.runner_capacity:
             self.fail("TER_RUNNER_FULL")
-        runner["queue"].append(routine)
+        runner["queue"].append((tuple(routine), actor, event))
 
     def event_step(self):
         if self.events:
-            name, routine = self.events.pop(0)
-            self.admit(name, routine)
+            event, name, routine, actor = self.events.pop(0)
+            self._authorize(actor, "event", event)
+            self._admit(name, routine, actor, event)
 
     def runner_step(self):
         names = sorted(self.runners)
@@ -126,13 +162,17 @@ class TER:
             runner["job"] = runner["queue"].pop(0)
             runner["index"] = 0
         try:
-            self.execute(runner["job"][runner["index"]]).require_success()
+            routine, actor, event = runner["job"]
+            if event is not None:
+                self._authorize(actor, "event", event)
+            self._authorize(actor, "runner", name)
+            self._execute(routine[runner["index"]], actor).require_success()
         except Exception:
             runner["job"] = None
             runner["index"] = 0
             raise
         if runner["job"] is not None:
             runner["index"] += 1
-            if runner["index"] >= len(runner["job"]):
+            if runner["index"] >= len(runner["job"][0]):
                 runner["job"] = None
                 runner["index"] = 0

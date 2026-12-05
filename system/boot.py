@@ -56,7 +56,9 @@ class Boot:
 
     access_setup is a trusted build-selected factory returning (boundary,
     guarded command state). It must bind live IAM and canonical resources.
-    Selected AC rejects restored TER, Expose and boot scripts until actor\n    binding exists, including when initially disabled. persist_activation\n    is a trusted narrow writer (root_path, expected_root) -> True.
+    Selected AC accepts TER only with explicit ter_context_setup and active
+    AC at boot. Expose and boot scripts remain blocked. persist_activation
+    is a trusted narrow writer (root_path, expected_root) -> True.
 
     factories: {name: (factory, interface_names)}; MEM always required.
     command_setup receives private services only in trusted composition
@@ -70,7 +72,7 @@ class Boot:
                  factories, command_setup, restore, check_dependencies,
                  owners=None, input_sources=None, expose_bindings=None,
                  reader=None, script_reader=None, access_setup=None,
-                 persist_activation=None):
+                 persist_activation=None, ter_context_setup=None):
         self._errors = ErrorSystem()
         self._logging = LogSystem()
         self._errors.bind_failed_cs_sink(self._logging.record_failure)
@@ -94,6 +96,7 @@ class Boot:
         self._access_setup = access_setup
         self._access_active = False
         self._persist_activation = persist_activation
+        self._ter_context_setup = ter_context_setup
         self._reader = reader
         self._script_reader = _boot_script if script_reader is None else script_reader
 
@@ -140,6 +143,10 @@ class Boot:
                 or "enabled" not in ac_config
                 or (not self._access_active and not callable(self._persist_activation))):
             self._fail("BOOT_AC_CONFIG", "Incomplete selected AccessCore composition")
+        if self._ter_context_setup is not None and (
+                not selected_ac or not self._access_active
+                or not callable(self._ter_context_setup)):
+            self._fail("BOOT_AC_TER", "TER actor binding requires active AccessCore at boot")
         if selected_ac and self._expose_bindings:
             self._fail("BOOT_AC_EXPOSE", "Authenticated Expose binding unavailable")
         state_config = root["state"]
@@ -192,11 +199,16 @@ class Boot:
                 name, _ = parse_line(command)
             except ValueError:
                 return False
-            return registry.resolve(name) is not None and (
+            return name != "ac.activate" and registry.resolve(name) is not None and (
                 not predicate or name in read_only)
 
+        ter_context = None
+        if self._ter_context_setup is not None:
+            ter_context = self._ter_context_setup(self._cs, root, components)
+            if ter_context is None:
+                self._fail("BOOT_AC_TER", "Missing TER actor binding")
         ter = TER(self._errors, self._cs.execute, root["event"]["capacity"],
-                  root["runner"]["capacity"], validate_command)
+                  root["runner"]["capacity"], validate_command, ter_context)
         self._expose = Expose(self._errors)
         inputs = Input(self._errors, state.input_writer(root.get("input", {}).get("root", "$I")))
         for name in sorted(self._input_sources):
@@ -206,7 +218,7 @@ class Boot:
             self._expose.register(name, self._expose_bindings[name])
 
         names = self._setup(registry, command_state,
-                            None if selected_ac else ter,
+                            None if selected_ac and ter_context is None else ter,
                             None if selected_ac else self._expose)
         if type(names) not in (tuple, list):
             self._fail("BOOT_COMMAND", "Invalid predicate command declaration")
@@ -220,7 +232,7 @@ class Boot:
         definitions = self._restore(state, components)
         if type(definitions) not in (tuple, list) or len(definitions) != 3:
             self._fail("BOOT_TER", "Invalid restored definitions")
-        if selected_ac and any(definitions):
+        if selected_ac and ter_context is None and any(definitions):
             self._fail("BOOT_AC_TER", "Authenticated TER definitions unavailable")
         ter.reload(*definitions)
 

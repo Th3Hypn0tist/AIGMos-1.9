@@ -5,8 +5,7 @@
 
 UNLOCKED, synchronous single-threaded execution only. The trusted owner
 registers only handlers with guarded capabilities; no raw STATE or
-adapter handles may be captured by user-reachable handlers. No listener,
-TER identity propagation is implemented here. Activation is one-way.
+adapter handles may be captured by user-reachable handlers. No listener. Optional volatile TER context. Activation is one-way.
 """
 
 from system.cs.dispatcher import Dispatcher
@@ -134,6 +133,17 @@ class AccessBoundary:
 
         return execute
 
+    def ter_context(self, trigger_credential, canonical_control):
+        """Trusted composition only; selected active AC, never a CS command.
+
+        Trigger credentials are explicitly provisioned by the caller.
+        Control resource IDs come from the owning structure, not syntax.
+        No durable session or authority is created by queue admission.
+        """
+        if not self._enabled or not self._activation_prepared:
+            raise ValueError("TER requires active AC at boot")
+        return _TERContext(self, trigger_credential, canonical_control)
+
     def _command_allowed(self, name):
         if not self._active or self._activation_failed:
             return False
@@ -186,6 +196,47 @@ class AccessBoundary:
         and adapters whose key semantics are known may use this facade.
         """
         return _GuardedState(self, state, canonical_resource)
+
+
+class _TERContext:
+    def __init__(self, boundary, trigger_credential, canonical_control):
+        if not callable(trigger_credential) or not callable(canonical_control):
+            raise ValueError("Explicit TER bindings required")
+        self._boundary = boundary
+        self._trigger = trigger_credential
+        self._canonical = canonical_control
+
+    def current(self):
+        b = self._boundary
+        if not b._active or not b._enabled or b._activation_failed or b._credential is None:
+            b._errors.fail("AC_CONTEXT", "TER actor unavailable", "AC")
+        return b._credential
+
+    def trigger(self, name):
+        b = self._boundary
+        try:
+            actor = self._trigger(name)
+        except Exception:
+            actor = None
+        if actor is None or not b._enabled or b._activation_failed:
+            b._errors.fail("AC_CONTEXT", "Trigger actor unavailable", "AC")
+        return actor
+
+    def authorize(self, actor, kind, name):
+        b = self._boundary
+        if actor is None or not b._enabled or b._activation_failed:
+            return False
+        try:
+            resource = self._canonical(kind, name)
+            return b._access.decide(actor, "write", resource) == "allow"
+        except Exception:
+            return False
+
+    def execute(self, actor, line):
+        b = self._boundary
+        if actor is None or not b._enabled or b._activation_failed:
+            b._errors.fail("AC_CONTEXT", "TER actor unavailable", "AC")
+        return b.execute(line, actor)
 
 
 class _GuardedState:

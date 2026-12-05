@@ -168,17 +168,22 @@ Network protocol and key rotation details remain candidate design.
   authoritative canonical resource mapping; read/write checks and filtered
   navigation implemented for trusted selected handlers. Delete denied pending
   action semantics. Raw STATE remains private; general domain coverage open.
-- [ ] AC.14/15: nested CS and TER identity propagation remain open. No implicit
-  system identity, no unattended authenticated execution.
+- [ ] AC.14/15: invocation-scoped nested CS and selected volatile TER actor
+  propagation implemented. Every queued routine command rechecks live rights.
+  No implicit system identity. Four new tests pending target verification.
 - [ ] AC.18/19: selected BOOT composition and one-way ac.activate implemented.
   CP durable config writer available through trusted persist_activation binding.
   Missing authority fails closed; uncertain write latches CS closed.
-  New activation tests pending; MP writer and production composition open.
+  Owner confirmed 86/86 PASS, including CP activation tests. MP writer and
+  production composition open.
 - [ ] AC.24: five new native cases registered under test ac: commands,
   resources, revocation, ancestor ceiling, required-AC boot rejection.
   Owner reported existing suite passing. Three additional cases now cover
   activation/restart, persistence failure and stale config. Run test ac on
-  target; new results pending. No claim of full integration acceptance.
+  target; owner confirmed 86/86 PASS. Four new cases cover nested scope,
+  nested activation denial, TER actor separation and mid-routine revocation.
+  Expected total 90; new results pending. Run test all for changed HC/BOOT.
+  No full integration acceptance.
 - [ ] AC.08/10/16/17/20/21/22/23/25/27/28: remaining registry, management,
   EXP, adapters, protected configuration, audit identity, topology, build
   pruning, end-to-end integration and synchronization work.
@@ -186,7 +191,16 @@ Network protocol and key rotation details remain candidate design.
 
 The facade is a candidate selected composition, not a second CS engine.
 Selected BOOT uses the guarded facade; TER commands omitted when unavailable.
-Selected AC still rejects restored TER, Expose bindings and boot scripts.
+Selected active AC accepts TER only with a trusted explicit actor context.
+UNLOCKED interpretation: volatile jobs retain an opaque session credential,
+not a grant snapshot; trigger actor is bound at reload by trusted composition.
+Control checks use write on canonical event/runner resources, rechecked at
+admission and execution. Runner start never lends its actor to queued work.
+No durable service identity, credential persistence, or automatic refresh.
+Initially disabled AC requires restart with active AC before selecting TER.
+Expose and boot scripts remain blocked. Nested CS depth limit 16 is
+provisional; nested activation denied. Session credentials must not be
+reassigned to another principal during their lifetime.
 CP writer assumes exclusive ownership of the trusted installation directory. The current storage
 fixture uses exact resource identities, not a proof of CW lineage or alias
 resolution. No generic resource resolver or structural write authority is
