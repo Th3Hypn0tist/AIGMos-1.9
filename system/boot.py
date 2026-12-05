@@ -1,5 +1,5 @@
 # deps: ["HC.STATE", "HC.INPUT", "HC.TER", "HC.CS", "HC.EXPOSE"]
-# libs: ["ERROR", "LOGGING", "ADAPTER_REGISTRY", "MOUNT_REGISTRY"]
+# libs: ["ERROR", "LOGGING", "ADAPTER_REGISTRY", "MOUNT_REGISTRY", "DIAGNOSTIC_BUFFER"]
 # target: MP
 """Trusted BOOT composition; UNLOCKED development ABI.
 
@@ -11,7 +11,8 @@ The candidate config schema is not a locked 1.9 contract.
 
 from system.config import ConfigLoader
 from system.lib.contracts.errors import Error, ErrorSystem
-from system.lib.contracts.logging import LogSystem
+from system.lib.contracts.logging import LogSystem, valid_mode
+from system.lib.contracts.diagnostic_buffer import valid_limit
 from system.lib.adapter_registry import AdapterRegistry
 from system.lib.mount_registry import MountRegistry
 from system.hc.state.engine import State
@@ -34,7 +35,29 @@ def _boot_script(root):
         raise
 
 
+def _diagnostic_settings(root):
+    """Candidate protected root fields from CS Logging v0.1.0.
+    
+    Absent fields preserve the previous volatile, unlimited/off defaults.
+    """
+    errors = root.get("errors", {})
+    logging = root.get("logging", {})
+    if (type(errors) is not dict or set(errors) - {"buffer"}
+            or type(logging) is not dict or set(logging) - {"mode", "buffer"}):
+        raise ValueError("Invalid diagnostic configuration")
+    error_limit = errors.get("buffer", 0)
+    mode = logging.get("mode", "off")
+    log_limit = logging.get("buffer", 0)
+    if not valid_limit(error_limit) or not valid_limit(log_limit) or not valid_mode(mode):
+        raise ValueError("Invalid diagnostic configuration")
+    return error_limit, mode, log_limit
+
+
 def _root_valid(root):
+    try:
+        _diagnostic_settings(root)
+    except ValueError:
+        return False
     state = root.get("state")
     event = root.get("event")
     runner = root.get("runner")
@@ -145,6 +168,9 @@ class Boot:
         root, components = ConfigLoader(
             self._errors, self._root, self._reader
         ).load(_root_valid, self._owners)
+        error_limit, log_mode, log_limit = _diagnostic_settings(root)
+        # Keep the original early Error Buffer; never replace it at BOOT.
+        self._errors.configure(error_limit)
         # Reject missing selected authority or malformed activation config.
         ac_config = root.get("ac", {})
         if type(ac_config) is not dict or type(ac_config.get("enabled", False)) is not bool:
@@ -171,6 +197,11 @@ class Boot:
                 not selected_ac or not self._access_active
                 or not callable(self._deferred_setup)):
             self._fail("BOOT_AC_REQUIRED", "Deferred service requires active AC")
+        # Mode ac cannot silently degrade when AC is absent or disabled.
+        try:
+            self._logging.configure(log_mode, log_limit, self._access_active)
+        except ValueError:
+            self._fail("BOOT_LOG_CONFIG", "Invalid selected logging configuration")
         state_config = root["state"]
         backend = state_config.get("backend", "file" if self._target == "MP" else "sqlite")
         if type(backend) is not str or backend not in self._factories:
@@ -376,6 +407,10 @@ class Boot:
 
     def errors(self):
         return self._errors.snapshot()
+
+    def logs(self):
+        """Trusted BOOT host inspection, not a public CS command or STATE root."""
+        return self._logging.snapshot()
 
     def _cleanup(self):
         failed = False

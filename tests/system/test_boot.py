@@ -29,7 +29,8 @@ def rejects(operation, code):
 
 
 def fixture(root, backend="sqlite", target="CP", explicit=False,
-            script=None, factories=None, dependency_ok=True, restore=None):
+            script=None, factories=None, dependency_ok=True, restore=None,
+            diagnostics=None):
     if factories is None:
         factories = {"mem": (mem, ("storage", "navigation")),
                      "file": (file, ("storage", "navigation")),
@@ -43,6 +44,8 @@ def fixture(root, backend="sqlite", target="CP", explicit=False,
             if backend == "file" else {})}},
         "structured": False},
         "event": {"capacity": 4}, "runner": {"capacity": 4}}
+    if diagnostics is not None:
+        config.update(diagnostics)
     if explicit:
         config["state"]["backend"] = backend
     if restore is None:
@@ -261,6 +264,51 @@ def test_basic_source_bindings():
           "Pruned TER command registered")
 
 
+def test_boot_diagnostic_config():
+    with tempfile.TemporaryDirectory() as root:
+        boot = fixture(root, backend="mem", explicit=True,
+                       diagnostics={"errors": {"buffer": 1},
+                                    "logging": {"mode": "cs", "buffer": 2}})
+        try:
+            boot.start()
+            for line in ("unknown", "set $I:sample:data 4", "missing"):
+                boot.execute(line)
+            errors = boot.errors()
+            logs = boot.logs()
+            check(len(errors) == 1 and errors[0]["code"] == "CS_UNKNOWN",
+                  "Independent Error Buffer capacity")
+            check([row["command"] for row in logs] == ["set", "missing"],
+                  "Independent Log Buffer capacity")
+            check([row["status"] for row in logs] == ["OK", "ERROR"],
+                  "Wrong log classification")
+            check(logs[0]["parameters"] == "[REDACTED]", "Unsafe parameter capture")
+            errors[0]["code"] = "changed"
+            logs[0]["command"] = "changed"
+            check(boot.errors()[0]["code"] == "CS_UNKNOWN"
+                  and boot.logs()[0]["command"] == "set", "Diagnostic snapshot alias")
+        finally:
+            boot.close()
+
+
+def test_boot_diagnostic_rejection():
+    with tempfile.TemporaryDirectory() as root:
+        for config in ({"errors": {"buffer": True}},
+                       {"errors": {"buffer": -1}},
+                       {"logging": {"buffer": 1.5}},
+                       {"logging": {"mode": "debug"}},
+                       {"logging": {"extra": True}},
+                       {"errors": []}):
+            boot = fixture(root, diagnostics=config)
+            rejects(boot.start, "CONFIG_INVALID")
+            check(boot.status() == "failed", "Invalid diagnostics activated BOOT")
+        boot = fixture(root, diagnostics={"logging": {"mode": "ac"}})
+        rejects(boot.start, "BOOT_LOG_CONFIG")
+        check(not os.path.exists(os.path.join(root, "basic.db")),
+              "Rejected diagnostic config opened storage")
+        check(len(boot.errors()) == 1 and not boot.logs(),
+              "Early non-CS error fabricated trace")
+
+
 BOOT_CASES = (
     ("BOOT.cp_default", test_boot_cp_default),
     ("BOOT.mp_selection", test_boot_mp_selection),
@@ -273,4 +321,6 @@ BOOT_CASES = (
     ("BOOT.basic_assignment", test_basic_assignment),
     ("BOOT.basic_source_bindings", test_basic_source_bindings),
     ("BOOT.ter", test_boot_ter),
+    ("BOOT.diagnostic_config", test_boot_diagnostic_config),
+    ("BOOT.diagnostic_rejection", test_boot_diagnostic_rejection),
 )

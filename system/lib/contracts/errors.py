@@ -1,5 +1,5 @@
 # deps: []
-# libs: []
+# libs: ["DIAGNOSTIC_BUFFER"]
 # target: MP
 """Shared, boot-safe Error System Lib.
 
@@ -7,6 +7,9 @@ Contract references: ERROR-01..06, BOOT-01..04.
 Development ABI: UNLOCKED. No CS, AC or transport import.
 Callers supply safe diagnostic text and already-redacted context.
 """
+
+
+from system.lib.contracts.diagnostic_buffer import copy_value as _copy_record, trim, valid_limit
 
 
 class Error(Exception):
@@ -29,7 +32,7 @@ class ErrorSystem:
 
     def configure(self, limit):
         """Zero retains all records; positive limit retains newest N."""
-        if type(limit) is not int or limit < 0:
+        if not valid_limit(limit):
             self.fail("ERROR_CONFIG", "Invalid Error Buffer limit", "ERROR")
         self._limit = limit
         self._trim()
@@ -40,11 +43,10 @@ class ErrorSystem:
         self._failed_cs_sink = sink
 
     def _trim(self):
-        if self._limit > 0 and len(self._records) > self._limit:
-            del self._records[:-self._limit]
+        trim(self._records, self._limit)
 
     def snapshot(self):
-        return [_copy_record(record) for record in self._records]
+        return _copy_record(self._records)
 
     def fail(self, code, message, source, cs=None, actor=None):
         """Record one new failure and raise it. Never return success.
@@ -76,13 +78,3 @@ class ErrorSystem:
                     record["trace_status"] = "failed"
         raise failure
 
-
-def _copy_record(value):
-    """Copy JSON-compatible diagnostic values without external libraries."""
-    if isinstance(value, dict):
-        return {key: _copy_record(item) for key, item in value.items()}
-    if isinstance(value, list):
-        return [_copy_record(item) for item in value]
-    if isinstance(value, tuple):
-        return tuple(_copy_record(item) for item in value)
-    return value

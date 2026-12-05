@@ -6,7 +6,7 @@
   "repository": "Th3Hypn0tist/AIGMos-1.9",
   "branch": "dev/q-qc-runtime",
   "baseline_audit_commit": "ce3924d142ea8537be511581886ee30a76be406d",
-  "latest_runtime_commit": "b865855bf90e75f451d88af58eaa295355dfdeec",
+  "latest_runtime_commit": "b034652be7a6e1f3b0a048aeb166380e02797e0a",
   "read_first": [
     "development/FOUNDATION_WORKLIST_v0.2.0.md",
     "development/BASIC_CAPABILITY_AUDIT_v0.1.0.md",
@@ -44,13 +44,13 @@
     "workstreams": 9,
     "all_open": false,
     "next": [
-      "W00.03",
-      "W00.04"
+      "W00.04",
+      "W00.03"
     ],
-    "note": "W00.03 IN_PROGRESS; second source interface trace recorded. W00.04 relevant first-pass evidence available; next implementation candidate, remaining W00.03 evidence still tracked.",
+    "note": "W00.04 IN_PROGRESS: protected root diagnostic settings and shared primitive implemented, owner tests and AC actor/authorized diagnostics pending. W00.03 partial trace remains IN_PROGRESS.",
     "status_counts": {
-      "OPEN": 70,
-      "IN_PROGRESS": 1,
+      "OPEN": 69,
+      "IN_PROGRESS": 2,
       "OWNER_TEST_PASS": 1,
       "ACCEPTED": 2
     }
@@ -65,8 +65,8 @@
       "association": "requested runtime; owner local SHA not supplied",
       "raw": "TOTAL 271 | OK 271 | ERROR 0 | 4233.113 ms"
     },
-    "current_expected": 271,
-    "current_verified": true,
+    "current_expected": 275,
+    "current_verified": false,
     "owner_runs": true,
     "commands": [
       "git pull --ff-only",
@@ -82,7 +82,7 @@
       "ter",
       "expose"
     ],
-    "note": "Owner confirmed 271/271 through requested AIGMos CS baseline; interactive onboarding/Expose return remains unverified.",
+    "note": "Four diagnostic tests added; expected 275, owner native result pending. Previous 271/271 retained.",
     "previous_owner_confirmed": {
       "commit": "dcf4d46e5b35c1b92c3f55ad03e02c52fca6863d",
       "total": 258,
@@ -118,7 +118,7 @@
     "D5: normal runtime has single CS View, not ViewSession; shared editor and no real multi-panel QMON.",
     "D6–D9: renderer/wrap/focus gaps, provisioning marker across DBs, Expose validation order, Error/Log config gap."
   ],
-  "resume_instruction": "Continue D-016 and D-017. W00.03 partial trace recorded; W00.04 Error/Log configuration and shared helper consolidation is next implementation candidate after checking exact existing BOOT/AC paths. Finish remaining contract/helper/test trace as needed before related implementation. Owner 271/271; W00.00 interactive acceptance pending.",
+  "resume_instruction": "Run owner `test all` expected 275 through actual AIGMos CS. W00.04 partial implementation pending tests and actor/authorized diagnostic work; W00.03 remaining correspondence open. Preserve D-016/D-017. Verify HEAD.",
   "limitations": [
     "Audit is not exhaustive contract/test verification; screenshot revision and full subcommands unresolved.",
     "No new runtime code or tests in this handover/worklist commit.",
@@ -249,5 +249,32 @@
     "status": "confirmed",
     "runtime_changed": false,
     "worklist_correction": "W04.02 no W03.08 prerequisite; verify without EXP"
+  },
+  "diagnostic_increment": {
+    "parent": "b034652be7a6e1f3b0a048aeb166380e02797e0a",
+    "requirements": [
+      "LOG-01–06",
+      "ERROR-01–06",
+      "BOOT-01–04",
+      "D-016"
+    ],
+    "new_cases": [
+      "CS.diagnostic_buffers",
+      "BOOT.diagnostic_config",
+      "BOOT.diagnostic_rejection",
+      "BUILD.local_diagnostic_config"
+    ],
+    "expected_total": 275,
+    "owner_result": "pending",
+    "candidate_config": {
+      "errors": {
+        "buffer": 0
+      },
+      "logging": {
+        "mode": "off",
+        "buffer": 0
+      }
+    },
+    "remaining": "AC actor attribution and authorized diagnostic inspection, nested trace/redaction review; no automatic persistence approved."
   }
 }

@@ -36,7 +36,8 @@ POLL_SECONDS = 0.01
 def _local_config(config, components):
     """Reject optional configuration not owned by this explicit selection."""
     if components or set(config) - {"instance_name", "ip", "group",
-                                    "state", "event", "runner", "input", "ac", "expose"}:
+                                    "state", "event", "runner", "input", "ac", "expose",
+                                    "errors", "logging"}:
         return False
     # Retain legacy config compatibility: identity fields are optional for
     # existing installations, explicit in every newly provisioned one.

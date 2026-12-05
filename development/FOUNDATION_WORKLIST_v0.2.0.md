@@ -9,8 +9,8 @@ Active task queue for foundation work. This supersedes the older *execution orde
 - 74 actionable tasks in 9 workstreams, all OPEN at creation (remaining acceptance work, not a claim that existing code is absent).
 - Last owner-confirmed native test: 271/271, ERROR 0, 4233.113 ms, associated with requested runtime `b865855bf90e75f451d88af58eaa295355dfdeec` (owner did not supply local SHA). Previous confirmed: 258/258, 2782.802 ms, dcf4d46e5b35c1b92c3f55ad03e02c52fca6863d.
 - Audit: 58 capability rows (4 present, 29 partial, 21 missing, 3 not selected, 1 unverified); 48 historical command/family labels, 9 concrete findings. Audit counts are not task counts or completion percentages.
-- Current native expectation and actual owner result match: 271. Includes the native runtime CS integration and both protected-import regressions. Independent local SHA attestation and interactive onboarding/Expose return evidence are still absent.
-- Current: 2 ACCEPTED (W00.01–02), 1 OWNER_TEST_PASS (W00.00), 1 IN_PROGRESS (W00.03), 70 OPEN. Historical source label coverage 48/48 (35 Git pin + 13 owner archive). Checked runtime HEAD `b865855bf90e75f451d88af58eaa295355dfdeec`.
+- Current native expectation: 275 (+4 diagnostic cases); last owner-confirmed result 271. Includes the native runtime CS integration and both protected-import regressions. Independent local SHA attestation and interactive onboarding/Expose return evidence are still absent.
+- Current: 2 ACCEPTED (W00.01–02), 1 OWNER_TEST_PASS (W00.00), 2 IN_PROGRESS (W00.03–04), 69 OPEN. Historical source label coverage 48/48 (35 Git pin + 13 owner archive). Checked runtime HEAD `b865855bf90e75f451d88af58eaa295355dfdeec`.
 - **Next: W00.03 requirement trace matrix.** Owner native gate passed. W00.00 interactive onboarding/Expose return remains outstanding; no full acceptance claimed. W00.01 accepted for the current trusted local CP import boundary only, not future FILE/export or hostile filesystem behavior. W00.02–03 remain source evidence gates.
 
 ## Rules and acceptance
@@ -33,7 +33,7 @@ Source pins: legacy Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63
 | W00.01 | P0 | W00.00 | BOOT-04, STATE-05, D1 | ACCEPTED | Close protected configuration import boundary | Synthetic config/config.json tests: direct path, recursive directory, symbol-resolved source and selected source alias cannot read protected configuration. Preserve permitted setup import. |
 | W00.02 | P0 | W00.00 | F02, screenshot supplement | ACCEPTED | Recover exact historical revisions and command bodies | Map 48 displayed labels to concrete commands, source refs, syntax, effects, roots, targets and tests; distinguish unavailable source from verified implementation. No invented math/EXP/domain operations. |
 | W00.03 | P0 | W00.02 | TEST-02, MODULE-03 | IN_PROGRESS | Establish requirement and primitive trace matrix | Audit exact latest Model, reused locked contracts and owner decisions per task; record conflicts and explicit equivalents. Map semantic primitives across consumers, existing implementation or gap, single owner, declared dependencies, targets and tests; no duplicate implementation. Preserve unlocked status. |
-| W00.04 | P0 | W00.01 | SEC-01, D9 | OPEN | Error/Log configuration and inspection | Validate limits/modes, mandatory failed CS trace even off, redaction, actor when AC active, authorized diagnostics; decide durable vs volatile policy from contracts. |
+| W00.04 | P0 | W00.01 | SEC-01, D9 | IN_PROGRESS | Error/Log configuration and inspection | Validate limits/modes, mandatory failed CS trace even off, redaction, actor when AC active, authorized diagnostics; decide durable vs volatile policy from contracts. |
 
 ## W01 — CS and symbol owners
 
@@ -218,6 +218,12 @@ Owner clarified that TER does not need EXP for anything. Recorded D-017, removed
 ### W00.03 – second primitive trace increment
 
 Extended REQUIREMENT_PRIMITIVE_TRACE_v0.1.0.md with existing TER, adapter, security, View/Panel, Expose/REST, provisioning and build owner interfaces. Confirmed HC.TER header has only HC.CS and ERROR dependencies; retained D-017. Identified adapter validation/navigation as consolidation candidates requiring body comparison, and missing replace_tree in inspected guarded/DWH facades and FILE/PSQL adapters. W00.03 remains IN_PROGRESS: remaining shard/pinned contract/helper/test mapping incomplete (connector call budget reached). W00.04 has relevant first-pass evidence and is the next implementation candidate, with W00.03 trace continuing where needed. No runtime edits or tests; 271/271 remains current. Status counts unchanged.
+
+### W00.04 — shared diagnostic primitives and protected BOOT configuration
+
+Read LOG-01–06, ERROR-01–06, BOOT-01–04, current BOOT/CS/AC source and developer/contracts/AIGMos_1.9_CS_Logging_v0.1.0.json. Implement D-016 for the confirmed duplicate recursive diagnostic copy and newest-N retention helpers in system/lib/contracts/diagnostic_buffer.py; independent Error and Log Buffer instances, limits and semantics remain separate. Explicit DIAGNOSTIC_BUFFER System Lib dependency in ERROR/LOGGING/BOOT and local selected profile; MP-compatible, no external dependencies. BOOT applies protected root candidate errors.buffer and logging.mode/buffer, defaults 0/off/0 preserve current behavior. Reject invalid fields, bool/negative/noninteger limits and unavailable ac mode before storage opens. Keep early ErrorSystem instance; no fabricated CS trace. Volatile buffers remain current behavior; automatic FILE persistence not agreed. Trusted host logs() mirrors existing errors() snapshot access; no public CS diagnostic command or STATE projection added. Local launcher allows candidate root fields.
+
+Four new cases: CS.diagnostic_buffers, BOOT.diagnostic_config, BOOT.diagnostic_rejection, BUILD.local_diagnostic_config. Expected 275, owner run pending. W00.04 remains IN_PROGRESS: AC actor attribution, safe authorized diagnostics surface and remaining redaction/nested trace correspondence require further implementation; no claim that mode ac captures actor yet. Candidate field names follow prior candidate source; capacities preserve old defaults, not locked schema. W00.03 partial trace remains open. No Model/main changes. Changed paths include shared primitive, Error/Logging, BOOT, local profile, launcher, CS/BOOT/BUILD tests, worklist and handover.
 
 ## Definition of release readiness
 

@@ -277,6 +277,34 @@ def test_native_group_aliases():
           "All summary count changed")
 
 
+def test_diagnostic_buffers():
+    from system.lib.contracts.errors import Error
+    errors = ErrorSystem(limit=0)
+    logging = LogSystem(mode="off", limit=1)
+    errors.bind_failed_cs_sink(logging.record_failure)
+    for index in (1, 2):
+        context = {"invocation_id": index, "command": "sample",
+                   "parameters": {"safe": [index, ("tuple",)]}}
+        try:
+            errors.fail("CS_TEST", "Expected failure", "TEST", cs=context)
+        except Error:
+            pass
+        context["parameters"]["safe"][0] = 99
+    check(len(errors.snapshot()) == 2, "Zero capacity must retain all")
+    check(len(logging.snapshot()) == 1, "Newest log limit")
+    check(logging.snapshot()[0]["parameters"]["safe"] == [2, ("tuple",)],
+          "Shared primitive lost diagnostic value semantics")
+    check(errors.snapshot()[0]["cs"]["parameters"]["safe"][0] == 1,
+          "Diagnostic context aliased caller")
+    errors.configure(1)
+    check(errors.snapshot()[0]["cs"]["invocation_id"] == 2,
+          "Newest Error Buffer retention")
+    logging.configure("cs", 0)
+    logging.record_success({"invocation_id": 3, "command": "sample", "parameters": ""})
+    check(len(logging.snapshot()) == 2 and len(errors.snapshot()) == 1,
+          "Buffer ownership merged")
+
+
 CASES = (
     ("CS.parser", test_parser),
     ("CS.assignment_parse", test_assignment_parse),
@@ -297,4 +325,5 @@ CASES = (
     ("CS.command_source_invalid", test_command_source_invalid),
     ("CS.command_source_registry", test_command_source_registry),
     ("CS.native_group_aliases", test_native_group_aliases),
+    ("CS.diagnostic_buffers", test_diagnostic_buffers),
 )

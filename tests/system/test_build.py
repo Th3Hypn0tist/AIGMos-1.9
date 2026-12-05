@@ -279,6 +279,23 @@ def test_local_runtime_fail_closed():
         check(not (root / "state.sqlite").exists(), "Rejected boot opened storage")
 
 
+def test_local_diagnostic_config():
+    import os
+    if os.name != "posix":
+        return
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        local_config(root, lambda cfg: cfg.update(
+            errors={"buffer": 1}, logging={"mode": "cs", "buffer": 3}))
+        result = local_run(root, "set $system:count 42\nget $system:count\n")
+        check(result.returncode == 0 and result.stdout.splitlines()[1:] == ["OK", "42"],
+              "Local config rejected selected diagnostics: " + result.stderr)
+        local_config(root, lambda cfg: cfg.update(logging={"mode": "ac"}))
+        denied = local_run(root, "")
+        check(denied.returncode != 0 and "BOOT_LOG_CONFIG" in denied.stderr,
+              "Local profile silently downgraded ac logging")
+
+
 def test_local_runtime_cs_failure():
     import os
     if os.name != "posix":
@@ -781,6 +798,7 @@ BUILD_CASES = (
     ("BUILD.local_runtime_restart", test_local_runtime_restart),
     ("BUILD.local_runtime_fail_closed", test_local_runtime_fail_closed),
     ("BUILD.local_runtime_cs_failure", test_local_runtime_cs_failure),
+    ("BUILD.local_diagnostic_config", test_local_diagnostic_config),
     ("BUILD.local_import_code", test_local_import_code),
     ("BUILD.local_import_rejects", test_local_import_rejects),
     ("BUILD.local_import_protected_config", test_local_import_protected_config),

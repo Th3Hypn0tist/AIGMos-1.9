@@ -1,5 +1,5 @@
 # deps: []
-# libs: []
+# libs: ["DIAGNOSTIC_BUFFER"]
 # target: MP
 """Shared Log Buffer; no CS, AC or transport import.
 
@@ -8,15 +8,22 @@ supply redacted, JSON-compatible context and unique invocation IDs.
 """
 
 
+from system.lib.contracts.diagnostic_buffer import copy_value as _copy, trim, valid_limit
+
+
+def valid_mode(mode):
+    return mode in ("off", "cs", "ac")
+
+
 class LogSystem:
     def __init__(self, mode="off", limit=0, ac_active=False):
         self._records = []
         self.configure(mode, limit, ac_active)
 
     def configure(self, mode, limit, ac_active=False):
-        if mode not in ("off", "cs", "ac"):
+        if not valid_mode(mode):
             raise ValueError("Invalid logging mode")
-        if type(limit) is not int or limit < 0:
+        if not valid_limit(limit):
             raise ValueError("Invalid Log Buffer limit")
         if type(ac_active) is not bool:
             raise ValueError("Invalid AC state")
@@ -27,8 +34,7 @@ class LogSystem:
         self._trim()
 
     def _trim(self):
-        if self._limit > 0 and len(self._records) > self._limit:
-            del self._records[:-self._limit]
+        trim(self._records, self._limit)
 
     def snapshot(self):
         return _copy(self._records)
@@ -66,12 +72,3 @@ class LogSystem:
         self._records.append(record)
         self._trim()
 
-
-def _copy(value):
-    if isinstance(value, dict):
-        return {key: _copy(item) for key, item in value.items()}
-    if isinstance(value, list):
-        return [_copy(item) for item in value]
-    if isinstance(value, tuple):
-        return tuple(_copy(item) for item in value)
-    return value
