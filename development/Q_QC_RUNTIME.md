@@ -1671,3 +1671,49 @@ Expected total 197. Owner execution pending; no assistant-side tests.
 Cancellation command name and receipt ABI are UNLOCKED.
 Next: streaming/live overlay, KE integration, live acceptance and
 canonical validation. Main and canonical Model unchanged.
+
+
+## Verified cancellation baseline; streaming / live overlay — 2026-12-05
+
+Owner target output for runtime commit `bdb0190ed039805f8fe1069df967c01fddf6f3db`:
+```
+TOTAL 197 | OK 197 | ERROR 0 | 416.741 ms
+```
+
+Selected plain Q streaming on the shared compatible protocol and
+concurrent worker. Bounded SSE parsing, exact stream identity,
+terminal stop/usage/[DONE] validation, transient response and optional
+thinking mailbox. Thinking visibility requires both think and
+view_thinking. No durable reasoning or partial chat turns. Provider
+threads append only to the bounded mailbox; the existing owner flow
+validates and publishes the completed chat through guarded CS. The
+read-only q.live command is owner-scoped and rechecks live authority.
+Cancellation immediately drops the mailbox and fences late publication.
+No renderer implementation, streaming tools, QC/QT streaming, or live
+provider validation in this increment. Strict SSE subset requires
+usage telemetry; provider compatibility is not assumed. ABI UNLOCKED.
+Four new native cases, expected total 201. Owner execution pending;
+no assistant-side tests.
+
+## Scope correction — explicit owner decision, 2026-12-05
+
+KnowledgeEngine integration is outside this project's implementation
+scope. This supersedes every earlier worklist item proposing KE
+integration. KE requirements and existing implementation references
+are input evidence for general AIGMos capabilities only. No KE
+repository changes, KE-specific runtime bindings, migration,
+consumer-side integration or KE deployment are part of this work.
+AIGMos remains independently usable and consumer-neutral.
+
+### Remaining AIGMos worklist
+
+- Validate the streaming increment with the native suite.
+- Review remaining AIGMos Q/role/tool contract coverage and explicitly
+  selected provider capabilities; close gaps or document unsupported
+  variants without introducing application-specific logic.
+- Validate standalone AIGMos live provider and foundation interfaces
+  (local inference, PostgreSQL, IAM/TLS as selected).
+- Complete standalone configuration/composition and documentation.
+- Canonical validation and dependency/build boundary verification.
+
+Main and canonical Model unchanged. No KE repository modifications.

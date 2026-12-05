@@ -48,12 +48,22 @@ class CompatibleHTTP:
         return remaining
 
     def __call__(self, route, payload, deadline):
+        return self._exchange(route, payload, deadline)
+
+    def stream(self, payload, deadline, consume):
+        return self._exchange('/v1/chat/completions', payload, deadline, consume)
+
+    def _exchange(self, route, payload, deadline, consume=None):
         if route not in ("/v1/models", "/v1/chat/completions"):
             raise ValueError("Unsupported compatible route")
         if (route == "/v1/models") != (payload is None):
             raise ValueError("Invalid compatible operation")
         headers = {"Accept": "application/json", "Content-Type": "application/json",
                    "Connection": "close"}
+        if consume is not None:
+            if not callable(consume) or payload.get("stream") is not True:
+                raise ValueError("Invalid stream operation")
+            headers["Accept"] = "text/event-stream"
         if self.remote:
             key = os.environ.get(self._key_env)
             if not key or any(c.isspace() or ord(c) < 33 or ord(c) > 126 for c in key):
@@ -74,6 +84,23 @@ class CompatibleHTTP:
             response = conn.getresponse()
             if response.status != 200:
                 raise ValueError("Compatible HTTP request rejected")
+            if consume is not None:
+                if response.getheader("Content-Type", "").split(";")[0].strip().lower() != "text/event-stream":
+                    raise ValueError("Expected SSE response")
+                def chunks():
+                    total = 0
+                    while True:
+                        remaining = self._remaining(deadline)
+                        if conn.sock is not None:
+                            conn.sock.settimeout(remaining)
+                        chunk = response.read1(65536)
+                        if not chunk:
+                            break
+                        total += len(chunk)
+                        if total > 16777216:
+                            raise ValueError("Stream exceeds bound")
+                        yield chunk
+                return consume(chunks())
             raw = bytearray()
             while True:
                 remaining = self._remaining(deadline)
@@ -246,11 +273,11 @@ class OpenAIChat:
                 "digest": digest, "json": encode(value)}
 
 
-    def chat(self, request, deadline):
+    def _chat_payload(self, request, streaming=False):
         profile, role, messages = request["profile"], request["role"], request["messages"]
         number = request["request_id"]
         if (not self._selected(profile) or type(number) is not int or number < 1
-                or profile.get("stream") is not False
+                or profile.get("stream") is not streaming
                 or type(profile.get("think")) is not bool
                 or type(profile.get("view_thinking")) is not bool
                 or type(profile.get("max_tokens")) is not int
@@ -268,7 +295,7 @@ class OpenAIChat:
         if ((self._pin is not None and not _digest(digest))
                 or (self._pin is None and digest is not None)):
             raise ValueError("Unsupported model pin")
-        payload = {"model": profile["model"], "stream": False,
+        payload = {"model": profile["model"], "stream": streaming,
                    self._token_field: profile["max_tokens"],
                    "messages": [{"role": "system", "content": role["system"]}] + messages}
         if self._reasoning is None:
@@ -278,6 +305,12 @@ class OpenAIChat:
             raise ValueError("Unsupported reasoning selection")
         else:
             payload["reasoning_effort"] = self._reasoning[profile["think"]]
+        return payload
+
+    def chat(self, request, deadline):
+        profile = request['profile']
+        number, digest = request['request_id'], profile['digest']
+        payload = self._chat_payload(request)
         response = self._call("/v1/chat/completions", payload, deadline)
         choices = response.get("choices")
         if (response.get("model") != profile["model"]
@@ -434,3 +467,19 @@ class OpenAIChat:
             raise ValueError("Incomplete compatible tool response")
         return {"request_id": number, "model": response["model"], "digest": digest,
                 "text": text, "call": call, "completion_tokens": completion}
+
+
+    def stream_chat(self, request, deadline, emit):
+        from system.library.adapters.compatible_sse import assemble
+        payload = self._chat_payload(request, streaming=True)
+        profile = request["profile"]
+        if not callable(getattr(self._transport, "stream", None)) or not callable(emit):
+            raise ValueError("Streaming capability unavailable")
+        payload["stream_options"] = {"include_usage": True}
+        text = self._transport.stream(payload, deadline,
+            lambda chunks: assemble(chunks, profile, emit,
+                                    lambda: self._clock() < deadline))
+        if self._clock() >= deadline:
+            raise TimeoutError("Compatible stream deadline")
+        return {"request_id": request["request_id"], "model": profile["model"],
+                "digest": profile["digest"], "text": text}

@@ -20,7 +20,7 @@ from system.lib.structured import check_schema, decode, encode, validate, _json_
 class Worker:
     def __init__(self, queue, profiles, roles, providers, prepare, authorize,
                  resolve_symbol, validate_result, publish, errors, clock=None, tasks=None, chats=None, tool_tasks=None, tool_dispatch=None,
-                 chat_tools=None, qc_tools=None):
+                 chat_tools=None, qc_tools=None, live_open=None):
         if (type(providers) is not dict
                 or any(not callable(getattr(p, "check_pin", None))
                        or not (callable(getattr(p, "invoke", None))
@@ -42,6 +42,7 @@ class Worker:
         self._clock = time.monotonic if clock is None else clock
         self._tool_tasks = {} if tool_tasks is None else dict(tool_tasks)
         self._tool_dispatch = tool_dispatch
+        self._live_open = live_open
         self._chat_tools = {} if chat_tools is None else dict(chat_tools)
         self._qc_tools = {} if qc_tools is None else dict(qc_tools)
         self._chats = {} if chats is None else dict(chats)
@@ -211,8 +212,11 @@ class Worker:
         profile = self._profiles.resolve(job.alias)
         provider = self._providers.get(profile["provider"])
         tool_binding = self._chat_tools.get(job.alias)
-        if (profile["stream"] or (tool_binding is None
-                and not callable(getattr(provider, "chat", None)))):
+        streaming = profile["stream"]
+        if ((streaming and (tool_binding is not None or not callable(self._live_open)
+                           or not callable(getattr(provider, "stream_chat", None))))
+                or (not streaming and tool_binding is None
+                    and not callable(getattr(provider, "chat", None)))):
             self._fail("Q_PROVIDER")
         deadline = self._clock() + profile["timeout_seconds"]
         _, raw = parse_line(job.line)
@@ -245,7 +249,12 @@ class Worker:
         self._check_deadline(deadline)
         request = {"request_id": job.number, "profile": dict(profile),
                    "role": role, "messages": messages}
-        if tool_binding is None:
+        if streaming:
+            live = self._live_open(job, profile, plan)
+            response = yield (provider.stream_chat, (decode(encode(request)), deadline, live.append))
+            if type(response) is not dict or response.get("text") != live.snapshot()["response"]:
+                self._fail("Q_CORRELATION")
+        elif tool_binding is None:
             response = yield (provider.chat, (decode(encode(request)), deadline))
         else:
             def allowed():

@@ -67,6 +67,7 @@ class QCService:
         self.qc_tools = {} if qc_tools is None else dict(qc_tools)
         self.queue = None
         self._actors = {}
+        self._live = {}
         self._records = {}
         self._completed = []
         self._cursor = 0
@@ -100,7 +101,8 @@ class QCService:
                              self._prepare, self._authorize, self._resolve,
                              self.validate_result, self._publish, errors, tasks=self.tasks, chats=self.chats,
                              tool_tasks=self.tool_tasks, tool_dispatch=tool_dispatch,
-                             chat_tools=self.chat_tools, qc_tools=self.qc_tools)
+                             chat_tools=self.chat_tools, qc_tools=self.qc_tools,
+                             live_open=self._open_live if self.parallelism else None)
         for alias in self.aliases:
             name = "qc" if alias == "default" else "qc." + alias
             registry.register(name, self._handler(name, alias), effect="control")
@@ -119,6 +121,8 @@ class QCService:
                 registry.register("qt.default", self._handler("qt.default", alias), effect="control")
         registry.register("qc.status", self._status, effect="read")
         registry.register("qc.cancel", self._cancel_command, effect="control")
+        if self.parallelism and self.chats:
+            registry.register("q.live", self._live_status, effect="read")
         if self.catalog is not None:
             registry.register("q.models", self._models, effect="read")
         if self.parallelism:
@@ -189,6 +193,7 @@ class QCService:
         return success(value)
 
     def _complete(self, number, outcome, status):
+        self._drop_live(number)
         record = self._records[number]
         record["outcome"], record["status"] = outcome, status
         self._actors.pop(number).close()
@@ -210,6 +215,7 @@ class QCService:
             return True
         if self._concurrent is not None and self._concurrent.cancel(number):
             record["status"] = "cancelling"
+            self._drop_live(number)
             return True
         return False
 
@@ -227,6 +233,36 @@ class QCService:
         if not self._cancel(number):
             self._fail("Q_CANCEL")
         return success({"request_id": number, "status": record["status"]})
+
+    def _open_live(self, job, profile, plan):
+        from system.cm.q.live import Live
+        if job.number in self._live or not self._allow(job.context, "submit", profile, plan):
+            self._fail("AC_DENIED")
+        live = Live(profile["think"] and profile["view_thinking"])
+        self._live[job.number] = (live, dict(profile), dict(plan))
+        return live
+
+    def _drop_live(self, number):
+        row = self._live.pop(number, None)
+        if row is not None:
+            row[0].close()
+
+    def _live_status(self, raw, context):
+        number, record = self._owned_record(raw)
+        row = self._live.get(number)
+        if row is None:
+            return success({"request_id": number, "status": record["status"],
+                            "live": None})
+        live, profile, plan = row
+        actor = self._actors[number]
+        target = self.resource("target", plan["target"])
+        if (not self._allow(actor, "submit", profile, plan)
+                or not actor.authorize("read", target)
+                or not self.boundary.authorize_resource("read", target)):
+            self._fail("AC_DENIED")
+        snapshot = live.snapshot()
+        return success({"request_id": number, "status": record["status"],
+                        "live": snapshot})
 
     def _models(self, raw, context):
         if raw:
@@ -262,6 +298,8 @@ class QCService:
     def close(self):
         if self.queue is None:
             return
+        for number in tuple(self._live):
+            self._drop_live(number)
         if self._concurrent is not None:
             for number in self._concurrent.close():
                 _, outcome = self.worker.cancelled(number)

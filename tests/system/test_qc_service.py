@@ -17,7 +17,7 @@ REF = "#ROLES:review.role"
 
 
 def fixture(routine=False, enabled=True, catalog=None, role_resource=REF, chats=None, chat_roles=None, tool_tasks=None, tool_setup=None, chat_tools=None, qc_tools=None, parallelism=0, extra_aliases=(),
-            backend_limits=None):
+            backend_limits=None, stream=False, think=False, view_thinking=False):
     roles = Roles({REF: {"kind": "role", "protocol": "fixture",
                         "version": 1, "role_id": "review",
                         "system_prompt": "Review evidence.",
@@ -33,7 +33,7 @@ def fixture(routine=False, enabled=True, catalog=None, role_resource=REF, chats=
               "ac": {"enabled": enabled}}
     qconfig = {"default": {"provider": "ollama", "model": "fixture",
         "digest": "a"*64, "timeout_seconds": 10, "max_tokens": 128,
-        "num_ctx": 1024, "stream": False, "think": False, "view_thinking": False}}
+        "num_ctx": 1024, "stream": stream, "think": think, "view_thinking": view_thinking}}
     for alias in extra_aliases:
         qconfig[alias] = dict(qconfig["default"])
 
@@ -82,7 +82,7 @@ def fixture(routine=False, enabled=True, catalog=None, role_resource=REF, chats=
         if role_resource is not None:
             resources[role_resource] = {"read": {"user": ["a"]}}
         if chats is not None:
-            for name in ("q", "q.default"):
+            for name in ("q", "q.default", "q.live"):
                 commands[name] = {"execute": {"all": True}}
             for binding in chats.values():
                 resources[binding.target] = {"read": {"user": ["a"]}, "write": {"user": ["a"]}}

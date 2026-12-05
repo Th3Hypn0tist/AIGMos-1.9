@@ -9,13 +9,13 @@ from tests.system.test_qc_service import fixture, advance, REF
 import json
 
 
-def setup():
+def setup(**options):
     role = {"kind": "role", "protocol": "fixture", "version": 1,
             "role_id": "chat", "system_prompt": "Answer the user."}
     roles = Roles({REF: role})
     chat = Chat("$Q", REF, roles.pin(REF))
     boot, service, sessions, state, trace = fixture(
-        chats={"default": chat}, chat_roles=roles)
+        chats={"default": chat}, chat_roles=roles, **options)
     return boot, service, sessions, state, trace, chat
 
 
