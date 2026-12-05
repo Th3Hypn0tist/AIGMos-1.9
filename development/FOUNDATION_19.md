@@ -825,3 +825,16 @@ before enabling these templates in normal runtime. No Model/HC/Q changes.
 
 One new native geometry corpus case: expected 264, last owner-confirmed
 258. No assistant-side test execution or interactive acceptance claim.
+
+## Primary View acceptance target — owner clarification
+
+qmon.tmpl is the primary integration View, projecting three independent
+chat Views: Q, CODER and HELP. All three expose their chat Panel as q.
+Current target bindings: |Q:q, |CODER:q, |HELP:q.
+CODER is a chat at this stage, not a separate code-editor Panel.
+For the 1.9 target, coder.tmpl uses q id="q" and cs qtarget="|:q";
+qmon.tmpl uses target="|CODER:q". Preserve the original uploaded 1.8
+templates as historical regression fixtures, including |CODER:code.
+No special-case renderer or new Panel type for CODER. QMON projects
+existing instances without creating new bots. Runtime implementation
+and acceptance remain open. Documentation clarification only.
