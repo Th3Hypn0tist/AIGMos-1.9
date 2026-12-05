@@ -301,3 +301,116 @@ class OpenAIChat:
             raise ValueError("Reported budget exceeded")
         return {"request_id": number, "model": response["model"],
                 "digest": digest, "text": message["content"]}
+
+
+    def tool_turn(self, request, deadline):
+        profile, role = request["profile"], request["role"]
+        number = request["request_id"]
+        messages, tools = request["messages"], request["tools"]
+        if (not self._selected(profile) or type(number) is not int or number < 1
+                or profile.get("stream") is not False
+                or type(profile.get("think")) is not bool
+                or type(profile.get("view_thinking")) is not bool
+                or type(profile.get("max_tokens")) is not int
+                or not 1 <= profile["max_tokens"] <= profile["num_ctx"]
+                or type(role.get("system")) is not str
+                or type(messages) is not list or not 1 <= len(messages) <= 7
+                or len(messages) % 2 != 1
+                or type(tools) is not list or len(tools) > 32):
+            raise ValueError("Invalid compatible tool turn")
+        digest = profile.get("digest")
+        if ((self._pin is not None and not _digest(digest))
+                or (self._pin is None and digest is not None)):
+            raise ValueError("Unsupported model pin")
+        names, wire_tools = set(), []
+        for tool in tools:
+            if (type(tool) is not dict or set(tool) != {"name", "summary", "schema"}
+                    or type(tool["name"]) is not str or not tool["name"].startswith("t")
+                    or not tool["name"][1:].isascii() or not tool["name"][1:].isdigit()
+                    or tool["name"] in names or type(tool["summary"]) is not str):
+                raise ValueError("Invalid tool descriptor")
+            check_schema(tool["schema"])
+            names.add(tool["name"])
+            wire_tools.append({"type": "function", "function": {
+                "name": tool["name"], "description": tool["summary"],
+                "parameters": tool["schema"]}})
+        first = messages[0]
+        if (type(first) is not dict or set(first) != {"role", "content"}
+                or first["role"] != "user" or type(first["content"]) is not str):
+            raise ValueError("Invalid tool prompt")
+        wire = [{"role": "system", "content": role["system"]}, first]
+        seen = set()
+        for i in range(1, len(messages), 2):
+            assistant, result = messages[i:i+2]
+            if (type(assistant) is not dict or set(assistant) != {"role", "call"}
+                    or assistant["role"] != "assistant" or type(result) is not dict
+                    or set(result) != {"role", "id", "content"} or result["role"] != "tool"
+                    or type(result["content"]) is not str):
+                raise ValueError("Invalid tool history")
+            call = assistant["call"]
+            if (type(call) is not dict or set(call) != {"id", "name", "arguments"}
+                    or type(call["id"]) is not str or not call["id"]
+                    or call["id"] in seen or call["id"] != result["id"]
+                    or type(call["name"]) is not str or type(call["arguments"]) is not dict):
+                raise ValueError("Invalid tool correlation")
+            seen.add(call["id"])
+            wire.extend([{"role": "assistant", "content": None, "tool_calls": [
+                {"id": call["id"], "type": "function", "function": {
+                    "name": call["name"], "arguments": encode(call["arguments"])}}]},
+                {"role": "tool", "tool_call_id": result["id"], "content": result["content"]}])
+        payload = {"model": profile["model"], "stream": False,
+                   self._token_field: profile["max_tokens"], "messages": wire}
+        if wire_tools:
+            payload["tools"] = wire_tools
+        if self._reasoning is None:
+            if profile["think"]:
+                raise ValueError("Reasoning not selected for this binding")
+        elif profile["think"] not in self._reasoning:
+            raise ValueError("Unsupported reasoning selection")
+        else:
+            payload["reasoning_effort"] = self._reasoning[profile["think"]]
+        response = self._call("/v1/chat/completions", payload, deadline)
+        choices = response.get("choices")
+        if (response.get("model") != profile["model"]
+                or response.get("object") != "chat.completion"
+                or type(choices) is not list or len(choices) != 1
+                or type(choices[0]) is not dict or choices[0].get("index") != 0):
+            raise ValueError("Invalid compatible tool response")
+        choice = choices[0]
+        message = choice.get("message")
+        if (type(message) is not dict or message.get("role") != "assistant"
+                or message.get("refusal") or message.get("function_call")):
+            raise ValueError("Invalid tool message")
+        usage = response.get("usage")
+        if type(usage) is not dict:
+            raise ValueError("Missing completion budget telemetry")
+        prompt, completion = usage.get("prompt_tokens"), usage.get("completion_tokens")
+        if (type(prompt) is not int or type(completion) is not int
+                or prompt < 0 or completion < 0 or completion > profile["max_tokens"]
+                or prompt + completion > profile["num_ctx"]):
+            raise ValueError("Reported budget exceeded")
+        call, text = None, None
+        if choice.get("finish_reason") == "stop":
+            if message.get("tool_calls") or type(message.get("content")) is not str:
+                raise ValueError("Invalid final tool response")
+            text = message["content"]
+        elif choice.get("finish_reason") == "tool_calls":
+            calls = message.get("tool_calls")
+            if (message.get("content") not in (None, "") or type(calls) is not list
+                    or len(calls) != 1 or type(calls[0]) is not dict
+                    or calls[0].get("type") != "function"):
+                raise ValueError("One tool call per round required")
+            raw = calls[0]
+            fn = raw.get("function")
+            if (type(fn) is not dict or type(fn.get("name")) is not str
+                    or fn["name"] not in names or type(raw.get("id")) is not str
+                    or raw["id"] in seen or type(fn.get("arguments")) is not str):
+                raise ValueError("Unknown tool call")
+            args = decode(fn["arguments"])
+            if type(args) is not dict:
+                raise ValueError("Tool arguments must be object")
+            call = {"id": raw["id"], "name": fn["name"], "arguments": args}
+        else:
+            raise ValueError("Incomplete compatible tool response")
+        return {"request_id": number, "model": response["model"], "digest": digest,
+                "text": text, "call": call, "completion_tokens": completion}

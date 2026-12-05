@@ -18,7 +18,7 @@ from system.lib.structured import check_schema, decode, encode, validate, _json_
 
 class Worker:
     def __init__(self, queue, profiles, roles, providers, prepare, authorize,
-                 resolve_symbol, validate_result, publish, errors, clock=None, tasks=None, chats=None):
+                 resolve_symbol, validate_result, publish, errors, clock=None, tasks=None, chats=None, tool_tasks=None, tool_dispatch=None):
         if (type(providers) is not dict
                 or any(not callable(getattr(p, "check_pin", None))
                        or not (callable(getattr(p, "invoke", None))
@@ -38,6 +38,8 @@ class Worker:
         self._publish = publish
         self._errors = errors
         self._clock = time.monotonic if clock is None else clock
+        self._tool_tasks = {} if tool_tasks is None else dict(tool_tasks)
+        self._tool_dispatch = tool_dispatch
         self._chats = {} if chats is None else dict(chats)
         self._tasks = {} if tasks is None else dict(tasks)
         if any(alias not in profiles.aliases() or not all(callable(getattr(task, name, None))
@@ -64,6 +66,10 @@ class Worker:
         try:
             if job.family == "q":
                 outcome = self._chat(job)
+                status = "ok"
+                return number, outcome
+            if job.family == "qt":
+                outcome = self._tool(job)
                 status = "ok"
                 return number, outcome
             if job.family != "qc":
@@ -213,3 +219,35 @@ class Worker:
         self._check_deadline(deadline)
         self._publish(job, target, updated).require_success()
         return success({"chat_symbol": target, "chat_key": key, "message": response["text"]})
+
+
+    def _tool(self, job):
+        binding = self._tool_tasks.get(job.alias)
+        if binding is None or self._tool_dispatch is None:
+            self._fail("Q_FAMILY")
+        profile = self._profiles.resolve(job.alias)
+        provider = self._providers.get(profile["provider"])
+        deadline = self._clock() + profile["timeout_seconds"]
+        _, raw = parse_line(job.line)
+        parts = raw.split(None, 1)
+        if len(parts) != 2 or not parts[0].startswith(("$", "#")):
+            self._fail("Q_ARGUMENT")
+        target, prompt = parts
+        plan = {"target": target, "role": binding.role}
+        self._allowed(job, "start", profile, plan)
+        self._allowed(job, "submit", profile, plan)
+        role = self._roles.tool(binding.role, binding.digest,
+                                lambda address: self._resolve(job, address))
+        if prompt.startswith(("$", "#")) and not any(c.isspace() for c in prompt):
+            prompt = self._resolve(job, prompt)
+
+        def allowed():
+            self._allowed(job, "submit", profile, plan)
+            self._check_deadline(deadline)
+            return True
+
+        value = binding.run(job.number, profile, role, prompt, provider,
+                            self._tool_dispatch, job.context, allowed, deadline)
+        self._allowed(job, "complete", profile, plan)
+        self._check_deadline(deadline)
+        return self._publish(job, target, value).require_success()

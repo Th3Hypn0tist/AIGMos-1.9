@@ -1534,3 +1534,42 @@ Next: QT bounded tool-call loop on shared worker, explicit selected
 tool exposure, then concurrent backend execution and cancellation.
 KE integration, live acceptance and canonical validation remain open.
 Main and canonical Model unchanged.
+
+
+## Verified Q baseline; bounded QT tool loop — 2026-12-05
+
+Owner target output for runtime commit `0ff51c6ca590d251732618feb37f857aaa377c30`:
+```
+TOTAL 183 | OK 183 | ERROR 0 | 80.666 ms
+```
+
+Selected QT command qt[.alias] <output> <prompt> uses the existing
+queue, worker, deferred actor, role pin and CS publication. Historical
+queue contracts 78ebf18df00796c00c6c0de8dfe5f12ac5341b60 and
+3fcb43b6e3a52faf0d07a71eae1cf369aec30fdf supply the shared queue and
+three-round default. The initial stateless QT grammar is UNLOCKED.
+Trusted per-alias ToolTask selects exact relevant leaves intersected
+with the pinned role references and live ToolDispatch authorization.
+No tool definitions if none are selected/authorized. No model-selected
+grants. Wire names map deterministically to selected registry leaves.
+One tool call per round, maximum three, then final completion without
+new tool exposure. Each round checks live actor/role/model/target
+authority, model pin, deadline and cumulative completion token budget.
+Tool authority changes during a run fail closed. Existing restricted
+CS dispatch validates arguments, command effects and resource access,
+returns typed inert result. No tool call directly executes model text.
+Tool result is provided to the model as data. Only final text is
+published to the selected target. No chat history or reasoning trace
+is stored by QT. No retry/fallback, new scheduler or dependencies.
+
+Compatible adapter supports nonstreaming single function call turns,
+strict correlation and argument JSON decode; no SDK. Three native
+cases (qt): actual CS round trip, empty selection/role restriction,
+unknown tool/argument/revocation/round limit/duplicate/budget rejection.
+Expected total 186, owner execution pending. No live model claims.
+
+Remaining: tool loops for Q and QC as explicitly selected capabilities,
+multi-call/provider parity, effectful tools and confirmation policy,
+concurrent backend execution, active cancellation, streaming/live
+overlay, KE integration, live acceptance and canonical validation.
+Main and canonical Model unchanged.

@@ -1,0 +1,103 @@
+# deps: ["Q"]
+# libs: ["STRUCTURED"]
+# target: CP
+"""Bounded stateless QT tool loop. Model output is inert.
+
+The selected binding names exact relevant tools, also present in the
+pinned role. ToolDispatch owns live authorization and restricted CS.
+One tool call per round, at most three rounds by default. No fallback,
+automatic retries, model-selected permissions or tool state writes.
+"""
+from system.cm.q.profiles import _digest
+from system.lib.structured import encode, decode, validate
+
+
+class ToolTask:
+    def __init__(self, role, digest, selection, max_rounds=3):
+        if (type(role) is not str or not role.startswith("#ROLES:")
+                or not role.endswith(".role") or not _digest(digest) or len(digest) != 64
+                or type(selection) not in (tuple, list) or len(selection) > 32
+                or any(type(ref) is not str or not ref.startswith("#T:") for ref in selection)
+                or len(set(selection)) != len(selection)
+                or type(max_rounds) is not int or not 1 <= max_rounds <= 3):
+            raise ValueError("Invalid QT binding")
+        self.role, self.digest = role, digest
+        self.selection, self.max_rounds = tuple(selection), max_rounds
+
+    def run(self, number, profile, role, prompt, provider, dispatch, actor, allowed, deadline):
+        if (role["digest"] != self.digest or profile["stream"]
+                or not callable(getattr(provider, "tool_turn", None))
+                or type(prompt) is not str or not prompt.strip()
+                or len(prompt.encode("utf-8")) > 262144
+                or not set(self.selection).issubset(role["tool_grants"])):
+            raise ValueError("Invalid QT request")
+        # Selected references must be exact leaves: no implicit branch
+        # expansion in this initial model-facing composition.
+        allowed()
+        rows = dispatch.select(list(self.selection), actor)
+        if any(row["symbol"] not in self.selection for row in rows):
+            raise ValueError("QT requires exact tool leaves")
+        mapped = {"t" + str(i): row for i, row in enumerate(rows)}
+        messages = [{"role": "user", "content": prompt}]
+        seen, used = set(), set()
+        remaining = profile["max_tokens"]
+        for turn in range(self.max_rounds + 1):
+            allowed()
+            current = dispatch.select(list(self.selection), actor)
+            if encode(current) != encode(rows):
+                raise ValueError("QT tool authority changed")
+            if provider.check_pin(dict(profile)) is not True:
+                raise ValueError("QT model pin changed")
+            allowed()
+            if remaining <= 0:
+                raise ValueError("QT completion budget exhausted")
+            exposed = mapped if turn < self.max_rounds else {}
+            request = {"request_id": number, "profile": dict(profile, max_tokens=remaining),
+                       "role": {"system": role["system"]}, "messages": messages,
+                       "tools": [{"name": name, "summary": row["summary"],
+                                  "schema": row["input_schema"]} for name, row in exposed.items()]}
+            reply = provider.tool_turn(decode(encode(request)), deadline)
+            allowed()
+            if (type(reply) is not dict or set(reply) !=
+                    {"request_id", "model", "digest", "text", "call", "completion_tokens"}
+                    or type(reply["request_id"]) is not int or reply["request_id"] != number
+                    or reply["model"] != profile["model"] or reply["digest"] != profile["digest"]
+                    or type(reply["completion_tokens"]) is not int
+                    or not 0 <= reply["completion_tokens"] <= remaining):
+                raise ValueError("QT response correlation")
+            remaining -= reply["completion_tokens"]
+            if provider.check_pin(dict(profile)) is not True:
+                raise ValueError("QT model pin changed")
+            allowed()
+            if encode(dispatch.select(list(self.selection), actor)) != encode(rows):
+                raise ValueError("QT tool authority changed")
+            call = reply["call"]
+            if call is None:
+                text = reply["text"]
+                if (type(text) is not str or not text.strip()
+                        or len(text.encode("utf-8")) > 262144
+                        or any(mark in text.lower() for mark in ("<think>", "</think>"))):
+                    raise ValueError("Invalid QT result")
+                return text
+            if (reply["text"] is not None or type(call) is not dict
+                    or set(call) != {"id", "name", "arguments"}
+                    or type(call["id"]) is not str or not 1 <= len(call["id"]) <= 128
+                    or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in call["id"])
+                    or call["id"] in seen or type(call["name"]) is not str
+                    or call["name"] not in exposed or type(call["arguments"]) is not dict):
+                raise ValueError("Invalid QT tool request")
+            name, ident = call["name"], call["id"]
+            row = exposed[name]
+            validate(row["input_schema"], call["arguments"])
+            seen.add(ident)
+            allowed()
+            result = dispatch.invoke([row["symbol"]], row["symbol"],
+                                     call["arguments"], actor).require_success()
+            used.add(row["symbol"])
+            allowed()
+            # Tool results are data, never CS or system instructions.
+            messages.extend([{"role": "assistant", "call": call},
+                             {"role": "tool", "id": ident, "content": encode(result.value)}])
+            if len(encode(messages)) > 1048576:
+                raise ValueError("QT context exceeds bound")
+        raise ValueError("QT round limit")

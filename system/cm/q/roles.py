@@ -184,3 +184,10 @@ class Roles:
             raise ValueError("Plain chat role required")
         return {"system": self._prompt(row, resolve_symbol),
                 "role_id": row["role_id"], "version": row["version"], "digest": digest}
+
+    def tool(self, ref, digest, resolve_symbol):
+        row = self.resolve(ref, digest)
+        if "system_prompt" not in row or "output_schema" in row:
+            raise ValueError("Plain tool role required")
+        return {"system": self._prompt(row, resolve_symbol),
+                "digest": digest, "tool_grants": row.get("tool_grants", [])}

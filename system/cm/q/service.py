@@ -23,7 +23,7 @@ def address(value):
 
 class QCService:
     def __init__(self, providers, locality, roles, prepare, resource,
-                 validate_result, capacity=16, history_limit=128, catalog=None, tasks=None, chats=None):
+                 validate_result, capacity=16, history_limit=128, catalog=None, tasks=None, chats=None, tool_tasks=None, tool_setup=None):
         if (type(providers) is not dict or type(locality) is not dict
                 or set(providers) != set(locality)
                 or not all(callable(fn) for fn in (prepare, resource, validate_result))
@@ -43,6 +43,8 @@ class QCService:
         self.catalog = catalog
         self.tasks = {} if tasks is None else dict(tasks)
         self.chats = {} if chats is None else dict(chats)
+        self.tool_tasks = {} if tool_tasks is None else dict(tool_tasks)
+        self.tool_setup = tool_setup
         self.queue = None
         self._actors = {}
         self._records = {}
@@ -63,10 +65,15 @@ class QCService:
                 or len({binding.target for binding in self.chats.values()}) != len(self.chats)
                 or any(not address(binding.target) for binding in self.chats.values())):
             self._fail('Q_CONFIG')
+        if (not set(self.tool_tasks).issubset(self.aliases)
+                or (self.tool_tasks and not callable(self.tool_setup))):
+            self._fail("Q_CONFIG")
+        tool_dispatch = self.tool_setup(registry, errors) if self.tool_tasks else None
         self.queue = AliasQueue(self.aliases, self.capacity, self.history_limit, errors)
         self.worker = Worker(self.queue, self.profiles, self.roles, self.providers,
                              self._prepare, self._authorize, self._resolve,
-                             self.validate_result, self._publish, errors, tasks=self.tasks, chats=self.chats)
+                             self.validate_result, self._publish, errors, tasks=self.tasks, chats=self.chats,
+                             tool_tasks=self.tool_tasks, tool_dispatch=tool_dispatch)
         for alias in self.aliases:
             name = "qc" if alias == "default" else "qc." + alias
             registry.register(name, self._handler(name, alias), effect="control")
@@ -78,6 +85,11 @@ class QCService:
             registry.register(name, self._handler(name, alias, binding), effect="control")
             if alias == "default":
                 registry.register("q.default", self._handler("q.default", alias, binding), effect="control")
+        for alias in self.tool_tasks:
+            name = "qt" if alias == "default" else "qt." + alias
+            registry.register(name, self._handler(name, alias), effect="control")
+            if alias == "default":
+                registry.register("qt.default", self._handler("qt.default", alias), effect="control")
         registry.register("qc.status", self._status, effect="read")
         if self.catalog is not None:
             registry.register("q.models", self._models, effect="read")
