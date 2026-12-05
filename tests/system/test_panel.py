@@ -622,3 +622,86 @@ def test_recursive_view_geometry():
 
 PANEL_CASES += (("VIEW.recursive_geometry", test_recursive_view_geometry),)
 
+
+def test_uploaded_legacy_view_corpus():
+    """Geometry/attribute compatibility only. No Q execution or fake grants."""
+    directory = Path(__file__).resolve().parents[1] / "fixtures/views/1.8"
+    expected = {
+        "xx": ("qmon", "q", "label", "cs", "cs", "monitor"),
+        "coder": ("label", "q", "cs", "monitor"),
+        "cs": ("monitor", "label", "cs"),
+        "dblw": ("label", "q", "cs", "monitor"),
+        "help": ("label", "q", "cs"),
+        "q": ("label", "q", "cs", "monitor"),
+        "qcs": ("qmon", "label", "cs"),
+        "qcue": ("label",),
+        "qmon": ("label", "qcue", "label", "monitor", "label", "qmon",
+                 "label", "qmon", "label", "qmon", "label", "cs"),
+        "qq": ("label", "q", "cs", "monitor"),
+    }
+
+    class GeometryPanel:
+        def __init__(self, kind, attrs):
+            self.kind, self.attrs = kind, attrs
+
+        def frame(self):
+            return ViewFrame(self.kind, "", ())
+
+        def measure(self, width):
+            return 1, self.kind not in ("label", "cs")
+
+    registry = PanelRegistry()
+    for tag in ("label", "monitor", "cs", "q", "qmon", "qcue"):
+        registry.register(tag, lambda attrs, tag=tag: GeometryPanel(tag, attrs))
+    registry.seal()
+    engine = ViewEngine(registry)
+    for name, kinds in expected.items():
+        template = (directory / (name + ".tmpl")).read_text(encoding="utf-8")
+        title, specs = parse_template(template)
+        assert tuple(tag for tag, _, _ in specs) == kinds, name
+        view = engine.compose(template)
+        try:
+            assert len(view.frames()) == len(kinds)
+            for width, height in ((120, 60), (160, 80)):
+                placements = view.layout(width, height)
+                identifiers = [key for key, _, _ in placements if key is not None]
+                assert identifiers == [key for _, key, _ in specs], name
+                occupied = set()
+                for key, attrs, (x, y, w, h) in placements:
+                    assert 0 <= x < width and 0 <= y < height
+                    assert 0 < w <= width-x and 0 < h <= height-y
+                    area = {(cx, cy) for cx in range(x, x+w) for cy in range(y, y+h)}
+                    assert not occupied.intersection(area), name
+                    occupied.update(area)
+                    if key is not None:
+                        assert view.panel(key).attrs == attrs, name
+                assert len(occupied) == width * height, name
+            if name == "xx":
+                editors = [view.panel(key) for tag, key, _ in specs if tag == "cs"]
+                assert editors[0] is not editors[1]
+                assert editors[0].attrs["target"] == "|Q"
+                assert "target" not in editors[1].attrs
+            elif name == "qmon":
+                placements = view.layout(120, 60)
+                assert [attrs["target"] for tag, _, attrs in specs if tag == "qmon"] == [
+                    "|Q:q", "|CODER:code", "|HELP:q"]
+                assert {attrs.get("border") for _, _, attrs in specs} >= {"W", "WS", "WE"}
+                by_kind = [(view.panel(key).kind, rect) for key, _, rect in placements]
+                queue_rect = next(rect for tag, rect in by_kind if tag == "qcue")
+                assert queue_rect[2:] == (40, 3), "Nested h=5 not applied"
+            elif name == "qcue":
+                assert any(key is None and attrs["text"] == "skosdksoödsköo"
+                           for key, attrs, _ in view.layout(120, 60))
+        finally:
+            view.close()
+
+    # Real unselected Q must remain unavailable, even when a template is valid.
+    selected = PanelRegistry()
+    selected.register("label", lambda attrs: GeometryPanel("label", attrs))
+    selected.seal()
+    rejects(lambda: ViewEngine(selected).compose(
+        (directory / "help.tmpl").read_text(encoding="utf-8")))
+
+
+PANEL_CASES += (("VIEW.uploaded_legacy_corpus", test_uploaded_legacy_view_corpus),)
+

@@ -242,7 +242,12 @@ def plan_layout(tree, specs, panels, width, height):
         for cell, cw in zip(row["cells"], widths(row, w)):
             if cw:
                 children = cell["children"]
-                heights = _distribute(h, [measure(child, cw) for child in children])
+                # A nested row's h percentage is relative to its cell.
+                # All other children use the same minimum/scalable allocation.
+                sizing = [{"attrs": child["attrs"] if child["type"] == "row" else {}}
+                          for child in children]
+                heights = _allocate(h, sizing, "h",
+                                    [measure(child, cw) for child in children])
                 cy = y
                 for child, ch in zip(children, heights):
                     if ch:

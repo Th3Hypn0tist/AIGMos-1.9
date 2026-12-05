@@ -573,3 +573,39 @@ One new regression covering nested percentage allocation, resize and
 fixed-height rows, plus updated parser acceptance. Expected TOTAL 263
 (258 confirmed; previous four new cases and this one pending).
 No assistant-side execution, no Model/HC/Q changes.
+
+## F09.4 — owner-provided 1.8 View corpus
+
+Ten actual owner templates (xx, coder, cs, dblw, help, q, qcs, qcue,
+qmon, qq) retained as test fixtures under tests/fixtures/views/1.8/.
+Insignificant whitespace/line endings may be normalized; tags, content
+and attributes preserved. Do not install these as active runtime Views.
+Use them as the backward-compatibility regression corpus. qmon is the
+strongest geometry case: three columns, nested rows, mixed fixed and
+scalable panels, and h=5 in an inner row. xx requires two separate CS
+instances. qcue.tmpl contains a literal text row, not a qcue panel.
+
+Tests compose with geometry-only stand-ins for every referenced panel,
+verify panel identity and attribute preservation, nonoverlapping coverage
+at two sizes, nested row percentage, separate editor instances, and
+literal text. They do not execute Q or resolve external View references.
+Actual selected registry must reject an unselected panel type.
+
+Correct nested h allocation relative to containing cell; previously the
+recursive planner ignored nested h even though it parsed the attribute.
+This interprets the owner's nested h=5 as an actual requested percentage
+(legacy 1.8 render.py also used min/scalable allocation inside cells,
+so do not claim identical legacy behavior). Top-level behavior unchanged.
+
+Remaining gaps evidenced by corpus: directional border W/WS/WE is present
+in templates but not interpreted by current renderer; legacy pinned
+border_enabled also only recognizes boolean full borders. Need confirm
+directional semantics before locking. Multiple independent real CS panels,
+literal label input, local and cross-View handles (|, |:q, |Q:q,
+|CODER:code, |HELP:q), target/qtarget routing, Q role/alias admission,
+queue/monitor panels, persisted View instances and switching are not
+complete. Separate generic renderer and panel contracts from CS host
+before enabling these templates in normal runtime. No Model/HC/Q changes.
+
+One new native geometry corpus case: expected 264, last owner-confirmed
+258. No assistant-side test execution or interactive acceptance claim.
