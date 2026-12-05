@@ -262,7 +262,7 @@ def test_native_group_aliases():
     a = ("HC.INPUT.fixture", lambda: observed.append("input"))
     b = ("HC.STATE.fixture", lambda: observed.append("state"))
     register(registry, errors, {"hc": (a, b)}, report.append,
-             aliases={"input": (a,), "state": (b,)})
+             aliases={"input": ("hc", (a,)), "state": ("hc", (b,))})
     registry.seal()
     cs = Dispatcher(registry, errors, logging)
     check(not cs.execute("test input").is_failure(), "Input group rejected")
@@ -275,6 +275,50 @@ def test_native_group_aliases():
           "Unknown test group accepted")
     check(any(row.startswith("TOTAL 2 | OK 2 | ERROR 0") for row in report),
           "All summary count changed")
+
+
+def test_native_lazy_groups():
+    from system.library.commands.test import register
+    observed, calls, reports = [], [], []
+    a = ("fixture.a", lambda: calls.append("a"))
+    b = ("fixture.b", lambda: calls.append("b"))
+    c = ("fixture.c", lambda: calls.append("c"))
+
+    def load(name, cases):
+        def selected():
+            observed.append(name)
+            return cases
+        return selected
+
+    errors = ErrorSystem()
+    registry = CommandRegistry()
+    register(registry, errors, {
+        "other": load("other", (c,)),
+        "hc": load("hc", (a, b)),
+    }, reports.append, aliases={"input": ("hc", load("input", (a,)))})
+    registry.seal()
+    cs = Dispatcher(registry, errors, LogSystem())
+    check(not observed, "BOOT loaded native fixtures")
+    check(cs.execute("test unknown").error.record["code"] == "TEST_GROUP"
+          and not observed, "Unknown group loaded fixtures")
+    check(not cs.execute("test input").is_failure(), "Lazy alias failed")
+    check(set(observed) == {"input", "hc"} and len(observed) == 2
+          and calls == ["a"], "Alias loaded unrelated suite")
+    check(not cs.execute("test input").is_failure() and len(observed) == 2,
+          "Group loaded twice")
+    check(not cs.execute("test all").is_failure(), "Lazy all failed")
+    check(observed[-1] == "other" and len(observed) == 3
+          and calls == ["a", "a", "a", "b", "c"], "All order or alias deduplication")
+    check(any(row.startswith("TOTAL 3 | OK 3 | ERROR 0") for row in reports),
+          "All count changed")
+
+    bad = CommandRegistry()
+    register(bad, errors, {"hc": load("bad-parent", (a,))},
+             reports.append, aliases={"bad": ("hc", load("bad-alias", (b,)))})
+    bad.seal()
+    before = list(calls)
+    check(Dispatcher(bad, errors, LogSystem()).execute("test bad").is_failure()
+          and calls == before, "Non-subset lazy alias executed")
 
 
 def test_diagnostic_buffers():
@@ -326,4 +370,5 @@ CASES = (
     ("CS.command_source_registry", test_command_source_registry),
     ("CS.native_group_aliases", test_native_group_aliases),
     ("CS.diagnostic_buffers", test_diagnostic_buffers),
+    ("CS.native_lazy_groups", test_native_lazy_groups),
 )

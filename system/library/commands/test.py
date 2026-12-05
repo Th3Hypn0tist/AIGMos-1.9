@@ -8,21 +8,57 @@ from system.lib.test_runner import run_tests
 
 
 def register(registry, errors, groups, emit=None, aliases=None):
-    # Aliases are selected subsets of existing suites, not additional
-    # entries in the all-suite execution list.
-    groups = {name: tuple(cases) for name, cases in groups.items()}
-    aliases = {} if aliases is None else {
-        name: tuple(cases) for name, cases in aliases.items()}
-    all_cases = tuple(case for name in sorted(groups) for case in groups[name])
-    for name, cases in aliases.items():
-        if (name == "all" or name in groups or not cases
-                or any(case not in all_cases for case in cases)):
+    """Explicit test groups: iterable cases or trusted zero-argument loaders.
+
+    Each alias declares (parent_group, source), and is validated as a
+    subset before use. No module name is derived from command input.
+    """
+    def source(value):
+        return value if callable(value) else tuple(value)
+
+    def materialize(value):
+        return tuple(value()) if callable(value) else value
+
+    groups = {name: source(cases) for name, cases in groups.items()}
+    aliases = {} if aliases is None else dict(aliases)
+    for name, spec in tuple(aliases.items()):
+        if (name == "all" or name in groups or type(spec) is not tuple
+                or len(spec) != 2 or spec[0] not in groups):
             raise ValueError("Invalid test group alias")
+        aliases[name] = (spec[0], source(spec[1]))
+    if "all" in groups:
+        raise ValueError("Reserved test group")
+    loaded = {}
+
+    def group_cases(name):
+        if name not in loaded:
+            loaded[name] = materialize(groups[name])
+        return loaded[name]
+
+    def alias_cases(name):
+        if name not in loaded:
+            parent, loader = aliases[name]
+            cases = materialize(loader)
+            if not cases or any(case not in group_cases(parent) for case in cases):
+                raise ValueError("Invalid test group alias")
+            loaded[name] = cases
+        return loaded[name]
+
+    for name, (parent, loader) in aliases.items():
+        if not callable(groups[parent]) and not callable(loader):
+            alias_cases(name)
+
     def handle(arguments, context):
         if arguments == "all":
-            cases = all_cases
+            cases = tuple(case for name in sorted(groups) for case in group_cases(name))
+            for name in aliases:
+                alias_cases(name)
+        elif arguments in groups:
+            cases = group_cases(arguments)
+        elif arguments in aliases:
+            cases = alias_cases(arguments)
         else:
-            cases = groups.get(arguments, aliases.get(arguments))
+            cases = ()
         if not cases:
             errors.fail("TEST_GROUP", "Test group unavailable",
                         "TEST", cs=context)
