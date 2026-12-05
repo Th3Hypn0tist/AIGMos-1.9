@@ -45,6 +45,8 @@ def register(registry, errors, state, ter, expose):
     def ls(raw, context):
         address = one(raw)
         if address == ">":
+            if expose is None:
+                errors.fail("CS_UNAVAILABLE", "Expose unavailable", "CS.BASIC")
             return success(list(expose.inventory()))
         return success(state.list_entries(address))
 
@@ -77,8 +79,10 @@ def register(registry, errors, state, ter, expose):
                        and actual == expected)
 
     for name, handler in (("get", get), ("set", set_value), ("delete", delete),
-                          ("ls", ls), ("run.start", start), ("run.stop", stop),
-                          ("run.flush", flush), ("event.emit", emit),
-                          ("state.eq", compare)):
+                          ("ls", ls), ("state.eq", compare)):
         registry.register(name, handler)
+    if ter is not None:
+        for name, handler in (("run.start", start), ("run.stop", stop),
+                              ("run.flush", flush), ("event.emit", emit)):
+            registry.register(name, handler)
     return ("get", "ls", "state.eq")
