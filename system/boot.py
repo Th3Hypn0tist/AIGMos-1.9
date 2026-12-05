@@ -73,7 +73,8 @@ class Boot:
                  owners=None, input_sources=None, expose_bindings=None,
                  reader=None, script_reader=None, access_setup=None,
                  persist_activation=None, ter_context_setup=None,
-                 contextual_command_setup=None, expose_setup=None):
+                 contextual_command_setup=None, expose_setup=None,
+                 state_setup=None, adapter_interfaces=None):
         self._errors = ErrorSystem()
         self._logging = LogSystem()
         self._errors.bind_failed_cs_sink(self._logging.record_failure)
@@ -95,6 +96,8 @@ class Boot:
         self._owners = {} if owners is None else owners
         self._input_sources = {} if input_sources is None else input_sources
         self._expose_bindings = {} if expose_bindings is None else expose_bindings
+        self._state_setup = state_setup
+        self._adapter_interfaces = {} if adapter_interfaces is None else adapter_interfaces
         self._expose_setup = expose_setup
         self._access_setup = access_setup
         self._access_active = False
@@ -168,6 +171,10 @@ class Boot:
             self._fail("BOOT_DEPENDENCY", "Composition dependency check failed")
 
         adapters = AdapterRegistry(self._errors)
+        if type(self._adapter_interfaces) is not dict:
+            self._fail("BOOT_ADAPTER", "Invalid selected adapter interfaces")
+        for name in sorted(self._adapter_interfaces):
+            adapters.register_interface(name, self._adapter_interfaces[name])
         for name in sorted(self._factories):
             factory, profiles = self._factories[name]
             adapters.register(name, factory, interfaces=profiles)
@@ -180,10 +187,21 @@ class Boot:
         state = State(self._errors, self._mounts, self._basic,
                       state_config.get("structured", False))
 
+        selected_state = state
+        if self._state_setup is not None:
+            if not callable(self._state_setup):
+                self._fail("BOOT_STATE", "Invalid selected state composition")
+            selected_state = self._state_setup(root, components, state, self._errors)
+            if (selected_state is None or selected_state is state
+                    or not all(callable(getattr(selected_state, name, None))
+                               for name in ("resource_identity", "get_entry", "set",
+                                            "delete", "list_entries"))):
+                self._fail("BOOT_STATE", "Selected state boundary unavailable")
         registry = CommandRegistry()
         if selected_ac:
-            boundary, command_state = self._access_setup(root, components, state, self._errors)
+            boundary, command_state = self._access_setup(root, components, selected_state, self._errors)
             if (boundary is None or command_state is None or command_state is state
+                    or command_state is selected_state
                     or not all(callable(getattr(boundary, name, None))
                                for name in ("bind", "execute", "prepare_activation"))):
                 self._fail("BOOT_AC_REQUIRED", "Guarded composition unavailable")
@@ -193,7 +211,7 @@ class Boot:
             boundary.prepare_activation(registry, self._access_active, persist)
         else:
             self._cs = Dispatcher(registry, self._errors, self._logging)
-            command_state = state
+            command_state = selected_state
         self._selected_ac = selected_ac
         read_only = set()
 

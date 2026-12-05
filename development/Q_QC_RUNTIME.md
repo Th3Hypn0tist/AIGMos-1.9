@@ -668,3 +668,49 @@ registry. HTTP status framing and factory ABI remain UNLOCKED.
 Five native REST cases added, including owner-target loopback lifecycle.
 Expected inventory 109 (98 baseline + 6 EXP + 5 REST), no PASS claim.
 Next: owner runs test all; correct failures before DWH/PostgreSQL.
+
+
+## Verified EXP and REST baseline; local DWH candidate — 2026-12-05
+
+Owner target output for runtime commit `edddb6d6fd0ec4e3da5600d4f3efc2225be3da84`:
+```
+TOTAL 109 | OK 109 | ERROR 0 | 31.318 ms
+```
+This supersedes previous pending EXP/REST test notes. No assistant-side
+test execution or CW certification.
+
+DWH references inspected: AIGMos_docs platform master
+7cb604477854847c678b3b008f65563d49b2ef48, DWH module
+f757245d9acb60c5a4f09eaabcebf93af04474d8, dwh.members projection
+661058fed726ac9c3888064bb2c7a4e1eedb614b; current 1.9 A19-058 and
+consumer DB-01/02, CW-01/02. Historical canonical pins are provenance,
+not replacements for the current CW_CORE 1.6.0 closure.
+
+Implemented optional local DWHState boundary in system/dwh/state.py.
+Selected BOOT state_setup composes it before AccessCore; HC.STATE still
+uses the single actual mount registry. Exact owner-supplied declaration
+(mount,key) -> (canonical_id, profiles, actions) or None determines
+structured path admission and read/write/delete/navigation capability.
+No prefix-inferred canonical identity, implicit lineage or alternate
+adapter routing. AccessCore grants cannot override structural denial;
+navigation filters structurally inadmissible children and then AC
+filters unauthorized children. Basic dollar operations retain existing
+STATE semantics; AC canonical identity still requires explicit provider
+declaration. Raw STATE remains private for trusted INPUT/restore.
+Generic BOOT adapter_interfaces registers selected interface profiles
+before factory registration/sealing; no DWH dependency in HardCore.
+
+Four native cases in test_dwh.py use independent tracked MEM adapters
+at #PSQL:index:chats and #PSQL:knowledge:chats (fixture only, not a
+PostgreSQL implementation), exact resource declarations, AC intersection,
+unbound nested mount rejection, malformed/missing declarations and
+unselected/basic STATE compatibility. Expected test inventory 113.
+Candidate ABI UNLOCKED. Provider must be stable during synchronous
+operations and own alias equivalence; atomic value read does not imply
+field-level projection. Actual CW-backed declaration provider, canonical
+lineage/revision resolution, dwh.members projection, EXT/remote transport,
+projector/action catalog and scoped CW transactions remain open.
+Next foundation package: PostgreSQL adapter using actual mount and
+declared interface contracts, no arbitrary SQL/implicit schema creation,
+no replacement of basic SQLite STATE. Keep database and CW authority
+separate. Owner runs test all on target before further acceptance.

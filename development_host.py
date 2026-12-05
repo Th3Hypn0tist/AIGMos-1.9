@@ -1,4 +1,4 @@
-# deps: ["HC.CS", "TEST", "TEST.CS", "TEST.ADAPTERS", "TEST.FILE", "TEST.SQLITE", "TEST.HARDCORE", "TEST.BOOT", "TEST.AC", "TEST.EXP", "TEST.REST"]
+# deps: ["HC.CS", "TEST", "TEST.CS", "TEST.ADAPTERS", "TEST.FILE", "TEST.SQLITE", "TEST.HARDCORE", "TEST.BOOT", "TEST.AC", "TEST.EXP", "TEST.REST", "TEST.DWH"]
 # libs: ["ERROR", "LOGGING"]
 # target: CP
 """Local CS-only development entrypoint, not full AIGMos BOOT.
@@ -22,13 +22,14 @@ from tests.system.test_boot import BOOT_CASES
 from tests.system.test_accesscore import AC_CASES
 from tests.system.test_expressions import EXP_CASES
 from tests.system.test_rest import REST_CASES
+from tests.system.test_dwh import DWH_CASES
 
 
 def main():
     logging = LogSystem()
     errors = ErrorSystem(failed_cs_sink=logging.record_failure)
     registry = CommandRegistry()
-    register(registry, errors, {"cs": CASES, "adapters": ADAPTER_CASES, "mem": MEM_CASES, "file": FILE_CASES, "sqlite": SQLITE_CASES, "hc": HC_CASES, "boot": BOOT_CASES, "ac": AC_CASES, "exp": EXP_CASES, "rest": REST_CASES}, print)
+    register(registry, errors, {"cs": CASES, "adapters": ADAPTER_CASES, "mem": MEM_CASES, "file": FILE_CASES, "sqlite": SQLITE_CASES, "hc": HC_CASES, "boot": BOOT_CASES, "ac": AC_CASES, "exp": EXP_CASES, "rest": REST_CASES, "dwh": DWH_CASES}, print)
     registry.seal()
     cs = Dispatcher(registry, errors, logging)
 
