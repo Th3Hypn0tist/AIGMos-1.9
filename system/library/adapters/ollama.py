@@ -1,0 +1,238 @@
+# deps: []
+# libs: []
+# target: CP
+"""Explicit local Ollama adapter, Q-04/08/09. UNLOCKED.
+
+Protocol reference: KnownledgeEngine a1b0b9b588235dc1eb3963c0cb2c66f57cf749bc
+adapters/ollama.py and core/model_manager.py. No dependency on KE.
+No model download, fallback, tool execution, automatic residency policy
+or direct storage access. Only trusted composition holds this adapter.
+"""
+import http.client
+import json
+import time
+from system.q.structured import decode, encode
+from system.q.profiles import _digest
+
+
+_ROUTES = {"/api/tags", "/api/ps", "/api/generate", "/api/chat"}
+_LIMIT = 16777216
+
+
+def _normalized(value):
+    if not _digest(value):
+        return None
+    return value[7:] if value.startswith("sha256:") else value
+
+
+def _local(row):
+    name = row.get("name") or row.get("model")
+    return (type(name) is str and bool(name)
+            and not any(c.isspace() or c == "\x00" for c in name)
+            and not row.get("remote_host") and not row.get("remote_model")
+            and not name.lower().endswith((":cloud", "-cloud"))
+            and _normalized(row.get("digest")) is not None)
+
+
+def _count(value):
+    return value if type(value) is int and value >= 0 else None
+
+
+def _text(value):
+    return value if type(value) is str else None
+
+
+def _rows(payload):
+    if type(payload) is not dict or type(payload.get("models")) is not list:
+        raise ValueError("Invalid Ollama model inventory")
+    result = {}
+    for row in payload["models"]:
+        if type(row) is not dict:
+            raise ValueError("Invalid Ollama model row")
+        if not _local(row):
+            continue
+        name = row.get("name") or row.get("model")
+        digest = _normalized(row["digest"])
+        key = (name, digest)
+        if key in result:
+            raise ValueError("Duplicate Ollama model identity")
+        details = row.get("details")
+        details = details if type(details) is dict else {}
+        result[key] = {
+            "model": name, "digest": digest, "size_bytes": _count(row.get("size")),
+            "parameter_size": _text(details.get("parameter_size")),
+            "quantization": _text(details.get("quantization_level")),
+            "family": _text(details.get("family")),
+            "size_vram_bytes": _count(row.get("size_vram")),
+            "context_length": _count(row.get("context_length")),
+            "expires_at": _text(row.get("expires_at"))}
+    return result
+
+
+class LocalHTTP:
+    """Direct IPv4 loopback only; no proxy, redirect or external endpoint."""
+    def __init__(self, port=11434, clock=None):
+        if type(port) is not int or not 1 <= port <= 65535:
+            raise ValueError("Invalid Ollama port")
+        self.port = port
+        self.clock = time.monotonic if clock is None else clock
+
+    def _remaining(self, deadline):
+        remaining = deadline - self.clock()
+        if remaining <= 0:
+            raise TimeoutError("Ollama deadline")
+        return remaining
+
+    def __call__(self, route, payload, deadline):
+        if route not in _ROUTES or ((route in ("/api/tags", "/api/ps")) != (payload is None)):
+            raise ValueError("Invalid Ollama operation")
+        body = None if payload is None else encode(payload).encode("ascii")
+        if body is not None and len(body) > 4194304:
+            raise ValueError("Ollama request exceeds limit")
+        conn = http.client.HTTPConnection("127.0.0.1", self.port,
+                                          timeout=self._remaining(deadline))
+        response = None
+        try:
+            conn.request("GET" if body is None else "POST", route, body=body,
+                         headers={"Content-Type": "application/json",
+                                  "Accept": "application/json",
+                                  "Connection": "close"})
+            if conn.sock is not None:
+                conn.sock.settimeout(self._remaining(deadline))
+            response = conn.getresponse()
+            if response.status != 200:
+                raise ValueError("Ollama HTTP request rejected")
+            raw = bytearray()
+            while True:
+                remaining = self._remaining(deadline)
+                if conn.sock is not None:
+                    conn.sock.settimeout(remaining)
+                chunk = response.read1(min(65536, _LIMIT + 1 - len(raw)))
+                if not chunk:
+                    break
+                raw.extend(chunk)
+                if len(raw) > _LIMIT:
+                    raise ValueError("Ollama response exceeds limit")
+            self._remaining(deadline)
+            data = decode(raw.decode("utf-8"), limit=_LIMIT)
+            if type(data) is not dict or "error" in data:
+                raise ValueError("Invalid Ollama reply")
+            return data
+        finally:
+            if response is not None:
+                response.close()
+            conn.close()
+
+
+class Ollama:
+    def __init__(self, transport=None, *, mode="generate", port=11434,
+                 inventory_timeout=10, clock=None):
+        if (mode not in ("generate", "chat")
+                or type(inventory_timeout) is not int or not 1 <= inventory_timeout <= 60
+                or (transport is not None and not callable(transport))):
+            raise ValueError("Invalid Ollama selection")
+        self._clock = time.monotonic if clock is None else clock
+        self._transport = LocalHTTP(port, self._clock) if transport is None else transport
+        self._timeout = inventory_timeout
+        self._mode = mode
+
+    def _call(self, route, payload, deadline):
+        if self._clock() >= deadline:
+            raise TimeoutError("Ollama deadline")
+        result = self._transport(route, payload, deadline)
+        if self._clock() >= deadline:
+            raise TimeoutError("Ollama deadline")
+        if type(result) is not dict or "error" in result:
+            raise ValueError("Invalid Ollama reply")
+        return result
+
+    def installed(self):
+        rows = _rows(self._call("/api/tags", None, self._clock() + self._timeout))
+        # One exact installed name may not ambiguously identify two digests.
+        if len({key[0] for key in rows}) != len(rows):
+            raise ValueError("Ambiguous installed model")
+        return rows
+
+    def check_pin(self, profile):
+        if profile.get("provider") != "ollama":
+            return False
+        digest = _normalized(profile.get("digest"))
+        if digest is None:
+            return False
+        try:
+            return (profile.get("model"), digest) in self.installed()
+        except (ValueError, OSError, http.client.HTTPException):
+            return False
+
+    def inventory(self):
+        installed = self.installed()
+        try:
+            resident = _rows(self._call("/api/ps", None, self._clock() + self._timeout))
+            available = True
+        except (ValueError, OSError, http.client.HTTPException):
+            resident, available = {}, False
+        models = []
+        for key in sorted(set(installed) | set(resident)):
+            source = installed.get(key) or resident[key]
+            row = {k: v for k, v in source.items()
+                   if k not in ("size_vram_bytes", "context_length", "expires_at")}
+            row.update({"installed": key in installed,
+                        "resident": key in resident if available else None,
+                        "runtime": resident.get(key)})
+            models.append(row)
+        total = (sum(r["size_vram_bytes"] for r in resident.values())
+                 if available and all(r["size_vram_bytes"] is not None for r in resident.values())
+                 else None)
+        return {"models": models, "runtime_available": available,
+                "installed_count": len(installed),
+                "resident_count": len(resident) if available else None,
+                "reported_vram_bytes": total, "mode": "read_only"}
+
+    def invoke(self, request, deadline):
+        profile = request["profile"]
+        role = request["role"]
+        data = request["input"]
+        number = request["request_id"]
+        if (type(number) is not int or number < 1
+                or profile.get("provider") != "ollama"
+                or _normalized(profile.get("digest")) != profile.get("digest")
+                or profile.get("digest") is None
+                or profile.get("stream") is not False
+                or type(profile.get("think")) is not bool
+                or type(profile.get("view_thinking")) is not bool
+                or type(role.get("system")) is not str
+                or type(role.get("schema")) is not dict
+                or type(data) is not dict or set(data) != {"TEXT", "DEFINITION"}
+                or type(data["TEXT"]) is not str):
+            raise ValueError("Unsupported Ollama structured request")
+        # No tool descriptors, chat history or untrusted system messages.
+        prompt = encode(data)
+        payload = {"model": profile["model"], "stream": False,
+                   "think": profile["think"], "format": role["schema"],
+                   "options": {"num_ctx": profile["num_ctx"],
+                               "num_predict": profile["max_tokens"]}}
+        if self._mode == "generate":
+            payload.update({"system": role["system"], "prompt": prompt})
+        else:
+            payload["messages"] = [{"role": "system", "content": role["system"]},
+                                   {"role": "user", "content": prompt}]
+        response = self._call("/api/" + self._mode, payload, deadline)
+        if (response.get("model") != profile["model"] or response.get("done") is not True
+                or response.get("done_reason") not in (None, "stop")):
+            raise ValueError("Incomplete or mismatched Ollama response")
+        if self._mode == "generate":
+            raw = response.get("response")
+        else:
+            message = response.get("message")
+            if (type(message) is not dict or message.get("role") != "assistant"
+                    or message.get("tool_calls")):
+                raise ValueError("Invalid structured chat response")
+            raw = message.get("content")
+        if type(raw) is not str or len(raw.encode("utf-8")) > 4194304:
+            raise ValueError("Invalid Ollama output")
+        # Correlation is local to this synchronous call, not a wire-level
+        # Ollama request ID. Digest is the selected pin, checked by Worker
+        # against installed inventory before/after this call.
+        # Reasoning/metadata never enter the canonical result.
+        return {"request_id": number, "model": response["model"],
+                "digest": profile["digest"], "json": raw}

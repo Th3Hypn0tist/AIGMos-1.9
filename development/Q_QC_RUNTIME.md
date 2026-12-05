@@ -1141,3 +1141,53 @@ provider adapters remain open. Provider invocation still synchronous
 within scheduler step; no live parallel backend execution. Next:
 Ollama adapter, actual model inventory/pin checks and structured
 request transport, then OpenAI and System1. Canonical Model unchanged.
+
+
+## Verified QC service baseline; native Ollama adapter — 2026-12-05
+
+Owner target output for runtime commit `a107e980a9528a2b59382b9af064799a8ad04ea2`:
+```
+TOTAL 149 | OK 149 | ERROR 0 | 52.331 ms
+```
+
+Implemented selected system/library/adapters/ollama.py against Q-04/08/09
+and actual KE reference a1b0b9b588235dc1eb3963c0cb2c66f57cf749bc:
+adapters/ollama.py, core/q.py, core/model_manager.py and its tests.
+LocalHTTP uses CP standard library, explicit IPv4 loopback and port,
+fixed GET/POST routes, no proxy, redirect, remote host or download.
+Ollama supports selected non-streaming structured /api/generate or
+/api/chat with native schema, separate trusted system instruction and
+TEXT/DEFINITION data, explicit num_ctx/num_predict and think. No chat
+history, tools, fallback, reasoning projection or automatic model
+residency action. view_thinking is not a provider request field.
+Streaming is rejected, not silently disabled.
+
+Installed inventory /api/tags is separate from runtime /api/ps.
+Exact model name and normalized digest are checked before/after
+inference through existing Worker. Remote/cloud records excluded.
+Installed duplicate name with differing digest is rejected; old
+resident digest is kept separate. Unavailable runtime data remains
+unknown, not zero. VRAM is provider-reported telemetry, not free VRAM
+measurement. Inventory is a trusted adapter interface, not yet an
+AC-filtered user-facing CS catalog.
+
+Request correlation is the local synchronous call identity, not a
+native Ollama wire request ID; returned digest reflects selected pin
+plus live tags checks, not cryptographic proof of actual model execution.
+Response must be completed and match exact model; truncation and
+unexpected tool calls in chat rejected. Limits: request 4 MiB,
+transport reply 16 MiB, structured result 4 MiB, inventory timeout
+default 10 seconds. Deadline checks and socket timeouts are best effort
+at transport boundaries, not a guaranteed wall-clock interruption or
+proof of server-side cancellation. No active timeout/cancellation
+protocol implemented; provider remains synchronous in scheduler step.
+Physical local-only inference also depends on trusted daemon configuration
+(e.g. disabling cloud delegation). No remote inference grant from
+profile or installed model visibility.
+
+Five native cases added under ollama, including actual selected
+BOOT/AC/CS QC path with scripted transport and pin drift rejection.
+Expected inventory 154. No assistant-side tests, live daemon/GPU test,
+or canonical lock claim. Existing Q-free builds unchanged; no new
+external dependencies. Next: OpenAI adapter, native System1 adapter,
+#T registry and AC-filtered inventory projection. Model unchanged.
