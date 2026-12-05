@@ -946,3 +946,49 @@ explicit authority and validation. No production acceptance claim.
 Foundation development library delivery is available for KE integration;
 live acceptance and production provisioning remain open. Next development
 phase: joint KE integration and Q/QC, Role, #T, Ollama, OpenAI, System1.
+
+
+## Joint KE development: shared Q/QC/QT alias queue — 2026-12-05
+
+Foundation development handover remains published and 131/131 is the
+verified runtime baseline. Joint inference work resumes from existing
+source contracts, not a new inference architecture.
+
+Inspected AIGMos 1.8 reference 20383e681dd49f3be33070dba41bbcdc4034ef63:
+system/cs/commands/qc.py, system/lib/q/{worker,roles,prompt,profile,providers}.py,
+docs/contracts/q_ownership_boundary_v1.md. Existing qc queues explicit
+output target and raw prompt; no chat history. KE pinned baseline
+a1b0b9b588235dc1eb3963c0cb2c66f57cf749bc core/q.py and core/system1.py
+remain consumer/protocol evidence, not alternative runtime authority.
+
+Historical locked source contracts inspected in AIGMos_docs:
+runtime/queue/00_Q_QC_QT_Queue_Profiles.json (blob
+78ebf18df00796c00c6c0de8dfe5f12ac5341b60),
+runtime/queue/01_Q_QC_QT_Runtime_Queue.json (blob
+3fcb43b6e3a52faf0d07a71eae1cf369aec30fdf), runtime/prompts/03_ROLES.json
+(blob 9115e16eee83bac4d0c3435c74ab3be2f97636a8), runtime/tools/03_T.json
+(blob b3c9bfbe7711eb5dd010d705f62e4c8dff718cf9).
+Preserve exact alias queue identity, q non-preemptive priority, FIFO
+qc/qt, raw command deferred expansion and terminal slot release.
+
+Added system/q/queue.py as private Q-owned alias queue primitive.
+One active ticket per alias; explicit configured alias inventory;
+no family-specific queue, no alias fallback, no symbol expansion at
+enqueue. Terminal status metadata is bounded and payload-free.
+Completion requires the actual active ticket; stale/forged completion
+cannot release a new job. Waiting cancellation is immediate; active
+cancellation/timeout must be confirmed by actual worker. Closing with
+active work is rejected. Capacity counts active plus waiting; positive
+history limit is required. These ABI/bounds decisions remain UNLOCKED.
+No new scheduler, thread, command registration, provider invocation,
+authorization bypass, target write or Q configuration requirement.
+The queue is single-owner and not thread-safe.
+
+Five native cases added under q_queue; expected inventory 136.
+No assistant-side executable tests. Q worker and BOOT selection,
+validated q.default, role package registry, deferred symbol resolution,
+tool registry, scoped asynchronous identity context, typed QC completion,
+Ollama/OpenAI/System1 adapters and live provider acceptance still open.
+Next work package: exact selected profile/role resolution and Q-owned
+configuration validation; then shared worker/CS ingress and provider
+interfaces. Canonical Model unchanged, no official CW validation claim.

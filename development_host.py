@@ -1,4 +1,4 @@
-# deps: ["HC.CS", "TEST", "TEST.CS", "TEST.ADAPTERS", "TEST.FILE", "TEST.SQLITE", "TEST.HARDCORE", "TEST.BOOT", "TEST.AC", "TEST.EXP", "TEST.REST", "TEST.DWH", "TEST.PSQL", "TEST.AUTH_EXPOSE", "TEST.SECURITY", "TEST.CW", "TEST.CW_SQL"]
+# deps: ["HC.CS", "TEST", "TEST.CS", "TEST.ADAPTERS", "TEST.FILE", "TEST.SQLITE", "TEST.HARDCORE", "TEST.BOOT", "TEST.AC", "TEST.EXP", "TEST.REST", "TEST.DWH", "TEST.PSQL", "TEST.AUTH_EXPOSE", "TEST.SECURITY", "TEST.CW", "TEST.CW_SQL", "TEST.Q_QUEUE"]
 # libs: ["ERROR", "LOGGING"]
 # target: CP
 """Local CS-only development entrypoint, not full AIGMos BOOT.
@@ -28,13 +28,14 @@ from tests.system.test_auth_expose import AUTH_EXPOSE_CASES
 from tests.system.test_security_composition import SECURITY_CASES
 from tests.system.test_cw import CW_CASES
 from tests.system.test_cw_sql import CW_SQL_CASES
+from tests.system.test_q_queue import Q_QUEUE_CASES
 
 
 def main():
     logging = LogSystem()
     errors = ErrorSystem(failed_cs_sink=logging.record_failure)
     registry = CommandRegistry()
-    register(registry, errors, {"cs": CASES, "adapters": ADAPTER_CASES, "mem": MEM_CASES, "file": FILE_CASES, "sqlite": SQLITE_CASES, "hc": HC_CASES, "boot": BOOT_CASES, "ac": AC_CASES, "exp": EXP_CASES, "rest": REST_CASES, "dwh": DWH_CASES, "psql": PSQL_CASES, "auth_expose": AUTH_EXPOSE_CASES, "security": SECURITY_CASES, "cw": CW_CASES, "cw_sql": CW_SQL_CASES}, print)
+    register(registry, errors, {"cs": CASES, "adapters": ADAPTER_CASES, "mem": MEM_CASES, "file": FILE_CASES, "sqlite": SQLITE_CASES, "hc": HC_CASES, "boot": BOOT_CASES, "ac": AC_CASES, "exp": EXP_CASES, "rest": REST_CASES, "dwh": DWH_CASES, "psql": PSQL_CASES, "auth_expose": AUTH_EXPOSE_CASES, "security": SECURITY_CASES, "cw": CW_CASES, "cw_sql": CW_SQL_CASES, "q_queue": Q_QUEUE_CASES}, print)
     registry.seal()
     cs = Dispatcher(registry, errors, logging)
 
