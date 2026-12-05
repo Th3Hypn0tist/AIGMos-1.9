@@ -9,6 +9,11 @@ The selected capability resolves the exact configured mount on each use.
 import json
 from system.hc.cs.outcome import success
 from system.lib.contracts.errors import Error
+from system.library.commands.cw.revision import bind as bind_revision
+from system.library.commands.cw.entity import bind as bind_entity
+from system.library.commands.cw.property import bind as bind_property
+from system.library.commands.cw.list import bind as bind_list
+from system.library.commands.cw.apply import bind as bind_apply
 
 
 def register(registry, errors, capabilities):
@@ -47,8 +52,13 @@ def register(registry, errors, capabilities):
                 errors.fail("CW_OPERATION", "CW operation failed", "DWH")
         return run
 
-    registry.register("cw.revision", handler("revision", ()), effect="read")
-    registry.register("cw.entity", handler("entity", ("expected", "address")), effect="read")
-    registry.register("cw.property", handler("property", ("expected", "address", "key")), effect="read")
-    registry.register("cw.list", handler("list", ("expected",), ("after", "limit")), effect="read")
-    registry.register("cw.apply", handler("apply", ("expected", "request_id", "operations")), effect="write")
+    registry.register_source("/system/library/commands/cw/revision.py",
+                             bind_revision(handler), effect="read")
+    registry.register_source("/system/library/commands/cw/entity.py",
+                             bind_entity(handler), effect="read")
+    registry.register_source("/system/library/commands/cw/property.py",
+                             bind_property(handler), effect="read")
+    registry.register_source("/system/library/commands/cw/list.py",
+                             bind_list(handler), effect="read")
+    registry.register_source("/system/library/commands/cw/apply.py",
+                             bind_apply(handler), effect="write")

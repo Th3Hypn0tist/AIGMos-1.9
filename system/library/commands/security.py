@@ -9,8 +9,10 @@ effects. Command execute permission alone is insufficient. No default
 management authority, IAM tier mapping, credential argument or parent
 mutation. Register only with a private persistence composition.
 """
-import json
 from system.hc.cs.outcome import success
+from system.library.commands.ac.grant import bind as bind_grant
+from system.library.commands.ac.revoke import bind as bind_revoke
+from system.library.commands.iam.memberships.set import bind as bind_memberships
 
 
 def register(registry, errors, boundary, access, iam, authority):
@@ -48,23 +50,9 @@ def register(registry, errors, boundary, access, iam, authority):
             return success()
         return handler
 
-    def memberships(raw, context):
-        parts = raw.split(None, 1)
-        if len(parts) != 2:
-            invalid()
-        uid = parts[0]
-        try:
-            groups = json.loads(parts[1])
-        except ValueError:
-            invalid()
-        if (type(groups) is not list
-                or not all(type(g) is str and g for g in groups)
-                or len(set(groups)) != len(groups)):
-            invalid()
-        require("iam.memberships.set", (uid, tuple(groups)))
-        iam.set_memberships(uid, groups)
-        return success()
-
-    registry.register("ac.grant", grant_handler(True), effect="control")
-    registry.register("ac.revoke", grant_handler(False), effect="control")
-    registry.register("iam.memberships.set", memberships, effect="control")
+    registry.register_source("/system/library/commands/ac/grant.py",
+                             bind_grant(grant_handler), effect="control")
+    registry.register_source("/system/library/commands/ac/revoke.py",
+                             bind_revoke(grant_handler), effect="control")
+    registry.register_source("/system/library/commands/iam/memberships/set.py",
+                             bind_memberships(iam, require, invalid), effect="control")

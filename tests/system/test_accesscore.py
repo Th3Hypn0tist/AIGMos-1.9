@@ -570,3 +570,23 @@ def test_assignment_boundary():
 
 
 AC_CASES += (("AC.assignment_boundary", test_assignment_boundary),)
+
+
+def test_management_source_bindings():
+    from system.library.commands.security import register as security_register
+    registry = CommandRegistry()
+    security_register(registry, ErrorSystem(), object(), object(), object(),
+                      lambda *args: False)
+    registry.seal()
+    expected = ("ac.grant", "ac.revoke", "iam.memberships.set")
+    assert registry.names() == expected
+    for name in expected:
+        assert registry.source_path(name) == (
+            "/system/library/commands/" + name.replace(".", "/") + ".py")
+        assert registry.effect(name) == "control"
+    assert registry.resolve("ac") is None
+    assert registry.resolve("iam.memberships") is None
+    assert registry.resolve("security") is None
+
+
+AC_CASES += (("AC.management_source_bindings", test_management_source_bindings),)

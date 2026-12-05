@@ -163,3 +163,13 @@ F04.1: selected source-path registry and nine concrete BASIC command
 files; static build mapping updated, four new native cases. Expected 228;
 actual pending. F02/F03 remain active. Current runtime HEAD has changed;
 verify branch before work. Model/Q untouched.
+
+## F04.1 owner acceptance
+
+Owner report 2026-12-05: TOTAL 228 | OK 228 | ERROR 0 | 936.330 ms.
+Associated with requested baseline 7cf450f25b549e33cf035bd0b801c8a34050a23a.
+F04.1 native owner gate passed; no independent local SHA attestation.
+
+F04.2: concrete CW/management paths, developer test source binding;
+2 new native cases, expected 230. Actual pending. See FOUNDATION_19.md.
+No AC Core/Model/Q changes; owner tests only.

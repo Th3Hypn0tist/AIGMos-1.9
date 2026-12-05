@@ -3,8 +3,9 @@
 Status: UNLOCKED development plan, not a canonical contract.
 Date: 2026-12-05
 Branch: dev/q-qc-runtime
-Last owner-verified runtime: 8125354936a45a75c7d040e52ab3fc944dfcaafb
-Native tests: 224/224, 911.547 ms (owner report 2026-12-05).
+Last owner-verified runtime: 7cf450f25b549e33cf035bd0b801c8a34050a23a
+Native tests: 228/228, 936.330 ms (owner report 2026-12-05).
+Previous owner runtime: 8125354936a45a75c7d040e52ab3fc944dfcaafb; 224/224, 911.547 ms.
 Previous owner runtime: 74803e3cfc0c38065c7ebe20ec3fe66cdc4aa008; 220/220, 909.633 ms.
 Previous owner runtime: 0d7c40719af5cc83b469305eb40645ee921e0e18; 214/214, 896.743 ms.
 Previous baseline: 8276991d6023f588fe737d2f68d33955ddbdbc04; 206/206, 623.753 ms.
@@ -28,7 +29,7 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 | F01 | Bounded local source snapshot, ordinary source closure, native isolation regressions | OWNER_TEST_PASS |
 | F02 | Historical feature and command inventory against actual current tree and latest contracts | IN_PROGRESS |
 | F03 | Full CS parser/symbol grammar, typed args and exact command dispatch | IN_PROGRESS / F03.1–2 OWNER_TEST_PASS |
-| F04 | Recursive system/user command registration and complete command base | IN_PROGRESS / F04.1 OWNER_TEST_PENDING |
+| F04 | Recursive system/user command registration and complete command base | IN_PROGRESS / F04.2 OWNER_TEST_PENDING |
 | F05 | Restore recursive command help and existing help resources | OPEN |
 | F06 | Generic persistent state, TER execution journal, interrupted step and queue recovery | OPEN |
 | F07 | REST parity, OSC, static webserver and other historical Expose inventory/implementation | OPEN |
@@ -331,3 +332,32 @@ user source loading and full command migration remain open. No help format
 invented. F03 remaining symbol semantics and F02 remain active.
 Four additional native cases (3 CS, 1 BOOT), expected TOTAL 228. Owner
 must execute tests; no assistant-side runs.
+
+## F04.1 owner acceptance
+
+Owner report 2026-12-05: TOTAL 228 | OK 228 | ERROR 0 | 936.330 ms.
+Associated with requested baseline 7cf450f25b549e33cf035bd0b801c8a34050a23a.
+F04.1 native owner gate passed; no independent local SHA attestation.
+
+## F04.2 — selected CW, management and developer command paths
+
+Migrate cw.revision/entity/property/list/apply and ac.grant/revoke,
+iam.memberships.set to concrete command files and register_source.
+The existing developer test.py also uses register_source. Preserve all
+existing handler effects, capability checks, command names, field schemas,
+mutation authority and IAM/AC enforcement. CW shared JSON/selected-mount
+handler remains in the family composition cw/__init__.py (not executable);
+remove cw.py to avoid Python package/file ambiguity, preserving the existing
+import of register. CW concrete files declare operation/field selection.
+AC grant/revoke share existing management parser/authorization helper;
+IAM membership handler moved without changing behavior. security.py stays
+a transitional non-executable composition. No changes to HC, AC Core, Q,
+Model or existing command semantics. No new external dependencies.
+No automatic discovery, physical per-command pruning, full user loading
+or help work claimed. Special ac.activate still owned by AccessBoundary,
+not migrated; Q command paths intentionally deferred. Existing provisional
+BASIC build closure unchanged; full CP CW/security ownership mapping still
+open for F11. Two additional native regressions (CW and AC source paths,
+exact family non-execution and effects); expected TOTAL 230. Existing native
+CW/security and development host tests exercise the migrated handlers.
+Actual pending owner execution; no assistant-side tests run.

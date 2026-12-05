@@ -9,6 +9,7 @@ requires the owner to provision the selected database and role.
 """
 import json
 from system.boot import Boot
+from system.hc.cs.command_registry import CommandRegistry
 from system.cm.dwh.cw import CWAccess, CW_INTERFACE
 from system.library.commands.cw import register as register_cw
 from system.library.commands.basic import register
@@ -182,6 +183,20 @@ def test_batch_validation():
                               "property_id": "p"}]))[0]["property_id"] == "p"
 
 
-CW_CASES = (("CW.scoped_reads", test_scoped_reads),
+def test_source_bindings():
+    registry = CommandRegistry()
+    register_cw(registry, ErrorSystem(), {})
+    registry.seal()
+    expected = ("cw.apply", "cw.entity", "cw.list", "cw.property", "cw.revision")
+    assert registry.names() == expected
+    for name in expected:
+        assert registry.source_path(name) == (
+            "/system/library/commands/" + name.replace(".", "/") + ".py")
+        assert registry.effect(name) == ("write" if name == "cw.apply" else "read")
+    assert registry.resolve("cw") is None
+
+
+CW_CASES = (("CW.source_bindings", test_source_bindings),
+            ("CW.scoped_reads", test_scoped_reads),
             ("CW.scoped_apply", test_scoped_apply),
             ("CW.batch_validation", test_batch_validation))

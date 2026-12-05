@@ -166,3 +166,11 @@ owner path rule supersedes flat underscore family names. Current BASIC
 commands are now bound from concrete paths via register_source; nine
 handlers moved, no new command semantics. See FOUNDATION_19.md for
 exact migration boundaries. F02 remains incomplete.
+
+## F04.2 correspondence increment
+
+Five selected CW and three management commands now have concrete recursive
+paths; test.py uses source binding as well. CW and management shared
+helpers preserve existing contracts and are non-executable composition.
+Special ac.activate and Q paths not migrated. See FOUNDATION_19.md.
+F02 remains incomplete.

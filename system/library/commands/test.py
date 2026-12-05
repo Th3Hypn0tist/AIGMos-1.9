@@ -25,4 +25,4 @@ def register(registry, errors, groups, emit):
     def redact(arguments):
         return arguments if arguments in groups or arguments == "all" else "[REDACTED]"
 
-    registry.register("test", handle, redact=redact)
+    registry.register_source("/system/library/commands/test.py", handle, redact=redact)
