@@ -1,0 +1,149 @@
+# AIGMos 1.9 — Foundation restoration worklist v0.2.0
+
+2026-12-05 | UNLOCKED development plan | branch dev/q-qc-runtime
+
+Active task queue for foundation work. This supersedes the older *execution order* in FOUNDATION_19.md/TODO.md, not the architecture decisions or canonical contracts. The audit remains evidence; this is the execution/status SSOT for this restoration phase. Baseline audit HEAD ce3924d142ea8537be511581886ee30a76be406d; latest code b1cc61785cb3e5e33e1b6c5cb886793f1756f01b.
+
+## Progress
+
+- 74 actionable tasks in 9 workstreams, all OPEN at creation (remaining acceptance work, not a claim that existing code is absent).
+- Last owner-confirmed native test: 258/258, 2782.802 ms, dcf4d46e5b35c1b92c3f55ad03e02c52fca6863d. Current expected 267 is unverified.
+- Audit: 58 capability rows (4 present, 29 partial, 21 missing, 3 not selected, 1 unverified); 48 historical command/family labels, 9 concrete findings. Audit counts are not task counts or completion percentages.
+- **Next: W00.00, then W00.01.** Owner runs tests; record exact output and fix regressions before feature work. W00.02–03 are source evidence gates, not permission to redesign.
+
+## Rules and acceptance
+
+A19-002 / CLEAN-001: modularize and optimize actual 1.8; preserve demonstrated capabilities across the UNION of valid selected builds, no removal without approved equivalent. Read existing source and contracts before each increment; no invented semantics for screenshot-only evidence. HC = CS, STATE, INPUT, TER, EXPOSE; TER indivisible, MP compatible, zero external dependencies in AIGMos, isolated external adapters. All execution via CS and selected live AC; no privilege from manifest/path. Q enhancements/KE repo work deferred; preserve existing Q stack and View projection integration. Model remains UNLOCKED. No changes to main.
+
+Status vocabulary: OPEN / IN_PROGRESS / IMPLEMENTED_TEST_PENDING / OWNER_TEST_PASS / BLOCKED / ACCEPTED. Use ACCEPTED only after relevant real selected runtime/target acceptance, not fixture presence. Each task records evidence refs, changed paths, commit SHA, new regressions, actual test result, remaining blocker and next task. One coherent increment at a time; update this table and handover pointer. Dependencies below are proposed scheduling prerequisites, not a new runtime dependency graph; independent rows may be completed earlier only after evidence gates. P0/P1 are proposed priority, not architecture classifications. Every row must be mapped to actual current contract/source before implementation; audit refs below refer to BASIC_CAPABILITY_AUDIT_v0.1.0.md.
+
+Source pins: legacy Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63; reused USER/Expose Th3Hypn0tist/AIGMos_docs@535c1dacfc4ee72f1fbc00dedea3f3672178dbe2. Screenshot /help supplement dated by filename 2026-06-28, exact revision unknown. Model pin must be rechecked, prior CW_CORE 1.6.0 / CCF 2.6.0 / NT 1.19.0 / Rules 4.4.0. Older uploaded specs are not current validation authority.
+
+## W00 — Baseline, evidence and urgent correctness
+
+| Task | Priority | Prerequisites | Audit refs | Status | Work | Acceptance |
+| --- | --- | --- | --- | --- | --- | --- |
+| W00.00 | P0 | — | TEST-01 | OPEN | Verify HEAD and owner native run | Record actual SHA, TOTAL/OK/ERROR/time; expected 267 is not a pass. Run actual AIGMos.py startup, onboarding, Expose return. |
+| W00.01 | P0 | W00.00 | BOOT-04, STATE-05, D1 | OPEN | Close protected configuration import boundary | Synthetic config/config.json tests: direct path, recursive directory, symbol-resolved source and selected source alias cannot read protected configuration. Preserve permitted setup import. |
+| W00.02 | P0 | W00.00 | F02, screenshot supplement | OPEN | Recover exact historical revisions and command bodies | Map 48 displayed labels to concrete commands, source refs, syntax, effects, roots, targets and tests; distinguish unavailable source from verified implementation. No invented math/EXP/domain operations. |
+| W00.03 | P0 | W00.02 | TEST-02, MODULE-03 | OPEN | Establish requirement trace matrix | Audit exact latest Model, reused locked contracts and owner decisions per task; record conflicts and explicit equivalents. Preserve unlocked status. |
+| W00.04 | P0 | W00.01 | SEC-01, D9 | OPEN | Error/Log configuration and inspection | Validate limits/modes, mandatory failed CS trace even off, redaction, actor when AC active, authorized diagnostics; decide durable vs volatile policy from contracts. |
+
+## W01 — CS and symbol owners
+
+| Task | Priority | Prerequisites | Audit refs | Status | Work | Acceptance |
+| --- | --- | --- | --- | --- | --- | --- |
+| W01.01 | P0 | W00.02 | CS-01, CS-02, STATE-01 | OPEN | Complete root grammar and address ownership | Single root grammar; $ named list dots and colon key, # recursive paths, & ordered lists, !/@/% TER, \| View, ? EXP, > Expose. No universal raw write access; malformed addresses rejected. |
+| W01.02 | P0 | W01.01 | CS-02, CS-04 | OPEN | Reference resolution, literals and typed arguments | Preserve raw JSON/prompt tails, quotes, exact/embedded references per actual contract; bound expansion/cycles and missing values; preserve typed Outcome/CSO. |
+| W01.03 | P0 | W01.01 | CS-03 | OPEN | Protected executable reference dispatch | Restore applicable direct symbol execution with bounded recursion and ordinary CS/AC admission, not arbitrary eval. View switches delegate to View owner. |
+| W01.04 | P0 | W01.01 | CS-05, MODULE-03 | OPEN | Recursive command discovery/index and exact binding | SYSTEM foo/bar.py→foo.bar; USER →u.foo.bar; namespace non-executable unless concrete file. Build-selected declarations, no fallback/dynamic import escape, duplicate rejection. |
+| W01.05 | P1 | W01.02 | CS-04, screenshot get | OPEN | Result-target convention | Verify get <output> <symbol> and other source/output signatures; preserve current read result path only if compatible; destination write authorized, failure leaves destination unchanged. |
+| W01.06 | P1 | W01.04 | CS-06 | OPEN | Single short/long and family help authority | Derive /help listings from same selected command metadata; recursive family navigation, per-command detailed usage, permission filtering; no parallel handwritten HELP catalog. |
+| W01.07 | P1 | W01.04, W05.02 | CS-07 | OPEN | Slash commands and generic controls | Restore applicable /time, /clear, /greeting, /exit, /cs, /q, /monitor, /health and validated reload route; owner-scoped effects. Q-specific behavior follows existing Q integration. |
+
+## W02 — STATE, data commands and adapters
+
+| Task | Priority | Prerequisites | Audit refs | Status | Work | Acceptance |
+| --- | --- | --- | --- | --- | --- | --- |
+| W02.01 | P0 | W01.01 | STATE-02 | OPEN | Ordered & routine primitive | Store/read/update/delete/append ordered lists, numeric order preserved, snapshot on admission, persistence through selected owner. Required TER foundation, not optional Q. |
+| W02.02 | P0 | W01.01 | STATE-01, STATE-03 | OPEN | Create and navigate named state | Restore mk, get, set, ls (optional target/prefix as verified), cat, rm/delete; empty vs missing, subtree vs leaf, root-specific operation validation. |
+| W02.03 | P1 | W02.01, W02.02 | STATE-03, screenshot add | OPEN | Append operations | Restore add and verified .val/.line variants for $/#/&, reject unsupported roots; append-only semantics preserved. |
+| W02.04 | P1 | W02.02 | STATE-04 | OPEN | Copy/move/remove subtree | Port cp/mv/rm owner-aware structural algorithms; src dst, no self/overlap, no !/@/%/\| structural copy, collision policy; atomic failure within supported adapter; no fake cross-store transaction. |
+| W02.05 | P0 | W00.01, W02.02 | STATE-07, STATE-08 | OPEN | Adapter contracts and root routing | Select MEM/FILE/SQLite/PSQL as applicable; deterministic mounts, no fallback across declared root, CP/MP boundaries, explicit durability and isolated dependencies. |
+| W02.06 | P1 | W02.05 | STATE-08 | OPEN | Persistence classification and write identity | Verify durable/buffered/volatile policies, history append vs snapshot coalescing, owner identity preserved through helpers; no unrestricted raw adapter handle. |
+| W02.07 | P1 | W01.05 | CS-04 | OPEN | echo and result/display operations | Restore demonstrated echo or approved equivalent with correct CSo and no accidental state mutation. |
+
+## W03 — Import, export, map, math and EXP
+
+| Task | Priority | Prerequisites | Audit refs | Status | Work | Acceptance |
+| --- | --- | --- | --- | --- | --- | --- |
+| W03.01 | P1 | W00.01, W02.04 | STATE-05 | OPEN | Shared file I/O source/destination policy | Constrain selected sources and destinations, preserve filename extensions, prevent traversal/symlinks/protected config access; define atomic publication and clear failure behavior. |
+| W03.02 | P1 | W03.01 | STATE-05 | OPEN | import.file and import.code | Reuse 1.8 semantics where compatible; keep current atomic tree import and generic #SETUPS path; test single file/tree and invalid/empty input. |
+| W03.03 | P1 | W03.01, W02.01 | STATE-05 | OPEN | import.json and import.list | Verified symbol→structure and ordered list semantics, schema/value validation before mutation, round-trip regression. |
+| W03.04 | P1 | W03.03 | screenshot import.table | OPEN | CSV table import | Retrieve actual contract and source; dry-run, mapping/validation, no mutation on dry-run or invalid source. |
+| W03.05 | P1 | W03.01, W02.04 | STATE-05 | OPEN | export.file / export.code / export.json | Restore source-first exports and round-trip tests; protected config not accessible; atomic output policy. |
+| W03.06 | P1 | W02.02, W01.05 | STATE-06 | OPEN | map.files and map.structure | Reuse existing mapping code; deterministic traversal, optional output and bounded result. |
+| W03.07 | P1 | W01.05, W00.02 | screenshot math | OPEN | Math command family | Recover real subcommands and coercion/errors; exact recursive paths, explicit result target, MP selection where supported. |
+| W03.08 | P0 | W01.02, W02.05 | EXP-01 | OPEN | Select and bind EXP source | Reuse Expressions, exact definition source/path, read-only effect ceiling and recursion guard; actual normal profile. |
+| W03.09 | P1 | W03.08, W01.05 | EXP-01, screenshot eval | OPEN | eval, EXP import/reload/export | Recover existing input bindings and output semantics, protected reload, export exp [replace] correspondence; no arbitrary Python execution. |
+
+## W04 — TER and execution recovery
+
+| Task | Priority | Prerequisites | Audit refs | Status | Work | Acceptance |
+| --- | --- | --- | --- | --- | --- | --- |
+| W04.01 | P0 | W02.01, W02.05 | TER-01, TER-02, D2 | OPEN | Durable TER definition owners | Separate triggers.json/events.json/runners.json (A19-044/056), validate full candidate reference closure; actual BOOT restore not empty fixture; no initial accidental firing. |
+| W04.02 | P0 | W04.01, W03.08 | TER-03 | OPEN | Trigger predicates and expression evaluation | Restore expression predicates, unchanged/rising edge semantics per contract; restricted CS/EXP and no direct state writes. |
+| W04.03 | P0 | W04.02 | TER-03, screenshot trig.reset | OPEN | onchange, cron, pulse, reset | Port legacy clock/pulse/change behavior; deterministic tests for edges, timing, reset and restart. MP-compatible subset selected explicitly. |
+| W04.04 | P0 | W04.01, W04.02 | TER-04 | OPEN | trig/on/emit public definition and dispatch | Protected creation/removal/reload and event admission; current Trigger→Event→Runner chain, no legacy direct dispatch bypass. |
+| W04.05 | P0 | W04.01, W02.01 | TER-05 | OPEN | run and routine admission | Execute actual single command and & routine through authorized Runner; run.start alone is not admission; snapshot immutable admitted steps, bounds and errors. |
+| W04.06 | P0 | W04.05 | TER-07 | OPEN | Runner lifecycle/status | Restore % status/step/mode, stop/flush/pause/resume and autostart according to current contracts; live state separate from definitions. |
+| W04.07 | P1 | W04.06 | TER-06 | OPEN | CP cycle and loop, MP once | A19-067 runner.modes once/all; exact selected CP modes, shared CS semantics, no CP dependencies in MP. |
+| W04.08 | P0 | W04.06, W02.06 | TER-08 | OPEN | Durable execution journal | Track admission, completed steps/outcomes, active step, pending external effect and waiting work; decide journal transaction boundaries, do not persist active call handles. |
+| W04.09 | P0 | W04.08 | TER-08 | OPEN | Restart and recovery controls | Waiting jobs paused, interrupted last active step visible, triggers/events normal, no replay of volatile event queue; one resume-all recovery operation, final name/policy confirm; no blind external-effect replay. |
+| W04.10 | P0 | W04.04, W04.07, W04.09 | TER-01, TEST-01 | OPEN | Real CS→TER acceptance | Create definitions from selected commands, restart, send input, fire event, run routine and verify state; test stop/failure/queue bounds/recovery, not just direct fixture calls. |
+
+## W05 — Generic View Engine and Panels
+
+| Task | Priority | Prerequisites | Audit refs | Status | Work | Acceptance |
+| --- | --- | --- | --- | --- | --- | --- |
+| W05.01 | P0 | W01.01 | VIEW-02, VIEW-08 | OPEN | View-owned \| state and addresses | One owner for \|NAME, \|:field, \|NAME:panel, meta, buffer/history; validate binding scope; no writable duplicate snapshot. |
+| W05.02 | P0 | W05.01, W01.04 | VIEW-01 | OPEN | Normal runtime ViewSession and route resolver | Create/select/back/remove through protected CS and selected templates; same session mechanism for CS, onboarding, Expose; preserve inactive instances. |
+| W05.03 | P0 | W05.01 | VIEW-04, D5 | OPEN | Independent Panel implementations | Extract CS/label/monitor from ConsolePanel branches; restore list; generic measure/payload/input/focus/clear contract from 1.8; no special-case hosts by tool. |
+| W05.04 | P1 | W05.03 | VIEW-03 | OPEN | Full recursive geometry and text cells | Restore width-aware measure, row/cell h/w, literal text, wrapping, alignment/flow/va; verify directional W/WS/WE semantics before implementation; tiny/resize tests. |
+| W05.05 | P1 | W05.03, W05.04 | VIEW-05 | OPEN | Independent input/editor state | Multiple CS panels, per-panel draft/history/cursor/scroll/focus, lines=n, Unicode cell width/wrapped input; xx.tmpl with two independent CS instances. |
+| W05.06 | P1 | W05.03, W05.04 | VIEW-06, D6 | OPEN | Single active View renderer | Generic payload and frame diff/dirty region; one input/paint loop, inactive updates do not paint; menu panels share renderer. |
+| W05.07 | P1 | W05.02, W05.05 | VIEW-07 | OPEN | Persistent shortcuts and focus | bind/binds/unbind, Alt-0..9, scoped MenuPanel shortcut input and focus routing through CS. |
+| W05.08 | P0 | W05.02, W02.06 | VIEW-08 | OPEN | Durable View definition/state and reload | Restore bindings/active View/history and instance-specific state from owner, reload selected templates safely; no duplicate truth; restart regression. |
+| W05.09 | P1 | W05.06 | VIEW-10 | OPEN | MenuPanel and modal dialogs | Generic #SETUPS hierarchy, seven dialog types, direct shortcuts, cleanup and resize; live scheduler-safe input/progress; no nested runtime or blocking scheduler. |
+| W05.10 | P1 | W05.06, W05.08, W05.05 | VIEW-09 | OPEN | Existing Q/CODER/HELP/QMON integration | Reuse existing Q, qmon, qcue functionality and current Q stack, three chat Panel ids q; \|Q:q, \|CODER:q, \|HELP:q; projection does not instantiate bots. No Q expansion. |
+| W05.11 | P1 | W05.04, W05.09, W05.10 | VIEW-03/09, TEST-01 | OPEN | View acceptance corpus | Ten original 1.8 templates unchanged as fixtures; qmon primary real integration, q/coder/help and xx; real terminal checks and no Q authorization bypass. |
+
+## W06 — Expose, Input and Output
+
+| Task | Priority | Prerequisites | Audit refs | Status | Work | Acceptance |
+| --- | --- | --- | --- | --- | --- | --- |
+| W06.01 | P0 | W01.04, W00.03 | EXPOSE-01 | OPEN | Trusted service catalog and identities | Use pinned Port Editor: protocol:name stable across port changes, declared vs running separate, only selected real providers; > projection per current contract. |
+| W06.02 | P0 | W06.01 | EXPOSE-02, D8 | OPEN | Per-service binding/lifecycle and ordered boot | Bind address/transport/port, start/stop/reload/status, validate before effects, ordered starts/reverse cleanup; collision/partial failure tests. |
+| W06.03 | P0 | W06.02, W03.08 | EXPOSE-04 | OPEN | Compose real REST provider | Existing rest.py/rest_http_cp.py and selected EXP/$/# contract; read/command modes and AC gates as specified, actual listener smoke and rejection tests. |
+| W06.04 | P0 | W06.02, W02.05 | INPUT-01/02, EXPOSE-05 | OPEN | OSC IN | Reuse legacy codec/listener and selected INPUT write-only route; buffer/port and IPv4 behavior per contracts; no direct command injection. |
+| W06.05 | P1 | W01.04, W02.05 | EXPOSE-05, screenshot osc/dmx.out | OPEN | OSC OUT and DMX OUT | Restore optional validated output commands/adapters; no ingress/Expose dependency; ESP8266 OSC-out-only target policy. |
+| W06.06 | P1 | W06.02 | EXPOSE-06 | OPEN | Serial/Telnet and NodeManager | Selected serial CS and applicable Telnet transport; explicit target provisioning and removable transport closure; protected execution. |
+| W06.07 | P1 | W06.02, W02.02 | EXPOSE-07 | OPEN | Static web and nanoCMS | Restore static server and named web lifecycle; separately implement existing #WEB/recursive pages and Web Base five primitives according to pinned contracts; no mandatory listener. |
+| W06.08 | P1 | W01.05 | EXPOSE-08 | OPEN | Outbound HTTP helpers | Restore hget/hpost actual source grammar, output targets and safe transport/error bounds; other verbs only if evidenced. |
+| W06.09 | P1 | W05.09, W06.02, W06.03, W06.04 | EXPOSE-03, D4 | OPEN | Real \|EXPOSE MenuPanel | Show selected services/current occupied ports (known labels, protocol/address), configure ports/order and show running state; no fabricated availability. Independent View, usable from onboarding and installed runtime. |
+
+## W07 — Module families, packages and onboarding
+
+| Task | Priority | Prerequisites | Audit refs | Status | Work | Acceptance |
+| --- | --- | --- | --- | --- | --- | --- |
+| W07.01 | P0 | W01.04, W00.03 | MODULE-01 | OPEN | SYSTEM/USER module manifest and ownership | Apply pinned five primitives and explicit versioned view→panel delta; entrypoints, capabilities, roots, policies/tests; no authority by path or manifest. |
+| W07.02 | P1 | W07.01 | MODULE-02, screenshot um | OPEN | USER module lifecycle | Recover um.check/add/update/ls/info/rm/pack; validate, load, enable/disable, removal cleanup, compatibility and own-root tests. |
+| W07.03 | P1 | W07.01, W00.02 | screenshot package | OPEN | Optional data package lifecycle | Recover exact package status/list/install/remove/check, validation and storage authority; no implicit dependencies. |
+| W07.04 | P1 | W00.02, W07.01 | screenshot shopping/bot | OPEN | Classify remaining historical optional capabilities | Map optional shopping and bot.role commands to original source/spec; preserve accepted equivalent or documented unresolved gap, no new domain/Q work. |
+| W07.05 | P0 | W03.02, W05.08 | BOOT-02, D7 | OPEN | First BOOT resource provisioning and reload | Generic import.code #SETUPS plus selected help/roles/prompts/routines/templates/keymap initialization; restart-safe marker/resource consistency; preserve existing edits. |
+| W07.06 | P0 | W00.01, W07.05 | BOOT-04 | OPEN | Protected owner config reload and projection | Root config.json + selected config/<owner>.json; no boot.config or root role/layout/q/ai. Privileged loader, validated owner updates, restricted safe #SYSTEM:config projection. |
+| W07.07 | P1 | W05.09, W06.09, W07.06 | BOOT-05 | OPEN | Onboarding and installed setup tools | Identity/storage/TER/selected adapters/modules/Expose; draft review, cancel no changes, explicit atomic publication. Existing config not silently replaced; installed administration uses protected updates. |
+| W07.08 | P1 | W05.06, W07.05 | BOOT-03 | OPEN | Greeting as selected resource and startup UX | Clear → original aligned ASCII block → View; preserve scheduler progression; greeting resource declared in build; owner visual acceptance. |
+
+## W08 — Build closure and acceptance
+
+| Task | Priority | Prerequisites | Audit refs | Status | Work | Acceptance |
+| --- | --- | --- | --- | --- | --- | --- |
+| W08.01 | P0 | W00.03 | MODULE-03, D3 | OPEN | Complete source ownership inventory | Map all source owners including existing Q/AC/DWH/IAM/REST; reconcile headers, actual imports, platform and external adapter dependencies; no hidden dependencies. |
+| W08.02 | P0 | W08.01, W01.04, W07.01 | BUILD-01, MODULE-03 | OPEN | Resource/command/template/launcher closure | Include launcher, templates, #SETUPS inputs, help, role/prompt and other selected resources; validate CS refs and templates, reject missing/unselected dependencies; no source-only artifact pass. |
+| W08.03 | P0 | W08.02 | BUILD-01 | OPEN | Physical selected build emission | Resolve CodeMarkup and target pruning, remove exclusive dependencies, verify selected artifact actually boots without checkout; no config-only pruning. |
+| W08.04 | P0 | W08.01, W04.10, W06.03 | SEC-02 | OPEN | Selected secured CP foundation | Compose existing AC/IAM/DWH and adapters, live authorization and activation, deny/unselected tests. No fake grants or weakened boundary. |
+| W08.05 | P1 | W08.03, W07.07 | BUILD-02 | OPEN | Build Tool as independent View | Target/features/dependency selection, validation and build report; own MenuPanel/View using shared mechanisms, no runtime dependency on tool. |
+| W08.06 | P1 | W08.03, W06.06 | BUILD-02 | OPEN | Actual MP target provisioning | CP host configuration of target FILE and optional Expose; prune then validate, deploy ESP32-C6; ESP8266 selected constraints, actual device tests. |
+| W08.07 | P0 | W04.09, W02.06, W08.03 | F13 | OPEN | Durability and real live integration acceptance | Power-loss/interrupted writes, restart, live adapter/service tests and resource measurements; separate fixtures, CP host and actual target results. |
+| W08.08 | P1 | W08.03, W08.04, W08.06, W08.07, W05.11 | TEST-02, CLEAN-001, F14 | OPEN | Final correspondence and CW validation | All audit rows and 48 labels traced to actual selected capabilities/tests or explicit accepted replacement. Run pinned official CW lint/validate, report failures; owner approval before any lock/release. |
+
+## Per-increment log
+
+| Task | Commit | Evidence / tests | Result | Remaining / next |
+| --- | --- | --- | --- | --- |
+| — | ce3924d | Audit baseline only | No new tests | W00.00 |
+
+## Definition of release readiness
+
+All applicable tasks accepted or explicitly owner-approved replacement/defer with target and scope. No unresolved P0 defect. Actual local and selected artifacts boot; real CS, persistence/recovery, View and Expose integration pass; selected secured CP and actual MP hardware gates recorded. Every legacy command/family and contract requirement maps to source and test evidence. Pinned official CW validation and owner acceptance precede any LOCKED declaration. No completion claim based solely on a native test count.

@@ -1,0 +1,93 @@
+{
+  "format": "aigmos.session.handover",
+  "version": "0.2.0",
+  "date": "2026-12-05",
+  "status": "UNLOCKED",
+  "repository": "Th3Hypn0tist/AIGMos-1.9",
+  "branch": "dev/q-qc-runtime",
+  "baseline_audit_commit": "ce3924d142ea8537be511581886ee30a76be406d",
+  "latest_runtime_commit": "b1cc61785cb3e5e33e1b6c5cb886793f1756f01b",
+  "read_first": [
+    "development/FOUNDATION_WORKLIST_v0.2.0.md",
+    "development/BASIC_CAPABILITY_AUDIT_v0.1.0.md",
+    "development/FOUNDATION_19.md",
+    "development/AIGMos-1.9-handover-2026-12-05.md"
+  ],
+  "source_pins": {
+    "legacy": "Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63",
+    "reused_contracts": "Th3Hypn0tist/AIGMos_docs@535c1dacfc4ee72f1fbc00dedea3f3672178dbe2",
+    "cw": "CW_CORE 1.6.0 / CCF 2.6.0 / NT 1.19.0 / Rules 4.4.0; recheck Model root pin",
+    "additional_help": "Owner screenshot, filename 2026-06-28; exact Git revision unknown; transcription in audit"
+  },
+  "audit": {
+    "capabilities": 58,
+    "present": 4,
+    "partial": 29,
+    "missing": 21,
+    "not_selected": 3,
+    "unverified": 1,
+    "command_family_labels": 48,
+    "findings": 9,
+    "complete": false
+  },
+  "worklist": {
+    "path": "development/FOUNDATION_WORKLIST_v0.2.0.md",
+    "tasks": 74,
+    "workstreams": 9,
+    "all_open": true,
+    "next": [
+      "W00.00",
+      "W00.01",
+      "W00.02",
+      "W00.03"
+    ],
+    "note": "Proposed execution order; status SSOT in worklist, not this snapshot."
+  },
+  "tests": {
+    "last_owner_confirmed": {
+      "commit": "dcf4d46e5b35c1b92c3f55ad03e02c52fca6863d",
+      "total": 258,
+      "ok": 258,
+      "error": 0,
+      "ms": 2782.802
+    },
+    "current_expected": 267,
+    "current_verified": false,
+    "owner_runs": true,
+    "commands": [
+      "git pull",
+      "python3 development_host.py test all",
+      "python3 AIGMos.py"
+    ]
+  },
+  "constraints": [
+    "A19-002 and CLEAN-001: restore 1.8 functionality across union of valid builds, reuse working code and specifications; no unnecessary rewrites.",
+    "Five HC mechanisms CS STATE INPUT TER EXPOSE; TER indivisible; MP-compatible HC; AIGMos zero external dependencies, external adapters isolated.",
+    "Exact recursive command paths SYSTEM /system/library/commands/foo/bar.py -> foo.bar; USER /library/commands/foo/bar.py -> u.foo.bar. No implicit parent fallback or rights from path.",
+    "CS is protected execution surface; AC live authorization; no generic access to protected config/; root config.json only, owner config/<owner>.json.",
+    "Q/QC/QT enhancements and KE integration deferred, preserve existing Q mechanisms and chat Views. No main/Model edits or lock.",
+    "Physical selected-build pruning, resource/host/CS/template closure; no fixture-only acceptance."
+  ],
+  "latest_decisions": [
+    "$ named KV lists: dot in name, colon key. & ordered routines mandatory foundation.",
+    "Persistence: waiting work paused after restart, interrupted last active step recorded, trigger/event normal operation, volatile event queue not replayed; one recovery resume-all operation, name and external-effect reconciliation still open.",
+    "View = composition of Panels, .tmpl retained. |EXPOSE separate MenuPanel View; onboarding uses same ViewSession. qmon primary real acceptance; |Q:q, |CODER:q, |HELP:q; CODER is a chat only.",
+    "Expose catalog only real selected providers, boot_order ordered subset; known port labels conventional, not process identity; pinned Port Editor stable protocol:name and per-service lifecycle.",
+    "#SETUPS imported by generic import.code preserving .json filenames, SQLite in full CP; menu directory hierarchy, leaf label/shortcut/command/order, seven dialog types."
+  ],
+  "critical_findings": [
+    "D1: import.code permits raw protected config paths; fix first with synthetic negative tests.",
+    "D2: normal restore returns empty TER definitions; public &/TER definition/admission missing.",
+    "D3: selected source closure does not emit launcher and needed resource files.",
+    "D4: local Expose catalog empty, no real provider selected.",
+    "D5: normal runtime has single CS View, not ViewSession; shared editor and no real multi-panel QMON.",
+    "D6–D9: renderer/wrap/focus gaps, provisioning marker across DBs, Expose validation order, Error/Log config gap."
+  ],
+  "resume_instruction": "Verify current branch HEAD; read worklist and audit before edits. Begin W00.00 owner test gate and W00.01 protected import correction. Read exact pinned source and requirements for each task. Commit coherent increments with expected-head guard; verify HEAD, update status and handover after each. Do not invent test results. Report blockers/decisions in final response.",
+  "limitations": [
+    "Audit is not exhaustive contract/test verification; screenshot revision and full subcommands unresolved.",
+    "No new runtime code or tests in this handover/worklist commit.",
+    "Expected 267 cases not run by assistant; official CW validation and actual MP/live acceptance pending.",
+    "Task priorities and prerequisites are planning choices, not approved canonical dependency or semantic changes."
+  ]
+}

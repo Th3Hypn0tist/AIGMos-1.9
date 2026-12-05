@@ -1,5 +1,10 @@
 # AIGMos 1.9 — Development
 
+## Active restoration queue (2026-12-05, v0.2.0)
+
+[FOUNDATION_WORKLIST_v0.2.0.md](FOUNDATION_WORKLIST_v0.2.0.md) is the active 74-task execution and status queue. [BASIC_CAPABILITY_AUDIT_v0.1.0.md](BASIC_CAPABILITY_AUDIT_v0.1.0.md) is evidence, not completion status. New-session handover: [AIGMos-1.9-handover-2026-12-05-v0.2.0.json](AIGMos-1.9-handover-2026-12-05-v0.2.0.json). Begin W00.00 (owner baseline), then W00.01 (protected import gap). Earlier task order/status notes below are historical. No canonical Model changes.
+
+
 Tämä hakemisto kokoaa AIGMos 1.9:n **tavoitteet, tehtävät ja arkkitehtuuripäätökset**.
 
 **Nykyinen aktiivinen työ:** AIGMos 1.8:n toiminnasta johdettava MicroPython-yhteensopiva Hardcore (vaihe 1). Sen jälkeen Core Modules, System Modules, Build Tool ja vasta lopuksi varsinainen ESP32-C6-build ja mittaukset. Katso ensisijainen [ROADMAP.md](ROADMAP.md).

@@ -1,5 +1,10 @@
 # AIGMos 1.9 — session handover 2026-12-05
 
+## Active restoration queue (2026-12-05, v0.2.0)
+
+[FOUNDATION_WORKLIST_v0.2.0.md](FOUNDATION_WORKLIST_v0.2.0.md) is the active 74-task execution and status queue. [BASIC_CAPABILITY_AUDIT_v0.1.0.md](BASIC_CAPABILITY_AUDIT_v0.1.0.md) is evidence, not completion status. New-session handover: [AIGMos-1.9-handover-2026-12-05-v0.2.0.json](AIGMos-1.9-handover-2026-12-05-v0.2.0.json). Begin W00.00 (owner baseline), then W00.01 (protected import gap). Earlier task order/status notes below are historical. No canonical Model changes.
+
+
 Read this and development/FOUNDATION_19.md first in a new session.
 Active repository Th3Hypn0tist/AIGMos-1.9, branch dev/q-qc-runtime.
 Runtime baseline (latest code commit):

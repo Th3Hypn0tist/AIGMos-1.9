@@ -1,5 +1,10 @@
 # AIGMos 1.9 — TODO
 
+## Active restoration queue (2026-12-05, v0.2.0)
+
+[FOUNDATION_WORKLIST_v0.2.0.md](FOUNDATION_WORKLIST_v0.2.0.md) is the active 74-task execution and status queue. [BASIC_CAPABILITY_AUDIT_v0.1.0.md](BASIC_CAPABILITY_AUDIT_v0.1.0.md) is evidence, not completion status. New-session handover: [AIGMos-1.9-handover-2026-12-05-v0.2.0.json](AIGMos-1.9-handover-2026-12-05-v0.2.0.json). Begin W00.00 (owner baseline), then W00.01 (protected import gap). Earlier task order/status notes below are historical. No canonical Model changes.
+
+
 Päivitetty 2026-12-02. Tilat: `[ ]` avoin · `[x]` todennettu kyseisessä rajatussa tehtävässä. Työlista ei ole kanoninen semanttinen auktoriteetti eikä validaattoriraportti.
 
 ## Aktiivinen vaihe — CW-first / UNLOCKED
