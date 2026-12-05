@@ -92,6 +92,7 @@ class Boot:
         self._expose_bindings = {} if expose_bindings is None else expose_bindings
         self._access_setup = access_setup
         self._access_active = False
+        self._execution_setup = execution_setup
         self._reader = reader
         self._script_reader = _boot_script if script_reader is None else script_reader
 
@@ -170,7 +171,20 @@ class Boot:
             self._cs = boundary
         else:
             command_state = state
+            active_ac = ac_config.get("enabled", False)
+        if active_ac:
+            # Trusted selected composition supplies the guarded command
+            # state and shared-dispatcher boundary. No raw state to setup.
+            boundary, command_state = self._execution_setup(
+                state, self._errors, root, components)
+            if not callable(getattr(boundary, "bind", None)) or not callable(
+                    getattr(boundary, "execute", None)):
+                self._fail("BOOT_AC_REQUIRED", "Invalid execution boundary")
+            self._cs = boundary
+        else:
             self._cs = Dispatcher(registry, self._errors, self._logging)
+            command_state = state
+        self._active_ac = active_ac
         read_only = set()
 
         def validate_command(command, predicate):
@@ -206,6 +220,8 @@ class Boot:
             self._fail("BOOT_TER", "Invalid restored definitions")
         if self._access_active and any(definitions):
             self._fail("BOOT_AC_TER", "Authenticated TER composition unavailable")
+        if active_ac and any(definitions):
+            self._fail("BOOT_AC_TER", "Authenticated TER definitions unavailable")
         ter.reload(*definitions)
 
         script = self._script_reader(self._root)
@@ -226,6 +242,8 @@ class Boot:
         if self._phase != "active":
             self._fail("BOOT_LIFECYCLE", "Runtime not active")
         if self._access_active:
+            return self._cs.execute(line, credential)
+        if self._active_ac:
             return self._cs.execute(line, credential)
         return self._cs.execute(line)
 
