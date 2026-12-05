@@ -3,8 +3,9 @@
 Status: UNLOCKED development plan, not a canonical contract.
 Date: 2026-12-05
 Branch: dev/q-qc-runtime
-Last owner-verified runtime: 7cf450f25b549e33cf035bd0b801c8a34050a23a
-Native tests: 228/228, 936.330 ms (owner report 2026-12-05).
+Last owner-verified runtime: c23c4dbb299ea9290dcbb5865119ae60980f65cf
+Native tests: 237/237, 1868.528 ms (owner report 2026-12-05).
+Previous owner runtime: 7cf450f25b549e33cf035bd0b801c8a34050a23a; 228/228, 936.330 ms.
 Previous owner runtime: 8125354936a45a75c7d040e52ab3fc944dfcaafb; 224/224, 911.547 ms.
 Previous owner runtime: 74803e3cfc0c38065c7ebe20ec3fe66cdc4aa008; 220/220, 909.633 ms.
 Previous owner runtime: 0d7c40719af5cc83b469305eb40645ee921e0e18; 214/214, 896.743 ms.
@@ -26,17 +27,17 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 
 | ID | Workstream | State |
 | --- | --- | --- |
-| F00 | AIGMos.py selected local CP runtime and real console | OWNER_TEST_PENDING / first-install onboarding missing |
+| F00 | AIGMos.py selected local CP runtime and real console | OWNER_TEST_PASS / first-install onboarding missing |
 | F01 | Bounded local source snapshot, ordinary source closure, native isolation regressions | OWNER_TEST_PASS |
 | F02 | Historical feature and command inventory against actual current tree and latest contracts | IN_PROGRESS |
 | F03 | Full CS parser/symbol grammar, typed args and exact command dispatch | IN_PROGRESS / F03.1–2 OWNER_TEST_PASS |
-| F04 | Recursive system/user command registration and complete command base | IN_PROGRESS / F04.2 OWNER_TEST_PENDING |
+| F04 | Recursive system/user command registration and complete command base | IN_PROGRESS / F04.1–2 OWNER_TEST_PASS |
 | F05 | Restore recursive command help and existing help resources | OPEN |
 | F06 | Generic persistent state, TER execution journal, interrupted step and queue recovery | OPEN |
 | F07 | REST parity, OSC, static webserver and other historical Expose inventory/implementation | OPEN |
-| F08 | Reuse LMTS/KE standalone panel primitives; MenuPanel menu/dialog structure | DEFINED / implementation OPEN |
+| F08 | Reuse LMTS/KE standalone panel primitives; MenuPanel menu/dialog structure | IN_PROGRESS / F08.1 OWNER_TEST_PENDING |
 | F09 | View engine, panel registry, .tmpl composition and persistent view instances | OPEN |
-| F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | IN_PROGRESS / F10.1 OWNER_TEST_PENDING |
+| F10 | Onboarding System View, config.json creation, first BOOT #SETUPS import and selected setup resources | IN_PROGRESS / F10.1 OWNER_TEST_PASS |
 | F11 | Full source ownership/dependency audit, external adapter isolation, resource and CS reference validation | OPEN |
 | F12 | Complete snapshot, selected target resource closure, physical CodeMarkup pruning | OPEN |
 | F13 | Power-loss and adapter durability acceptance, live foundation interfaces and target MP device validation | OPEN |
@@ -458,3 +459,43 @@ BUILD.local_import_code and BUILD.local_import_rejects. Previous expected
 233, new expected 237; last owner-confirmed 228. Owner tests only.
 No Model or Q changes. Next F08/F09 generic Panel/MenuPanel/Dialog/View,
 then onboarding pre-BOOT and first normal BOOT setup import.
+
+## F00/F04.2/F10.1 owner acceptance
+
+Owner report 2026-12-05: TOTAL 237 | OK 237 | ERROR 0 | 1868.528 ms.
+Associated with requested baseline c23c4dbb299ea9290dcbb5865119ae60980f65cf.
+Native suite gate passed, including F00 subprocess runtime and F10.1
+import tests plus F04.2 migration. No independent local SHA attestation.
+First unprovisioned interactive startup remains blocked by onboarding.
+
+## F08.1 — reused Panel library and generic MenuPanel projection
+
+Eleven neutral/terminal modules copied from KE at a1b0b9b588235dc1eb3963c0cb2c66f57cf749bc,
+LMTS upstream 659921bcbdedd56fc45cdc607dd1cf80c6def0ea, in commit e706ec866325c462dd9a1c1720331e5c66ac30e6.
+Provenance per file in system/lib/panel/source.json. Retain original behavior
+and add source headers; fix one discovered modal cleanup bug (opened event
+subscriber failure could strand ownership). Explicit submodule imports;
+no dynamic lazy __init__.py. Host-neutral code does not import curses.
+Selected CP library, no external packages or KE/LMTS application imports.
+Terminal host code copied but not wired or interactively tested.
+
+MenuPanel projects #SETUPS:menupanel:<use-case>:menu via session-bound
+ordinary ls/get CS calls and copied TabRegistry/ViewFrame. Strict four
+fields, duplicate key/path/shortcut checks, JSON leaf cannot have children.
+No second stored registry. Dispatch full command through same executor;
+re-read exact leaf at selection to reject stale data and revoked reads.
+No protected state write or implicit grants. Development choices: main
+and recursive directory groups ordered by filename and numbered 1..9,0
+(max ten folder siblings); leaves below a main group sorted by order then
+full file identity, explicit single-token shortcut. Folder and action
+shortcuts must not collide. 8192 nodes, depth 64, 64 KiB per definition.
+Failed refresh clears transient projection. Non-JSON terminal entries
+are not yet rejected as empty groups; full tree schema checks remain open.
+MenuPanel not yet bound to terminal host or View Engine; no dialog command,
+onboarding creation, automatic setup import or resource files in this slice.
+Optional PANEL_CP_ROOTS validates additional library/menu sources, separate
+from local CP checkout; base selections exclude them. Full per-renderer
+physical pruning and resource provenance remain F11/F12 work.
+6 native cases (5 PANEL + 1 BUILD), expected 243; last confirmed 237.
+No assistant-side tests, no Model/Q modifications. Next bind seven dialog
+formats to reused renderer, then View/onboarding pre-BOOT and first BOOT.

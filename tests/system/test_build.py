@@ -11,7 +11,7 @@ from system.lib.build.dependency_registry import (
 )
 from system.lib.build.dependency_validator import validate, ValidationError
 from system.lib.build.snapshot import Snapshot
-from system.lib.build.local_profile import OWNERSHIP, ROOTS, selection, LOCAL_CP_ROOTS
+from system.lib.build.local_profile import OWNERSHIP, ROOTS, selection, LOCAL_CP_ROOTS, PANEL_CP_ROOTS
 
 
 def check(condition, message):
@@ -130,8 +130,8 @@ def test_real_closure():
     cp = selection(snap, "CP")
     mp = selection(snap, "MP")
     check(cp["selected"] == mp["selected"], "Shared source selection changed")
-    check(set(cp["selected"]) == set(OWNERSHIP) - {"system/library/adapters/file.py", "system/library/adapters/sqlite.py",
-                                   "system/library/commands/import/code.py"},
+    check(set(cp["selected"]) == {p for p, owner in OWNERSHIP.items()
+          if owner not in ("FILE", "SQLITE", "IMPORT.CODE", "PANEL_LIB", "MENUPANEL")},
           "Unexpected closure")
     check("system/cm/q/worker.py" in cp["excluded"], "Q inclusion")
     check("system/cm/accesscore/engine.py" in cp["excluded"], "AC inclusion")
@@ -349,6 +349,19 @@ def test_local_import_rejects():
               "Shared physical SQLite path accepted")
 
 
+def test_panel_closure():
+    snap = real_snapshot()
+    panel = selection(snap, "CP", PANEL_CP_ROOTS)
+    local = selection(snap, "CP", LOCAL_CP_ROOTS)
+    expected = {p for p, owner in OWNERSHIP.items()
+                if owner in ("PANEL_LIB", "MENUPANEL")}
+    check(set(panel["selected"]) - set(local["selected"]) == expected,
+          "Panel selection closure")
+    check(expected.issubset(local["excluded"]), "Panel not physically excludable")
+    rejects(lambda: selection(snap, "MP", ROOTS + ("MENUPANEL",)),
+            "Incompatible target")
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -363,4 +376,5 @@ BUILD_CASES = (
     ("BUILD.local_runtime_cs_failure", test_local_runtime_cs_failure),
     ("BUILD.local_import_code", test_local_import_code),
     ("BUILD.local_import_rejects", test_local_import_rejects),
+    ("BUILD.panel_closure", test_panel_closure),
 )

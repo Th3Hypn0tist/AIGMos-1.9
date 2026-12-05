@@ -134,3 +134,35 @@ implemented; #SETUPS uses its own selected SQLite binding. Text values
 retain JSON filename and raw content. MenuPanel/dialog decoding remains
 consumer work. Automatic first BOOT and pre-BOOT onboarding not wired yet.
 See FOUNDATION_19.md for boundaries and tests.
+
+## F08.1 — reused Panel library and generic MenuPanel projection
+
+Eleven neutral/terminal modules copied from KE at a1b0b9b588235dc1eb3963c0cb2c66f57cf749bc,
+LMTS upstream 659921bcbdedd56fc45cdc607dd1cf80c6def0ea, in commit e706ec866325c462dd9a1c1720331e5c66ac30e6.
+Provenance per file in system/lib/panel/source.json. Retain original behavior
+and add source headers; fix one discovered modal cleanup bug (opened event
+subscriber failure could strand ownership). Explicit submodule imports;
+no dynamic lazy __init__.py. Host-neutral code does not import curses.
+Selected CP library, no external packages or KE/LMTS application imports.
+Terminal host code copied but not wired or interactively tested.
+
+MenuPanel projects #SETUPS:menupanel:<use-case>:menu via session-bound
+ordinary ls/get CS calls and copied TabRegistry/ViewFrame. Strict four
+fields, duplicate key/path/shortcut checks, JSON leaf cannot have children.
+No second stored registry. Dispatch full command through same executor;
+re-read exact leaf at selection to reject stale data and revoked reads.
+No protected state write or implicit grants. Development choices: main
+and recursive directory groups ordered by filename and numbered 1..9,0
+(max ten folder siblings); leaves below a main group sorted by order then
+full file identity, explicit single-token shortcut. Folder and action
+shortcuts must not collide. 8192 nodes, depth 64, 64 KiB per definition.
+Failed refresh clears transient projection. Non-JSON terminal entries
+are not yet rejected as empty groups; full tree schema checks remain open.
+MenuPanel not yet bound to terminal host or View Engine; no dialog command,
+onboarding creation, automatic setup import or resource files in this slice.
+Optional PANEL_CP_ROOTS validates additional library/menu sources, separate
+from local CP checkout; base selections exclude them. Full per-renderer
+physical pruning and resource provenance remain F11/F12 work.
+6 native cases (5 PANEL + 1 BUILD), expected 243; last confirmed 237.
+No assistant-side tests, no Model/Q modifications. Next bind seven dialog
+formats to reused renderer, then View/onboarding pre-BOOT and first BOOT.

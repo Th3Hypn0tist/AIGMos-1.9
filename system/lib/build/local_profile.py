@@ -33,15 +33,31 @@ GROUPS = (
     ("FILE","system",("system/library/adapters/file.py",)),
     ("SQLITE","system",("system/library/adapters/sqlite.py",)),
     ("IMPORT.CODE","system",("system/library/commands/import/code.py",)),
+    ("PANEL_LIB","system_lib",(
+        "system/lib/panel/model.py",
+        "system/lib/panel/layout.py",
+        "system/lib/panel/tab_registry.py",
+        "system/lib/panel/shortcut_registry.py",
+        "system/lib/panel/events.py",
+        "system/lib/panel/modals.py",
+        "system/lib/panel/curses_host.py",
+        "system/lib/panel/split_host.py",
+        "system/lib/panel/registry_split_host.py",
+        "system/lib/panel/path_dialog.py",
+        "system/lib/panel/preview_dialog.py",
+    )),
+    ("MENUPANEL","system",("system/library/panels/menupanel.py",)),
 )
 OWNERSHIP = {p: owner for owner, category, paths in GROUPS for p in paths}
 CATEGORIES = {owner: category for owner, category, paths in GROUPS}
 INTERFACES = (("HC.CS","LOGGING"),("HC.STATE","MOUNT_REGISTRY"),
               ("MOUNT_REGISTRY","ADAPTER_REGISTRY"),("HC.INPUT","HC.STATE"),
-              ("HC.TER","HC.CS"),("BASIC","HC.CS"),("IMPORT.CODE","HC.CS"))
+              ("HC.TER","HC.CS"),("BASIC","HC.CS"),("IMPORT.CODE","HC.CS"),("MENUPANEL","PANEL_LIB"))
 ROOTS = ("BOOT","BASIC","MEM")
-PLATFORM = ("json","math","os","secrets","stat","sqlite3","pathlib","fnmatch")
+PLATFORM = ("json","math","os","secrets","stat","sqlite3","pathlib","fnmatch",
+            "__future__","dataclasses","collections","typing","threading","curses")
 LOCAL_CP_ROOTS = ROOTS + ("SQLITE", "IMPORT.CODE")
+PANEL_CP_ROOTS = LOCAL_CP_ROOTS + ("MENUPANEL",)
 
 
 def selection(snap, target, roots=ROOTS):
