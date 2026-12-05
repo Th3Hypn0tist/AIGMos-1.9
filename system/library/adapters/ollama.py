@@ -15,7 +15,7 @@ from system.q.structured import decode, encode
 from system.q.profiles import _digest
 
 
-_ROUTES = {"/api/tags", "/api/ps", "/api/generate", "/api/chat"}
+_ROUTES = {"/api/tags", "/api/ps", "/api/generate", "/api/chat", "/v1/systemone"}
 _LIMIT = 16777216
 
 

@@ -21,7 +21,9 @@ class Worker:
                  resolve_symbol, validate_result, publish, errors, clock=None):
         if (type(providers) is not dict
                 or any(not callable(getattr(p, "check_pin", None))
-                       or not callable(getattr(p, "invoke", None)) for p in providers.values())
+                       or not (callable(getattr(p, "invoke", None))
+                               or callable(getattr(p, "invoke_authorized", None)))
+                       for p in providers.values())
                 or not all(callable(fn) for fn in
                            (prepare, authorize, resolve_symbol, validate_result, publish))):
             raise ValueError("Incomplete Q composition")
@@ -90,7 +92,19 @@ class Worker:
                                                "DEFINITION": plan["DEFINITION"]}}
             # Snapshot before passing the request to trusted provider.
             schema = decode(encode(role["schema"]))
-            response = provider.invoke(decode(encode(request)), deadline)
+            # Multi-request native providers must recheck the original
+            # actor before/after each actual inference submission.
+            def allowed():
+                self._allowed(job, "submit", profile, plan)
+                self._check_deadline(deadline)
+                return True
+
+            authorized = getattr(provider, "invoke_authorized", None)
+            if callable(authorized):
+                response = authorized(decode(encode(request)), deadline, allowed)
+            else:
+                allowed()
+                response = provider.invoke(decode(encode(request)), deadline)
             self._check_deadline(deadline)
             if (type(response) is not dict or set(response) !=
                     {"request_id", "model", "digest", "json"}

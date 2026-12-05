@@ -1240,3 +1240,52 @@ probe delivered with this work package. No assistant-side tests.
    local model pins, native/live tests, then canonical validation.
 Foundation live PostgreSQL, IAM/TLS and production provisioning gates
 remain open. Main and canonical Model unchanged.
+
+
+## Verified compatible protocol baseline; native System1 — 2026-12-05
+
+Owner target output for runtime commit `645cbea4bd3d5eca4de08221cc901773359e852b`:
+```
+TOTAL 159 | OK 159 | ERROR 0 | 55.272 ms
+```
+Confirms native Ollama and shared OpenAI-compatible regression cases.
+Live inference remains unverified.
+
+Implemented system/library/adapters/system1.py against Q-05/06 and
+pinned KE a1b0b9b588235dc1eb3963c0cb2c66f57cf749bc core/system1.py,
+core/coarse.py, core/list_definitions.py and tests/test_system1.py.
+Native /v1/systemone noul protocol reuses the existing loopback
+transport; no generative fallback or model-name heuristic. Preserves
+KE definition shape, stable IDs, native numeric scores, threshold
+and zero/one/many selected results. Bounded batches (max 12 questions,
+3200 question bytes), 1600-character state, max 256 definition items.
+Reject oversized input rather than silently truncate. The owning
+consumer handles longer text excerpt coverage. Role digest explicitly
+selected; native compiler defines wire instructions rather than
+interpreting the generative system prompt. Output remains subject to
+the selected role schema and existing domain validation before publication.
+
+Worker supports trusted invoke_authorized hook, enabling live actor
+checks between native batches without separate queue or scheduler.
+Each batch checks authority and model pin before/after; failure yields
+no partial publication. Existing CS/AC and typed result lifecycle
+retained. Native endpoint does not supply cryptographic request/model
+attestation; local call correlation and installed pins remain the
+verification boundary. Threshold/batch and role binding are trusted
+configuration, not model output. No automatic keep_alive override.
+No raw provider trace in canonical results.
+
+Five native cases added under system1, including actual selected
+QC service with scripted native transport, stable IDs, order/batch
+mapping, invalid scores, authority/pin/deadline and partial-result
+rejection. Expected inventory 164. No assistant-side tests, live
+System1 quality/discrimination or model compatibility claim.
+The configured role output schema must admit the actual definition IDs;
+generic classifier port projection and dynamic definition-aware schema
+binding remain separate work. Token/context settings are not native
+System1 wire parameters. Candidate ABI and bounds UNLOCKED.
+
+Updated worklist: native System1 candidate published; next #T registry,
+then AC-filtered inventory, generic classifier/evidence review,
+Q/QT and concurrent execution, KE integration. Existing live Foundation
+and inference acceptance gates remain open. Canonical Model unchanged.
