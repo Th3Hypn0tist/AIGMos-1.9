@@ -44,7 +44,7 @@ Pinned source: Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63. Rec
 | trig | trig.py | trig !name <expr> / onchange <ref> / cron "spec" | Delegate definition; grouped logical predicates, initial onchange seed, !name:pulse control field per help | W04.02–03 | — |
 | unbind | unbind.py | unbind alt-1..alt-9/alt-0 | Remove stored binding and force render | W05.07 | — |
 
-## 13 additional screenshot labels
+## 13 additional screenshot labels (original Git-pin search, superseded by supplemental archive)
 
 | Label | Screenshot evidence (not authoritative syntax) | Worklist | Retrieval state |
 | --- | --- | --- | --- |
@@ -74,3 +74,7 @@ Search evidence: pinned tree includes only empty extension command package init;
 - Legacy run executes directly, cycle/loop create worker runners, on/emit access runtime internals. Preserve supported behavior through current protected CS and indivisible TER, not old bypasses.
 - Tests inspected: tests/modules/test_phase24_release_candidate_smoke.py (startup ls, structural cp, q/qc, key binding), test_phase25_cleanup_and_q_regressions.py (registry, View, Q), test_phase26_layout_persistence_store.py (chat and binding persistence), test_phase23_final_cleanup.py (vocabulary). Full per-handler correspondence remains W00.03/W08.08.
 - No new runtime or test changes. W00.02 IN_PROGRESS: 35/48 labels mapped to source, 13 supplemental labels still lack exact historical command implementation at pin. Continue targeted helper/contract mapping and W00.03 for verified subset; no speculative implementation of unresolved variants.
+
+## Supplemental source recovery (2026-12-05)
+
+Owner supplied `new(2).zip`, SHA-256 `9c4d1a0223549f501eca64e3cc35b01d9cb00cabee2710ee608504f5df5145f9`. All 13 formerly unresolved labels now mapped to actual Python source, including USER reference dmx.out. See [HISTORICAL_ARCHIVE_TRACE_v0.1.0.md](HISTORICAL_ARCHIVE_TRACE_v0.1.0.md) for precise file paths, digests, behavior, candidate tests and conflicts. The original search and limitations above are retained as historical evidence, not current unresolved-label counts. W00.02 accepted as source mapping only (48/48); exact upstream commit of ZIP and complete helper/contract correspondence remain open.

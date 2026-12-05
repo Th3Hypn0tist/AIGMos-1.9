@@ -17,7 +17,15 @@
     "legacy": "Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63",
     "reused_contracts": "Th3Hypn0tist/AIGMos_docs@535c1dacfc4ee72f1fbc00dedea3f3672178dbe2",
     "cw": "CW_CORE 1.6.0 / CCF 2.6.0 / NT 1.19.0 / Rules 4.4.0; recheck Model root pin",
-    "additional_help": "Owner screenshot, filename 2026-06-28; exact Git revision unknown; transcription in audit"
+    "additional_help": "Owner screenshot, filename 2026-06-28; exact Git revision unknown; transcription in audit",
+    "supplemental_archive": {
+      "filename": "new(2).zip",
+      "sha256": "9c4d1a0223549f501eca64e3cc35b01d9cb00cabee2710ee608504f5df5145f9",
+      "root": "new/",
+      "git_commit": null,
+      "trace": "development/HISTORICAL_ARCHIVE_TRACE_v0.1.0.md",
+      "retention": "owner conversation attachment; not copied into repository"
+    }
   },
   "audit": {
     "capabilities": 58,
@@ -36,15 +44,14 @@
     "workstreams": 9,
     "all_open": false,
     "next": [
-      "W00.02",
-      "W00.03"
+      "W00.03",
+      "W00.04"
     ],
-    "note": "W00.02 IN_PROGRESS; 35 pinned source labels mapped, 13 screenshot labels unresolved. W00.03 verified-source trace next; W00.00 interactive acceptance pending.",
+    "note": "W00.02 ACCEPTED evidence scope: 48/48 labels mapped, 35 pinned Git + 13 owner archive. W00.03 next; W00.00 interactive acceptance pending.",
     "status_counts": {
       "OPEN": 71,
-      "IN_PROGRESS": 1,
       "OWNER_TEST_PASS": 1,
-      "ACCEPTED": 1
+      "ACCEPTED": 2
     }
   },
   "tests": {
@@ -106,7 +113,7 @@
     "D5: normal runtime has single CS View, not ViewSession; shared editor and no real multi-panel QMON.",
     "D6–D9: renderer/wrap/focus gaps, provisioning marker across DBs, Expose validation order, Error/Log config gap."
   ],
-  "resume_instruction": "Owner reconfirmed tests passed; latest exact result 271/271 at b865855. W00.02 source trace in progress; read historical trace and continue W00.03 verified requirements, preserve unresolved supplemental commands. No new runtime changes; verify HEAD.",
+  "resume_instruction": "W00.02 source label mapping accepted 48/48. Read both historical traces, current pinned Model and reused contracts; W00.03 next. Archive content-addressed owner evidence; exact Git revision unknown. Reopen exact archive/helper when needed; no speculative implementation. Native owner result 271/271; W00.00 interactive onboarding/Expose pending.",
   "limitations": [
     "Audit is not exhaustive contract/test verification; screenshot revision and full subcommands unresolved.",
     "No new runtime code or tests in this handover/worklist commit.",
@@ -194,10 +201,12 @@
     "path": "development/HISTORICAL_COMMAND_TRACE_v0.1.0.md",
     "parent": "2fa3a148e15ac6454f43bac91690ff89ef28e137",
     "pinned_source": "Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63",
-    "source_mapped": 35,
-    "supplemental_unresolved": 13,
+    "source_mapped": 48,
+    "supplemental_unresolved": 0,
     "expected_total": 271,
     "owner_reconfirmed_pass": true,
-    "exact_screenshot_revision": null
+    "exact_screenshot_revision": null,
+    "git_source_mapped": 35,
+    "archive_source_mapped": 13
   }
 }
