@@ -111,14 +111,14 @@ Source pins: legacy Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63
 | Task | Priority | Prerequisites | Audit refs | Status | Work | Acceptance |
 | --- | --- | --- | --- | --- | --- | --- |
 | W06.01 | P0 | W01.04, W00.03 | EXPOSE-01 | OPEN | Trusted service catalog and identities | Use pinned Port Editor except D-018 identity delta: port is part of identity, including USB; declared vs running separate, only selected real providers; verify exact > projection and serialization. |
-| W06.02 | P0 | W06.01 | EXPOSE-02, D8 | OPEN | Per-service binding/lifecycle and ordered boot | Bind address/transport/port as applicable, preserve D-018 identity including non-network ports; start/stop/reload/status, validate before effects, ordered starts/reverse cleanup; collision/partial failure and port-change lifecycle tests. |
+| W06.02 | P0 | W06.01 | EXPOSE-02, D8 | OPEN | Per-service binding/lifecycle and ordered boot | Bind address/transport/port as applicable, preserve D-018 identity including non-network ports; start/stop/reload/status, validate before effects, ordered starts/reverse cleanup; collision/partial failure and port-change lifecycle tests; provide actual service start-time/status metadata for D-019. |
 | W06.03 | P0 | W06.02, W03.08 | EXPOSE-04 | OPEN | Compose real REST provider | Existing rest.py/rest_http_cp.py and selected EXP/$/# contract; read/command modes and AC gates as specified, actual listener smoke and rejection tests. |
 | W06.04 | P0 | W06.02, W02.05 | INPUT-01/02, EXPOSE-05 | OPEN | OSC IN | Reuse legacy codec/listener and selected INPUT write-only route; buffer/port and IPv4 behavior per contracts; no direct command injection. |
 | W06.05 | P1 | W01.04, W02.05 | EXPOSE-05, screenshot osc/dmx.out | OPEN | OSC OUT and DMX OUT | Restore optional validated output commands/adapters; no ingress/Expose dependency; ESP8266 OSC-out-only target policy. |
 | W06.06 | P1 | W06.02 | EXPOSE-06 | OPEN | Serial/Telnet and NodeManager | Selected serial CS and applicable Telnet transport; USB port identity per D-018; explicit target provisioning and removable transport closure; protected execution. |
 | W06.07 | P1 | W06.02, W02.02 | EXPOSE-07 | OPEN | Static web and nanoCMS | Restore static server and named web lifecycle; separately implement existing #WEB/recursive pages and Web Base five primitives according to pinned contracts; no mandatory listener. |
 | W06.08 | P1 | W01.05 | EXPOSE-08 | OPEN | Outbound HTTP helpers | Restore hget/hpost actual source grammar, output targets and safe transport/error bounds; other verbs only if evidenced. |
-| W06.09 | P1 | W05.09, W06.02, W06.03, W06.04 | EXPOSE-03, D4 | OPEN | Real \|EXPOSE MenuPanel | Show selected services/current occupied ports (known labels, protocol/address), configure ports/order and show running state; no fabricated availability. Independent View, usable from onboarding and installed runtime. |
+| W06.09 | P1 | W05.09, W06.02, W06.03, W06.04 | EXPOSE-03, D4 | OPEN | Real \|EXPOSE MenuPanel | Show IP/port (including USB when applicable), service name, actual start time and status per D-018/019; configure ports/order; distinguish verified Expose lifecycle from OS socket observations and conventional labels; no fabricated identity/time/availability. Independent View, usable from onboarding and installed runtime. |
 
 ## W07 — Module families, packages and onboarding
 
@@ -258,6 +258,10 @@ Owner clarified prior project discussions are a requirement source. Searched rel
 ### D-018 — owner correction to Expose identity (2026-12-06)
 
 Port belongs to identity, and may be USB. The previous protocol:name-only rule was taken from the actual locked Port Editor v0.2.0 source; the owner now explicitly corrects it for 1.9. Updated DECISIONS, REUSED_SPECS, primitive trace, W06.01/02/06 and handover; W01.01 and W06.09 must use the same identity semantics. Exact serialized address, USB port identification and port-change lifecycle not invented. No Model/main/runtime edits, no test execution; expected 280, last confirmed 276. Counts unchanged.
+
+### D-019 — Expose inventory presentation (2026-12-06)
+
+Owner requires IP/port, service name, startup timestamp and status. Current HC.EXPOSE.inventory returns (name, active, endpoint) without startup timestamps. Current CP expose_ports.port_lines reads /proc/net socket tables and conventional service labels only, not verified process identity or start time. setup/expose/ports.py projects those lines through the existing CS/dialog path. W06.02 must provide real lifecycle metadata; W06.09 renders it without a second lifecycle store in the UI. D-018 non-network ports remain supported. Do not equate observed socket or conventional label with an identified running AIGMos service. Unknown metadata stays unknown. Exact formatting/retention and OS-process enumeration scope remain unconfirmed. Recorded requirement only; no runtime or Model changes. Expected suite 280, last owner-confirmed 276. Counts unchanged.
 
 ## Definition of release readiness
 

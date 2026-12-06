@@ -142,7 +142,8 @@
     "#SETUPS imported by generic import.code preserving .json filenames, SQLite in full CP; menu directory hierarchy, leaf label/shortcut/command/order, seven dialog types.",
     "Primitive-first migration: W00.03 traces requirement -> existing/missing primitive -> owner -> consumers -> declared dependencies/targets -> tests. Derive primitives from legacy evidence and current 1.9 code; reuse existing behavior before adding code. Preserve distinct semantics and legacy test requirements.",
     "TER does not need EXP for anything (owner clarification). W04.02 depends only on W04.01; EXP-absent selected-build verification required.",
-    "D-018 owner correction: port is part of identity, including USB."
+    "D-018 owner correction: port is part of identity, including USB.",
+    "D-019: Expose list shows IP/port (including USB), service name, actual startup time and status."
   ],
   "critical_findings": [
     "D1: import.code permits raw protected config paths; fix first with synthetic negative tests.",
@@ -152,7 +153,7 @@
     "D5: normal runtime has single CS View, not ViewSession; shared editor and no real multi-panel QMON.",
     "D6–D9: renderer/wrap/focus gaps, provisioning marker across DBs, Expose validation order, Error/Log config gap."
   ],
-  "resume_instruction": "Continue W01.01/W00.03 and W00.04 source recovery. D-018: Expose port belongs to identity and may be USB; do not implement protocol:name-only model. Owner test all expected 280. Preserve D-016/D-017/D-018.",
+  "resume_instruction": "Continue W01.01/W00.03 and W00.04 source recovery. D-018: Expose port belongs to identity and may be USB; do not implement protocol:name-only model. Owner test all expected 280. Preserve D-016/D-017/D-018. D-019: Expose inventory shows IP/port, service name, startup time and status from actual owner lifecycle; do not infer identity or start time from socket labels.",
   "limitations": [
     "Audit is not exhaustive contract/test verification; screenshot revision and full subcommands unresolved.",
     "No new runtime code or tests in this handover/worklist commit.",
@@ -434,5 +435,22 @@
     ],
     "runtime_changed": false,
     "remaining": "Exact serialization, USB port identification and port-change lifecycle."
+  },
+  "expose_inventory_decision": {
+    "id": "D-019",
+    "date": "2026-12-06",
+    "status": "owner-confirmed",
+    "fields": [
+      "IP/port",
+      "service name",
+      "started at",
+      "status"
+    ],
+    "tasks": [
+      "W06.02",
+      "W06.09"
+    ],
+    "runtime_changed": false,
+    "remaining": "Exact format, timestamp retention for stopped services, OS-process discovery scope."
   }
 }

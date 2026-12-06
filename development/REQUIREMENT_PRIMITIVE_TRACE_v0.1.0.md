@@ -69,3 +69,7 @@ Current parent ab5dd706e0b8c8b7b77ae697823b06eb4993b3bd. Read Model A19-011 / A1
 ## D-018 — Expose port identity correction (2026-12-06)
 
 Owner: port is part of identity, and a port may also be USB. Pinned Port Editor v0.2.0 explicitly has canonical_identity <protocol>:<name> and changing binding must not change service identity; this specific source rule is superseded for 1.9, not silently rewritten in the locked source. Do not equate every port with numeric TCP/UDP, invent a USB naming format or derive authority from identity. W01.01 owner grammar and W06.01/02/06/09 must preserve this correction; exact representation and port-change lifecycle still require evidence. No runtime change or test acceptance.
+
+## D-019 — Expose inventory fields (2026-12-06)
+
+Owner requires IP/port, service name, startup time, status. Existing Expose.inventory owns live lifecycle projection but lacks startup timestamp; expose_ports.py owns local socket observations, not process identity or timestamps; setup/expose/ports.py renders through existing CS/dialog. W06.02 adds lifecycle metadata at its owner, W06.09 composes presentation. Do not maintain parallel UI lifecycle records or synthesize missing metadata. Non-network ports per D-018, IP not applicable where absent. No code change.

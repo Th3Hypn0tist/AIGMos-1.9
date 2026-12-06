@@ -65,6 +65,10 @@ Tämä tiedosto erottaa **vahvistetut** linjaukset ehdotuksista ja avoimista suu
 
 **Päätös (2026-12-06, omistaja):** Portti on osa identiteettiä, mutta portti voi olla myös USB. Expose-identiteettiä ei siis saa mallintaa pelkkänä protocol:name-parina tai rajata porttia TCP/UDP-kokonaislukuun. Yhteinen porttikäsittely kattaa myös fyysiset liitynnät; protokolla- ja porttikohtainen semantiikka säilyy omistajalla. Tämä on 1.9:n nimenomainen poikkeama pinnaatun Port Editor v0.2.0 -lähteen identiteettisäännöstä. Lähteen LOCKED-sopimusta ei muuteta. Tarkka osoiteserialisointi, USB-portin yksilöintitapa ja portinvaihdoksen elinkaarivaikutukset johdetaan lähteistä ennen toteutusta; niitä ei päätellä tästä tarkennuksesta yksin. Ei uusia oikeuksia identiteetin perusteella.
 
+### D-019 — Expose-listan olennaiset tiedot
+
+**Päätös (2026-12-06, omistaja):** Expose-listassa näkyvät IP/portti, palvelun nimi, käynnistysajankohta ja status. D-018:n mukaisesti portti voi olla myös USB. Käynnistysajankohta tarkoittaa palvelun käynnistymistä, ei listan päivityshetkeä. Toteutuksen lähtökohta: käytä Exposen todellista elinkaaritietoa, älä päättele palvelun identiteettiä tunnetusta porttinumerosta. IP:tä ei keksitä paikalliselle liitynnälle; tuntematonta käynnistysaikaa tai statusta ei esitetä todennettuna. Tarkka sarakeotsikointi, aikamuoto, pysäytetyn palvelun aikaleiman säilytys ja ulkopuolisten prosessien inventaarion laajuus eivät ole tässä päätöksessä lukittuja.
+
 ## Avoimet päätökset
 
 - **O-001:** `#`-puutilan sijoitus: Core vai USE? Lähtöhypoteesi on USE, ei vielä lukittu.
