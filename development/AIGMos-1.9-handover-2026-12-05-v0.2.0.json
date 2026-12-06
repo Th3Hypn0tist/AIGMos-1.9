@@ -48,7 +48,7 @@
       "W00.03",
       "W00.04"
     ],
-    "note": "W01.01 first symbol structure increment pending owner 280 test. W00.04 unresolved public diagnostic policy remains open; W00.03 ongoing. No assumed 278 pass.",
+    "note": "Prior conversation recovery recorded for W00.04; no new runtime change. W01.01/W00.03/W00.04 IN_PROGRESS; expected 280, last owner pass 276.",
     "status_counts": {
       "OPEN": 68,
       "IN_PROGRESS": 3,
@@ -130,7 +130,8 @@
     "Q/QC/QT enhancements and KE integration deferred, preserve existing Q mechanisms and chat Views. No main/Model edits or lock.",
     "Physical selected-build pruning, resource/host/CS/template closure; no fixture-only acceptance.",
     "D-016: primitivize all restored functionality; one implementation per semantic primitive, compose through existing authorized interfaces. No wholesale legacy command copying or parallel implementation. Explicit ownership/dependencies; preserve HardCore/MP and selected build boundaries.",
-    "D-017: entire TER mechanism has no EXP dependency, including build, boot and tests. TER-owned predicates and existing CS boundary remain independent of optional EXP System Lib."
+    "D-017: entire TER mechanism has no EXP dependency, including build, boot and tests. TER-owned predicates and existing CS boundary remain independent of optional EXP System Lib.",
+    "Consult relevant prior project conversation owner decisions alongside current Model and pinned source; distinguish owner decision, proposal and retrieval gap; do not treat missing search result as proof of unresolved design."
   ],
   "latest_decisions": [
     "$ named KV lists: dot in name, colon key. & ordered routines mandatory foundation.",
@@ -149,7 +150,7 @@
     "D5: normal runtime has single CS View, not ViewSession; shared editor and no real multi-panel QMON.",
     "D6–D9: renderer/wrap/focus gaps, provisioning marker across DBs, Expose validation order, Error/Log config gap."
   ],
-  "resume_instruction": "Run owner test all expected 280; prior 278 result not supplied. Continue W01.01 owner grammar, W00.03 trace and W00.04 unresolved inspection/redaction/durability when authoritative policy available. Preserve D-016/D-017. W00.00 interactive acceptance pending. Panel binding gap tracked W05.02–03/W08.02.",
+  "resume_instruction": "Continue W01.01/W00.03 and recover W00.04 details from prior owner conversations before treating them as undecided. Read PROJECT_CONVERSATION_DECISION_RECOVERY_v0.1.0.md. Owner test all expected 280, no assumed pass. Preserve D-016/D-017.",
   "limitations": [
     "Audit is not exhaustive contract/test verification; screenshot revision and full subcommands unresolved.",
     "No new runtime code or tests in this handover/worklist commit.",
@@ -409,5 +410,11 @@
     "owner_result": "pending",
     "policy": "Shared lexical structure, pinned strict CS reference alphabet, retain broader owner/physical keys. No change to implicit reference roots or authorization.",
     "remaining": "View/Expose/TER/& owner grammar, optional EXP selected closure; diagnostic policies remain open."
+  },
+  "project_conversation_recovery": {
+    "path": "development/PROJECT_CONVERSATION_DECISION_RECOVERY_v0.1.0.md",
+    "date": "2026-12-06",
+    "status": "partial retrieval; owner decisions distinguished from assistant proposals",
+    "scope": "W00.04 and general CS/AC storage constraints"
   }
 }
