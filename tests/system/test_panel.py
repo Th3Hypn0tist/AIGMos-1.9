@@ -725,6 +725,8 @@ def test_view_session():
     session = ViewSession()
     first, second = engine.compose(template), engine.compose(template)
     a, b = first.panel(), second.panel()
+    for invalid in ("|", "||X", "|A:B", "|A::B", "|A B", "#A", "|A/B", None):
+        rejects(lambda: session.register(invalid, first))
     session.register("|ONBOARDING", first)
     session.register("|EXPOSE", second)
     rejects(lambda: session.register("|OTHER", first))

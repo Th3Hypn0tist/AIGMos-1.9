@@ -383,8 +383,34 @@ INPUT_CASES = (
     ("HC.INPUT.gateway", test_input_gateway),
 )
 
+def test_ter_symbol_names():
+    ter, flag, observed = ter_fixture()
+    ter.reload({"zone:alarm.fire": ("predicate", "zone:dispatch")},
+               {"zone:dispatch": "zone:runner.1"},
+               {"zone:runner.1": ["record valid"]})
+    ter.start("zone:runner.1")
+    previous = ter.definitions
+    for root, names in (
+        ("!", ("", "!a", "a::b", "a:", ".a", "a.", "zone:state", "pulse", "a b")),
+        ("@", ("@a", "a::b", ".a", "a.", "a/b")),
+        ("%", ("%a", "a::b", "a b", "a/b")),
+    ):
+        for name in names:
+            candidate = ({name: ("predicate", "e")}, {"e": "r"}, {"r": ["record x"]}) if root == "!" else (
+                {}, {name: "r"}, {"r": ["record x"]}) if root == "@" else (
+                {}, {}, {name: ["record x"]})
+            rejects(lambda: ter.reload(*candidate), "TER_DEFINITION")
+            check(ter.definitions is previous, "Rejected reload replaced definitions")
+    flag[0] = True
+    ter.trigger_step()
+    ter.event_step()
+    ter.runner_step()
+    check(observed == ["valid"], "Valid definition lost after rejection")
+
+
 TER_CASES = (
     ("HC.TER.chain", test_ter_chain),
+    ("HC.TER.symbol_names", test_ter_symbol_names),
     ("HC.TER.capacity", test_ter_capacity),
     ("HC.TER.reload", test_ter_reload),
     ("HC.TER.stop_failure", test_ter_stop_failure),

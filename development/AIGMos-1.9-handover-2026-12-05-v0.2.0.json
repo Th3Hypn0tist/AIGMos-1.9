@@ -6,7 +6,7 @@
   "repository": "Th3Hypn0tist/AIGMos-1.9",
   "branch": "dev/q-qc-runtime",
   "baseline_audit_commit": "ce3924d142ea8537be511581886ee30a76be406d",
-  "latest_runtime_commit": "ab5dd706e0b8c8b7b77ae697823b06eb4993b3bd",
+  "latest_runtime_commit": "464e558f55947e2984d3a1732b8b12adbf0b951f",
   "read_first": [
     "development/FOUNDATION_WORKLIST_v0.2.0.md",
     "development/BASIC_CAPABILITY_AUDIT_v0.1.0.md",
@@ -48,7 +48,7 @@
       "W00.03",
       "W00.04"
     ],
-    "note": "Prior conversation recovery recorded for W00.04; no new runtime change. W01.01/W00.03/W00.04 IN_PROGRESS; expected 280, last owner pass 276.",
+    "note": "W01.01 TER/View syntax increment; & storage and complete owner routing still pending, D-018/019 Expose identity not guessed. W00.03/04 ongoing. Owner test expected 281.",
     "status_counts": {
       "OPEN": 68,
       "IN_PROGRESS": 3,
@@ -80,7 +80,7 @@
         }
       ]
     },
-    "current_expected": 280,
+    "current_expected": 281,
     "current_verified": false,
     "owner_runs": true,
     "commands": [
@@ -97,7 +97,7 @@
       "ter",
       "expose"
     ],
-    "note": "Last confirmed 276/276. Scoped diagnostics 278 pending; two symbol structure tests added, expected 280. Owner directed continuation without a new result.",
+    "note": "Last confirmed 276; scoped diagnostics and symbol structure pending; one TER name case added, expected 281.",
     "previous_owner_confirmed": {
       "commit": "75a41f837b8497297efa0779a57b45b18f3604e1",
       "total": 275,
@@ -153,7 +153,7 @@
     "D5: normal runtime has single CS View, not ViewSession; shared editor and no real multi-panel QMON.",
     "D6–D9: renderer/wrap/focus gaps, provisioning marker across DBs, Expose validation order, Error/Log config gap."
   ],
-  "resume_instruction": "Continue W01.01/W00.03 and W00.04 source recovery. D-018: Expose port belongs to identity and may be USB; do not implement protocol:name-only model. Owner test all expected 280. Preserve D-016/D-017/D-018. D-019: Expose inventory shows IP/port, service name, startup time and status from actual owner lifecycle; do not infer identity or start time from socket labels.",
+  "resume_instruction": "Run owner test all expected 281. Continue W01.01 owner routing and W00.03 trace, W00.04 source recovery. D-016–019 mandatory; no Expose network-only syntax or UI duplicate lifecycle. W00.00 interactive acceptance pending.",
   "limitations": [
     "Audit is not exhaustive contract/test verification; screenshot revision and full subcommands unresolved.",
     "No new runtime code or tests in this handover/worklist commit.",
@@ -452,5 +452,23 @@
     ],
     "runtime_changed": false,
     "remaining": "Exact format, timestamp retention for stopped services, OS-process discovery scope."
+  },
+  "symbol_owner_increment": {
+    "parent": "464e558f55947e2984d3a1732b8b12adbf0b951f",
+    "requirements": [
+      "A19-008",
+      "A19-011",
+      "D-016",
+      "D-017"
+    ],
+    "new_cases": [
+      "HC.TER.symbol_names"
+    ],
+    "expanded_cases": [
+      "VIEW.session"
+    ],
+    "expected_total": 281,
+    "owner_result": "pending",
+    "remaining": "& routine owner, full owner dispatch, Expose port-inclusive identity per D-018/019; diagnostic inspection evidence."
   }
 }

@@ -1,10 +1,31 @@
 # deps: ["HC.CS"]
-# libs: ["ERROR"]
+# libs: ["ERROR", "SYMBOL_SYNTAX"]
 # target: MP
 """Cooperative TER, once-mode development ABI. UNLOCKED."""
 from system.lib.contracts.errors import Error
 from system.hc.cs.parser import parse_line
 from system.hc.cs.outcome import PendingOutcome
+from system.lib.contracts.symbol_syntax import split_reference, is_reference_segment
+
+
+# Legacy trigger fields are not trigger definition names.
+_TRIGGER_FIELDS = ("state", "pulse")
+
+
+def _valid_name(root, name):
+    """TER's private, unprefixed definition keys; no normalization."""
+    if type(name) is not str:
+        return False
+    try:
+        _, parts = split_reference(root + name, root)
+    except ValueError:
+        return False
+    if not all(is_reference_segment(part) for part in parts):
+        return False
+    if root in ("!", "@") and any(part.startswith(".") or part.endswith(".")
+                                   for part in parts):
+        return False
+    return root != "!" or parts[-1] not in _TRIGGER_FIELDS
 
 
 class TER:
@@ -49,7 +70,9 @@ class TER:
         # event -> runner; runner -> ordered CS routine.
         if any(type(x) is not dict for x in (triggers, events, runners)):
             self.fail("TER_DEFINITION")
-        if any(type(k) is not str or not k for d in (triggers, events, runners) for k in d):
+        if any(not _valid_name(root, name)
+               for root, definitions in (("!", triggers), ("@", events), ("%", runners))
+               for name in definitions):
             self.fail("TER_DEFINITION")
         r = {}
         for name, commands in runners.items():

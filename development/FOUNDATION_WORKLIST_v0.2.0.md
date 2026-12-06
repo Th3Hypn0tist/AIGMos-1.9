@@ -9,9 +9,9 @@ Active task queue for foundation work. This supersedes the older *execution orde
 - 74 actionable tasks in 9 workstreams, all OPEN at creation (remaining acceptance work, not a claim that existing code is absent).
 - Last owner-confirmed native test: 276/276, ERROR 0, 3778.080 ms, associated with requested runtime `973709d23b4a9dfe2cdfa56ff31363a4ab70f8af` (owner did not supply local SHA). Previous: 275/275, 4494.014 ms.
 - Audit: 58 capability rows (4 present, 29 partial, 21 missing, 3 not selected, 1 unverified); 48 historical command/family labels, 9 concrete findings. Audit counts are not task counts or completion percentages.
-- Current native expectation: 280 (+2 scoped diagnostic cases and +2 symbol structure cases); last owner-confirmed result 276/276. Observed suite time reduction 715.934 ms (15.93%). Independent local SHA attestation and interactive onboarding/Expose return evidence are still absent.
+- Current native expectation: 281 (+2 scoped diagnostic cases, +2 symbol structure cases, +1 TER symbol-name case); last owner-confirmed result 276/276. Observed suite time reduction 715.934 ms (15.93%). Independent local SHA attestation and interactive onboarding/Expose return evidence are still absent.
 - Current: 2 ACCEPTED (W00.01–02), 1 OWNER_TEST_PASS (W00.00), 3 IN_PROGRESS (W00.03–04, W01.01), 68 OPEN. Historical source label coverage 48/48 (35 Git pin + 13 owner archive). Checked tested runtime HEAD `973709d23b4a9dfe2cdfa56ff31363a4ab70f8af`.
-- **Next: owner native retest (280); continue W01.01 owner grammar and W00.03 trace.** W00.04 unresolved inspection policy remains tracked, not guessed. Lazy fixture optimization owner-tested 276/276. Previous native gate passed. W00.00 interactive onboarding/Expose return remains outstanding; no full acceptance claimed. W00.01 accepted for the current trusted local CP import boundary only, not future FILE/export or hostile filesystem behavior. W00.02–03 remain source evidence gates.
+- **Next: owner native retest (281); continue W01.01 owner routing and W00.03 trace.** W00.04 unresolved inspection policy remains tracked, not guessed. Lazy fixture optimization owner-tested 276/276. Previous native gate passed. W00.00 interactive onboarding/Expose return remains outstanding; no full acceptance claimed. W00.01 accepted for the current trusted local CP import boundary only, not future FILE/export or hostile filesystem behavior. W00.02–03 remain source evidence gates.
 
 ## Rules and acceptance
 
@@ -262,6 +262,10 @@ Port belongs to identity, and may be USB. The previous protocol:name-only rule w
 ### D-019 — Expose inventory presentation (2026-12-06)
 
 Owner requires IP/port, service name, startup timestamp and status. Current HC.EXPOSE.inventory returns (name, active, endpoint) without startup timestamps. Current CP expose_ports.port_lines reads /proc/net socket tables and conventional service labels only, not verified process identity or start time. setup/expose/ports.py projects those lines through the existing CS/dialog path. W06.02 must provide real lifecycle metadata; W06.09 renders it without a second lifecycle store in the UI. D-018 non-network ports remain supported. Do not equate observed socket or conventional label with an identified running AIGMos service. Unknown metadata stays unknown. Exact formatting/retention and OS-process enumeration scope remain unconfirmed. Recorded requirement only; no runtime or Model changes. Expected suite 280, last owner-confirmed 276. Counts unchanged.
+
+### W01.01 — TER and View owner syntax
+
+Reused existing SYMBOL_SYNTAX in TER reload and ViewSession registration, preserving unprefixed TER keys and existing one-segment View ID grammar. Legacy trigger/event naming rules verified from pinned names.py/types.py; reject malformed names and reserved trigger fields before publishing definitions. Runner uses shared lexical alphabet (candidate rule, not new locked schema). No changes to TER execution, event/runner queues or EXP selection. New HC.TER.symbol_names verifies valid hierarchical/dotted names, atomic rejection and prior routine execution; existing VIEW.session expanded with malformed handle checks. D-018/019 recorded earlier; do not constrain USB/IPv6 endpoint representation to unverified colon syntax. & owner storage and full symbol routing remain pending. Expected 281; last confirmed 276. No native run here. Worklist counts unchanged. No Model/main changes.
 
 ## Definition of release readiness
 

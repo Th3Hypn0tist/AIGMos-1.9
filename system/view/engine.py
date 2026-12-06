@@ -1,5 +1,5 @@
 # deps: []
-# libs: ["PANEL_LIB"]
+# libs: ["PANEL_LIB", "SYMBOL_SYNTAX"]
 # target: CP
 """Selected View composition and instance lifecycle (UNLOCKED).
 
@@ -9,6 +9,7 @@ No template-driven imports or authority.
 import re
 from system.lib.panel.layout import LayoutPane
 from system.lib.panel.model import ViewFrame
+from system.lib.contracts.symbol_syntax import split_reference
 
 MAX_TEMPLATE_BYTES = 65536
 MAX_PANELS = 128
@@ -399,8 +400,9 @@ class ViewSession:
         self._closed = False
 
     def register(self, handle, view):
-        if (self._closed or type(handle) is not str or not handle.startswith("|")
-                or not _ID.fullmatch(handle[1:]) or handle in self._views
+        _, parts = split_reference(handle, "|")
+        if (self._closed or len(parts) != 1
+                or not _ID.fullmatch(parts[0]) or handle in self._views
                 or not isinstance(view, View) or view in self._views.values()):
             raise ValueError("Invalid View instance registration")
         view._active()
