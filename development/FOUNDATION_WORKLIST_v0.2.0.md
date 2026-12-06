@@ -21,6 +21,8 @@ A19-002 / CLEAN-001: modularize and optimize actual 1.8; preserve demonstrated c
 
 **D-017 — TER requires no EXP:** Applies to the entire TER mechanism, not only predicates. No implementation, build, boot, testing or scheduling prerequisite on EXP. Optional EXP-consuming CS commands retain their own selection/dependency requirements; they are not TER mechanism dependencies. Preserve A19-009/010/025 and test TER with EXP absent.
 
+**D-018 — Expose port identity:** Port belongs to identity and may be USB. This explicitly supersedes the pinned Port Editor protocol:name-only identity rule for 1.9. No numeric-network-only model; retain protocol-specific binding/lifecycle semantics. Resolve exact serialization and port-change lifecycle from evidence before implementation.
+
 Status vocabulary: OPEN / IN_PROGRESS / IMPLEMENTED_TEST_PENDING / OWNER_TEST_PASS / BLOCKED / ACCEPTED. Use ACCEPTED only after relevant real selected runtime/target acceptance, not fixture presence. Each task records evidence refs, changed paths, commit SHA, new regressions, actual test result, remaining blocker and next task. One coherent increment at a time; update this table and handover pointer. Dependencies below are proposed scheduling prerequisites, not a new runtime dependency graph; independent rows may be completed earlier only after evidence gates. P0/P1 are proposed priority, not architecture classifications. Every row must be mapped to actual current contract/source before implementation; audit refs below refer to BASIC_CAPABILITY_AUDIT_v0.1.0.md.
 
 Source pins: legacy Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63; reused USER/Expose Th3Hypn0tist/AIGMos_docs@535c1dacfc4ee72f1fbc00dedea3f3672178dbe2. Screenshot /help supplement dated by filename 2026-06-28, exact revision unknown. Model pin must be rechecked, prior CW_CORE 1.6.0 / CCF 2.6.0 / NT 1.19.0 / Rules 4.4.0. Older uploaded specs are not current validation authority.
@@ -108,12 +110,12 @@ Source pins: legacy Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63
 
 | Task | Priority | Prerequisites | Audit refs | Status | Work | Acceptance |
 | --- | --- | --- | --- | --- | --- | --- |
-| W06.01 | P0 | W01.04, W00.03 | EXPOSE-01 | OPEN | Trusted service catalog and identities | Use pinned Port Editor: protocol:name stable across port changes, declared vs running separate, only selected real providers; > projection per current contract. |
-| W06.02 | P0 | W06.01 | EXPOSE-02, D8 | OPEN | Per-service binding/lifecycle and ordered boot | Bind address/transport/port, start/stop/reload/status, validate before effects, ordered starts/reverse cleanup; collision/partial failure tests. |
+| W06.01 | P0 | W01.04, W00.03 | EXPOSE-01 | OPEN | Trusted service catalog and identities | Use pinned Port Editor except D-018 identity delta: port is part of identity, including USB; declared vs running separate, only selected real providers; verify exact > projection and serialization. |
+| W06.02 | P0 | W06.01 | EXPOSE-02, D8 | OPEN | Per-service binding/lifecycle and ordered boot | Bind address/transport/port as applicable, preserve D-018 identity including non-network ports; start/stop/reload/status, validate before effects, ordered starts/reverse cleanup; collision/partial failure and port-change lifecycle tests. |
 | W06.03 | P0 | W06.02, W03.08 | EXPOSE-04 | OPEN | Compose real REST provider | Existing rest.py/rest_http_cp.py and selected EXP/$/# contract; read/command modes and AC gates as specified, actual listener smoke and rejection tests. |
 | W06.04 | P0 | W06.02, W02.05 | INPUT-01/02, EXPOSE-05 | OPEN | OSC IN | Reuse legacy codec/listener and selected INPUT write-only route; buffer/port and IPv4 behavior per contracts; no direct command injection. |
 | W06.05 | P1 | W01.04, W02.05 | EXPOSE-05, screenshot osc/dmx.out | OPEN | OSC OUT and DMX OUT | Restore optional validated output commands/adapters; no ingress/Expose dependency; ESP8266 OSC-out-only target policy. |
-| W06.06 | P1 | W06.02 | EXPOSE-06 | OPEN | Serial/Telnet and NodeManager | Selected serial CS and applicable Telnet transport; explicit target provisioning and removable transport closure; protected execution. |
+| W06.06 | P1 | W06.02 | EXPOSE-06 | OPEN | Serial/Telnet and NodeManager | Selected serial CS and applicable Telnet transport; USB port identity per D-018; explicit target provisioning and removable transport closure; protected execution. |
 | W06.07 | P1 | W06.02, W02.02 | EXPOSE-07 | OPEN | Static web and nanoCMS | Restore static server and named web lifecycle; separately implement existing #WEB/recursive pages and Web Base five primitives according to pinned contracts; no mandatory listener. |
 | W06.08 | P1 | W01.05 | EXPOSE-08 | OPEN | Outbound HTTP helpers | Restore hget/hpost actual source grammar, output targets and safe transport/error bounds; other verbs only if evidenced. |
 | W06.09 | P1 | W05.09, W06.02, W06.03, W06.04 | EXPOSE-03, D4 | OPEN | Real \|EXPOSE MenuPanel | Show selected services/current occupied ports (known labels, protocol/address), configure ports/order and show running state; no fabricated availability. Independent View, usable from onboarding and installed runtime. |
@@ -252,6 +254,10 @@ Owner directed continuation without supplying the 278-case result; no pass infer
 ### W00.04 — project conversation decision recovery (2026-12-06)
 
 Owner clarified prior project discussions are a requirement source. Searched relevant prior conversations and recorded retrieved owner decisions and remaining retrieval gaps in [PROJECT_CONVERSATION_DECISION_RECOVERY_v0.1.0.md](PROJECT_CONVERSATION_DECISION_RECOVERY_v0.1.0.md). Existing Error/Logging modes, capacity, ownership, active AC identity and hard-fail semantics reconfirmed; do not reopen as new questions. Exact diagnostic inspection/export/clear, redaction and deferred attribution details were not returned by the searches; absence in retrieved excerpts is not proof of an undecided policy. Search relevant prior decisions alongside pinned sources before implementation. No runtime edits or tests; 280 expected, 276 owner-confirmed; task counts unchanged.
+
+### D-018 — owner correction to Expose identity (2026-12-06)
+
+Port belongs to identity, and may be USB. The previous protocol:name-only rule was taken from the actual locked Port Editor v0.2.0 source; the owner now explicitly corrects it for 1.9. Updated DECISIONS, REUSED_SPECS, primitive trace, W06.01/02/06 and handover; W01.01 and W06.09 must use the same identity semantics. Exact serialized address, USB port identification and port-change lifecycle not invented. No Model/main/runtime edits, no test execution; expected 280, last confirmed 276. Counts unchanged.
 
 ## Definition of release readiness
 

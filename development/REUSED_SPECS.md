@@ -39,7 +39,7 @@ Lähdesopimuksen ydin: **`Expose = nanoCMS + NetworkService`**. Kaikki tarkoituk
 - Jos nanoCMS-näkymä tarjotaan NetworkService-instanssin kautta, kummankin semanttinen omistajuus säilyy. Expose ei saa ottaa alla olevan toiminnallisuuden data- tai autorisointivaltaa.
 - **Web Base** pysyy viidessä primitiivissä: `Text`, `List`, `Table`, `Reference`, `Form`. Se ei vaadi JavaScriptiä eikä frontend-frameworkia.
 - UI-tekstien kieliversiot ovat erillisiä esitysarvoja; ne eivät muuta kanonisia tunnisteita, komentoja, rajapintoja tai toimintaa.
-- Lähteen Port Editor -sopimus nimeää palvelut (esim. `rest:api`) erillään porttinumerosta. Portti ei ole identiteetti.
+- Historiallinen Port Editor v0.2.0 -lähde nimeää palvelut `protocol:name` ja erottaa portin bindingiksi. **1.9-poikkeama D-018 (2026-12-06): portti kuuluu Expose-identiteettiin ja voi olla USB.** Lähteen identiteettisääntöä ei sovelleta sellaisenaan; muut säilytettävät palvelu-/lifecycle-rajat pysyvät voimassa. Tarkka osoitemuoto ja USB-yksilöinti eivät seuraa automaattisesti tästä muutoksesta.
 - Expose ei automaattisesti kuulu ESP32-C6:n Minimal Core -kompositioon. Käytössä olevien 1.8:n web/REST/network-pintojen siirto selvitettävä ennen muutoksia.
 
 ## 3. Lähdesopimukset — pinnatut, ei uudelleenkirjoitetut

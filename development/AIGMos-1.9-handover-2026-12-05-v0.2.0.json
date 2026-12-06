@@ -131,16 +131,18 @@
     "Physical selected-build pruning, resource/host/CS/template closure; no fixture-only acceptance.",
     "D-016: primitivize all restored functionality; one implementation per semantic primitive, compose through existing authorized interfaces. No wholesale legacy command copying or parallel implementation. Explicit ownership/dependencies; preserve HardCore/MP and selected build boundaries.",
     "D-017: entire TER mechanism has no EXP dependency, including build, boot and tests. TER-owned predicates and existing CS boundary remain independent of optional EXP System Lib.",
-    "Consult relevant prior project conversation owner decisions alongside current Model and pinned source; distinguish owner decision, proposal and retrieval gap; do not treat missing search result as proof of unresolved design."
+    "Consult relevant prior project conversation owner decisions alongside current Model and pinned source; distinguish owner decision, proposal and retrieval gap; do not treat missing search result as proof of unresolved design.",
+    "D-018: Expose identity includes port; port may be USB, not limited to numeric TCP/UDP. Supersedes pinned protocol:name-only identity rule for 1.9; exact representation/lifecycle evidence required."
   ],
   "latest_decisions": [
     "$ named KV lists: dot in name, colon key. & ordered routines mandatory foundation.",
     "Persistence: waiting work paused after restart, interrupted last active step recorded, trigger/event normal operation, volatile event queue not replayed; one recovery resume-all operation, name and external-effect reconciliation still open.",
     "View = composition of Panels, .tmpl retained. |EXPOSE separate MenuPanel View; onboarding uses same ViewSession. qmon primary real acceptance; |Q:q, |CODER:q, |HELP:q; CODER is a chat only.",
-    "Expose catalog only real selected providers, boot_order ordered subset; known port labels conventional, not process identity; pinned Port Editor stable protocol:name and per-service lifecycle.",
+    "Expose catalog only real selected providers, boot_order ordered subset; D-018: port is part of Expose identity, may be USB; pinned Port Editor lifecycle retained subject to identity delta.",
     "#SETUPS imported by generic import.code preserving .json filenames, SQLite in full CP; menu directory hierarchy, leaf label/shortcut/command/order, seven dialog types.",
     "Primitive-first migration: W00.03 traces requirement -> existing/missing primitive -> owner -> consumers -> declared dependencies/targets -> tests. Derive primitives from legacy evidence and current 1.9 code; reuse existing behavior before adding code. Preserve distinct semantics and legacy test requirements.",
-    "TER does not need EXP for anything (owner clarification). W04.02 depends only on W04.01; EXP-absent selected-build verification required."
+    "TER does not need EXP for anything (owner clarification). W04.02 depends only on W04.01; EXP-absent selected-build verification required.",
+    "D-018 owner correction: port is part of identity, including USB."
   ],
   "critical_findings": [
     "D1: import.code permits raw protected config paths; fix first with synthetic negative tests.",
@@ -150,7 +152,7 @@
     "D5: normal runtime has single CS View, not ViewSession; shared editor and no real multi-panel QMON.",
     "D6–D9: renderer/wrap/focus gaps, provisioning marker across DBs, Expose validation order, Error/Log config gap."
   ],
-  "resume_instruction": "Continue W01.01/W00.03 and recover W00.04 details from prior owner conversations before treating them as undecided. Read PROJECT_CONVERSATION_DECISION_RECOVERY_v0.1.0.md. Owner test all expected 280, no assumed pass. Preserve D-016/D-017.",
+  "resume_instruction": "Continue W01.01/W00.03 and W00.04 source recovery. D-018: Expose port belongs to identity and may be USB; do not implement protocol:name-only model. Owner test all expected 280. Preserve D-016/D-017/D-018.",
   "limitations": [
     "Audit is not exhaustive contract/test verification; screenshot revision and full subcommands unresolved.",
     "No new runtime code or tests in this handover/worklist commit.",
@@ -416,5 +418,21 @@
     "date": "2026-12-06",
     "status": "partial retrieval; owner decisions distinguished from assistant proposals",
     "scope": "W00.04 and general CS/AC storage constraints"
+  },
+  "expose_identity_decision": {
+    "id": "D-018",
+    "date": "2026-12-06",
+    "status": "owner-confirmed",
+    "source": "Portti on osa identiteettiä, mutta portti voi olla myös usb",
+    "supersedes": "Port Editor v0.2.0 protocol:name-only identity rule in 1.9",
+    "affected_tasks": [
+      "W01.01",
+      "W06.01",
+      "W06.02",
+      "W06.06",
+      "W06.09"
+    ],
+    "runtime_changed": false,
+    "remaining": "Exact serialization, USB port identification and port-change lifecycle."
   }
 }

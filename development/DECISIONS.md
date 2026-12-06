@@ -61,6 +61,10 @@ Tämä tiedosto erottaa **vahvistetut** linjaukset ehdotuksista ja avoimista suu
 
 **Päätös (2026-12-05):** TER ei tarvitse EXP:tä mihinkään. Tämä koskee koko TER-mekanismia, ei vain trigger-predikaatteja. TER:n toteutuksella, käyttöönotolla, testauksella ja build-sulkeumalla ei saa olla EXP-riippuvuutta. Triggerin predikaatit kuuluvat TER:iin (A19-010); TER käyttää olemassa olevaa CS-rajapintaa (A19-009). EXP on valinnainen System Lib (A19-025). EXP:n valinta tai puuttuminen ei saa vaikuttaa TER:n perustoiminnallisuuteen. Erillinen valinnainen CS-komento voi käyttää EXP:tä omana deklaroituna riippuvuutenaan, mutta se ei tee EXP:stä TER:n mekanismiriippuvuutta. Primitivisointi ei muuta tätä rajaa.
 
+### D-018 — Portti kuuluu Expose-identiteettiin; myös USB
+
+**Päätös (2026-12-06, omistaja):** Portti on osa identiteettiä, mutta portti voi olla myös USB. Expose-identiteettiä ei siis saa mallintaa pelkkänä protocol:name-parina tai rajata porttia TCP/UDP-kokonaislukuun. Yhteinen porttikäsittely kattaa myös fyysiset liitynnät; protokolla- ja porttikohtainen semantiikka säilyy omistajalla. Tämä on 1.9:n nimenomainen poikkeama pinnaatun Port Editor v0.2.0 -lähteen identiteettisäännöstä. Lähteen LOCKED-sopimusta ei muuteta. Tarkka osoiteserialisointi, USB-portin yksilöintitapa ja portinvaihdoksen elinkaarivaikutukset johdetaan lähteistä ennen toteutusta; niitä ei päätellä tästä tarkennuksesta yksin. Ei uusia oikeuksia identiteetin perusteella.
+
 ## Avoimet päätökset
 
 - **O-001:** `#`-puutilan sijoitus: Core vai USE? Lähtöhypoteesi on USE, ei vielä lukittu.
