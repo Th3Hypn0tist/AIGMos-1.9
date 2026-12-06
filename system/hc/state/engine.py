@@ -1,5 +1,5 @@
 # deps: []
-# libs: ["ERROR", "MOUNT_REGISTRY"]
+# libs: ["ERROR", "MOUNT_REGISTRY", "SYMBOL_SYNTAX"]
 # target: MP
 """Private HC.STATE routing. A19-007/055/058, CLEAN-003/005.
 
@@ -11,6 +11,7 @@ UNLOCKED development ABI.
 
 from system.lib.contracts.errors import Error
 from system.lib.mount_registry import MountRegistry
+from system.lib.contracts.symbol_syntax import split_reference
 
 
 class State:
@@ -31,13 +32,15 @@ class State:
         self._errors.fail(code, message, "HC.STATE")
 
     def _address(self, address):
-        if (type(address) is not str or len(address) < 2
-                or address[0] not in "$#"
-                or any(c.isspace() or c == "\x00" for c in address)
-                or any(not part for part in address[1:].split(":"))
-                or (address[0] == "$" and "$" in address[1:])):
+        try:
+            root, _ = split_reference(address, "$#")
+        except ValueError:
             self._fail("STATE_ADDRESS", "Invalid STATE address")
-        if address[0] == "#" and not self._structured:
+        # Retain the existing owner policy; do not reinterpret a physical
+        # key or silently narrow the accepted STATE segment alphabet.
+        if root == "$" and "$" in address[1:]:
+            self._fail("STATE_ADDRESS", "Invalid STATE address")
+        if root == "#" and not self._structured:
             self._fail("STATE_STRUCTURE", "Structured facility not selected")
 
     def _route(self, address, profile):

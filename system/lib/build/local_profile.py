@@ -14,6 +14,7 @@ GROUPS = (
     ("HC.INPUT","hardcore",("system/hc/input/engine.py",)),
     ("HC.TER","hardcore",("system/hc/ter/engine.py",)),
     ("HC.EXPOSE","hardcore",("system/hc/expose/engine.py",)),
+    ("SYMBOL_SYNTAX","system_lib",("system/lib/contracts/symbol_syntax.py",)),
     ("DIAGNOSTIC_BUFFER","system_lib",("system/lib/contracts/diagnostic_buffer.py",)),
     ("ERROR","system_lib",("system/lib/contracts/errors.py",)),
     ("LOGGING","system_lib",("system/lib/contracts/logging.py",)),
@@ -68,7 +69,7 @@ GROUPS = (
 )
 OWNERSHIP = {p: owner for owner, category, paths in GROUPS for p in paths}
 CATEGORIES = {owner: category for owner, category, paths in GROUPS}
-INTERFACES = (("ERROR","DIAGNOSTIC_BUFFER"),("LOGGING","DIAGNOSTIC_BUFFER"),("HC.CS","LOGGING"),("HC.STATE","MOUNT_REGISTRY"),
+INTERFACES = (("HC.CS","SYMBOL_SYNTAX"),("HC.STATE","SYMBOL_SYNTAX"),("ERROR","DIAGNOSTIC_BUFFER"),("LOGGING","DIAGNOSTIC_BUFFER"),("HC.CS","LOGGING"),("HC.STATE","MOUNT_REGISTRY"),
               ("MOUNT_REGISTRY","ADAPTER_REGISTRY"),("HC.INPUT","HC.STATE"),
               ("HC.TER","HC.CS"),("BASIC","HC.CS"),("IMPORT.CODE","HC.CS"),("MENUPANEL","PANEL_LIB"),("DIALOG","PANEL_LIB"),("DIALOG","HC.CS"),("VIEW_ENGINE","PANEL_LIB"),("VIEW_MENU_HOST","PANEL_LIB"),("SETUP","HC.CS"),("SETUP","ONBOARD_CONFIG"),("HELP","HC.CS"),("TEST","HC.CS"),("TEST","TEST_RUNNER"),("CS_VIEW","PANEL_LIB"))
 ROOTS = ("BOOT","BASIC","MEM")

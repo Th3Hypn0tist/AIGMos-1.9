@@ -1,5 +1,5 @@
 # deps: ["HC.CS", "TEST"]
-# libs: ["ERROR", "LOGGING"]
+# libs: ["ERROR", "LOGGING", "SYMBOL_SYNTAX"]
 # target: CP
 """Native CS regression cases, executed only on the target by test cs."""
 
@@ -385,6 +385,36 @@ def test_scoped_error_context():
     check(logging.snapshot() == traces, "Non-CS failure fabricated trace")
 
 
+def test_symbol_structure():
+    from system.lib.contracts.symbol_syntax import (
+        ROOTS, split_reference, is_symbol_reference,
+    )
+    from system.hc.cs.parser import is_symbol_reference as parser_reference
+    check(parser_reference is is_symbol_reference, "Parallel CS grammar")
+    for root in ROOTS:
+        address = root + "name.part:0001:file.json"
+        check(split_reference(address) == (root, ("name.part", "0001", "file.json")),
+              "Symbol identity normalized")
+        check(is_symbol_reference(address, root), "Explicit lexical root rejected")
+        check(split_reference(root, root, allow_bare=True) == (root, ()),
+              "Explicit bare-root query")
+        check(not is_symbol_reference(root, root), "Bare root accepted as entry")
+    for address in ("", None, "$", "$a:", "$a::b", "#:x", "$a b", "$a\x00b", "/a"):
+        try:
+            split_reference(address)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Malformed symbol accepted")
+    # Optional owner roots are recognized explicitly but are not implicit
+    # state-reference expansion or assignment targets.
+    check(not parser_reference("?value") and not parser_reference(">tcp:main"),
+          "Implicit reference grammar expanded")
+    check(parse_line("$system.boot:ready = value") ==
+          ("set", "$system.boot:ready = value"), "Named KV list changed")
+    check(not parser_reference("#DATA:ääkköset"), "Legacy alphabet silently changed")
+
+
 CASES = (
     ("CS.parser", test_parser),
     ("CS.assignment_parse", test_assignment_parse),
@@ -408,4 +438,5 @@ CASES = (
     ("CS.diagnostic_buffers", test_diagnostic_buffers),
     ("CS.native_lazy_groups", test_native_lazy_groups),
     ("CS.scoped_error_context", test_scoped_error_context),
+    ("CS.symbol_structure", test_symbol_structure),
 )

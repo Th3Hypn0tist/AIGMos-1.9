@@ -6,7 +6,7 @@
   "repository": "Th3Hypn0tist/AIGMos-1.9",
   "branch": "dev/q-qc-runtime",
   "baseline_audit_commit": "ce3924d142ea8537be511581886ee30a76be406d",
-  "latest_runtime_commit": "b31d8cade901591931ec592404f8cc8989d942a2",
+  "latest_runtime_commit": "ab5dd706e0b8c8b7b77ae697823b06eb4993b3bd",
   "read_first": [
     "development/FOUNDATION_WORKLIST_v0.2.0.md",
     "development/BASIC_CAPABILITY_AUDIT_v0.1.0.md",
@@ -44,13 +44,14 @@
     "workstreams": 9,
     "all_open": false,
     "next": [
-      "W00.04",
-      "W00.03"
+      "W01.01",
+      "W00.03",
+      "W00.04"
     ],
-    "note": "W00.04 IN_PROGRESS: scoped CS error context and selected AC attribution implemented, native tests pending; authorized inspection/redaction and non-CS deferred attribution still open. W00.03 trace remains IN_PROGRESS.",
+    "note": "W01.01 first symbol structure increment pending owner 280 test. W00.04 unresolved public diagnostic policy remains open; W00.03 ongoing. No assumed 278 pass.",
     "status_counts": {
-      "OPEN": 69,
-      "IN_PROGRESS": 2,
+      "OPEN": 68,
+      "IN_PROGRESS": 3,
       "OWNER_TEST_PASS": 1,
       "ACCEPTED": 2
     }
@@ -79,7 +80,7 @@
         }
       ]
     },
-    "current_expected": 278,
+    "current_expected": 280,
     "current_verified": false,
     "owner_runs": true,
     "commands": [
@@ -96,7 +97,7 @@
       "ter",
       "expose"
     ],
-    "note": "276/276 owner baseline; two scoped diagnostic regressions added, expected 278 pending owner run.",
+    "note": "Last confirmed 276/276. Scoped diagnostics 278 pending; two symbol structure tests added, expected 280. Owner directed continuation without a new result.",
     "previous_owner_confirmed": {
       "commit": "75a41f837b8497297efa0779a57b45b18f3604e1",
       "total": 275,
@@ -148,7 +149,7 @@
     "D5: normal runtime has single CS View, not ViewSession; shared editor and no real multi-panel QMON.",
     "D6–D9: renderer/wrap/focus gaps, provisioning marker across DBs, Expose validation order, Error/Log config gap."
   ],
-  "resume_instruction": "Run owner test all expected 278; scoped diagnostic increment pending. Continue W00.04 inspection policy and W00.03 trace, preserve D-016/D-017. W00.00 interactive acceptance pending. Panel binding gap tracked W05.02–03/W08.02.",
+  "resume_instruction": "Run owner test all expected 280; prior 278 result not supplied. Continue W01.01 owner grammar, W00.03 trace and W00.04 unresolved inspection/redaction/durability when authoritative policy available. Preserve D-016/D-017. W00.00 interactive acceptance pending. Panel binding gap tracked W05.02–03/W08.02.",
   "limitations": [
     "Audit is not exhaustive contract/test verification; screenshot revision and full subcommands unresolved.",
     "No new runtime code or tests in this handover/worklist commit.",
@@ -391,5 +392,22 @@
     "owner_result": "pending",
     "decision": "Synchronous invocation-entry verified local principal snapshot for diagnostics only; no authorization caching.",
     "remaining": "Public diagnostic inspection/export and parameter classification policy; non-CS deferred attribution; no automatic persistence approved."
+  },
+  "symbol_structure_increment": {
+    "parent": "ab5dd706e0b8c8b7b77ae697823b06eb4993b3bd",
+    "requirements": [
+      "A19-011",
+      "A19-007",
+      "CLEAN-003",
+      "D-016"
+    ],
+    "new_cases": [
+      "CS.symbol_structure",
+      "HC.STATE.symbol_structure"
+    ],
+    "expected_total": 280,
+    "owner_result": "pending",
+    "policy": "Shared lexical structure, pinned strict CS reference alphabet, retain broader owner/physical keys. No change to implicit reference roots or authorization.",
+    "remaining": "View/Expose/TER/& owner grammar, optional EXP selected closure; diagnostic policies remain open."
   }
 }

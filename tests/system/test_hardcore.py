@@ -353,8 +353,27 @@ def test_atomic_tree():
         mounts.close()
 
 
+def test_state_symbol_structure():
+    _, mounts, state = fixture()
+    try:
+        # Preserve current exact owner keys, including Unicode; lexical
+        # reference recognition does not decide adapter storage semantics.
+        for address in ("$SYSTEM.boot:ready", "#KE:index:chats:0001",
+                        "#KE:index:aiheet:ääkköset", "#KE:index:uuid:abc-def"):
+            state.set(address, False)
+            check(state.get_entry(address) == (True, False), "Owner key changed")
+        for address in ("$", "#", "$x:", "$x::y", "$x y", "$x\x00y",
+                        "$x:$y", "#KE:index::x", "&routine", "?value", ">port"):
+            rejects(lambda: state.set(address, 1), "STATE_ADDRESS")
+        check(state.get_entry("#KE:index:chats:0001") == (True, False),
+              "Rejected address changed valid data")
+    finally:
+        mounts.close()
+
+
 STATE_CASES = (
     ("HC.STATE.routes", test_state_routes),
+    ("HC.STATE.symbol_structure", test_state_symbol_structure),
     ("HC.STATE.atomic_tree", test_atomic_tree),
     ("HC.STATE.sqlite", test_state_sqlite),
     ("HC.STATE.minimal", test_state_minimal),

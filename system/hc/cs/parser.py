@@ -1,5 +1,5 @@
 # deps: []
-# libs: []
+# libs: ["SYMBOL_SYNTAX"]
 # target: MP
 """HC.CS command head parsing. A19-011. UNLOCKED development subset.
 
@@ -7,6 +7,9 @@ Preserve the argument text for the owning command. Selected handlers may
 opt into the bounded argv grammar below. Symbol resolution, expression
 evaluation and raw structured payloads remain separate owner logic.
 """
+
+
+from system.lib.contracts.symbol_syntax import is_symbol_reference
 
 
 def parse_line(line):
@@ -90,14 +93,6 @@ def parse_arguments(raw, exact=None, min_args=None, max_args=None):
         raise ValueError("Invalid argument count")
     return args
 
-
-def is_symbol_reference(text, roots="$#&%!@|"):
-    """Legacy reference spelling only; storage ownership is not decided here."""
-    if type(text) is not str or len(text) < 2 or text[0] not in roots:
-        return False
-    alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._"
-    return all(part and all(char in alphabet for char in part)
-               for part in text[1:].split(":"))
 
 
 def parse_assignment(line):

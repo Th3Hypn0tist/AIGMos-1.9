@@ -1,5 +1,5 @@
 # deps: ["HC.CS"]
-# libs: ["ERROR"]
+# libs: ["ERROR", "SYMBOL_SYNTAX"]
 # target: MP
 """Optional EXP System Lib (A19-025..031), UNLOCKED composition ABI.
 
@@ -7,6 +7,7 @@ Definition providers are trusted exact lookups, not public STATE or CS
 interfaces. The configured source is independent of the ? projection.
 """
 from system.lib.contracts.errors import Error
+from system.lib.contracts.symbol_syntax import split_reference
 
 
 def valid_config(config):
@@ -39,9 +40,11 @@ class Expressions:
         self._errors.fail(code, "Expression evaluation rejected", "EXP")
 
     def evaluate(self, address):
-        if (type(address) is not str or len(address) < 2 or address[0] != "?"
-                or any(c.isspace() or c in "\x00?" for c in address[1:])
-                or any(not part for part in address[1:].split(":"))):
+        try:
+            split_reference(address, "?")
+        except ValueError:
+            self._fail("EXP_ADDRESS")
+        if "?" in address[1:]:
             self._fail("EXP_ADDRESS")
         try:
             identity = self._canonical(address)
