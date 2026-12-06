@@ -40,7 +40,8 @@ def fixture(root, backend="sqlite", target="CP", explicit=False,
             {"path": os.path.join(root, "basic.db")} if backend == "sqlite"
             else {"root": root, "directory": "data",
                   "documents": {"$I:sensor:data": "input.json",
-                                "$SYSTEM.boot:ready": "boot.json"}}
+                                "$SYSTEM.boot:ready": "boot.json",
+                                "&jobs": "jobs.json"}}
             if backend == "file" else {})}},
         "structured": False},
         "event": {"capacity": 4}, "runner": {"capacity": 4}}
@@ -309,6 +310,44 @@ def test_boot_diagnostic_rejection():
               "Early non-CS error fabricated trace")
 
 
+def test_ordered_list_storage():
+    with tempfile.TemporaryDirectory() as root:
+        os.mkdir(os.path.join(root, "data"))
+        for backend in ("mem", "file"):
+            boot = fixture(root, backend, explicit=True)
+            try:
+                boot.start()
+                check(boot.execute("get &jobs").is_failure(), "Missing list found")
+                check(boot.execute("set &jobs []").cso() == "OK", "Empty list creation")
+                check(boot.execute("get &jobs").value == [], "Empty list lost")
+                check(boot.execute('set &jobs ["record a",null,false,0]').cso() == "OK",
+                      "List storage failed")
+                expected = ["record a", None, False, 0]
+                value = boot.execute("get &jobs").value
+                check(value == expected, "Order or typed values changed")
+                value.append("alias")
+                check(boot.execute("get &jobs").value == expected, "Storage alias")
+                for invalid in ("null", "false", "{}", '"text"'):
+                    check(boot.execute("set &jobs " + invalid).is_failure(),
+                          "Non-array list value accepted")
+                    check(boot.execute("get &jobs").value == expected,
+                          "Invalid update changed list")
+            finally:
+                boot.close()
+            boot = fixture(root, backend, explicit=True)
+            try:
+                boot.start()
+                result = boot.execute("get &jobs")
+                if backend == "file":
+                    check(result.value == expected, "Explicit FILE list did not persist")
+                    check(boot.execute("delete &jobs").cso() == "OK", "List deletion failed")
+                    check(boot.execute("get &jobs").is_failure(), "Deleted list remains")
+                else:
+                    check(result.is_failure(), "MEM list survived restart")
+            finally:
+                boot.close()
+
+
 BOOT_CASES = (
     ("BOOT.cp_default", test_boot_cp_default),
     ("BOOT.mp_selection", test_boot_mp_selection),
@@ -321,6 +360,7 @@ BOOT_CASES = (
     ("BOOT.basic_assignment", test_basic_assignment),
     ("BOOT.basic_source_bindings", test_basic_source_bindings),
     ("BOOT.ter", test_boot_ter),
+    ("BOOT.ordered_list_storage", test_ordered_list_storage),
     ("BOOT.diagnostic_config", test_boot_diagnostic_config),
     ("BOOT.diagnostic_rejection", test_boot_diagnostic_rejection),
 )

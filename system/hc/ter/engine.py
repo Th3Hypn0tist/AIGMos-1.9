@@ -65,6 +65,38 @@ class TER:
             return self.execute(command)
         return self._context.execute(actor, command)
 
+    def _snapshot_routine(self, commands):
+        """One ordered immutable CS sequence for definitions and admission.
+
+        A legacy indexed object is accepted only at this routine boundary;
+        the STATE & value domain remains arrays. Numeric aliases must not
+        silently introduce ambiguous ordering.
+        """
+        if type(commands) is dict:
+            indexed = {}
+            for key, command in commands.items():
+                if (type(key) is not str or not key
+                        or any(c not in "0123456789" for c in key)):
+                    self.fail("TER_ROUTINE")
+                try:
+                    index = int(key)
+                except (ValueError, OverflowError):
+                    self.fail("TER_ROUTINE")
+                if index in indexed:
+                    self.fail("TER_ROUTINE")
+                indexed[index] = command
+            commands = tuple(indexed[index] for index in sorted(indexed))
+        elif type(commands) in (tuple, list):
+            commands = tuple(commands)
+        else:
+            self.fail("TER_ROUTINE")
+        if not commands:
+            self.fail("TER_ROUTINE")
+        for command in commands:
+            if type(command) is not str or self.validate_command(command, False) is not True:
+                self.fail("TER_COMMAND")
+        return commands
+
     def reload(self, triggers, events, runners):
         # Candidate definitions: trigger -> (read-only predicate CS, event);
         # event -> runner; runner -> ordered CS routine.
@@ -76,12 +108,7 @@ class TER:
             self.fail("TER_DEFINITION")
         r = {}
         for name, commands in runners.items():
-            if type(commands) not in (tuple, list) or not commands:
-                self.fail("TER_ROUTINE")
-            for command in commands:
-                if self.validate_command(command, False) is not True:
-                    self.fail("TER_COMMAND")
-            r[name] = tuple(commands)
+            r[name] = self._snapshot_routine(commands)
         e = dict(events)
         if any(type(v) is not str or v not in r for v in e.values()):
             self.fail("TER_REFERENCE")
@@ -168,7 +195,12 @@ class TER:
             self.fail("TER_STOPPED")
         if len(runner["queue"]) >= self.runner_capacity:
             self.fail("TER_RUNNER_FULL")
-        runner["queue"].append((tuple(routine), actor, event))
+        # Event admissions already contain a validated immutable snapshot
+        # captured at definition publication/enqueue. Direct admission must
+        # validate the same routine representation before mutating the queue.
+        if event is None:
+            routine = self._snapshot_routine(routine)
+        runner["queue"].append((routine, actor, event))
 
     def event_step(self):
         if self.events:

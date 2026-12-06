@@ -659,3 +659,27 @@ def test_diagnostic_actor_modes():
 
 
 AC_CASES += (("AC.diagnostic_actor_modes", test_diagnostic_actor_modes),)
+
+
+def test_ordered_list_authorization():
+    b, iam, ac, state, mounts = fixture(basic=True)
+    try:
+        state.set("&jobs", ["original"])
+        assert b.execute("get &jobs", "session-u").is_failure()
+        assert b.execute('set &jobs ["unauthorized"]', "session-u").is_failure()
+        assert state.get_entry("&jobs") == (True, ["original"])
+        policy = ac.snapshot()
+        policy["resources"]["$MEM:&jobs"] = {
+            "read": {"user": ["u"]}, "write": {"user": ["u"]}}
+        ac.replace_policy(policy)
+        assert b.execute("get &jobs", "session-u").value == ["original"]
+        assert b.execute('set &jobs ["updated"]', "session-v").is_failure()
+        assert not b.execute('set &jobs ["updated"]', "session-u").is_failure()
+        assert state.get_entry("&jobs") == (True, ["updated"])
+        assert b.execute("delete &jobs", "session-u").is_failure()
+        assert state.get_entry("&jobs") == (True, ["updated"])
+    finally:
+        mounts.close()
+
+
+AC_CASES += (("AC.ordered_list_authorization", test_ordered_list_authorization),)

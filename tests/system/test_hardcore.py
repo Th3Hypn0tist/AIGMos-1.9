@@ -363,7 +363,7 @@ def test_state_symbol_structure():
             state.set(address, False)
             check(state.get_entry(address) == (True, False), "Owner key changed")
         for address in ("$", "#", "$x:", "$x::y", "$x y", "$x\x00y",
-                        "$x:$y", "#KE:index::x", "&routine", "?value", ">port"):
+                        "$x:$y", "#KE:index::x", "&", "&a::b", "?value", ">port"):
             rejects(lambda: state.set(address, 1), "STATE_ADDRESS")
         check(state.get_entry("#KE:index:chats:0001") == (True, False),
               "Rejected address changed valid data")
@@ -408,9 +408,39 @@ def test_ter_symbol_names():
     check(observed == ["valid"], "Valid definition lost after rejection")
 
 
+def test_ter_routine_snapshot():
+    ter, _, observed = ter_fixture()
+    ter.start("r")
+    source = ["record first", "record second"]
+    ter.admit("r", source)
+    source[0] = "record changed"
+    runner = ter.runners["r"]
+    for bad, code in (("record string", "TER_ROUTINE"),
+                      ([], "TER_ROUTINE"),
+                      ({"x": "record x"}, "TER_ROUTINE"),
+                      ({"1": "record x", "01": "record y"}, "TER_ROUTINE"),
+                      (["unknown"], "TER_COMMAND"),
+                      ([None], "TER_COMMAND")):
+        rejects(lambda: ter.admit("r", bad), code)
+        check(len(runner["queue"]) == 1, "Invalid routine entered queue")
+    ter.admit("r", {"10": "record ten", "2": "record two", "1": "record one"})
+    for _ in range(5):
+        ter.runner_step()
+    check(observed == ["first", "second", "one", "two", "ten"],
+          "Numeric order or admission snapshot changed")
+    ter.reload({}, {"e": "r"}, {"r": {"10": "record new10", "2": "record new2"}})
+    ter.emit("e")
+    ter.reload({}, {"e": "r"}, {"r": ["record replacement"]})
+    ter.event_step()
+    for _ in range(2):
+        ter.runner_step()
+    check(observed[-2:] == ["new2", "new10"], "Enqueued event lost its snapshot")
+
+
 TER_CASES = (
     ("HC.TER.chain", test_ter_chain),
     ("HC.TER.symbol_names", test_ter_symbol_names),
+    ("HC.TER.routine_snapshot", test_ter_routine_snapshot),
     ("HC.TER.capacity", test_ter_capacity),
     ("HC.TER.reload", test_ter_reload),
     ("HC.TER.stop_failure", test_ter_stop_failure),

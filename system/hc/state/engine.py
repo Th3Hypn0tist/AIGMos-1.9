@@ -11,7 +11,7 @@ UNLOCKED development ABI.
 
 from system.lib.contracts.errors import Error
 from system.lib.mount_registry import MountRegistry
-from system.lib.contracts.symbol_syntax import split_reference
+from system.lib.contracts.symbol_syntax import split_reference, is_reference_segment
 
 
 class State:
@@ -33,13 +33,15 @@ class State:
 
     def _address(self, address):
         try:
-            root, _ = split_reference(address, "$#")
+            root, parts = split_reference(address, "$#&")
         except ValueError:
             self._fail("STATE_ADDRESS", "Invalid STATE address")
         # Retain the existing owner policy; do not reinterpret a physical
         # key or silently narrow the accepted STATE segment alphabet.
         if root == "$" and "$" in address[1:]:
             self._fail("STATE_ADDRESS", "Invalid STATE address")
+        if root == "&" and not all(is_reference_segment(part) for part in parts):
+            self._fail("STATE_ADDRESS", "Invalid ordered list address")
         if root == "#" and not self._structured:
             self._fail("STATE_STRUCTURE", "Structured facility not selected")
 
@@ -48,7 +50,7 @@ class State:
         selected = self._mounts.match_address(address)
         if selected is not None or address.startswith("#"):
             return self._mounts.resolve_typed(address, profile)
-        # Only unmounted dollar symbols use the explicitly bound basic store.
+        # Unmounted dollar symbols and ordered lists use the explicitly bound basic store.
         # An unbound declaration or a failed adapter never reaches this branch.
         identity, adapter, _ = self._mounts.resolve_typed(self._basic, profile)
         return identity, adapter, address
@@ -88,10 +90,14 @@ class State:
                 or type(result[0]) is not bool
                 or (not result[0] and result[1] is not None)):
             self._fail("STATE_RESULT", "Invalid storage result")
+        if address.startswith("&") and result[0] and type(result[1]) is not list:
+            self._fail("STATE_LIST", "Stored ordered list is invalid")
         return result
 
     def set(self, address, value):
         _, adapter, key = self._key(address)
+        if address.startswith("&") and type(value) is not list:
+            self._fail("STATE_LIST", "Ordered list requires an array")
         self._call(adapter.set, key, value)
 
     def delete(self, address):
