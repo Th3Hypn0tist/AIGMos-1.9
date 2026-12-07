@@ -683,3 +683,33 @@ def test_ordered_list_authorization():
 
 
 AC_CASES += (("AC.ordered_list_authorization", test_ordered_list_authorization),)
+
+
+def test_append_authorization():
+    b, iam, ac, state, mounts = fixture(basic=True)
+    try:
+        state.set("&jobs", ["original"])
+        policy = ac.snapshot()
+        policy["commands"]["add"] = {"execute": {"all": True}}
+        policy["resources"]["$MEM:&jobs"] = {"write": {"all": True}}
+        ac.replace_policy(policy)
+        assert b.execute("add &jobs denied-read", "session-u").is_failure()
+        assert state.get_entry("&jobs") == (True, ["original"])
+        policy["resources"]["$MEM:&jobs"] = {"read": {"all": True}}
+        ac.replace_policy(policy)
+        assert b.execute("add &jobs denied-write", "session-u").is_failure()
+        assert state.get_entry("&jobs") == (True, ["original"])
+        policy["resources"]["$MEM:&jobs"]["write"] = {"user": ["u"]}
+        policy["resources"]["#STORE:public:value"]["read"] = {"all": True}
+        ac.replace_policy(policy)
+        assert b.execute("add &jobs denied-user", "session-v").is_failure()
+        assert not b.execute('add &jobs "$literal"', "session-u").is_failure()
+        assert state.get_entry("&jobs") == (True, ["original", "$literal"])
+        state.set("#STORE:public:value", {"8": "old"})
+        assert not b.execute("add #STORE:public:value new", "session-u").is_failure()
+        assert state.get_entry("#STORE:public:value") == (True, {"8": "old", "9": "new"})
+    finally:
+        mounts.close()
+
+
+AC_CASES += (("AC.append_authorization", test_append_authorization),)

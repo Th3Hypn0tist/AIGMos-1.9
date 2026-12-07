@@ -8,6 +8,7 @@ from system.hc.cs.outcome import success
 HELP = {
     "get": ("get <address>", "Read a STATE entry."),
     "set": ("set <address> <JSON>", "Write a typed value. Literal assignment: $name:key = text."),
+    "add": ("add <target> <value>", "Append one literal value to an & list or $/# numeric-key object."),
     "delete": ("delete <address>", "Delete a STATE entry."),
     "ls": ("ls <address|>>", "List immediate children or selected Expose inventory."),
     "state.eq": ("state.eq <address> <JSON>", "Compare a STATE entry."),

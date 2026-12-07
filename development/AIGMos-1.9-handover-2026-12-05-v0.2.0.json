@@ -6,7 +6,7 @@
   "repository": "Th3Hypn0tist/AIGMos-1.9",
   "branch": "dev/q-qc-runtime",
   "baseline_audit_commit": "ce3924d142ea8537be511581886ee30a76be406d",
-  "latest_runtime_commit": "bc2924f6717f2e7d33a4db0a4f780cb668f55844",
+  "latest_runtime_commit": "d684ea23205ab772c21576586cba21aea929a84f",
   "read_first": [
     "development/FOUNDATION_WORKLIST_v0.2.0.md",
     "development/BASIC_CAPABILITY_AUDIT_v0.1.0.md",
@@ -45,14 +45,15 @@
     "all_open": false,
     "next": [
       "W02.01",
+      "W02.03",
       "W01.01",
       "W00.03",
       "W00.04"
     ],
-    "note": "W02.01 initial & whole-list storage and TER routine snapshot implemented; append/index/actual run binding pending. W01.01 partial; W00.03/04 ongoing. Expected 284.",
+    "note": "Literal add implemented via existing guarded STATE, shared append_value. W02.03 partial; index/run policy and add.val/.line source recovery pending. Expected 286.",
     "status_counts": {
-      "OPEN": 67,
-      "IN_PROGRESS": 4,
+      "OPEN": 66,
+      "IN_PROGRESS": 5,
       "OWNER_TEST_PASS": 1,
       "ACCEPTED": 2
     }
@@ -81,7 +82,7 @@
         }
       ]
     },
-    "current_expected": 284,
+    "current_expected": 286,
     "current_verified": false,
     "owner_runs": true,
     "commands": [
@@ -98,7 +99,7 @@
       "ter",
       "expose"
     ],
-    "note": "Last confirmed 276; 3 new ordered-list cases, expected 284; owner native run pending.",
+    "note": "Last confirmed 276; two append regressions added, expected 286.",
     "previous_owner_confirmed": {
       "commit": "75a41f837b8497297efa0779a57b45b18f3604e1",
       "total": 275,
@@ -154,7 +155,7 @@
     "D5: normal runtime has single CS View, not ViewSession; shared editor and no real multi-panel QMON.",
     "D6–D9: renderer/wrap/focus gaps, provisioning marker across DBs, Expose validation order, Error/Log config gap."
   ],
-  "resume_instruction": "Run owner test all expected 284; continue W02.01 append/index and actual & routing, W01.01 remaining owner grammar, W00.03 trace and W00.04 source recovery. D-016–019 mandatory. No assumed test pass.",
+  "resume_instruction": "Run owner test all expected 286. Continue W02.01/W02.03 with prior conversation and source evidence, W01.01 and W00.03/04. Preserve D-016–019. No assumed test pass.",
   "limitations": [
     "Audit is not exhaustive contract/test verification; screenshot revision and full subcommands unresolved.",
     "No new runtime code or tests in this handover/worklist commit.",
@@ -489,5 +490,17 @@
     "expected_total": 284,
     "owner_result": "pending",
     "remaining": "Append/index CRUD, numeric-child migration, run &source binding, selected target acceptance; W01.01 not fully accepted."
+  },
+  "append_increment": {
+    "parent": "d684ea23205ab772c21576586cba21aea929a84f",
+    "new_cases": [
+      "BOOT.literal_append",
+      "AC.append_authorization"
+    ],
+    "expected_total": 286,
+    "owner_result": "pending",
+    "owner_decisions": "2026-06-27 add literal, add.val resolve, add.line resolve/full tail/newline",
+    "implementation_choices": "Explicit null rejected; ASCII decimal numeric keys; synchronous guarded read/modify/write",
+    "remaining": "add.val/add.line, & index semantics, run admission; no assumed acceptance."
   }
 }

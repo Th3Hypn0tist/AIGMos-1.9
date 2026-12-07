@@ -246,7 +246,7 @@ def test_basic_source_bindings():
     registry = CommandRegistry()
     names = register(registry, ErrorSystem(), object(), object(), None)
     registry.seal()
-    expected = ("delete", "event.emit", "get", "ls", "run.flush",
+    expected = ("add", "delete", "event.emit", "get", "ls", "run.flush",
                 "run.start", "run.stop", "set", "state.eq")
     check(registry.names() == expected, "Basic command surface changed")
     for name in expected:
@@ -255,13 +255,14 @@ def test_basic_source_bindings():
               "Concrete command source missing")
     check(names == ("get", "ls", "state.eq"), "Predicate declaration changed")
     check(registry.effect("set") == "write", "Set effect changed")
+    check(registry.effect("add") == "write", "Append effect changed")
     check(registry.effect("state.eq") == "compute", "Compute effect changed")
     check(registry.resolve("basic") is None, "Composition is executable")
     check(registry.resolve("run") is None, "Family is executable")
     minimal = CommandRegistry()
     register(minimal, ErrorSystem(), object(), None, None)
     minimal.seal()
-    check(minimal.names() == ("delete", "get", "ls", "set", "state.eq"),
+    check(minimal.names() == ("add", "delete", "get", "ls", "set", "state.eq"),
           "Pruned TER command registered")
 
 
@@ -348,6 +349,49 @@ def test_ordered_list_storage():
                 boot.close()
 
 
+def test_literal_append():
+    with tempfile.TemporaryDirectory() as root:
+        os.mkdir(os.path.join(root, "data"))
+        for backend in ("mem", "file"):
+            boot = fixture(root, backend, explicit=True)
+            try:
+                boot.start()
+                for line in ('add &jobs "set $pump 1"', 'add &jobs "$literal"',
+                             'add &jobs ""', 'add &jobs 30'):
+                    check(boot.execute(line).cso() == "OK", "Append failed")
+                expected = ["set $pump 1", "$literal", "", "30"]
+                check(boot.execute("get &jobs").value == expected,
+                      "Literal append changed values or order")
+                for line in ("add &jobs", "add &jobs extra arguments",
+                             "add !trigger value", "add &jobs: value"):
+                    check(boot.execute(line).is_failure(), "Malformed append accepted")
+                check(boot.execute("get &jobs").value == expected,
+                      "Rejected append mutated list")
+                check(boot.execute('set $SYSTEM.boot:ready {"10":"ten","2":"two"}').cso() == "OK",
+                      "Numeric object setup")
+                check(boot.execute('add $SYSTEM.boot:ready next').cso() == "OK",
+                      "Numeric append failed")
+                check(boot.execute("get $SYSTEM.boot:ready").value ==
+                      {"10": "ten", "2": "two", "11": "next"}, "Numeric append order")
+                for raw, expected_value in (("null", None), ('{"bad":1}', {"bad": 1}),
+                                            ("[]", [])):
+                    boot.execute("set $SYSTEM.boot:ready " + raw).require_success()
+                    check(boot.execute("add $SYSTEM.boot:ready x").is_failure(),
+                          "Invalid object accepted")
+                    check(boot.execute("get $SYSTEM.boot:ready").value == expected_value,
+                          "Rejected object append mutated state")
+            finally:
+                boot.close()
+            if backend == "file":
+                boot = fixture(root, backend, explicit=True)
+                try:
+                    boot.start()
+                    check(boot.execute("get &jobs").value ==
+                          ["set $pump 1", "$literal", "", "30"], "Append not persisted")
+                finally:
+                    boot.close()
+
+
 BOOT_CASES = (
     ("BOOT.cp_default", test_boot_cp_default),
     ("BOOT.mp_selection", test_boot_mp_selection),
@@ -361,6 +405,7 @@ BOOT_CASES = (
     ("BOOT.basic_source_bindings", test_basic_source_bindings),
     ("BOOT.ter", test_boot_ter),
     ("BOOT.ordered_list_storage", test_ordered_list_storage),
+    ("BOOT.literal_append", test_literal_append),
     ("BOOT.diagnostic_config", test_boot_diagnostic_config),
     ("BOOT.diagnostic_rejection", test_boot_diagnostic_rejection),
 )

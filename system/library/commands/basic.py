@@ -10,6 +10,7 @@ callback loading or permission from path existence.
 from system.hc.cs.parser import parse_arguments
 from system.library.commands.get import bind as bind_get
 from system.library.commands.set import bind as bind_set
+from system.library.commands.add import bind as bind_add
 from system.library.commands.delete import bind as bind_delete
 from system.library.commands.ls import bind as bind_ls
 from system.library.commands.state.eq import bind as bind_state_eq
@@ -36,6 +37,8 @@ def register(registry, errors, state, ter, expose, expressions=None):
                              bind_get(errors, state, one, expressions), effect="read")
     registry.register_source("/system/library/commands/set.py",
                              bind_set(errors, state, fail), effect="write")
+    registry.register_source("/system/library/commands/add.py",
+                             bind_add(errors, state, fail), effect="write")
     registry.register_source("/system/library/commands/delete.py",
                              bind_delete(state, one), effect="write")
     registry.register_source("/system/library/commands/ls.py",

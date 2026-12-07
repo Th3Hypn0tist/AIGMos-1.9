@@ -23,6 +23,7 @@ GROUPS = (
     ("BASIC","system",("system/library/commands/basic.py",
                       "system/library/commands/get.py",
                       "system/library/commands/set.py",
+                      "system/library/commands/add.py",
                       "system/library/commands/delete.py",
                       "system/library/commands/ls.py",
                       "system/library/commands/state/eq.py",
