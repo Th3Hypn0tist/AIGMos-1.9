@@ -77,7 +77,7 @@ def installation(root, q, *, definition_read=True, config=None, missing=False,
                  model_resource=MODEL):
     root = Path(root)
     (root/"config").mkdir()
-    (root/"config.json").write_text(json.dumps({
+    (root/"config/config.json").write_text(json.dumps({
         "state":{"backend":"mem","bindings":{"$MEM":{"adapter":"mem","config":{}}}},
         "event":{"capacity":4},"runner":{"capacity":4},"ac":{"enabled":True}}))
     if not missing:

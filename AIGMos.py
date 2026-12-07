@@ -38,8 +38,8 @@ POLL_SECONDS = 0.01
 
 def _local_config(config, components):
     """Reject optional configuration not owned by this explicit selection."""
-    if components or set(config) - {"instance_name", "ip", "group",
-                                    "state", "event", "runner", "input", "ac", "expose",
+    if set(components) != {"exposes"} or set(config) - {"instance_name", "ip", "group",
+                                    "state", "event", "runner", "input", "ac",
                                     "errors", "logging"}:
         return False
     # Retain legacy config compatibility: identity fields are optional for
@@ -70,7 +70,7 @@ def _local_config(config, components):
             or config.get("ac", {}) not in ({}, {"enabled": False})):
         return False
     try:
-        static_options(config.get("expose", {}))
+        static_options(components["exposes"])
     except ValueError:
         return False
     for name, binding in bindings.items():
@@ -96,6 +96,14 @@ def _local_dependencies(root, config, components):
     if not _root_valid(config) or not _local_config(config, components):
         return False
     bindings = config["state"]["bindings"]
+    protected = (root / "config").resolve()
+    for mount in ("$SQLITE", "#SETUPS"):
+        if mount not in bindings:
+            continue
+        path = (root / bindings[mount]["config"]["path"]).resolve()
+        if (path == protected or protected in path.parents
+                or path in ((root / "config.json").resolve(), (root / "boot.cs").resolve())):
+            return False
     if "#SETUPS" in bindings:
         basic = (root / bindings["$SQLITE"]["config"]["path"]).resolve()
         setups = (root / bindings["#SETUPS"]["config"]["path"]).resolve()
@@ -140,7 +148,8 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
     from system.view.menu_host import menu_factory, run_menu
 
     root = Path(root).resolve()
-    if not root.is_dir() or os.path.lexists(root / "config.json"):
+    if (not root.is_dir() or os.path.lexists(root / "config/config.json")
+            or os.path.lexists(root / "config.json") or os.path.lexists(root / "config/exposes.json")):
         raise ValueError("Onboarding requires an unprovisioned directory")
     selection(Snapshot(SOURCE_ROOT), "CP", ONBOARD_CP_ROOTS + TEST_CP_ROOTS)
     import_code = import_module("system.library.commands.import.code")
@@ -162,24 +171,23 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
         candidate = configuration(draft["event"], draft["runner"],
                                   **{field: draft[field] for field in
                                      ("instance_name", "ip", "group",
-                                      "state_path", "setups_path", "expose_order")})
-        if not _local_dependencies(root, candidate, {}):
+                                      "state_path", "setups_path")})
+        exposes = {"boot_order": list(draft["expose_order"])}
+        if not _local_dependencies(root, candidate, {"exposes": exposes}):
             raise ValueError("Invalid selected configuration")
         for mount in ("$SQLITE", "#SETUPS"):
             path = root / candidate["state"]["bindings"][mount]["config"]["path"]
             resolved = path.resolve()
-            if (resolved in ((root / "config.json").resolve(),
-                             (root / "boot.cs").resolve())
-                    or not resolved.parent.is_dir()
+            if (not resolved.parent.is_dir()
                     or path.is_symlink()
                     or (resolved.exists() and not resolved.is_file())):
                 raise ValueError("Invalid SQLite storage path")
-        return candidate
+        return {"config.json": candidate, "exposes.json": exposes}
 
     def commit(candidate):
         nonlocal committed
-        publish(root, candidate,
-                lambda config: _local_dependencies(root, config, {}))
+        publish(root, candidate["config.json"], candidate["exposes.json"],
+                lambda config, exposes: _local_dependencies(root, config, {"exposes": exposes}))
         committed = True
 
     def open_expose_menu():
@@ -319,8 +327,12 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
                                      effect="write")
         return names
 
+    def validate_exposes(value):
+        static_options(value)
+        return True
+
     def expose_setup(config, components, errors, execute, restricted):
-        return static_bindings(str(root), config.get("expose", {}), errors)
+        return static_bindings(str(root), components["exposes"], errors)
 
     # No selected durable TER definition source yet. An empty definition
     # set is explicit for this profile, not a recovery implementation.
@@ -329,6 +341,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
                  "sqlite": (open_sqlite, ("storage", "navigation", "atomic_tree"))},
                 None, restore, dependencies, contextual_command_setup=commands,
                 script_reader=scripts, expose_setup=expose_setup,
+                owners={"exposes": validate_exposes},
                 expose_clock=lambda: time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()),
                 adapter_interfaces={"atomic_tree": ("replace_tree",)})
 
@@ -394,7 +407,7 @@ def console(boot, fd, interactive=False):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="AIGMos 1.9 local CP runtime")
     parser.add_argument("--root", default=str(SOURCE_ROOT),
-                        help="Installation root containing config.json and optional boot.cs")
+                        help="Installation root containing config/config.json, config/exposes.json and optional boot.cs")
     args = parser.parse_args(argv)
     if os.name != "posix":
         print("ERROR: This local CP console currently requires POSIX stdin",
@@ -404,7 +417,8 @@ def main(argv=None):
     status = 1
     try:
         root = Path(args.root).resolve()
-        if (not os.path.lexists(root / "config.json")
+        if (not os.path.lexists(root / "config/config.json")
+                and not os.path.lexists(root / "config.json")
                 and sys.stdin.isatty() and sys.stdout.isatty()):
             if not onboard(root):
                 print("Onboarding cancelled; no configuration created.", file=sys.stderr)

@@ -234,7 +234,9 @@ def local_config(root, change=None):
     config = json.loads(example.read_text(encoding="utf-8"))
     if change is not None:
         change(config)
-    (root / "config.json").write_text(json.dumps(config), encoding="utf-8")
+    (root / "config").mkdir(exist_ok=True)
+    (root / "config/config.json").write_text(json.dumps(config), encoding="utf-8")
+    (root / "config/exposes.json").write_text('{"boot_order": []}', encoding="utf-8")
 
 
 def test_local_runtime_restart():
@@ -379,7 +381,6 @@ def test_local_import_protected_config():
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         local_config(root)
-        (root / "config").mkdir()
         (root / "config" / "owner.json").write_text(
             '{"private":"synthetic-only"}', encoding="utf-8")
         (root / "library" / "setups").mkdir(parents=True)
@@ -389,8 +390,8 @@ def test_local_import_protected_config():
         result = local_run(root,
             "set #SETUPS:protected:keep 7\n"
             "$source:path = config/owner.json\n"
-            "set #SETUPS:source:path \"config.json\"\n"
-            "import.code config.json #SETUPS:protected\n"
+            "set #SETUPS:source:path \"config/config.json\"\n"
+            "import.code config/config.json #SETUPS:protected\n"
             "import.code config/owner.json #SETUPS:protected\n"
             "import.code config #SETUPS:protected\n"
             "import.code . #SETUPS:protected\n"
@@ -518,7 +519,9 @@ def test_onboarding_provision():
                         "Instance group": "test", "STATE SQLite path": "custom-state.sqlite",
                         "SETUPS SQLite path": "custom-setups.sqlite"}[title]
             if kind == "preview":
-                candidate = json.loads("\n".join(data["preview"][1]))
+                bundle = json.loads("\n".join(data["preview"][1]))
+                candidate = bundle["config.json"]
+                check(bundle["exposes.json"] == {"boot_order": []}, "Expose preview missing")
                 check(candidate["instance_name"] == "Demo instance", "Preview identity")
                 check(candidate["state"]["bindings"]["#SETUPS"]["config"]["path"] ==
                       "custom-setups.sqlite", "Preview binding")
@@ -545,13 +548,14 @@ def test_onboarding_provision():
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         check(onboard(root, run), "Onboarding failed")
-        cfg = json.loads((root / "config.json").read_text(encoding="utf-8"))
+        cfg = json.loads((root / "config/config.json").read_text(encoding="utf-8"))
         check(cfg["event"]["capacity"] == 32 and cfg["runner"]["capacity"] == 48,
               "Draft not persisted")
         check(cfg["instance_name"] == "Demo instance" and cfg["ip"] == "192.0.2.10"
               and cfg["group"] == "test", "Identity not persisted")
-        check(list(root.iterdir()) == [root / "config.json"],
-              "Pre-BOOT created runtime storage")
+        check(list(root.iterdir()) == [root / "config"] and
+              {p.name for p in (root / "config").iterdir()} == {"config.json", "exposes.json"},
+              "Pre-BOOT created runtime storage or misplaced config")
         first = local_run(root, "ls #SETUPS:menupanel:onboarding:menu\n"
                                 "get $system.setup:initialized\n"
                                 "set #SETUPS:menupanel:onboarding:dialog:event.json \"custom\"\n")
@@ -588,7 +592,8 @@ def test_onboarding_cancel_existing():
         root = Path(directory)
         check(not onboard(root, run), "Cancelled onboarding succeeded")
         check(not list(root.iterdir()), "Cancelled onboarding wrote files")
-        config = root / "config.json"
+        (root / "config").mkdir()
+        config = root / "config/config.json"
         config.write_text("invalid", encoding="utf-8")
         rejects(lambda: onboard(root, run), "unprovisioned")
         check(config.read_text(encoding="utf-8") == "invalid", "Existing config replaced")
@@ -605,18 +610,21 @@ def test_onboarding_publication():
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         cfg = configuration(64, 64)
-        rejects(lambda: publish(root, cfg, lambda value: False), "Invalid selected")
+        exposes = {"boot_order": []}
+        rejects(lambda: publish(root, cfg, exposes, lambda value, owner: False), "Invalid selected")
         check(not list(root.iterdir()), "Rejected config wrote files")
-        publish(root, cfg, lambda value: value == cfg)
-        before = (root / "config.json").read_bytes()
+        publish(root, cfg, exposes, lambda value, owner: value == cfg and owner == exposes)
+        before = (root / "config/config.json").read_bytes()
+        owner_before = (root / "config/exposes.json").read_bytes()
         try:
-            publish(root, configuration(1, 1), lambda value: True)
+            publish(root, configuration(1, 1), exposes, lambda value, owner: True)
         except FileExistsError:
             pass
         else:
             raise AssertionError("Configuration overwritten")
-        check((root / "config.json").read_bytes() == before, "Existing config changed")
-        check(len(list(root.iterdir())) == 1, "Temporary config leaked")
+        check((root / "config/config.json").read_bytes() == before and
+              (root / "config/exposes.json").read_bytes() == owner_before, "Existing config changed")
+        check(len(list((root / "config").iterdir())) == 2, "Temporary config leaked")
 
 
 def test_onboarding_full_config_validation():
@@ -625,17 +633,17 @@ def test_onboarding_full_config_validation():
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         cfg = configuration(32, 64)
-        check(_local_dependencies(root, cfg, {}), "Full configuration rejected")
+        check(_local_dependencies(root, cfg, {"exposes": {"boot_order": []}}), "Full configuration rejected")
         for field, value in (("instance_name", ""), ("ip", "not-an-ip"),
                              ("group", "bad\nname")):
             invalid = dict(cfg)
             invalid[field] = value
-            check(not _local_dependencies(root, invalid, {}), "Invalid identity accepted")
+            check(not _local_dependencies(root, invalid, {"exposes": {"boot_order": []}}), "Invalid identity accepted")
         legacy = {key: value for key, value in cfg.items()
                   if key not in ("instance_name", "ip", "group")}
-        check(_local_dependencies(root, legacy, {}), "Legacy config rejected")
+        check(_local_dependencies(root, legacy, {"exposes": {"boot_order": []}}), "Legacy config rejected")
         alias = configuration(32, 64, state_path="same.sqlite", setups_path="same.sqlite")
-        check(not _local_dependencies(root, alias, {}), "Aliased storage accepted")
+        check(not _local_dependencies(root, alias, {"exposes": {"boot_order": []}}), "Aliased storage accepted")
 
 
 def test_onboarding_start_menu():
@@ -807,12 +815,14 @@ def test_static_html():
         (public / "index.html").write_bytes(page)
         (public / "style.css").write_bytes(b"body { color: red; }")
         (public / "empty").mkdir()
-        (public / "escape").symlink_to(root / "config.json")
+        (public / "escape").symlink_to(root / "config/config.json")
         with socket.socket() as reserve:
             reserve.bind(("127.0.0.1", 0))
             port = reserve.getsockname()[1]
-        local_config(root, lambda cfg: cfg.update(expose={"static": {"port": port},
-                                                          "boot_order": []}))
+        local_config(root)
+        import json
+        (root / "config/exposes.json").write_text(json.dumps(
+            {"static": {"port": port}, "boot_order": []}), encoding="utf-8")
         boot = build(root, test_enabled=False)
         identity = ">static:" + str(port)
         try:
@@ -837,7 +847,7 @@ def test_static_html():
             check(request("/") == (200, page), "HTML modified")
             check(request("/style.css?v=1") == (200, b"body { color: red; }"), "Asset failed")
             check(request("/", "HEAD") == (200, b""), "HEAD body")
-            for path in ("/../config.json", "/%2e%2e/config.json",
+            for path in ("/../config/config.json", "/%2e%2e/config/config.json",
                          "/escape", "/empty/", "/missing"):
                 check(request(path)[0] in (403, 404), "Public boundary escaped: " + path)
             check(request("/", "POST")[0] == 405, "Write request accepted")
@@ -855,6 +865,47 @@ def test_static_html():
         with socket.socket() as probe:
             probe.settimeout(0.5)
             check(probe.connect_ex(("127.0.0.1", port)) != 0, "BOOT cleanup leaked listener")
+
+
+def test_protected_configuration_layout():
+    import os
+    import json
+    if os.name != "posix":
+        return
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        local_config(root)
+        main = root / "config/config.json"
+        owner = root / "config/exposes.json"
+        cfg = json.loads(main.read_text(encoding="utf-8"))
+        # No fallback to the old root location.
+        main.rename(root / "config.json")
+        result = local_run(root, "")
+        check(result.returncode != 0 and "CONFIG_READ" in result.stderr,
+              "Legacy location silently accepted")
+        (root / "config.json").rename(main)
+        owner.unlink()
+        result = local_run(root, "")
+        check(result.returncode != 0 and "CONFIG_READ" in result.stderr,
+              "Missing selected owner accepted")
+        owner.write_text('{"static":{"port":true}}', encoding="utf-8")
+        result = local_run(root, "")
+        check(result.returncode != 0 and "CONFIG_INVALID" in result.stderr,
+              "Malformed owner accepted")
+        owner.write_text('{"boot_order":[]}', encoding="utf-8")
+        cfg["expose"] = {}
+        main.write_text(json.dumps(cfg), encoding="utf-8")
+        result = local_run(root, "")
+        check(result.returncode != 0 and "CONFIG_OWNERSHIP" in result.stderr,
+              "Root-owned Expose accepted")
+        del cfg["expose"]
+        cfg["state"]["bindings"]["$SQLITE"]["config"]["path"] = "config/private.sqlite"
+        main.write_text(json.dumps(cfg), encoding="utf-8")
+        result = local_run(root, "")
+        check(result.returncode != 0 and "BOOT_DEPENDENCY" in result.stderr,
+              "Storage admitted under protected config")
+        check(not (root / "state.sqlite").exists() and
+              not (root / "config/private.sqlite").exists(), "Rejected config opened storage")
 
 
 BUILD_CASES = (
@@ -886,4 +937,5 @@ BUILD_CASES = (
     ("BUILD.local_native_test_command", test_local_native_test_command),
     ("BUILD.expose_menu_ports", test_expose_menu_ports),
     ("BUILD.static_html", test_static_html),
+    ("BUILD.protected_configuration_layout", test_protected_configuration_layout),
 )

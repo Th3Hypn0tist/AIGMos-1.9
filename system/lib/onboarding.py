@@ -52,11 +52,10 @@ def valid_draft(field, value):
 
 def configuration(event_capacity, runner_capacity, *, instance_name="AIGMos",
                   ip="127.0.0.1", group="local", state_path="state.sqlite",
-                  setups_path="setups.sqlite", expose_order=None):
+                  setups_path="setups.sqlite"):
     draft = dict(instance_name=instance_name, ip=ip, group=group,
                  state_path=state_path, setups_path=setups_path,
-                 event=event_capacity, runner=runner_capacity,
-                 expose_order=[] if expose_order is None else expose_order)
+                 event=event_capacity, runner=runner_capacity)
     if not all(valid_draft(field, value) for field, value in draft.items()):
         raise ValueError("Invalid configuration draft")
     return {
@@ -74,42 +73,79 @@ def configuration(event_capacity, runner_capacity, *, instance_name="AIGMos",
         "event": {"capacity": event_capacity},
         "runner": {"capacity": runner_capacity, "modes": "once"},
         "input": {"root": "$I"},
-        "expose": {"boot_order": list(draft["expose_order"])},
         "ac": {"enabled": False},
     }
 
 
-def publish(root, config, validate):
-    """Publish a validated, complete file without replacing any existing path."""
+def publish(root, config, exposes, validate):
+    """Provision two protected documents; system config is the commit marker.
+
+    Validate both before writes. Publish the Expose owner first and the
+    system document last, without replacing existing documents. An
+    interrupted provisioning may leave an owner document, but cannot
+    boot a half-written new system. Existing config directory contents
+    are not silently replaced or removed.
+    """
     root = Path(root).resolve()
-    destination = root / "config.json"
-    if not callable(validate) or validate(config) is not True:
+    directory = root / "config"
+    destination = directory / "config.json"
+    owner = directory / "exposes.json"
+    if not callable(validate) or validate(config, exposes) is not True:
         raise ValueError("Invalid selected configuration")
-    if os.path.lexists(destination):
+    if (os.path.lexists(root / "config.json") or os.path.lexists(destination)
+            or os.path.lexists(owner)):
         raise FileExistsError("Configuration already exists")
-    encoded = json.dumps(config, indent=2, allow_nan=False) + "\n"
-    temporary = None
+    encoded = tuple(json.dumps(value, indent=2, allow_nan=False) + "\n"
+                    for value in (exposes, config))
+    created_directory = False
+    if not os.path.lexists(directory):
+        directory.mkdir(mode=0o700)
+        created_directory = True
+    if directory.is_symlink() or not directory.is_dir():
+        raise ValueError("Invalid protected config directory")
+    published_owner = False
+    published_root = False
+    temporaries = []
     try:
-        # Temporary file is mode 0600 and lives on the destination filesystem.
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8",
-                                         dir=root, prefix=".config.",
-                                         delete=False) as stream:
-            temporary = stream.name
-            stream.write(encoded)
-            stream.flush()
-            os.fsync(stream.fileno())
-        # Atomic no-replace publication; a concurrent creator wins safely.
-        os.link(temporary, destination)
-        os.unlink(temporary)
-        temporary = None
+        # Prepare both files before publishing either. No replacement.
+        for payload in encoded:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8",
+                                             dir=directory, prefix=".config.",
+                                             delete=False) as stream:
+                temporaries.append(stream.name)
+                stream.write(payload)
+                stream.flush()
+                os.fsync(stream.fileno())
+        os.link(temporaries[0], owner)
+        published_owner = True
+        fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            os.fsync(fd)
+            os.link(temporaries[1], destination)
+            published_root = True
+            os.fsync(fd)
+        finally:
+            os.close(fd)
         fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
         try:
             os.fsync(fd)
         finally:
             os.close(fd)
     finally:
-        if temporary is not None:
+        # Only clean our own owner publication if no root was committed.
+        # A committed pair remains intact even after an uncertain fsync.
+        if published_owner and not published_root:
+            try:
+                owner.unlink()
+            except OSError:
+                pass
+        for temporary in temporaries:
             os.unlink(temporary)
+        if created_directory and not published_root:
+            try:
+                directory.rmdir()
+            except OSError:
+                pass
 
 
 def startup_menu(execute):

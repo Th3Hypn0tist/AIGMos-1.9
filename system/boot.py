@@ -363,7 +363,7 @@ class Boot:
                 self._fail("BOOT_AC_EXPOSE", "Invalid authenticated Expose bindings")
             for name in sorted(bindings):
                 self._expose.register(name, bindings[name])
-        expose_config = root.get("expose", {})
+        expose_config = components.get("exposes", {})
         if type(expose_config) is not dict:
             self._fail("BOOT_EXPOSE", "Invalid Expose configuration")
         if "boot_order" in expose_config:

@@ -34,7 +34,8 @@ def persist_activation(root, expected_root):
     Any exception or False is treated as an uncertain commit by the
     caller, which must latch closed until restart.
     """
-    path = os.path.join(root, "config.json")
+    config_dir = os.path.join(root, "config")
+    path = os.path.join(config_dir, "config.json")
     temporary = None
     directory = None
     try:
@@ -52,8 +53,8 @@ def persist_activation(root, expected_root):
             return False
         current["ac"]["enabled"] = True
         payload = _canonical(current) + "\n"
-        directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
-        fd, temporary = tempfile.mkstemp(prefix=".ac-activate-", dir=root)
+        directory = os.open(config_dir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        fd, temporary = tempfile.mkstemp(prefix=".ac-activate-", dir=config_dir)
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             # mkstemp creates a private 0600 file; do not broaden access.
             stream.write(payload)

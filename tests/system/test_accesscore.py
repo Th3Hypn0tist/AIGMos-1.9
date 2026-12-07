@@ -169,7 +169,8 @@ def activation_config(root):
                         "backend": "mem"},
               "event": {"capacity": 4}, "runner": {"capacity": 4},
               "ac": {"enabled": False}}
-    with open(os.path.join(root, "config.json"), "w") as stream:
+    os.makedirs(os.path.join(root, "config"), exist_ok=True)
+    with open(os.path.join(root, "config", "config.json"), "w") as stream:
         json.dump(config, stream)
     return config
 
@@ -191,7 +192,7 @@ def test_activation_restart():
         finally:
             boot.close()
         expected["ac"]["enabled"] = True
-        with open(os.path.join(root, "config.json")) as stream:
+        with open(os.path.join(root, "config", "config.json")) as stream:
             assert json.load(stream) == expected
         boot = activation_boot(root)
         try:
@@ -221,7 +222,7 @@ def test_activation_stale_config():
         expected = activation_config(root)
         changed = dict(expected)
         changed["event"] = {"capacity": 8}
-        path = os.path.join(root, "config.json")
+        path = os.path.join(root, "config", "config.json")
         with open(path, "w") as stream:
             json.dump(changed, stream)
         assert persist_activation(root, expected) is False
@@ -310,7 +311,7 @@ def ter_boot(root, live, trigger=True):
 def active_config(root):
     config = activation_config(root)
     config["ac"]["enabled"] = True
-    with open(os.path.join(root, "config.json"), "w") as stream:
+    with open(os.path.join(root, "config", "config.json"), "w") as stream:
         json.dump(config, stream)
 
 

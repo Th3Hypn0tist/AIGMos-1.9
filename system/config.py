@@ -18,7 +18,7 @@ def _read_text(path):
 
 
 def _valid_owner(owner):
-    if type(owner) is not str or not owner:
+    if type(owner) is not str or not owner or owner.lower() == "config":
         return False
     for char in owner:
         if char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-":
@@ -66,6 +66,7 @@ class ConfigLoader:
     def load(self, root_validator, owners):
         """Return (root, owner_configs) to trusted BOOT only.
 
+        The system document is config/config.json; no installation-root fallback.
         Validators must return True explicitly. A registered owner requires
         config/<owner>.json. Unselected owners are never read or validated.
         The caller owns application, restart rules and public projection.
@@ -77,9 +78,9 @@ class ConfigLoader:
             if not _valid_owner(owner) or not callable(validator):
                 self._fail("CONFIG_REGISTRY", "Invalid owner configuration registration")
 
-        root = self._load_object("config.json")
+        root = self._load_object("config/config.json")
         for key in root:
-            if key.lower() in ("role", "layout", "q", "ai"):
+            if key.lower() in ("role", "layout", "q", "ai", "expose", "exposes"):
                 self._fail("CONFIG_OWNERSHIP", "Component-owned setting in root configuration")
         self._validate(root_validator, root)
 
