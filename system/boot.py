@@ -100,7 +100,7 @@ class Boot:
                  contextual_command_setup=None, expose_setup=None,
                  state_setup=None, adapter_interfaces=None,
                  authenticated_expose_setup=None, mounted_command_setup=None,
-                 deferred_setup=None):
+                 deferred_setup=None, expose_clock=None):
         self._errors = ErrorSystem()
         self._logging = LogSystem()
         self._errors.bind_failed_cs_sink(self._logging.record_failure)
@@ -128,6 +128,7 @@ class Boot:
         self._state_setup = state_setup
         self._adapter_interfaces = {} if adapter_interfaces is None else adapter_interfaces
         self._expose_setup = expose_setup
+        self._expose_clock = expose_clock
         self._authenticated_expose_setup = authenticated_expose_setup
         self._access_setup = access_setup
         self._access_cleanup = None
@@ -280,7 +281,7 @@ class Boot:
                 self._fail("BOOT_AC_TER", "Missing TER actor binding")
         ter = TER(self._errors, self._cs.execute, root["event"]["capacity"],
                   root["runner"]["capacity"], validate_command, ter_context)
-        self._expose = Expose(self._errors)
+        self._expose = Expose(self._errors, self._expose_clock)
         inputs = Input(self._errors, state.input_writer(root.get("input", {}).get("root", "$I")))
         for name in sorted(self._input_sources):
             inputs.register(name, self._input_sources[name])

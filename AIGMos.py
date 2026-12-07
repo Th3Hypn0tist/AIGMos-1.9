@@ -1,12 +1,12 @@
-# deps: ["TEST", "BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "HELP", "CS_VIEW"]
+# deps: ["TEST", "BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "HELP", "CS_VIEW", "STATIC_HTML", "EXPOSE_CONTROL"]
 # libs: ["ERROR", "DEPENDENCY_VALIDATOR", "SOURCE_SNAPSHOT", "LOCAL_PROFILE", "PANEL_LIB", "ONBOARD_CONFIG"]
 # target: CP
 """AIGMos 1.9 selected local CP checkout entrypoint (POSIX console).
 
 BOOT owns the runtime; this host only selects capabilities, forwards local
 CS input and advances the cooperative scheduler. Native fixtures are selected
-for the CP development checkout, not HardCore. No remote
-listeners, AC emulation, automatic configuration or extra runtime engine.
+for the CP development checkout, not HardCore. Explicit static HTTP only;
+no remote CS, AC emulation or extra runtime engine.
 """
 import argparse
 import json
@@ -17,12 +17,15 @@ import os
 from pathlib import Path
 import select
 import sys
+import time
 
 from system.boot import Boot, _root_valid, _boot_script
 from system.lib.contracts.errors import Error
 from system.lib.build.snapshot import Snapshot
 from system.lib.build.dependency_validator import ValidationError
-from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS
+from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS, STATIC_CP_ROOTS
+from system.library.expose.static_html import options as static_options, bindings as static_bindings
+from system.library.commands.expose_control import register as register_expose
 from system.library.commands.basic import register
 from system.library.adapters.mem import create_adapter as mem
 from system.library.adapters.sqlite import create_adapter as sqlite
@@ -64,8 +67,11 @@ def _local_config(config, components):
             or set(config["event"]) != {"capacity"}
             or set(config["runner"]) - {"capacity", "modes"}
             or config.get("input", {}) not in ({}, {"root": "$I"})
-            or config.get("ac", {}) not in ({}, {"enabled": False})
-            or config.get("expose", {}) not in ({}, {"boot_order": []})):
+            or config.get("ac", {}) not in ({}, {"enabled": False})):
+        return False
+    try:
+        static_options(config.get("expose", {}))
+    except ValueError:
         return False
     for name, binding in bindings.items():
         if type(binding) is not dict or set(binding) != {"adapter", "config"}:
@@ -255,7 +261,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
     root = Path(root).resolve()
     # Ordinary source closure gate before opening any selected adapter.
     # This is not a signature check or full installation/artifact validator.
-    roots = CS_VIEW_ROOTS if interactive else LOCAL_CP_ROOTS
+    roots = (CS_VIEW_ROOTS if interactive else LOCAL_CP_ROOTS) + STATIC_CP_ROOTS
     if test_enabled:
         roots += TEST_CP_ROOTS
     report = selection(Snapshot(SOURCE_ROOT), "CP", roots)
@@ -298,6 +304,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
         nonlocal setup_enabled
         from system.library.commands.help import register as register_help
         names = register(registry, errors, state, ter, expose)
+        register_expose(registry, errors, expose)
         register_help(registry, errors)
         if test_enabled:
             from tests.system.native_catalog import register_native
@@ -312,13 +319,17 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
                                      effect="write")
         return names
 
+    def expose_setup(config, components, errors, execute, restricted):
+        return static_bindings(str(root), config.get("expose", {}), errors)
+
     # No selected durable TER definition source yet. An empty definition
     # set is explicit for this profile, not a recovery implementation.
     return Boot("CP", str(root), ("$SQLITE", "$MEM", "#SETUPS"), (), "$SQLITE",
                 {"mem": (mem, ("storage", "navigation", "atomic_tree")),
                  "sqlite": (open_sqlite, ("storage", "navigation", "atomic_tree"))},
                 None, restore, dependencies, contextual_command_setup=commands,
-                script_reader=scripts,
+                script_reader=scripts, expose_setup=expose_setup,
+                expose_clock=lambda: time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()),
                 adapter_interfaces={"atomic_tree": ("replace_tree",)})
 
 

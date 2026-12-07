@@ -3,8 +3,11 @@
 # target: MP
 """HC.EXPOSE binding lifecycle; no transport dependencies. UNLOCKED."""
 class Expose:
-    def __init__(self, errors):
+    def __init__(self, errors, clock=None):
         self.errors = errors
+        self._clock = clock
+        self._started = {}
+        self._faulted = set()
         self.bindings = {}
         self.active = {}
         self._active_order = []
@@ -39,16 +42,71 @@ class Expose:
         self.state = "opening"
         try:
             for name in self._selected():
-                binding = self.bindings[name]
-                self.active[name] = binding
-                self._active_order.append(name)
-                binding.start()
-                if binding.endpoint() is None:
-                    self.fail("EXPOSE_ENDPOINT")
+                self._open(name)
             self.state = "active"
         except BaseException:
             self.close()
             raise
+
+    def _open(self, name):
+        binding = self.bindings[name]
+        # Retain ownership of a partially opened transport until cleanup.
+        self.active[name] = binding
+        self._active_order.append(name)
+        try:
+            binding.start()
+            if binding.endpoint() is None:
+                self.fail("EXPOSE_ENDPOINT")
+            self._started[name] = self._clock() if self._clock is not None else None
+            self._faulted.discard(name)
+        except BaseException:
+            self._faulted.add(name)
+            self._close_one(name)
+            raise
+
+    def _close_one(self, name):
+        try:
+            self.active[name].close()
+        except BaseException:
+            self._faulted.add(name)
+            raise
+        del self.active[name]
+        self._active_order.remove(name)
+        self._started.pop(name, None)
+        self._faulted.discard(name)
+
+    def start_service(self, name):
+        if self.state != "active" or name not in self.bindings or name in self._faulted:
+            self.fail("EXPOSE_LIFECYCLE")
+        if name not in self.active:
+            self._open(name)
+        elif self.active[name].endpoint() is None:
+            self.fail("EXPOSE_ENDPOINT")
+
+    def stop_service(self, name):
+        if self.state != "active" or name not in self.bindings:
+            self.fail("EXPOSE_LIFECYCLE")
+        if name in self.active:
+            try:
+                self._close_one(name)
+            except Exception:
+                self.fail("EXPOSE_CLOSE")
+
+    def report(self):
+        rows = []
+        for name in sorted(self.bindings):
+            binding = self.bindings[name]
+            running = name in self.active and self.state == "active"
+            endpoint = binding.endpoint() if running and name not in self._faulted else None
+            status = ("ERROR" if name in self._faulted or (running and endpoint is None)
+                      else "RUNNING" if running else "STOPPED")
+            declared = getattr(binding, "declared_endpoint", None)
+            if endpoint is None and callable(declared):
+                endpoint = declared()
+            rows.append({"identity": name, "endpoint": endpoint,
+                         "started_at": self._started.get(name) if status == "RUNNING" else None,
+                         "status": status})
+        return rows
 
     def inventory(self):
         return tuple((name, name in self.active and self.state == "active",
@@ -57,18 +115,23 @@ class Expose:
 
     def poll_steps(self):
         """Optional cooperative transport steps; no protocol dependencies."""
-        return tuple(self.bindings[name].step for name in self._selected()
+        def slot(name):
+            def step():
+                if self.state == "active" and name in self.active and name not in self._faulted:
+                    return self.active[name].step()
+            return step
+        selected = self._selected()
+        names = selected + tuple(n for n in sorted(self.bindings) if n not in selected)
+        return tuple(slot(name) for name in names
                      if callable(getattr(self.bindings[name], "step", None)))
 
     def close(self):
         failed = False
-        for name in reversed(self._active_order):
+        for name in reversed(tuple(self._active_order)):
             try:
-                self.active[name].close()
+                self._close_one(name)
             except Exception:
                 failed = True
-        self.active.clear()
-        self._active_order = []
         self.state = "closed"
         if failed:
             self.fail("EXPOSE_CLOSE")

@@ -447,10 +447,35 @@ TER_CASES = (
     ("HC.TER.round_robin", test_ter_round_robin),
 )
 
+def test_expose_runtime_control():
+    expose = Expose(ErrorSystem(), lambda: "2026-12-07 10:00:00 UTC")
+    seen = []
+    binding = Binding()
+    binding.step = lambda: seen.append("step")
+    expose.register(">static:80", binding)
+    expose.configure_order([])
+    steps = expose.poll_steps()
+    expose.start()
+    steps[0]()
+    check(not seen and expose.report()[0]["status"] == "STOPPED", "Unselected boot")
+    expose.start_service(">static:80")
+    steps[0]()
+    check(seen == ["step"] and expose.report()[0]["started_at"],
+          "Live service slot or timestamp lost")
+    expose.stop_service(">static:80")
+    steps[0]()
+    check(seen == ["step"] and expose.report()[0]["status"] == "STOPPED",
+          "Stopped service polled")
+    expose.start_service(">static:80")
+    expose.close()
+    check(not binding.open, "Dynamically started service leaked")
+
+
 EXPOSE_CASES = (
     ("HC.EXPOSE.lifecycle", test_expose_lifecycle),
     ("HC.EXPOSE.rollback", test_expose_rollback),
     ("HC.EXPOSE.order", test_expose_order),
+    ("HC.EXPOSE.runtime_control", test_expose_runtime_control),
 )
 
 HC_CASES = STATE_CASES + INPUT_CASES + TER_CASES + EXPOSE_CASES + (

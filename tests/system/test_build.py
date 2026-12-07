@@ -11,7 +11,7 @@ from system.lib.build.dependency_registry import (
 )
 from system.lib.build.dependency_validator import validate, ValidationError
 from system.lib.build.snapshot import Snapshot
-from system.lib.build.local_profile import OWNERSHIP, ROOTS, selection, LOCAL_CP_ROOTS, PANEL_CP_ROOTS, VIEW_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS
+from system.lib.build.local_profile import OWNERSHIP, ROOTS, selection, LOCAL_CP_ROOTS, PANEL_CP_ROOTS, VIEW_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS, STATIC_CP_ROOTS
 
 
 def check(condition, message):
@@ -131,7 +131,7 @@ def test_real_closure():
     mp = selection(snap, "MP")
     check(cp["selected"] == mp["selected"], "Shared source selection changed")
     check(set(cp["selected"]) == {p for p, owner in OWNERSHIP.items()
-          if owner not in ("FILE", "SQLITE", "IMPORT.CODE", "PANEL_LIB", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "SETUP", "ONBOARD_CONFIG", "HELP", "CS_VIEW", "EXPOSE_PORTS", "TEST", "TEST_RUNNER")},
+          if owner not in ("STATIC_HTML", "EXPOSE_CONTROL", "FILE", "SQLITE", "IMPORT.CODE", "PANEL_LIB", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "SETUP", "ONBOARD_CONFIG", "HELP", "CS_VIEW", "EXPOSE_PORTS", "TEST", "TEST_RUNNER")},
           "Unexpected closure")
     check("system/cm/q/worker.py" in cp["excluded"], "Q inclusion")
     check("system/cm/accesscore/engine.py" in cp["excluded"], "AC inclusion")
@@ -786,6 +786,77 @@ def test_local_native_test_command():
               bad.stdout.splitlines()[-1] == "42", "Invalid group did not fail closed")
 
 
+def test_static_html():
+    import os
+    import socket
+    import http.client
+    from AIGMos import build
+    from system.library.expose.static_html import options
+    if os.name != "posix":
+        return
+    check(options({"static": {}}) == ("127.0.0.1", 80), "Static default port")
+    snap = real_snapshot()
+    selected = selection(snap, "CP", LOCAL_CP_ROOTS + STATIC_CP_ROOTS)
+    check("system/library/expose/static_html.py" in selected["selected"], "Static closure")
+    rejects(lambda: selection(snap, "MP", ROOTS + STATIC_CP_ROOTS), "Incompatible target")
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        public = root / "library/statichtml"
+        public.mkdir(parents=True)
+        page = b"<!doctype html><link rel=stylesheet href=style.css>Static"
+        (public / "index.html").write_bytes(page)
+        (public / "style.css").write_bytes(b"body { color: red; }")
+        (public / "empty").mkdir()
+        (public / "escape").symlink_to(root / "config.json")
+        with socket.socket() as reserve:
+            reserve.bind(("127.0.0.1", 0))
+            port = reserve.getsockname()[1]
+        local_config(root, lambda cfg: cfg.update(expose={"static": {"port": port},
+                                                          "boot_order": []}))
+        boot = build(root, test_enabled=False)
+        identity = ">static:" + str(port)
+        try:
+            boot.start()
+            check(boot.execute("expose.status").value[0]["status"] == "STOPPED",
+                  "Explicit stopped selection started")
+            boot.execute("expose.start " + identity).require_success()
+            row = boot.execute("expose.status").require_success().value[0]
+            check(row["identity"] == identity and row["status"] == "RUNNING"
+                  and row["endpoint"]["port"] == port and row["started_at"],
+                  "Static not registered in actual Expose")
+
+            def request(path, method="GET"):
+                client = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+                try:
+                    client.request(method, path)
+                    response = client.getresponse()
+                    return response.status, response.read()
+                finally:
+                    client.close()
+
+            check(request("/") == (200, page), "HTML modified")
+            check(request("/style.css?v=1") == (200, b"body { color: red; }"), "Asset failed")
+            check(request("/", "HEAD") == (200, b""), "HEAD body")
+            for path in ("/../config.json", "/%2e%2e/config.json",
+                         "/escape", "/empty/", "/missing"):
+                check(request(path)[0] in (403, 404), "Public boundary escaped: " + path)
+            check(request("/", "POST")[0] == 405, "Write request accepted")
+            (public / "index.html").write_bytes(b"changed")
+            check(request("/") == (200, b"changed"), "Static content cached or transformed")
+            boot.execute("expose.stop " + identity).require_success()
+            check(boot.execute("expose.status").value[0]["status"] == "STOPPED", "Stop failed")
+            with socket.socket() as probe:
+                probe.settimeout(0.5)
+                check(probe.connect_ex(("127.0.0.1", port)) != 0, "Listener leaked")
+            boot.execute("expose.start " + identity).require_success()
+            check(request("/") == (200, b"changed"), "Restart failed")
+        finally:
+            boot.close()
+        with socket.socket() as probe:
+            probe.settimeout(0.5)
+            check(probe.connect_ex(("127.0.0.1", port)) != 0, "BOOT cleanup leaked listener")
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -814,4 +885,5 @@ BUILD_CASES = (
     ("BUILD.local_cs_view_help", test_local_cs_view_help),
     ("BUILD.local_native_test_command", test_local_native_test_command),
     ("BUILD.expose_menu_ports", test_expose_menu_ports),
+    ("BUILD.static_html", test_static_html),
 )
