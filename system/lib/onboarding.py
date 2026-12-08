@@ -7,6 +7,7 @@ import ipaddress
 import os
 from pathlib import Path
 import tempfile
+import stat
 
 CAPACITY_MIN = 1
 CAPACITY_MAX = 9999
@@ -77,6 +78,34 @@ def configuration(event_capacity, runner_capacity, *, instance_name="AIGMos",
     }
 
 
+def existing_exposes(root):
+    """Read an existing owner document during trusted local provisioning.
+
+    Absence is distinct from malformed, unreadable or linked content.
+    No raw configuration is exposed through a general CS file operation.
+    """
+    directory = Path(root) / "config"
+    if not os.path.lexists(directory):
+        return None
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        try:
+            child = os.open("exposes.json", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                            dir_fd=fd)
+        except FileNotFoundError:
+            return None
+        with os.fdopen(child, "r", encoding="utf-8") as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise ValueError("Invalid existing Expose document")
+            value = json.load(stream)
+        if type(value) is not dict:
+            raise ValueError("Invalid existing Expose document")
+        return value
+    finally:
+        os.close(fd)
+
+
 def publish(root, config, exposes, validate):
     """Provision two protected documents; system config is the commit marker.
 
@@ -92,11 +121,14 @@ def publish(root, config, exposes, validate):
     owner = directory / "exposes.json"
     if not callable(validate) or validate(config, exposes) is not True:
         raise ValueError("Invalid selected configuration")
-    if (os.path.lexists(root / "config.json") or os.path.lexists(destination)
-            or os.path.lexists(owner)):
+    if os.path.lexists(destination):
         raise FileExistsError("Configuration already exists")
+    existing = existing_exposes(root)
+    if existing is not None and existing != exposes:
+        raise ValueError("Existing Expose configuration changed")
+    payloads = (config,) if existing is not None else (exposes, config)
     encoded = tuple(json.dumps(value, indent=2, allow_nan=False) + "\n"
-                    for value in (exposes, config))
+                    for value in payloads)
     created_directory = False
     if not os.path.lexists(directory):
         directory.mkdir(mode=0o700)
@@ -116,12 +148,15 @@ def publish(root, config, exposes, validate):
                 stream.write(payload)
                 stream.flush()
                 os.fsync(stream.fileno())
-        os.link(temporaries[0], owner)
-        published_owner = True
+        if existing is None:
+            os.link(temporaries[0], owner)
+            published_owner = True
+        elif existing_exposes(root) != exposes:
+            raise ValueError("Existing Expose configuration changed")
         fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
             os.fsync(fd)
-            os.link(temporaries[1], destination)
+            os.link(temporaries[-1], destination)
             published_root = True
             os.fsync(fd)
         finally:

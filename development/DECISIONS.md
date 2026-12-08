@@ -69,6 +69,14 @@ Tämä tiedosto erottaa **vahvistetut** linjaukset ehdotuksista ja avoimista suu
 
 **Päätös (2026-12-06, omistaja):** Expose-listassa näkyvät IP/portti, palvelun nimi, käynnistysajankohta ja status. D-018:n mukaisesti portti voi olla myös USB. Käynnistysajankohta tarkoittaa palvelun käynnistymistä, ei listan päivityshetkeä. Toteutuksen lähtökohta: käytä Exposen todellista elinkaaritietoa, älä päättele palvelun identiteettiä tunnetusta porttinumerosta. IP:tä ei keksitä paikalliselle liitynnälle; tuntematonta käynnistysaikaa tai statusta ei esitetä todennettuna. Tarkka sarakeotsikointi, aikamuoto, pysäytetyn palvelun aikaleiman säilytys ja ulkopuolisten prosessien inventaarion laajuus eivät ole tässä päätöksessä lukittuja.
 
+### D-020 — Suojattu konfiguraatiohakemisto
+
+**Omistaja:** kaikki configit /config alle, Expose omaan exposes.json. Järjestelmädokumentti on `config/config.json`, Expose `config/exposes.json`; muut omistajat käyttävät valittua `config/<owner>.json`-dokumenttia. Tarkentaa A19-016:n aiempaa sijaintitulkintaa, ei muuta Modelia tässä kehityshaarassa. Ei vanhan juuripolun fallbackia eikä yleistä CS-tiedostopääsyä.
+
+### D-021 — Puuttuva config.json laukaisee onboardingin
+
+**Omistaja:** config.jsonin puute laukaisee onboardingin. Vain kanonisen järjestelmädokumentin puuttuminen ratkaisee. Olemassa oleva virheellinen dokumentti ei ole puuttuva. Interaktiivinen CP-host avaa olemassa olevan onboardingin; ilman TTY:tä ilmoitetaan onboarding-tarpeesta eikä tehdä automaattista provisiointia. Olemassa olevat owner-tiedostot ja vanha juuritiedosto säilytetään; olemassa oleva exposes.json on tässä vaiheessa onboardingissa read-only. Järjestelmädokumentti julkaistaan viimeiseksi eksplisiittisellä vahvistuksella. Ei automaattista migraatiota tai ylikirjoitusta.
+
 ## Avoimet päätökset
 
 - **O-001:** `#`-puutilan sijoitus: Core vai USE? Lähtöhypoteesi on USE, ei vielä lukittu.

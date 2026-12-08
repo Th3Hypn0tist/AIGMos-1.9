@@ -127,13 +127,18 @@ def _native_test_report(execute):
         report.append("Additional output omitted.")
     return not result.is_failure() and bool(totals), report
 
+def needs_onboarding(root):
+    """Only absence of the canonical system document triggers onboarding."""
+    return not os.path.lexists(Path(root) / "config/config.json")
+
+
 def onboard(root, run_view=None, run_tests=None, port_reader=None):
     """Explicit local onboarding on a volatile composition of actual BOOT.
 
     No persistent runtime, network, AC emulation or scheduler execution.
     Close the temporary composition before normal BOOT is constructed.
     """
-    from system.lib.onboarding import configuration, publish, DRAFT_DEFAULTS, startup_menu
+    from system.lib.onboarding import configuration, publish, DRAFT_DEFAULTS, startup_menu, existing_exposes
     from system.lib.panel.dialog import DialogSession
     from system.library.commands.dialog import bind as bind_dialog
     from system.library.commands.setup.configure import bind as bind_configure
@@ -148,9 +153,15 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
     from system.view.menu_host import menu_factory, run_menu
 
     root = Path(root).resolve()
-    if (not root.is_dir() or os.path.lexists(root / "config/config.json")
-            or os.path.lexists(root / "config.json") or os.path.lexists(root / "config/exposes.json")):
+    if not root.is_dir() or not needs_onboarding(root):
         raise ValueError("Onboarding requires an unprovisioned directory")
+    # Other owner documents and obsolete root files do not decide whether
+    # this installation is provisioned. Existing Expose settings are retained.
+    saved_exposes = existing_exposes(root)
+    selected_static = static_options(saved_exposes) if saved_exposes is not None else None
+    available = [] if selected_static is None else [">static:" + str(selected_static[1])]
+    initial_order = [] if saved_exposes is None else saved_exposes.get("boot_order", available)
+    defaults = dict(DRAFT_DEFAULTS, expose_order=list(initial_order))
     selection(Snapshot(SOURCE_ROOT), "CP", ONBOARD_CP_ROOTS + TEST_CP_ROOTS)
     import_code = import_module("system.library.commands.import.code")
     temporary_config = {
@@ -172,7 +183,12 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
                                   **{field: draft[field] for field in
                                      ("instance_name", "ip", "group",
                                       "state_path", "setups_path")})
-        exposes = {"boot_order": list(draft["expose_order"])}
+        if saved_exposes is not None:
+            if draft["expose_order"] != initial_order:
+                raise ValueError("Existing Expose configuration is retained during onboarding")
+            exposes = saved_exposes
+        else:
+            exposes = {"boot_order": list(draft["expose_order"])}
         if not _local_dependencies(root, candidate, {"exposes": exposes}):
             raise ValueError("Invalid selected configuration")
         for mount in ("$SQLITE", "#SETUPS"):
@@ -214,10 +230,17 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
                                            if run_tests is None else run_tests), effect="control")
         registry.register_source("/system/library/commands/setup/expose/open.py",
                                  bind_expose_open(errors, open_expose_menu), effect="control")
-        # No concrete transport is selected by this local runtime profile.
-        # Do not advertise fixture or unselected listeners as usable.
+        # Existing owner settings are read-only during initial provisioning.
+        # No actual listeners are opened by the volatile setup runtime.
+        def retained_order(raw, context):
+            from system.hc.cs.outcome import success
+            if raw.strip():
+                errors.fail("CS_ARGUMENT", "Expose order takes no arguments", "SETUP")
+            return success(list(initial_order))
+
         registry.register_source("/system/library/commands/setup/expose/order.py",
-                                 bind_expose_order(errors, execute, ()), effect="write")
+                                 retained_order if saved_exposes is not None else
+                                 bind_expose_order(errors, execute, available), effect="write")
         registry.register_source("/system/library/commands/setup/expose/ports.py",
                                  bind_expose_ports(errors, execute, port_lines if port_reader is None
                                                    else port_reader), effect="control")
@@ -241,7 +264,7 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
     try:
         boot.start()
         execute("import.code library/setups #SETUPS").require_success()
-        for field, value in DRAFT_DEFAULTS.items():
+        for field, value in defaults.items():
             execute("set $onboarding:" + field + " " +
                     json.dumps(value, ensure_ascii=True)).require_success()
         registry = PanelRegistry()
@@ -417,9 +440,11 @@ def main(argv=None):
     status = 1
     try:
         root = Path(args.root).resolve()
-        if (not os.path.lexists(root / "config/config.json")
-                and not os.path.lexists(root / "config.json")
-                and sys.stdin.isatty() and sys.stdout.isatty()):
+        if needs_onboarding(root):
+            if not (sys.stdin.isatty() and sys.stdout.isatty()):
+                print("ERROR CONFIG_READ: config/config.json missing; onboarding requires an interactive terminal.",
+                      file=sys.stderr)
+                return 1
             if not onboard(root):
                 print("Onboarding cancelled; no configuration created.", file=sys.stderr)
                 return 1

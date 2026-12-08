@@ -881,16 +881,19 @@ def test_protected_configuration_layout():
         # No fallback to the old root location.
         main.rename(root / "config.json")
         result = local_run(root, "")
-        check(result.returncode != 0 and "CONFIG_READ" in result.stderr,
+        check(result.returncode != 0 and "config/config.json" in result.stderr
+              and "onboarding requires" in result.stderr,
               "Legacy location silently accepted")
         (root / "config.json").rename(main)
         owner.unlink()
         result = local_run(root, "")
-        check(result.returncode != 0 and "CONFIG_READ" in result.stderr,
+        check(result.returncode != 0 and "CONFIG_READ" in result.stderr
+              and "config/exposes.json" in result.stderr,
               "Missing selected owner accepted")
         owner.write_text('{"static":{"port":true}}', encoding="utf-8")
         result = local_run(root, "")
-        check(result.returncode != 0 and "CONFIG_INVALID" in result.stderr,
+        check(result.returncode != 0 and "CONFIG_INVALID" in result.stderr
+              and "config/exposes.json" in result.stderr,
               "Malformed owner accepted")
         owner.write_text('{"boot_order":[]}', encoding="utf-8")
         cfg["expose"] = {}
@@ -906,6 +909,43 @@ def test_protected_configuration_layout():
               "Storage admitted under protected config")
         check(not (root / "state.sqlite").exists() and
               not (root / "config/private.sqlite").exists(), "Rejected config opened storage")
+
+
+def test_onboarding_missing_root():
+    import os
+    from AIGMos import needs_onboarding, onboard
+    if os.name != "posix":
+        return
+
+    class Renderer:
+        def interact(self, kind, title, data):
+            return 1
+
+    def commit(views, bind, finished, start):
+        bind(Renderer())
+        assert start()
+        panel = views.current.panel()
+        panel.select("1")
+        assert panel.select("c").require_success().value is True
+        assert finished()
+
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        (root / "config").mkdir()
+        owner = root / "config/exposes.json"
+        original = b'{"static":{"port":8080},"boot_order":[]}\n'
+        owner.write_bytes(original)
+        legacy = root / "config.json"
+        legacy.write_text("obsolete", encoding="utf-8")
+        check(needs_onboarding(root), "Existing owner/legacy file blocked onboarding")
+        check(onboard(root, commit), "Missing root did not provision")
+        check(not needs_onboarding(root), "Canonical document not detected")
+        check(owner.read_bytes() == original and legacy.read_text() == "obsolete",
+              "Existing configuration overwritten")
+        # Present but malformed is not equivalent to absent.
+        (root / "config/config.json").write_text("invalid", encoding="utf-8")
+        check(not needs_onboarding(root), "Invalid root triggered onboarding")
+        rejects(lambda: onboard(root, commit), "unprovisioned")
 
 
 BUILD_CASES = (
@@ -938,4 +978,5 @@ BUILD_CASES = (
     ("BUILD.expose_menu_ports", test_expose_menu_ports),
     ("BUILD.static_html", test_static_html),
     ("BUILD.protected_configuration_layout", test_protected_configuration_layout),
+    ("BUILD.onboarding_missing_root", test_onboarding_missing_root),
 )

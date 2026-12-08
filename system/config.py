@@ -47,13 +47,13 @@ class ConfigLoader:
         except Error:
             raise
         except Exception:
-            # Never include paths, raw JSON or exception text in diagnostics.
+            # Only the trusted relative document name is safe to report.
             value = None
         if type(value) is not dict:
-            self._fail("CONFIG_READ", "Configuration missing, unreadable or not a JSON object")
+            self._fail("CONFIG_READ", relative + ": missing, unreadable or not a JSON object")
         return value
 
-    def _validate(self, validator, value):
+    def _validate(self, validator, value, relative):
         try:
             valid = validator(value)
         except Error:
@@ -61,7 +61,7 @@ class ConfigLoader:
         except Exception:
             valid = False
         if valid is not True:
-            self._fail("CONFIG_INVALID", "Configuration validation failed")
+            self._fail("CONFIG_INVALID", relative + ": configuration validation failed")
 
     def load(self, root_validator, owners):
         """Return (root, owner_configs) to trusted BOOT only.
@@ -82,11 +82,12 @@ class ConfigLoader:
         for key in root:
             if key.lower() in ("role", "layout", "q", "ai", "expose", "exposes"):
                 self._fail("CONFIG_OWNERSHIP", "Component-owned setting in root configuration")
-        self._validate(root_validator, root)
+        self._validate(root_validator, root, "config/config.json")
 
         components = {}
         for owner, validator in selected:
-            value = self._load_object("config/" + owner + ".json")
-            self._validate(validator, value)
+            relative = "config/" + owner + ".json"
+            value = self._load_object(relative)
+            self._validate(validator, value, relative)
             components[owner] = value
         return root, components
