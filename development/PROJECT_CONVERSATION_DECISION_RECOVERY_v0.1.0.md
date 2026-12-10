@@ -26,3 +26,13 @@ The diagnostic decisions above agree with existing retrieved Model/CTRCT/ERROR a
 Exact runtime address/command for diagnostic read/clear/export, canonical diagnostic resource declarations for AC, exact secret classification/parameter masking, diagnostic-specific automatic FILE policy, non-CS deferred actor attribution details. Prior assistant notes saying that these were open are not themselves owner decisions. The available search returned relevant excerpts/summaries, not an exhaustive project transcript; failure to retrieve a decision does not establish that it was never made. CW #LOGIC identifiers must not be interpreted as runtime buffer addresses without evidence.
 
 W00.04 remains IN_PROGRESS, with current scoped diagnostics implementation awaiting the owner native suite. Continue source recovery for missing details as relevant; do not invent commands, duplicate authorization, or stop unrelated tasks. No changes to Model, main, code, tests or task acceptance.
+
+## 2026-12-10 checkpoint — directly observed owner clarifications in the current conversation
+
+- Static HTML: `library/statichtml`, content unchanged, configurable port (default 80), start/stop from Expose tool; user runs on a server. D-022.
+- "työkalu expose.tmpl ja paneelin nimi exposes"; "view templatet on nyt hakemisto/view.tmpl, kun ne pitäs olla vaan nimi.tmpl". D-023.
+- "kaikki configit /config alle ja exposet omaan exposes.json"; "config.jsonin puute pitäs vaan laukasta onboarding". D-020/021.
+- 2026-12-09: "triggerit lukee statea. eventit triggereitä ja ne käynnistää käskyn cs:ssä. CS = runner käytännössä." D-024. Semantic read direction and actual execution ownership; no inference of new private STATE API, scheduler deletion or EXP dependence.
+- 2026-12-10: images deferred; preserve development notes in GitHub. Diagrams are exploratory only. No additional native test result located in the conversation recovery; do not infer acceptance from the user's qualitative feedback.
+
+This checkpoint covers the accessible conversation and reviewed branch, not an exhaustive audit of every historical conversation or all repositories.

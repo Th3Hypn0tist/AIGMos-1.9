@@ -2,7 +2,7 @@
 
 ## Active restoration queue (2026-12-05, v0.2.0)
 
-[FOUNDATION_WORKLIST_v0.2.0.md](FOUNDATION_WORKLIST_v0.2.0.md) is the active 74-task execution and status queue. [BASIC_CAPABILITY_AUDIT_v0.1.0.md](BASIC_CAPABILITY_AUDIT_v0.1.0.md) is evidence, not completion status. New-session handover: [AIGMos-1.9-handover-2026-12-05-v0.2.0.json](AIGMos-1.9-handover-2026-12-05-v0.2.0.json). Begin W00.00 (owner baseline), then W00.01 (protected import gap). Earlier task order/status notes below are historical. No canonical Model changes.
+[FOUNDATION_WORKLIST_v0.2.0.md](FOUNDATION_WORKLIST_v0.2.0.md) is the active 74-task execution and status queue. [BASIC_CAPABILITY_AUDIT_v0.1.0.md](BASIC_CAPABILITY_AUDIT_v0.1.0.md) is evidence, not completion status. New-session handover: [AIGMos-1.9-handover-2026-12-05-v0.2.0.json](AIGMos-1.9-handover-2026-12-05-v0.2.0.json). Current checkpoint 2026-12-10: read DECISIONS (D-016–024), current LOCAL_RUNTIME section and handover. Owner retest expected 290; next flat View templates and exposes Panel, then resume foundation queue. Earlier task order/status notes below are historical. No canonical Model changes.
 
 
 **Native testing:** `python3 AIGMos.py` → CS `test all` / `test input` / `test cs`. Separate `development_host.py` removed; older instructions referring to it are historical.
@@ -37,7 +37,7 @@ Katso [ROADMAP.md](ROADMAP.md). C6-buildissä Expose/Transport voidaan valita: S
 
 - **AIGM** on alustariippumaton standardi; **AIGMos** sen tekninen referenssitoteutus.
 - **TER** (Trigger → Event → Runner) on AIGMos:n sisäinen toimintamekanismi, ei AIGM-standardin pakollinen piirre.
-- **Core:** INPUT, STATE, TER ja CS. Runnerin `&`-rutiinilista kuuluu Coreen.
+- **HardCore:** INPUT, STATE, TER, CS ja EXPOSE. TER on yksi mekanismi, Trigger lukee STATE-tietoa, Event Trigger-tietoa ja käynnistää CS-käskyn; CS suorittaa, Runner ohjaa suoritusta. &-rutiinilistat kuuluvat perustaan. Ei EXP-riippuvuutta.
 - **USE:** valinnaiset järjestelmämoduulit, esimerkiksi Full View ja Build Engine.
 - **USER:** käyttäjän asentamat/kehittämät toiminnallisuus- ja Input-moduulit.
 - **View ja Build Engine eivät ole Minimal Coren riippuvuuksia.**
@@ -55,3 +55,5 @@ Katso [ROADMAP.md](ROADMAP.md). C6-buildissä Expose/Transport voidaan valita: S
 - **Ainoa poikkeus aiemman 2.0-suunnittelun sivuuttamiseen:** säilytetään USER-moduulien viiden primitiivin malli sekä Expose-kokonaisuuden valmiit sopimukset. Katso REUSED_SPECS.md. Muuta 2.0-arkkitehtuuria ei tuoda mukaan.
 
 Lähtöaineisto: *AIGMos 1.9 — sisäinen kompositio- ja self-projection-build-järjestelmä*, kehitysehdotus v0.1.0 (ei toteutusraportti).
+
+**Nykyiset käyttöohjeet:** [LOCAL_RUNTIME.md](LOCAL_RUNTIME.md), viimeisin päivätty osio. Konfiguraatiot `config/config.json`, `config/exposes.json`, valitut `config/<owner>.json`. Kuvat eivät ole arkkitehtuurin normatiivinen lähde. Käytä Modelin sopimuksia ja kirjattuja omistajapäätöksiä; mahdolliset erot kirjataan näkyviin.

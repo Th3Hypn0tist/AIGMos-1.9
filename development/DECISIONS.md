@@ -77,6 +77,20 @@ Tämä tiedosto erottaa **vahvistetut** linjaukset ehdotuksista ja avoimista suu
 
 **Omistaja:** config.jsonin puute laukaisee onboardingin. Vain kanonisen järjestelmädokumentin puuttuminen ratkaisee. Olemassa oleva virheellinen dokumentti ei ole puuttuva. Interaktiivinen CP-host avaa olemassa olevan onboardingin; ilman TTY:tä ilmoitetaan onboarding-tarpeesta eikä tehdä automaattista provisiointia. Olemassa olevat owner-tiedostot ja vanha juuritiedosto säilytetään; olemassa oleva exposes.json on tässä vaiheessa onboardingissa read-only. Järjestelmädokumentti julkaistaan viimeiseksi eksplisiittisellä vahvistuksella. Ei automaattista migraatiota tai ylikirjoitusta.
 
+### D-022 — Static HTML on valinnainen Expose
+
+**Omistaja, tämän kehityskierroksen vaatimus:** "static html, lukee library/statichtml hakemiston ja exposee sen sellasenaan määriteltyyn porttiin joka on defaulttina staticille 80". Käynnistys ja pysäytys Expose-työkalun kautta. Käyttökohde on myös palvelin, ei vain localhost. Toteutettu CP-transportissa 7ca5827, konfiguraatio erotettu D-020:n mukaisesti 1967e8d. Nykyinen oletusbind 127.0.0.1, erikseen valittu bind_ip esim. 0.0.0.0; omistaja ei määrännyt uutta yleistä oletusbindia. Portti kuuluu identiteettiin (D-018). Ei WebEngine-, EXP-, MCP- tai tietokantavaatimusta. Staattinen HTTP ei ole CS-ingressi eikä nanoCMS. Ei väitettä MP- tai internet-tuotantovalmiudesta.
+
+### D-023 — View-templatet ja Expose-paneeli
+
+**Omistaja:** "view templatet on nyt hakemisto/view.tmpl, kun ne pitäs olla vaan nimi.tmpl"; "työkalu expose.tmpl ja paneelin nimi exposes". `system/library/views/<name>.tmpl` ja USER-puolen vastaava `library/views/<name>.tmpl` ovat tavoiterakenne; ei uutta .view-formaattia. Nykyiset cs, onboarding ja expose -templatet siirretään litteään nimeämiseen; kaikki aktiiviset latauspolut, valitut resurssit ja testit päivitetään. `expose.tmpl` koostaa `exposes`-Panelin, joka näyttää D-019:n neljä olennaista tietoa ja käyttää start/stop-toimintoja olemassa olevan CS:n kautta. Ei rinnakkaista lifecycle-tilaa, toista renderer-moottoria tai oikeuksia UI-sidonnan perusteella. Säilytä onboardingin paluu ja olemassa oleva MenuPanel-toiminnallisuus. Paneelin tarkka näppäimistöohjaus ja pre-BOOT-käynnistysrajat eivät ole tässä lukittuja. Toteutus avoin W05.02/03, W06.09, W08.02.
+
+### D-024 — TER:n toiminnallinen suunta ja CS:n suoritusvastuu
+
+**Omistaja 2026-12-09:** "triggerit lukee statea. eventit triggereitä ja ne käynnistää käskyn cs:ssä. CS = runner käytännössä."
+
+Tietovirta: STATE → Trigger (!) → Event (@) → CS (käskyn suoritus). Lukuriippuvuudet vastakkaiseen suuntaan: Trigger lukee STATE-tietoa, Event lukee Trigger-tietoa. Runner (%) on TER:n suorituksen ohjauksen, rutiinien ja elinkaaren rooli; varsinaisen käskyn suorittaa sama CSi/CS, ei toinen komentomoottori. Ei Event → Trigger -käynnistyssuuntaa. Ei EXP-riippuvuutta (D-017). INPUT kirjoittaa vain rajattuun STATE-alueeseen. A19-009:n olemassa oleva CS-välitteinen STATE-lukuraja ja A19-008:n TER-kokonaisuus säilyvät, ellei omistaja erikseen muuta rajapintasopimusta: semanttinen lukusuhde ei yksin määrittele suoraa koodi-importtia tai ohitusreittiä. Nykyisen trigger_step / event_step / runner_step -toteutuksen ja omistajan Event-lukusemantiikan täsmällinen vastaavuus tarkistetaan W04.02/04/05/10:ssa; ei poisteta jonoja, %:n elinkaaritoimintoja tai palautumista kuvan perusteella. Ei uutta hyväksyntää tai runtime-muutosta.
+
 ## Avoimet päätökset
 
 - **O-001:** `#`-puutilan sijoitus: Core vai USE? Lähtöhypoteesi on USE, ei vielä lukittu.
@@ -91,7 +105,7 @@ Tämä tiedosto erottaa **vahvistetut** linjaukset ehdotuksista ja avoimista suu
 - **O-010:** Expose-omistajuuksien käytännön sovittaminen nykyisen 1.8:n olemassa oleviin verkko-/web-/UI-pintoihin.
 - **O-011:** Mitkä vanhat SYSTEM-toteutukset ovat oikeasti moduuleita ja mitkä Core-/View-engine-komponentteja, ja miten yhteinen discovery toteutetaan ESP32-C6:ssa resurssitehokkaasti?
 - **O-012:** Miten Panel-moduulin manifesti erotetaan View-komposition määrityksestä ja versioidaan aiemman `type=view`-sopimuksen migraatio?
-- **O-013:** Vaihdetaanko vanha `.tmpl`-pääte `.view`-päätteeksi vai pidetäänkö tiedostomuoto erillisenä päätöksenä?
+- **O-013:** RATKAISTU D-023: .tmpl säilyy, nimi.tmpl ilman view-kohtaista välisegmenttiä. Toteutus vielä avoin.
 
 ## Kehitysehdotus vs. toteutettu
 

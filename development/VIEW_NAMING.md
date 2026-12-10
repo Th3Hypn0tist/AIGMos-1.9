@@ -1,6 +1,6 @@
 # AIGMos 1.9 — View, Panel ja View Engine
 
-**Tila:** Panel-nimi ja View/Panel-erottelu vahvistettu; tiedostopääte ja toteutuksen yksityiskohdat vielä avoimia.  
+**Tila:** Panel-nimi, View/Panel-erottelu ja litteä nimi.tmpl vahvistettu (D-023); toteutus ja manifestin yksityiskohdat vielä avoimia.  
 **Vahvistettu semanttinen suunta:** nykyinen `.tmpl`-template vastaa **View'tä**, ja View muodostuu pienemmistä UI-moduuleista.  
 **Vahvistettu nimi pienelle UI-moduulille:** **Panel**.
 
@@ -30,7 +30,7 @@ View: help
 
 Yksi Panel voi olla käytössä useassa View'ssä. Yksi View voi sisältää useita saman Panelin instansseja. Panel ei saa toista identiteettiä vain siksi, että se esiintyy eri View'ssä.
 
-## 3. Ehdotettu hakemistorakenne
+## 3. Historiallinen ehdotettu hakemistorakenne (View-polku korjattu D-023:ssa)
 
 ```text
 AIGMos-1.9/
@@ -55,7 +55,7 @@ AIGMos-1.9/
     └── views/<view_id>/
 ```
 
-Vanhojen `.tmpl`-tiedostojen muuttaminen `.view`-tiedostoiksi on **avoin ehdotus**, ei vielä lukittu tiedostomuotopäätös. View'n sisältö voidaan alkuvaiheessa pitää samana. Ensimmäisenä muutetaan käsitteellinen vastuu ja vasta testien jälkeen tiedostonimet, latauspolut ja mahdolliset skeemat.
+D-023 korvaa aiemman .view-ehdotuksen: `.tmpl` säilytetään, View-tiedosto on `views/<name>.tmpl` ilman välihakemistoa. View'n sisältö voidaan alkuvaiheessa pitää samana. Ensimmäisenä muutetaan käsitteellinen vastuu ja vasta testien jälkeen tiedostonimet, latauspolut ja mahdolliset skeemat.
 
 `views` on tässä **View-määritysten kirjasto**, ei erillinen kuudes primitiivimoduulityyppi.
 
@@ -248,3 +248,21 @@ updates and concrete transport integration remain pending. No new
 dependencies or Model changes. Existing Expose test now checks separate
 View identity, reopening, return and port/order actions. One additional
 ViewSession regression; expected TOTAL 267, owner execution pending.
+
+
+## D-023 — current required template and Expose tool shape (2026-12-10)
+
+Owner: "view templatet on nyt hakemisto/view.tmpl, kun ne pitäs olla vaan nimi.tmpl"; "työkalu expose.tmpl ja paneelin nimi exposes".
+
+Target (not yet implemented):
+```text
+system/library/
+  views/
+    cs.tmpl
+    onboarding.tmpl
+    expose.tmpl
+  panels/
+    exposes.py
+```
+
+The USER View library follows the same flat filename convention. View is a declarative composition; exposes is a reusable panel type. Keep |EXPOSE as its own View instance. Four primary fields: IP/port (USB also possible), service name, started, status. Read from actual Expose status via CS; start/stop commands through the same CS executor; no raw transport access, duplicate lifecycle store or authority from template. Use common selected PanelRegistry bindings rather than launcher-specific concrete imports; keep physical selection and explicit dependencies. Preserve pre-BOOT onboarding navigation/return, no network activation merely by opening a View. The earlier MenuPanel-based Expose implementation is evidence to retain, not the final installed tool. Current repo still contains nested cs/view.tmpl, onboarding/view.tmpl, expose/view.tmpl and no exposes.py. Update actual loader paths, resource closure, tests and selected registry together. Do not rename original 1.8 fixture corpus. No code change in notes checkpoint. W05.02/03, W06.09, W08.02 remain open.

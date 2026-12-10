@@ -1,14 +1,14 @@
 # AIGMos.py — first local CP runtime
 
-Status: UNLOCKED, native owner acceptance 257/257; interactive onboarding acceptance pending. This is the actual BOOT and
+Status: UNLOCKED. Current runtime baseline and instructions are in the 2026-12-10 section below; earlier dated sections are historical. Latest recorded owner suite 276/276; expected 290, not yet verified. Interactive acceptance pending. This is the actual BOOT and
 HardCore runtime, not development_host.py and not a production-ready full
 build. Initial console is POSIX CP (e.g. Debian).
 
 ## Current native testing (2026-12-05, supersedes earlier host notes)
 
-`development_host.py` has been removed. Start `python3 AIGMos.py` and issue `test all`, `test input`, `test cs`, `test state`, `test ter`, `test expose` or another selected group through actual CS. The CP development checkout explicitly selects TEST and TEST_RUNNER; native test catalog is a library, not a second runtime. Pre-BOOT test action uses the same native command. Native fixtures are not a HardCore or MP dependency; full resource emission and secure build selection remain open. Synchronous fixture execution does not constitute live acceptance. Expected suite: 269, pending owner run.
+`development_host.py` has been removed. Start `python3 AIGMos.py` and issue `test all`, `test input`, `test cs`, `test state`, `test ter`, `test expose` or another selected group through actual CS. The CP development checkout explicitly selects TEST and TEST_RUNNER; native test catalog is a library, not a second runtime. Pre-BOOT test action uses the same native command. Native fixtures are not a HardCore or MP dependency; full resource emission and secure build selection remain open. Synchronous fixture execution does not constitute live acceptance. Expected suite: 290, pending owner run (2026-12-10).
 
-## Installation / first startup
+## Installation / first startup (historical before D-020/D-021; use current section below)
 
 Owner clarification (2026-12-05): the onboarding tool creates config.json.
 Manual copying of the example is not the installation workflow. The example
@@ -287,3 +287,41 @@ updates and concrete transport integration remain pending. No new
 dependencies or Model changes. Existing Expose test now checks separate
 View identity, reopening, return and port/order actions. One additional
 ViewSession regression; expected TOTAL 267, owner execution pending.
+
+
+## Current local CP operation — 2026-12-10 (supersedes earlier conflicting paths and transport notes)
+
+Runtime source baseline: `5b302fcd35b91cbfc574743e3f2cc333d7ce95a7`. Active worklist and machine-readable handover are authoritative for progress. Native suite expected 290; last owner-confirmed 276/276 at requested 973709d. No current owner suite result received. Owner runs tests through CS, not assistant.
+
+```text
+<installation-root>/
+    config/config.json
+    config/exposes.json
+    config/<selected-owner>.json
+    boot.cs                  # optional
+    library/statichtml/      # public static files
+        index.html
+```
+
+D-020/D-021: ConfigLoader reads canonical system document and selected owner files. Missing config/config.json opens existing interactive onboarding even when exposes.json or obsolete root config.json exists. Present invalid document fails closed. Noninteractive missing system config reports onboarding requirement; missing/invalid selected owner document fails with CONFIG_READ/CONFIG_INVALID and trusted relative filename. Existing exposes.json is retained read-only during onboarding; explicit confirmation publishes new system config last; obsolete root file is not read as fallback. No silent migration or replacement. For an existing installation, the operator may explicitly move its existing system document into config/config.json and move the former expose object into config/exposes.json; remove that object from system document. Retain all other settings. Never overwrite an existing target. Config directory remains protected from the verified generic import.code boundary; broader future FILE/export policy still requires verification.
+
+D-022: static HTML is a selected CP HTTP transport serving library/statichtml as bytes (GET/HEAD, index.html, no directory listing, no dynamic execution or CS ingress). It is not nanoCMS, WebEngine or REST. Selected local host requires config/exposes.json, which can be {"boot_order": []} with no configured transport. Example server deployment:
+
+```json
+{
+  "static": {"bind_ip": "0.0.0.0", "port": 80},
+  "boot_order": [">static:80"]
+}
+```
+
+The implementation defaults to port 80 and bind 127.0.0.1 when static is declared; bind_ip is independent of instance IP. Current static endpoint accepts IPv4; 0.0.0.0 exposes on all IPv4 interfaces, so choose an explicit interface or firewall as appropriate. Port 80 may require OS bind privilege; do not run the whole runtime as root solely for that reason. Static root must exist as a real directory when started. No listener if static absent, or if boot_order explicitly excludes it; omitted order starts registered selected providers. Config changes require restart for now. With static declared, use actual CS commands:
+
+```text
+expose.status
+expose.start >static:80
+expose.stop >static:80
+```
+
+Identity matches configured port. Expose owns status and start time; CP clock supplies UTC. Current report uses identity, endpoint, started_at and status; stopped timestamp cleared. Legacy ls > inventory still exists. Expose.report does not claim arbitrary OS port ownership. OS port inventory is a distinct observation, not service lifecycle authority. Current start/stop does not persist boot order. No AC-enabled static composition or MP transport acceptance; no TLS or production hardening claim. Native regression exists for actual HTTP bytes, boundaries, manual restart and cleanup. Owner result not supplied.
+
+D-023 next: flat system/library/views/{cs,onboarding,expose}.tmpl; expose.tmpl uses exposes Panel for D-019 four columns and CS-backed start/stop. Current installed CS View and onboarding MenuPanel hosts are not yet unified. Do not regress same-session return. D-024: TER Trigger reads STATE, Event reads Trigger, Event starts CS command; CS is the command executor. Preserve existing guarded CS boundary, queued routine semantics, no EXP. Images are deferred and not a normative architecture source.

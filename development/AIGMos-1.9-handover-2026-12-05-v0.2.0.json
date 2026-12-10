@@ -6,12 +6,15 @@
   "repository": "Th3Hypn0tist/AIGMos-1.9",
   "branch": "dev/q-qc-runtime",
   "baseline_audit_commit": "ce3924d142ea8537be511581886ee30a76be406d",
-  "latest_runtime_commit": "1967e8da6db413b065e7cd2ad08cf51259a5bce9",
+  "latest_runtime_commit": "5b302fcd35b91cbfc574743e3f2cc333d7ce95a7",
   "read_first": [
     "development/FOUNDATION_WORKLIST_v0.2.0.md",
+    "development/DECISIONS.md",
+    "development/LOCAL_RUNTIME.md",
+    "development/VIEW_NAMING.md",
+    "development/REQUIREMENT_PRIMITIVE_TRACE_v0.1.0.md",
     "development/BASIC_CAPABILITY_AUDIT_v0.1.0.md",
-    "development/FOUNDATION_19.md",
-    "development/AIGMos-1.9-handover-2026-12-05.md"
+    "development/PROJECT_CONVERSATION_DECISION_RECOVERY_v0.1.0.md"
   ],
   "source_pins": {
     "legacy": "Th3Hypn0tist/AIGMos@20383e681dd49f3be33070dba41bbcdc4034ef63",
@@ -50,7 +53,7 @@
       "W02.01",
       "W02.03"
     ],
-    "note": "Owner-prioritized static and protected config correction; missing canonical config triggers interactive onboarding, existing owner preserved. Flat templates/exposes panel next. Expected 290.",
+    "note": "Notes checkpoint 2026-12-10; owner static, config/onboarding, flat templates/exposes Panel and TER semantic direction recorded. No status count changes. Expected 290.",
     "status_counts": {
       "OPEN": 62,
       "IN_PROGRESS": 9,
@@ -128,39 +131,43 @@
     "A19-002 and CLEAN-001: restore 1.8 functionality across union of valid builds, reuse working code and specifications; no unnecessary rewrites.",
     "Five HC mechanisms CS STATE INPUT TER EXPOSE; TER indivisible; MP-compatible HC; AIGMos zero external dependencies, external adapters isolated.",
     "Exact recursive command paths SYSTEM /system/library/commands/foo/bar.py -> foo.bar; USER /library/commands/foo/bar.py -> u.foo.bar. No implicit parent fallback or rights from path.",
-    "CS is protected execution surface; AC live authorization; no generic access to protected config/; root config.json only, owner config/<owner>.json.",
+    "CS protected execution; live AC where selected; all configuration under protected config/, system config/config.json, exposes config/exposes.json, selected config/<owner>.json. No generic raw config access or root fallback.",
     "Q/QC/QT enhancements and KE integration deferred, preserve existing Q mechanisms and chat Views. No main/Model edits or lock.",
     "Physical selected-build pruning, resource/host/CS/template closure; no fixture-only acceptance.",
     "D-016: primitivize all restored functionality; one implementation per semantic primitive, compose through existing authorized interfaces. No wholesale legacy command copying or parallel implementation. Explicit ownership/dependencies; preserve HardCore/MP and selected build boundaries.",
     "D-017: entire TER mechanism has no EXP dependency, including build, boot and tests. TER-owned predicates and existing CS boundary remain independent of optional EXP System Lib.",
     "Consult relevant prior project conversation owner decisions alongside current Model and pinned source; distinguish owner decision, proposal and retrieval gap; do not treat missing search result as proof of unresolved design.",
-    "D-018: Expose identity includes port; port may be USB, not limited to numeric TCP/UDP. Supersedes pinned protocol:name-only identity rule for 1.9; exact representation/lifecycle evidence required."
+    "D-018: Expose identity includes port; port may be USB, not limited to numeric TCP/UDP. Supersedes pinned protocol:name-only identity rule for 1.9; exact representation/lifecycle evidence required.",
+    "D-023 flat views/<name>.tmpl; exposes panel and existing CS lifecycle. D-024 Trigger reads STATE, Event reads Trigger and starts CS command; single CS executor; no new direct STATE or EXP dependency inferred."
   ],
   "latest_decisions": [
     "$ named KV lists: dot in name, colon key. & ordered routines mandatory foundation.",
     "Persistence: waiting work paused after restart, interrupted last active step recorded, trigger/event normal operation, volatile event queue not replayed; one recovery resume-all operation, name and external-effect reconciliation still open.",
-    "View = composition of Panels, .tmpl retained. |EXPOSE separate MenuPanel View; onboarding uses same ViewSession. qmon primary real acceptance; |Q:q, |CODER:q, |HELP:q; CODER is a chat only.",
+    "View = composition of Panels, flat .tmpl retained. |EXPOSE separate View, target expose.tmpl / exposes Panel; onboarding uses same ViewSession. qmon primary acceptance; |Q:q, |CODER:q, |HELP:q; CODER chat only.",
     "Expose catalog only real selected providers, boot_order ordered subset; D-018: port is part of Expose identity, may be USB; pinned Port Editor lifecycle retained subject to identity delta.",
     "#SETUPS imported by generic import.code preserving .json filenames, SQLite in full CP; menu directory hierarchy, leaf label/shortcut/command/order, seven dialog types.",
     "Primitive-first migration: W00.03 traces requirement -> existing/missing primitive -> owner -> consumers -> declared dependencies/targets -> tests. Derive primitives from legacy evidence and current 1.9 code; reuse existing behavior before adding code. Preserve distinct semantics and legacy test requirements.",
     "TER does not need EXP for anything (owner clarification). W04.02 depends only on W04.01; EXP-absent selected-build verification required.",
     "D-018 owner correction: port is part of identity, including USB.",
     "D-019: Expose list shows IP/port (including USB), service name, actual startup time and status.",
-    "D-020 all configuration under config/, exposes.json own owner; D-021 missing config/config.json triggers onboarding."
+    "D-020 all configuration under config/, exposes.json own owner; D-021 missing config/config.json triggers onboarding.",
+    "D-022 static HTML serves library/statichtml unchanged; default port 80, configured bind, start/stop from Expose tool.",
+    "D-023 flat views/name.tmpl, expose.tmpl and exposes Panel.",
+    "D-024 owner: Trigger reads STATE; Event reads Trigger and starts command in CS; CS is effectively Runner. Preserve single CS executor and existing security boundaries."
   ],
   "critical_findings": [
-    "D1: import.code permits raw protected config paths; fix first with synthetic negative tests.",
-    "D2: normal restore returns empty TER definitions; public &/TER definition/admission missing.",
-    "D3: selected source closure does not emit launcher and needed resource files.",
-    "D4: local Expose catalog empty, no real provider selected.",
-    "D5: normal runtime has single CS View, not ViewSession; shared editor and no real multi-panel QMON.",
-    "D6–D9: renderer/wrap/focus gaps, provisioning marker across DBs, Expose validation order, Error/Log config gap."
+    "D1: protected import.code gap fixed for trusted local CP scope; broader FILE/export and hostile filesystem scope not accepted.",
+    "D2: normal restore still empty TER definitions; & whole arrays and literal add partial; public definition/admission, persistence and recovery open.",
+    "D3: physical build host/resource emission remains open.",
+    "D4: static CP provider selected; lifecycle/status partial; installed exposes Panel, flat templates, additional transports and config updates pending.",
+    "D5: normal runtime has single CS View, not general ViewSession; direct concrete Panel imports and multi-panel acceptance pending.",
+    "D6–D9: renderer/wrap/focus gaps, provisioning marker across DBs, Expose validation/lifecycle and diagnostic inspection remaining. Error/Log config partly implemented."
   ],
-  "resume_instruction": "Owner native test all expected 290. Finish flat views/name.tmpl and exposes panel with start/stop through CS, then resume foundation tasks. D-016–021 mandatory; no native tests here or assumed pass.",
+  "resume_instruction": "Read D-016–024 and current local runtime notes. Owner runs test all expected 290 against latest runtime 5b302fcd. Finish flat views/name.tmpl and exposes Panel with CS-backed start/stop and same-session return. Then W02.01/W02.03 and remaining foundation queue; review D-024 at W04.02/04/05/10, no invented direct STATE access or duplicate CS executor. Images deferred.",
   "limitations": [
-    "Audit is not exhaustive contract/test verification; screenshot revision and full subcommands unresolved.",
-    "No new runtime code or tests in this handover/worklist commit.",
-    "Owner confirmed 271 native cases; no assistant execution, official CW validation or actual MP/live acceptance.",
+    "Accessible conversation and branch notes checkpoint, not exhaustive historical transcript or every repository audit.",
+    "Documentation-only checkpoint; no code, native test execution, Model or main changes.",
+    "Last owner-confirmed native cases 276; expected 290 not verified; no official CW or MP/live acceptance.",
     "Task priorities and prerequisites are planning choices, not approved canonical dependency or semantic changes."
   ],
   "baseline_check": {
@@ -503,5 +510,26 @@
     "owner_decisions": "2026-06-27 add literal, add.val resolve, add.line resolve/full tail/newline",
     "implementation_choices": "Explicit null rejected; ASCII decimal numeric keys; synchronous guarded read/modify/write",
     "remaining": "add.val/add.line, & index semantics, run admission; no assumed acceptance."
+  },
+  "notes_checkpoint": {
+    "date": "2026-12-10",
+    "reviewed_runtime": "5b302fcd35b91cbfc574743e3f2cc333d7ce95a7",
+    "scope": "Current accessible project conversation and development documentation on dev/q-qc-runtime",
+    "decisions": [
+      "D-022",
+      "D-023",
+      "D-024"
+    ],
+    "runtime_changed": false,
+    "owner_test_expected": 290,
+    "last_confirmed": 276,
+    "remaining": [
+      "flat templates",
+      "exposes Panel",
+      "selected panel binding",
+      "TER event read semantics and CS execution boundary",
+      "remaining worklist"
+    ],
+    "images": "deferred; exploratory, not normative"
   }
 }
