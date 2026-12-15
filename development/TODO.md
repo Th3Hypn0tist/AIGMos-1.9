@@ -156,6 +156,12 @@ Edellytys: P0:n View/Panel-nimeämisen migraatio ja erilliset moduuli-/View-disc
 - [ ] Tuota build-manifesti, lukittu riippuvuusjoukko ja jäljitettävyysraportti.
 - [ ] Todenna discovery, kaksi erilaista kompositiota, ristiriitatilanteet ja ylimääräisen runtimen poissulku.
 
+## Yhteinen moduulimanifesti — external_communication (D-016)
+
+- [ ] Integroi [External Communication -sopimuksen](../developer/contracts/AIGMos_1.9_Module_Manifest_External_Communication_v0.1.0.json) pakollinen kenttä 1.9:n yleiseen manifestiskeemaan (kaikki moduulityypit).
+- [ ] Validoi deklaroinnit, yksilölliset tunnisteet, protokollakohtaiset sidonnat ja todennetut ilmoittamattomat kommunikaatiopinnat; ei hiljaista hyväksyntää.
+- [ ] Johda valitun komposition kommunikaatiopintojen inventaario Build Toolille ja todenna MEC-T01–MEC-T06. Deklaraatio ei ole runtime-valvonta.
+
 ## Avoimet kysymykset
 
 - [ ] Valitaanko ja miten valinnainen `#` toteutetaan?

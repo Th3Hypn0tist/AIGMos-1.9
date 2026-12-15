@@ -6,7 +6,7 @@ This is the first **actual sharded CW project** in the AIGMos-1.9 repository. Be
 
 ## Canonical entry point
 
-`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `72` `#CTRCT` Nodes, `16` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.6.4).
+`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `73` `#CTRCT` Nodes, `16` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.6.5).
 
 - Contract Ruleset semantics live in CCF/Core: `contract.members` lists canonical scope; it is not source-code implementation correspondence.
 - A Contract without established #LOGIC member has `members: []` rather than a guessed implementation.
@@ -70,3 +70,7 @@ OSC out remains outside EXPOSE. At least one EXPOSE interface is required for co
 ## 0.6.4 NodeManager serial-cs
 
 NodeManager requires a host-side serial-cs client for node configuration via Serial EXPOSE. Node-side CS executes requests and retains authority; no parallel command implementation. OSC out remains independent. G-013 tracks exact framing, feedback/status, command scope, retention and verification. NodeManager's actual implementation location is not yet established in this repository.
+
+## 0.6.5 common module manifest — external communication
+
+D-016 / MEC-001–MEC-006: `#CTRCT:AIGMOS19:MODULES:EXTERNAL_COMMUNICATION` records the common manifest obligation, including explicit communication mechanism and conscious external boundary crossing. The [versioned manifest extension](../developer/contracts/AIGMos_1.9_Module_Manifest_External_Communication_v0.1.0.json) defines the proposed `external_communication` field. Historical pinned contracts and source dependency authority are preserved. The same contract is navigable from Core, System and User Modules without duplicating semantics. G-014 tracks remaining schema integration, evidence and validator/Build Tool work. No official CW validation or runtime verification has been performed for this increment.

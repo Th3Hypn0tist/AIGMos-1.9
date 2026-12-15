@@ -7,7 +7,7 @@
     "id": "AIGMOS19_CW_MODEL",
     "name": "AIGMos 1.9 canonical CW model",
     "type": "system_architecture",
-    "version": "0.6.4"
+    "version": "0.6.5"
   },
   "specification_ref": "git-blob:Th3Hypn0tist/CW/spec_sets/CW_CORE_v1.6.0.json@3b712798e8a21a15c4981119188f340a335334b7",
   "status": "unlocked",
@@ -421,6 +421,10 @@
     {
       "entity_ref": "#CTRCT:AIGMOS19:NODEMANAGER:SERIAL_CS",
       "artifact_ref": "CTRCT/NODEMANAGER/SERIAL_CS.cw"
+    },
+    {
+      "entity_ref": "#CTRCT:AIGMOS19:MODULES:EXTERNAL_COMMUNICATION",
+      "artifact_ref": "CTRCT/MODULES/EXTERNAL_COMMUNICATION.cw"
     }
   ],
   "constraints": {
@@ -543,10 +547,17 @@
       "status": "open",
       "entity_ref": "#CTRCT:AIGMOS19:PLATFORM:ESP8266_OSC_OUT_ONLY",
       "description": "Serial EXPOSE selected for ESP8266 configuration via NodeManager serial-cs. Exact control command surface, serial protocol/response framing, retention, implementation/source dependencies and device verification remain open."
+    },
+    {
+      "gap_id": "G-014",
+      "type": "unresolved_semantics",
+      "status": "open",
+      "entity_ref": "#CTRCT:AIGMOS19:MODULES:EXTERNAL_COMMUNICATION",
+      "description": "Common module manifest field binding and protocol-specific destination/config resolution, conformance evidence collection, validator and Build Tool integration remain to be implemented and verified. Declaration does not prove runtime isolation or AccessCore coverage."
     }
   ],
   "prose": {
-    "summary": "72 #CTRCT, 16 #LOGIC, 10 #ABS; 112 active traced candidate requirements and 11 explicit exclusions. NodeManager serial-cs client and node-side Serial EXPOSE modeled separately; OSC out remains outside EXPOSE.",
+    "summary": "73 #CTRCT, 16 #LOGIC, 10 #ABS; 118 active traced candidate requirements and 11 explicit exclusions. NodeManager serial-cs client and node-side Serial EXPOSE modeled separately; OSC out remains outside EXPOSE. Common module manifest external communication declaration added.",
     "notes": "UNLOCKED. No official validation or implementation correspondence. Reload is a source-derived cross-component responsibility, not a new Hardcore mechanism. A single logical replacement does not prove atomic execution. Event condition expected_value is explicit candidate project metadata, not a proven executable CW rule. Existing per-owner definitions remain semantic authority. OSC direction correction supersedes the earlier mixed ownership and selection. OSC out has a role identity in contract navigation only pending exact architectural placement; not a new mandatory mechanism. NodeManager is a host-side role in contract navigation pending actual implementation location. No serial protocol or extra access authority is inferred."
   },
   "metadata": {
@@ -559,9 +570,10 @@
       "developer/contracts/AIGMos_1.9_ESP8266_OSC_Out_Delta_v0.1.0.json",
       "developer/contracts/AIGMos_1.9_OSC_Direction_Boundary_Delta_v0.1.0.json",
       "developer/contracts/AIGMos_1.9_ESP8266_Configuration_Expose_Delta_v0.1.0.json",
-      "developer/contracts/AIGMos_1.9_NodeManager_Serial_CS_Delta_v0.1.0.json"
+      "developer/contracts/AIGMos_1.9_NodeManager_Serial_CS_Delta_v0.1.0.json",
+      "developer/contracts/AIGMos_1.9_Module_Manifest_External_Communication_v0.1.0.json"
     ],
-    "source_requirements": 112,
+    "source_requirements": 118,
     "excluded_source_decisions": [
       {
         "id": "A19-046",
@@ -622,6 +634,6 @@
     "prior_draft": "developer/canonical/AIGMos_1.9_Errors_Logging_CTRCT_First_v0.1.0.json",
     "source_classification_status": "COMPLETE",
     "selected_specification_set": "CW_CORE_v1.6.0 (UNLOCKED opt-in)",
-    "updated_date": "2026-12-02"
+    "updated_date": "2026-12-14"
   }
 }

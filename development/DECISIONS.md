@@ -49,6 +49,9 @@ Tämä tiedosto erottaa **vahvistetut** linjaukset ehdotuksista ja avoimista suu
 ### D-015 — Neljä moduulien riippuvuusluokkaa ja Core-perustan rajaus
 **Päätös:** **Core-perusta** sisältää yhteiset julkiset palvelut (esim. `CORE.STATE`); **Core-moduuli** saa riippua vain tästä perustasta, ei toisesta Core-moduulista. `# → CORE.STATE` on sallittu. **System-moduuli** saa riippua Coresta. **AIGM User -moduuli** saa riippua Coresta ja Systemistä, mutta ei ulkoisista. **User-moduuli** saa riippua mistä tahansa, myös ulkoisista kirjastoista/palveluista. **Kaikki riippuvuudet ilmoitetaan kunkin moduulin manifestissa**, myös silloin kun luokka sallii ulkoiset riippuvuudet. Riippuvuus ei itsessään myönnä käyttöoikeuksia. Tarkka kerrosmatriisi ja validaattorin fail-ehdot: [DEPENDENCY_RULES.md](DEPENDENCY_RULES.md). Kirjattu sääntö ei tarkoita vielä toteutettua validointia.
 
+### D-016 — Ulkoisen kommunikaation deklarointi yhteisessä moduulimanifestissa
+**Päätös:** Jokainen moduuli deklaroi `module.json`-manifestissa suorat ulkoiset kommunikaatiopintansa `external_communication`-taulukkona. Tyhjä taulukko tarkoittaa, ettei suoraa kommunikaatiota ole; puuttuva kenttä on virhe. Deklaraatio kertoo mekanismin, suunnan, protokollan, kohteen/sidonnan, tarkoituksen, tietovirrat ja omistajan. Backendin suoraa kommunikaatiota ei kielletä, mutta se on tietoinen hallintarajan ylitys eikä manifesti myönnä oikeuksia tai todista valvontaa. Ilmoittamaton todennettu kommunikaatio on hard fail. Sopimus: [External Communication v0.1.0](../developer/contracts/AIGMos_1.9_Module_Manifest_External_Communication_v0.1.0.json). Kenttäskeema on UNLOCKED; toteutusta tai validaattoria ei ole todennettu. Ei muuta lähdekoodin deps/libs/target-auktoriteettia.
+
 ## Avoimet päätökset
 
 - **O-001:** `#`-puutilan sijoitus: Core vai USE? Lähtöhypoteesi on USE, ei vielä lukittu.
