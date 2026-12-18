@@ -1,0 +1,526 @@
+{
+  "document_type": "AIGMOS19_ADAPTER_BINDING_V2_AUDIT",
+  "identity": {
+    "id": "AIGMOS19_ADAPTER_BINDING_V2_AUDIT",
+    "version": "0.1.0",
+    "date": "2026-12-18"
+  },
+  "status": "UNLOCKED",
+  "parent": "fd11df51d4b1195a3c9f72f2746c47e93b5b7edb",
+  "runtime_baseline": "a087d9f6f5515360bc872ff268fb1dd3a2a9992e",
+  "scope": "Partial selected manifest preflight and native registry correspondence; not runtime admission or production certification.",
+  "supersedes_issue": "MBI-001: adapter binding vocabulary; prior inventory retained, other findings open.",
+  "contract": {
+    "base_blob": "a3334e54dcc732d244647a57d6573edabbeea5ee",
+    "delta_path": "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.1.json",
+    "delta_blob": "71052f2879459bf4da0b622d3075f6c6ae4721c5",
+    "protocol": "AIGMOS_MODULE_V2",
+    "requirements": [
+      "CMM-010",
+      "CMM-011",
+      "CMM-012"
+    ]
+  },
+  "selected_cp_preflight": {
+    "status": "partial_preflight",
+    "static_bindings": {
+      "BASIC": {
+        "bindings": [
+          {
+            "entry": "commands/add",
+            "artifact_ref": "system/library/commands/add.py",
+            "export": "bind",
+            "line": 39,
+            "sha256": "2b961014afc07639aa35fa83fa5ba418eee46c39a5bb2ac5d63ef882cc50d26e",
+            "interface_ref": "bindings.json#/interfaces/add"
+          },
+          {
+            "entry": "commands/delete",
+            "artifact_ref": "system/library/commands/delete.py",
+            "export": "bind",
+            "line": 8,
+            "sha256": "329c81144531354893bc4b0dc129fc3f9ecd6bd29b5af6aa1bb586a805fff5dc",
+            "interface_ref": "bindings.json#/interfaces/delete"
+          },
+          {
+            "entry": "commands/event.emit",
+            "artifact_ref": "system/library/commands/event/emit.py",
+            "export": "bind",
+            "line": 8,
+            "sha256": "2d868b8d2b33b22df68fa60f4c6632ad602bb3d2040d25a0c5f7377d91cdb523",
+            "interface_ref": "bindings.json#/interfaces/event.emit"
+          },
+          {
+            "entry": "commands/get",
+            "artifact_ref": "system/library/commands/get.py",
+            "export": "bind",
+            "line": 8,
+            "sha256": "b50591d123c484c2e9d178d02d060af30a5ae1874b5c982ca175df331f2f7927",
+            "interface_ref": "bindings.json#/interfaces/get"
+          },
+          {
+            "entry": "commands/ls",
+            "artifact_ref": "system/library/commands/ls.py",
+            "export": "bind",
+            "line": 8,
+            "sha256": "7d70a61408c6f28506f07117657c8c67e59be381c0be5e73003e9f9c3004db60",
+            "interface_ref": "bindings.json#/interfaces/ls"
+          },
+          {
+            "entry": "commands/run.flush",
+            "artifact_ref": "system/library/commands/run/flush.py",
+            "export": "bind",
+            "line": 8,
+            "sha256": "32f311483a01269c16f84050a1767b1083c6dc7ab7888ecbcb0ae8c444da89cb",
+            "interface_ref": "bindings.json#/interfaces/run.flush"
+          },
+          {
+            "entry": "commands/run.start",
+            "artifact_ref": "system/library/commands/run/start.py",
+            "export": "bind",
+            "line": 8,
+            "sha256": "bc0b64bfb6dbea817ff8b613336a704f9943c2afa7982ad694e3eb13d074daf8",
+            "interface_ref": "bindings.json#/interfaces/run.start"
+          },
+          {
+            "entry": "commands/run.stop",
+            "artifact_ref": "system/library/commands/run/stop.py",
+            "export": "bind",
+            "line": 8,
+            "sha256": "beb22cf5c1876a92e0be00374a6336cf266a4cafa6f1cf35f9b1481c2ba9b876",
+            "interface_ref": "bindings.json#/interfaces/run.stop"
+          },
+          {
+            "entry": "commands/set",
+            "artifact_ref": "system/library/commands/set.py",
+            "export": "bind",
+            "line": 10,
+            "sha256": "2941743245bd337e7339004d0b615f2e6db63bb4b241bbd22f3ddc3c8902730b",
+            "interface_ref": "bindings.json#/interfaces/set"
+          },
+          {
+            "entry": "commands/state.eq",
+            "artifact_ref": "system/library/commands/state/eq.py",
+            "export": "bind",
+            "line": 9,
+            "sha256": "fe37c7236be244be248503f2060b4a9e311ce3060044d2244e070bf691213b4c",
+            "interface_ref": "bindings.json#/interfaces/state.eq"
+          }
+        ],
+        "reference_files": {
+          "system/library/commands/basic/bindings.json": "1379ba18033e06147f56bf47e9f0cbe963adfe3a103439815a175b6c1371b55a"
+        },
+        "cleanup_plan_ref": "bindings.json#/cleanup",
+        "runtime_release_refs": [],
+        "status": "static_reference_evidence_only"
+      },
+      "EXPOSE_CONTROL": {
+        "bindings": [
+          {
+            "entry": "commands/expose.start",
+            "artifact_ref": "system/library/commands/expose/start.py",
+            "export": "bind",
+            "line": 20,
+            "sha256": "5ca61e7a462ab97403196bd13d5a5141bae03e2cd4c922879f430f92881c2aa5",
+            "interface_ref": "bindings.json#/interfaces/expose.start"
+          },
+          {
+            "entry": "commands/expose.status",
+            "artifact_ref": "system/library/commands/expose/status.py",
+            "export": "bind",
+            "line": 8,
+            "sha256": "6a356b97abf017f9a50b82eaf644fbbf1f2c9de53c3c0e45b733a1180a556e00",
+            "interface_ref": "bindings.json#/interfaces/expose.status"
+          },
+          {
+            "entry": "commands/expose.stop",
+            "artifact_ref": "system/library/commands/expose/stop.py",
+            "export": "bind",
+            "line": 8,
+            "sha256": "f2d3e3b82b466e4e7ce40619f5229448efd7b615aa36884f34b374a9d155f1e2",
+            "interface_ref": "bindings.json#/interfaces/expose.stop"
+          }
+        ],
+        "reference_files": {
+          "system/library/commands/expose_control/bindings.json": "c9caf85e3f2095398066c7ea00a8a241bad4fb0b290d7af6785e806f5eebf946"
+        },
+        "cleanup_plan_ref": "bindings.json#/cleanup",
+        "runtime_release_refs": [],
+        "status": "static_reference_evidence_only"
+      },
+      "FILE": {
+        "bindings": [
+          {
+            "entry": "factory",
+            "artifact_ref": "system/library/adapters/file.py",
+            "export": "create_adapter",
+            "line": 197,
+            "sha256": "05080021558325f0ec4f20ac8ef5152e98e017456de8809d33f2f1bea16fa0a2"
+          },
+          {
+            "entry": "methods/close",
+            "artifact_ref": "system/library/adapters/file.py",
+            "export": "FileAdapter.close",
+            "line": 190,
+            "sha256": "05080021558325f0ec4f20ac8ef5152e98e017456de8809d33f2f1bea16fa0a2"
+          },
+          {
+            "entry": "methods/delete",
+            "artifact_ref": "system/library/adapters/file.py",
+            "export": "FileAdapter.delete",
+            "line": 160,
+            "sha256": "05080021558325f0ec4f20ac8ef5152e98e017456de8809d33f2f1bea16fa0a2"
+          },
+          {
+            "entry": "methods/get_entry",
+            "artifact_ref": "system/library/adapters/file.py",
+            "export": "FileAdapter.get_entry",
+            "line": 126,
+            "sha256": "05080021558325f0ec4f20ac8ef5152e98e017456de8809d33f2f1bea16fa0a2"
+          },
+          {
+            "entry": "methods/list_entries",
+            "artifact_ref": "system/library/adapters/file.py",
+            "export": "FileAdapter.list_entries",
+            "line": 170,
+            "sha256": "05080021558325f0ec4f20ac8ef5152e98e017456de8809d33f2f1bea16fa0a2"
+          },
+          {
+            "entry": "methods/list_symbols",
+            "artifact_ref": "system/library/adapters/file.py",
+            "export": "FileAdapter.list_symbols",
+            "line": 165,
+            "sha256": "05080021558325f0ec4f20ac8ef5152e98e017456de8809d33f2f1bea16fa0a2"
+          },
+          {
+            "entry": "methods/set",
+            "artifact_ref": "system/library/adapters/file.py",
+            "export": "FileAdapter.set",
+            "line": 132,
+            "sha256": "05080021558325f0ec4f20ac8ef5152e98e017456de8809d33f2f1bea16fa0a2"
+          }
+        ],
+        "reference_files": {
+          "system/library/adapters/file/bindings.json": "f9d07edc54a7669e8234477fdbf12cbfb9fa18ccdde0cffea37e844f0092fcb0"
+        },
+        "cleanup_plan_ref": "bindings.json#/cleanup",
+        "runtime_release_refs": [
+          "bindings.json#/releases/file_instance"
+        ],
+        "status": "static_reference_evidence_only",
+        "adapter_profiles": {
+          "registry_name": "file",
+          "profiles": {
+            "navigation": [
+              "list_entries"
+            ],
+            "storage": [
+              "delete",
+              "get_entry",
+              "list_symbols",
+              "set"
+            ]
+          },
+          "required_methods": [
+            "close",
+            "delete",
+            "get_entry",
+            "list_entries",
+            "list_symbols",
+            "set"
+          ]
+        }
+      },
+      "MEM": {
+        "bindings": [
+          {
+            "entry": "factory",
+            "artifact_ref": "system/library/adapters/mem.py",
+            "export": "create_adapter",
+            "line": 118,
+            "sha256": "5ef6a3050f5de15954bf268e187e6c423d855d93afd597103794c5be33e33270"
+          },
+          {
+            "entry": "methods/close",
+            "artifact_ref": "system/library/adapters/mem.py",
+            "export": "MemAdapter.close",
+            "line": 113,
+            "sha256": "5ef6a3050f5de15954bf268e187e6c423d855d93afd597103794c5be33e33270"
+          },
+          {
+            "entry": "methods/delete",
+            "artifact_ref": "system/library/adapters/mem.py",
+            "export": "MemAdapter.delete",
+            "line": 67,
+            "sha256": "5ef6a3050f5de15954bf268e187e6c423d855d93afd597103794c5be33e33270"
+          },
+          {
+            "entry": "methods/get_entry",
+            "artifact_ref": "system/library/adapters/mem.py",
+            "export": "MemAdapter.get_entry",
+            "line": 55,
+            "sha256": "5ef6a3050f5de15954bf268e187e6c423d855d93afd597103794c5be33e33270"
+          },
+          {
+            "entry": "methods/list_entries",
+            "artifact_ref": "system/library/adapters/mem.py",
+            "export": "MemAdapter.list_entries",
+            "line": 75,
+            "sha256": "5ef6a3050f5de15954bf268e187e6c423d855d93afd597103794c5be33e33270"
+          },
+          {
+            "entry": "methods/list_symbols",
+            "artifact_ref": "system/library/adapters/mem.py",
+            "export": "MemAdapter.list_symbols",
+            "line": 71,
+            "sha256": "5ef6a3050f5de15954bf268e187e6c423d855d93afd597103794c5be33e33270"
+          },
+          {
+            "entry": "methods/replace_tree",
+            "artifact_ref": "system/library/adapters/mem.py",
+            "export": "MemAdapter.replace_tree",
+            "line": 95,
+            "sha256": "5ef6a3050f5de15954bf268e187e6c423d855d93afd597103794c5be33e33270"
+          },
+          {
+            "entry": "methods/set",
+            "artifact_ref": "system/library/adapters/mem.py",
+            "export": "MemAdapter.set",
+            "line": 61,
+            "sha256": "5ef6a3050f5de15954bf268e187e6c423d855d93afd597103794c5be33e33270"
+          }
+        ],
+        "reference_files": {
+          "system/library/adapters/mem/bindings.json": "5a14def91c4ea2d4aab001a5f232e3a4b71546c12bcd9c2f7600b90c81e623ce"
+        },
+        "cleanup_plan_ref": "bindings.json#/cleanup",
+        "runtime_release_refs": [
+          "bindings.json#/releases/mem_instance"
+        ],
+        "status": "static_reference_evidence_only",
+        "adapter_profiles": {
+          "registry_name": "mem",
+          "profiles": {
+            "atomic_tree": [
+              "replace_tree"
+            ],
+            "navigation": [
+              "list_entries"
+            ],
+            "storage": [
+              "delete",
+              "get_entry",
+              "list_symbols",
+              "set"
+            ]
+          },
+          "required_methods": [
+            "close",
+            "delete",
+            "get_entry",
+            "list_entries",
+            "list_symbols",
+            "replace_tree",
+            "set"
+          ]
+        }
+      }
+    },
+    "schema_blob": "a3334e54dcc732d244647a57d6573edabbeea5ee",
+    "adapter_delta_blob": "71052f2879459bf4da0b622d3075f6c6ae4721c5",
+    "module_ids": [
+      "BASIC",
+      "EXPOSE_CONTROL",
+      "FILE",
+      "MEM"
+    ],
+    "external_communication": [
+      {
+        "module_id": "FILE",
+        "surface": {
+          "id": "directory_handle",
+          "direction": "outbound",
+          "transport": "local_filesystem",
+          "protocol": "POSIX file API and UTF-8 JSON",
+          "method": "os.open/os.close",
+          "destination": {
+            "binding_ref": "selected STATE FILE mount factory configuration",
+            "factory_parameters": [
+              "root",
+              "directory",
+              "documents"
+            ],
+            "scope": "existing bound data directory and named JSON documents only"
+          },
+          "purpose": "Open and release explicitly bound directory handle",
+          "data_out": [
+            "bound directory path"
+          ],
+          "data_in": [
+            "file descriptor or error"
+          ],
+          "managed_by": "FILE adapter instance"
+        }
+      },
+      {
+        "module_id": "FILE",
+        "surface": {
+          "id": "document_delete",
+          "direction": "outbound",
+          "transport": "local_filesystem",
+          "protocol": "POSIX file API and UTF-8 JSON",
+          "method": "os.stat/os.unlink",
+          "destination": {
+            "binding_ref": "selected STATE FILE mount factory configuration",
+            "factory_parameters": [
+              "root",
+              "directory",
+              "documents"
+            ],
+            "scope": "existing bound data directory and named JSON documents only"
+          },
+          "purpose": "Remove explicitly bound document when requested",
+          "data_out": [
+            "bound document filename"
+          ],
+          "data_in": [
+            "filesystem status or error"
+          ],
+          "managed_by": "FILE adapter instance"
+        }
+      },
+      {
+        "module_id": "FILE",
+        "surface": {
+          "id": "document_read",
+          "direction": "outbound",
+          "transport": "local_filesystem",
+          "protocol": "POSIX file API and UTF-8 JSON",
+          "method": "os.stat/os.open/os.fstat/json.load",
+          "destination": {
+            "binding_ref": "selected STATE FILE mount factory configuration",
+            "factory_parameters": [
+              "root",
+              "directory",
+              "documents"
+            ],
+            "scope": "existing bound data directory and named JSON documents only"
+          },
+          "purpose": "Check and read bound regular JSON documents and project navigation",
+          "data_out": [
+            "bound document filename"
+          ],
+          "data_in": [
+            "file metadata",
+            "JSON value or error"
+          ],
+          "managed_by": "FILE adapter instance"
+        }
+      },
+      {
+        "module_id": "FILE",
+        "surface": {
+          "id": "document_replace",
+          "direction": "outbound",
+          "transport": "local_filesystem",
+          "protocol": "POSIX file API and UTF-8 JSON",
+          "method": "os.open/os.fdopen/write/os.fsync/os.replace/os.unlink",
+          "destination": {
+            "binding_ref": "selected STATE FILE mount factory configuration",
+            "factory_parameters": [
+              "root",
+              "directory",
+              "documents"
+            ],
+            "scope": "existing bound data directory and named JSON documents only"
+          },
+          "purpose": "Write validated temporary JSON then publish explicit replacement; cleanup failed temporary file",
+          "data_out": [
+            "bound document filename",
+            "JSON value",
+            "temporary filename"
+          ],
+          "data_in": [
+            "filesystem status",
+            "validation readback or error"
+          ],
+          "managed_by": "FILE adapter instance"
+        }
+      }
+    ],
+    "communication_implementation_evidence": "unverified",
+    "admission": "not_performed",
+    "remaining_gates": [
+      "runtime_abi_and_typed_interface_correspondence",
+      "optional_and_noncode_dependencies",
+      "target_and_policy_correspondence",
+      "communication_binding_and_evidence",
+      "registry_and_lifecycle"
+    ],
+    "manifest_files": {
+      "BASIC": {
+        "path": "system/library/commands/basic/module.json",
+        "sha256": "c003593f2150ad306f220973d1e96c3e14d0d773a4022d079122a5e2940db2f4"
+      },
+      "EXPOSE_CONTROL": {
+        "path": "system/library/commands/expose_control/module.json",
+        "sha256": "8f3ce344cdf6ba90040612dc9f1cc9d4b36eeb3714872f319b33136a3ff4532a"
+      },
+      "FILE": {
+        "path": "system/library/adapters/file/module.json",
+        "sha256": "41b78401c7a4d64222e111b699c03c18397eb6a4dce718f89052f45211222bea"
+      },
+      "MEM": {
+        "path": "system/library/adapters/mem/module.json",
+        "sha256": "e9f1ed1e5e2db7b74d58a44376bdc1e1a86b8e6c7a2f98e0cc0bb85972fe18af"
+      }
+    }
+  },
+  "native": {
+    "python": "3.12.16",
+    "command": "AIGMos.py --root <fresh isolated fixture root>; CS test all",
+    "total": 302,
+    "passed": 302,
+    "failed": 0,
+    "new_cases": [
+      "BUILD.manifest_adapter_v2",
+      "BUILD.manifest_real_file",
+      "BUILD.manifest_real_expose"
+    ],
+    "fixture": "local config, empty expose boot order; native CP host",
+    "mp": "BASIC/MEM target selection only; FILE rejected on MP; no device verification"
+  },
+  "independent_schema_validation": {
+    "validator": "Draft202012Validator (development-only)",
+    "schemas": [
+      "AIGMOS_MODULE_V1",
+      "AIGMOS_MODULE_V2"
+    ],
+    "valid_real_manifests": [
+      "BASIC",
+      "MEM",
+      "FILE",
+      "EXPOSE_CONTROL"
+    ]
+  },
+  "cw": {
+    "model_version": "0.6.9",
+    "specification_set": "CW_CORE_v1.6.0",
+    "specification_set_blob": "3b712798e8a21a15c4981119188f340a335334b7",
+    "validator_version": "2.5.0",
+    "result": "READY",
+    "findings": [],
+    "spec_lint_version": "2.1.0",
+    "spec_lint": "PASS",
+    "spec_errors": 0
+  },
+  "open": [
+    "SQLite actual trusted deployment-root factory wrapper",
+    "remaining existing owners and real Backend/Q composition",
+    "selected destination/config/typed interface and external implementation evidence",
+    "trusted runtime registration, invocation admission and lifecycle cleanup/update/remove",
+    "physical MP and release acceptance"
+  ],
+  "main_merge": false,
+  "locked": false
+}

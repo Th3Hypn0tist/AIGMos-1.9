@@ -10,33 +10,8 @@
       "module_id": "MEM",
       "resource_id": "mem_instance",
       "managed_by": "runtime",
-      "implementation": {
-        "artifact_ref": "system/library/adapters/mem.py",
-        "export": "MemAdapter.close"
-      }
+      "adapter_method": "close"
     }
-  },
-  "adapter_registration": {
-    "name": "mem",
-    "factory": {
-      "artifact_ref": "system/library/adapters/mem.py",
-      "export": "create_adapter"
-    },
-    "profiles": {
-      "storage": [
-        "get_entry",
-        "set",
-        "delete",
-        "list_symbols"
-      ],
-      "navigation": [
-        "list_entries"
-      ],
-      "atomic_tree": [
-        "replace_tree"
-      ]
-    },
-    "factory_and_extended_profile_note": "Common manifest candidate adapter entrypoint vocabulary cannot yet express the factory and complete multi-profile method set; this is source/registry evidence, not an additional entrypoint ABI."
   },
   "source_evidence": {
     "implementation": "system/library/adapters/mem.py",

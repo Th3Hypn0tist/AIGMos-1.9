@@ -1,0 +1,83 @@
+{
+  "document_type": "AIGMOS19_COMMON_MODULE_MANIFEST_BINDING_DELTA",
+  "identity": {
+    "id": "AIGMOS19_COMMON_MODULE_MANIFEST",
+    "version": "0.1.1",
+    "date": "2026-12-18"
+  },
+  "status": "UNLOCKED",
+  "purpose": "Correct the adapter functional entrypoint binding to preserve the existing AdapterRegistry factory, selected interface profiles and mandatory release semantics. No new loader, registry, permission, or profile authority.",
+  "base_contract": {
+    "path": "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.0.json",
+    "blob_sha": "a3334e54dcc732d244647a57d6573edabbeea5ee",
+    "protocol": "AIGMOS_MODULE_V1"
+  },
+  "schema_delta": {
+    "schema_id": "urn:aigmos:manifest:1.9:0.1.1",
+    "protocol": "AIGMOS_MODULE_V2",
+    "replace_adapter_entrypoints": {
+      "type": "object",
+      "properties": {
+        "registry_name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "factory": {
+          "$ref": "#/$defs/binding"
+        },
+        "profiles": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          }
+        },
+        "methods": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/binding"
+          }
+        }
+      },
+      "required": [
+        "registry_name",
+        "factory",
+        "profiles",
+        "methods"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "requirements": [
+    {
+      "id": "CMM-010",
+      "rule": "The adapter entrypoint binding declares the exact registered adapter name, factory artifact/export, selected profile identities and one implementation binding for each required public instance method. Resolve profile identities against the selected existing AdapterRegistry profile definitions; method identities are the union of the selected profile methods and mandatory lifecycle methods. A method shared by profiles has a single implementation binding. A profile declaration is not a permission grant. No inference from method presence or alternate adapter registration.",
+      "derivation": "A19-058 / CLEAN-008; AdapterRegistry.register, register_interface, create_adapter"
+    },
+    {
+      "id": "CMM-011",
+      "rule": "The adapter provides projection matches its selected profile identities. Distinct selected module owners cannot claim the same adapter registry name. Validate factory and method bindings against selected owned sources and existing trusted composition. The runtime mount/adapter owner retains creation and close responsibility; each adapter declares its runtime-managed instance resource and release reference to the single declared mandatory close method (no second authored implementation binding for close). Other owned resources follow CMM-004/005; no implicit persistence deletion.",
+      "derivation": "Existing AdapterRegistry and MountRegistry lifecycle, CMM-003/004/005/007"
+    },
+    {
+      "id": "CMM-012",
+      "rule": "Interpret V1 and V2 by explicit protocol. Preserve V1 structural semantics and historical pinned source; do not silently infer factory/profile bindings for V1 adapters. V2 derives the common schema from V1, changes only schema identity/protocol and adapter entrypoints; all other functional types, communication fields, dependency rules and lifecycle requirements are inherited. A V1 adapter must be explicitly migrated before active V2 adapter preflight.",
+      "derivation": "CMM-001/008/009, BEM-013; MBI-001"
+    }
+  ],
+  "verification_scope": {
+    "static": "Selected CP build metadata preflight against a sealed, trusted profile definition snapshot, without instantiating any adapter or loading manifest-selected code. Runtime factory registration and method behavior require separate correspondence evidence.",
+    "remaining": [
+      "generic trusted composition registration from validated manifests",
+      "profile definition source selection beyond existing local composition",
+      "optional/config/resource/interface type and external boundary resolution",
+      "production admission, disable/update/remove and physical MP verification"
+    ]
+  }
+}

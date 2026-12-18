@@ -23,7 +23,7 @@ from system.boot import Boot, _root_valid, _boot_script
 from system.lib.contracts.errors import Error
 from system.lib.build.snapshot import Snapshot
 from system.lib.build.dependency_validator import ValidationError
-from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS, STATIC_CP_ROOTS
+from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS, STATIC_CP_ROOTS, LOCAL_ADAPTER_INTERFACES
 from system.library.expose.static_html import options as static_options, bindings as static_bindings
 from system.library.commands.expose_control import register as register_expose
 from system.library.commands.basic import register
@@ -260,7 +260,7 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
                 lambda config, components: config == temporary_config and not components,
                 reader=lambda path: json.dumps(temporary_config),
                 script_reader=lambda path: None, contextual_command_setup=commands,
-                adapter_interfaces={"atomic_tree": ("replace_tree",)})
+                adapter_interfaces=LOCAL_ADAPTER_INTERFACES)
     try:
         boot.start()
         execute("import.code library/setups #SETUPS").require_success()
@@ -366,7 +366,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
                 script_reader=scripts, expose_setup=expose_setup,
                 owners={"exposes": validate_exposes},
                 expose_clock=lambda: time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()),
-                adapter_interfaces={"atomic_tree": ("replace_tree",)})
+                adapter_interfaces=LOCAL_ADAPTER_INTERFACES)
 
 
 def _diagnostic(error):

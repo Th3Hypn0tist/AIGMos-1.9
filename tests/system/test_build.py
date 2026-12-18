@@ -1,5 +1,5 @@
-# deps: ["HC.CS", "IMPORT.CODE"]
-# libs: ["DEPENDENCY_REGISTRY", "DEPENDENCY_VALIDATOR", "SOURCE_SNAPSHOT", "MODULE_MANIFEST", "LOCAL_PROFILE", "ERROR", "LOGGING"]
+# deps: ["HC.CS", "IMPORT.CODE", "MEM", "FILE"]
+# libs: ["DEPENDENCY_REGISTRY", "DEPENDENCY_VALIDATOR", "ADAPTER_REGISTRY", "SOURCE_SNAPSHOT", "MODULE_MANIFEST", "LOCAL_PROFILE", "ERROR", "LOGGING"]
 # target: CP
 """Native build checks, including the selected local CP checkout launcher."""
 from pathlib import Path
@@ -1121,16 +1121,19 @@ def test_manifest_selection_fail_closed():
 
 
 def test_manifest_pins_fail_closed():
-    from system.lib.build.module_manifest import ManifestSpec, CONTRACT
+    from system.lib.build.module_manifest import ManifestSpec, CONTRACT, ADAPTER_DELTA
     import shutil
     source_root = Path(__file__).resolve().parents[2]
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         shutil.copytree(source_root / "developer/contracts", root / "developer/contracts")
         ManifestSpec(root)
-        path = root / CONTRACT
-        path.write_bytes(path.read_bytes() + b" ")
-        rejects(lambda: ManifestSpec(root), "contract blob mismatch")
+        for ref in (CONTRACT, ADAPTER_DELTA):
+            path = root / ref
+            original = path.read_bytes()
+            path.write_bytes(original + b" ")
+            rejects(lambda: ManifestSpec(root), "contract blob mismatch")
+            path.write_bytes(original)
 
 
 def test_manifest_static_bindings_fail_closed():
@@ -1190,7 +1193,7 @@ def test_manifest_real_minimal():
         check(metadata["external_communication"] == [], "Unexpected direct communication declaration")
         check(metadata["communication_implementation_evidence"] == "unverified", "False isolation claim")
         check(len(metadata["static_bindings"]["BASIC"]["bindings"]) == 10, "BASIC bindings incomplete")
-        check(len(metadata["static_bindings"]["MEM"]["bindings"]) == 5, "MEM bindings incomplete")
+        check(len(metadata["static_bindings"]["MEM"]["bindings"]) == 8, "MEM bindings incomplete")
         for owner in metadata["module_ids"]:
             evidence = metadata["static_bindings"][owner]
             check(evidence["status"] == "static_reference_evidence_only", "False runtime admission")
@@ -1226,18 +1229,9 @@ def test_manifest_real_minimal():
                 check(handler.__qualname__.split(".")[0] == declared["export"], "Actual binding factory differs")
                 check(registry.effect(name) == effects[name], "Declared effect differs")
             mem = manifests["MEM"]
-            correspondence = json.loads((source_root / MANIFEST_PATHS["MEM"]).with_name("bindings.json").read_text(encoding="utf-8"))["adapter_registration"]
             instance = boot._mounts.resolve("$MEM")
-            adapters = boot._mounts._adapters
-            check(set(boot._mounts.interfaces("$MEM")) == set(mem["provides"]) == set(correspondence["profiles"]), "MEM profile projection differs")
-            factory = adapters._factories[correspondence["name"]][0]
-            check(Path(factory.__code__.co_filename).resolve() == (source_root / correspondence["factory"]["artifact_ref"]).resolve() and factory.__name__ == correspondence["factory"]["export"], "MEM factory differs")
-            for profile, methods in correspondence["profiles"].items():
-                check(set(adapters._interfaces[profile]) == set(methods), "MEM profile methods differ")
-                check(all(callable(getattr(instance, method)) for method in methods), "MEM method unavailable")
-            for binding in mem["entrypoints"].values():
-                method = getattr(instance, binding["export"].split(".")[-1])
-                check(method.__qualname__ == binding["export"] and Path(method.__code__.co_filename).resolve() == (source_root / binding["artifact_ref"]).resolve(), "MEM method binding differs")
+            _check_adapter_registry(source_root, boot, "$MEM", mem,
+                                    metadata["static_bindings"]["MEM"]["adapter_profiles"])
             check(boot.execute("set $MEM:manifest:sample 42").cso() == "OK", "Existing MEM command write")
             check(boot.execute("get $MEM:manifest:sample").cso() == 42, "Existing MEM command read")
         finally:
@@ -1248,6 +1242,168 @@ def test_manifest_real_minimal():
             pass
         else:
             raise AssertionError("Existing BOOT cleanup left MEM instance open")
+
+
+def _check_adapter_registry(source_root, boot, mount_name, manifest, selected):
+    instance = boot._mounts.resolve(mount_name)
+    adapters = boot._mounts._adapters  # trusted test fixture; no public access
+    entry = manifest["entrypoints"]
+    check(set(boot._mounts.interfaces(mount_name)) == set(manifest["provides"]) == set(entry["profiles"]), "Adapter profile projection differs")
+    check(boot._mounts.adapter_type(mount_name) == entry["registry_name"], "Adapter name differs")
+    factory = adapters._factories[entry["registry_name"]][0]
+    check(Path(factory.__code__.co_filename).resolve() == (source_root / entry["factory"]["artifact_ref"]).resolve()
+          and factory.__name__ == entry["factory"]["export"], "Actual adapter factory differs")
+    catalog = adapters.profile_contracts()
+    for profile in entry["profiles"]:
+        check(set(catalog["profiles"][profile]) == set(selected["profiles"][profile]), "Selected profile definition differs")
+    check(set(entry["methods"]) == set(selected["required_methods"]), "Selected method set differs")
+    for method, binding in entry["methods"].items():
+        actual = getattr(instance, method)
+        check(actual.__qualname__ == binding["export"] and Path(actual.__code__.co_filename).resolve() == (source_root / binding["artifact_ref"]).resolve(), "Actual adapter method binding differs")
+
+
+def test_manifest_adapter_v2_fail_closed():
+    import copy
+    import json
+    from system.lib.adapter_registry import AdapterRegistry
+    from system.lib.contracts.errors import ErrorSystem
+    from system.lib.build.local_profile import adapter_profile_registry, MANIFEST_PATHS
+    source_root = Path(__file__).resolve().parents[2]
+    source = "system/library/adapters/mem.py"
+    path = MANIFEST_PATHS["MEM"]
+    current = json.loads((source_root / path).read_text(encoding="utf-8"))
+    resource_path = (source_root / path).with_name("bindings.json")
+    resource = json.loads(resource_path.read_text(encoding="utf-8"))
+    spec = _manifest_spec()
+    spec.parse(_manifest_bytes(current))
+    v1 = _manifest("adapter", "MEM", "system")
+    spec.parse(_manifest_bytes(v1))  # V1 structural semantics retained
+    bad = copy.deepcopy(v1)
+    bad["protocol"] = "AIGMOS_MODULE_V2"
+    rejects(lambda: spec.parse(_manifest_bytes(bad)), "missing required property")
+    bad = copy.deepcopy(current)
+    bad["protocol"] = "AIGMOS_MODULE_V1"
+    rejects(lambda: spec.parse(_manifest_bytes(bad)), "missing required property")
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        target = root / path
+        target.parent.mkdir(parents=True)
+        (root / source).write_bytes((source_root / source).read_bytes())
+        target.with_name("bindings.json").write_bytes(_manifest_bytes(resource))
+        ownership, categories = {source: "MEM"}, {"MEM": "system"}
+        paths = {"MEM": path}
+        def selected(manifest, registry=None):
+            target.write_bytes(_manifest_bytes(manifest))
+            return Snapshot(root).select(ownership, categories, ("MEM",), "CP", allowed_interfaces=(), platform_modules=(),
+                                         manifest_spec=spec, manifest_paths=paths, adapter_registry=registry)
+        registry = adapter_profile_registry()
+        selected(current, registry)
+        rejects(lambda: selected(current), "sealed adapter profile registry required")
+        rejects(lambda: selected(current, AdapterRegistry(ErrorSystem())), "registry is not sealed")
+        rejects(lambda: selected(v1, registry), "V1 adapter requires explicit")
+        def reject(change, reason):
+            candidate = copy.deepcopy(current)
+            change(candidate)
+            rejects(lambda: selected(candidate, registry), reason)
+        def entry(m): return m["entrypoints"]
+        reject(lambda m: entry(m).update(registry_name="mem\n"), "invalid adapter registry name")
+        reject(lambda m: entry(m)["profiles"].append("unknown"), "unresolved selected adapter profile")
+        reject(lambda m: entry(m)["methods"].pop("replace_tree"), "method set differs")
+        reject(lambda m: entry(m)["methods"].update(extra=entry(m)["methods"]["close"]), "method set differs")
+        reject(lambda m: m.update(provides=[]), "provides projection")
+        reject(lambda m: entry(m)["methods"]["get_entry"].update(export="MemAdapter.set"), "method export identity differs")
+        reject(lambda m: entry(m)["factory"].update(export="not_present"), "missing or ambiguous Python export")
+        reject(lambda m: m["lifecycle"].update(runtime_resources=[]), "instance release must bind")
+        # Two profiles can require the same method. The method is bound once.
+        overlap = AdapterRegistry(ErrorSystem())
+        overlap.register_interface("atomic_tree", ("replace_tree",))
+        overlap.register_interface("overlap", ("get_entry",))
+        overlap.seal()
+        duplicate_method_profile = copy.deepcopy(current)
+        duplicate_method_profile["entrypoints"]["profiles"].append("overlap")
+        duplicate_method_profile["provides"].append("overlap")
+        report = selected(duplicate_method_profile, overlap)
+        check(len(report["manifest_preflight"]["static_bindings"]["MEM"]["bindings"]) == 8,
+              "Shared profile method bound twice")
+        # Duplicate registered identity is rejected even for distinct source owners.
+        target.write_bytes(_manifest_bytes(current))
+        peer = copy.deepcopy(current)
+        peer["module_id"] = "MEM2"
+        peer_path = "system/library/adapters/mem2/module.json"
+        peer_source = "system/library/adapters/mem2.py"
+        (root / peer_path).parent.mkdir()
+        (root / peer_path).write_bytes(_manifest_bytes(peer))
+        (root / peer_source).write_bytes((source_root / source).read_bytes())
+        rejects(lambda: Snapshot(root).select({source: "MEM", peer_source: "MEM2"},
+                    {"MEM": "system", "MEM2": "system"}, ("MEM", "MEM2"), "CP",
+                    allowed_interfaces=(), platform_modules=(), manifest_spec=spec,
+                    manifest_paths={"MEM": path, "MEM2": peer_path}, adapter_registry=registry),
+                "duplicate selected adapter registry name")
+
+
+def test_manifest_real_file():
+    import json
+    from system.lib.build.local_profile import MANIFEST_PATHS
+    from system.library.adapters.mem import create_adapter as mem
+    from system.library.adapters.file import create_adapter as file
+    from tests.system.test_boot import fixture
+    source_root = Path(__file__).resolve().parents[2]
+    snap, spec = Snapshot(source_root), _manifest_spec()
+    report = selection(snap, "CP", ROOTS + ("FILE",), manifest_spec=spec)["manifest_preflight"]
+    check(report["module_ids"] == ["BASIC", "FILE", "MEM"], "FILE selection differs")
+    check({s["surface"]["id"] for s in report["external_communication"]} == {"directory_handle", "document_read", "document_replace", "document_delete"}, "FILE communication surface inventory differs")
+    check(all(s["module_id"] == "FILE" and s["surface"]["transport"] == "local_filesystem" for s in report["external_communication"]), "FILE local resource scope differs")
+    rejects(lambda: selection(snap, "MP", ROOTS + ("FILE",), manifest_spec=spec), "Incompatible target")
+    manifest = json.loads((source_root / MANIFEST_PATHS["FILE"]).read_text(encoding="utf-8"))
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        (root / "data").mkdir()
+        boot = fixture(directory, "file", target="CP", explicit=True, factories={
+            "mem": (mem, ("storage", "navigation")), "file": (file, ("storage", "navigation"))})
+        try:
+            boot.start()
+            _check_adapter_registry(source_root, boot, "$MEM", manifest,
+                                    report["static_bindings"]["FILE"]["adapter_profiles"])
+            instance = boot._mounts.resolve("$MEM")
+            check(boot.execute("set $SYSTEM.boot:ready true").cso() == "OK", "FILE write failed")
+            check(boot.execute("get $SYSTEM.boot:ready").cso() is True, "FILE read failed")
+        finally:
+            boot.close()
+        check(json.loads((root / "data/boot.json").read_text()) is True, "FILE cleanup erased persistent document")
+        try:
+            instance.get_entry("$SYSTEM.boot:ready")
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError("Existing BOOT cleanup left FILE open")
+
+
+def test_manifest_real_expose():
+    import json
+    from AIGMos import build
+    from system.lib.build.local_profile import MANIFEST_PATHS
+    source_root = Path(__file__).resolve().parents[2]
+    snap, spec = Snapshot(source_root), _manifest_spec()
+    report = selection(snap, "CP", ROOTS + ("EXPOSE_CONTROL",), manifest_spec=spec)["manifest_preflight"]
+    check(len(report["static_bindings"]["EXPOSE_CONTROL"]["bindings"]) == 3, "Expose command binding count")
+    path = source_root / MANIFEST_PATHS["EXPOSE_CONTROL"]
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    correspondence = json.loads(path.with_name("bindings.json").read_text(encoding="utf-8"))["interfaces"]
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        local_config(root)
+        boot = build(root, test_enabled=False)
+        try:
+            boot.start()
+            registry = boot._cs._registry
+            for name, binding in manifest["entrypoints"]["commands"].items():
+                check(registry.source_path(name) == "/" + binding["implementation"]["artifact_ref"], "Expose register_source identity differs")
+                actual = registry.resolve(name)[0]
+                handler = correspondence[name]["runtime_handler_evidence"]
+                check(Path(actual.__code__.co_filename).resolve() == (source_root / handler["artifact_ref"]).resolve() and actual.__qualname__.split(".")[0] == handler["factory"], "Expose shared binder provenance differs")
+            check(not boot.execute("expose.status").is_failure(), "Expose status failed")
+        finally:
+            boot.close()
 
 
 BUILD_CASES = (
@@ -1290,4 +1446,7 @@ BUILD_CASES = (
     ("BUILD.manifest_pins", test_manifest_pins_fail_closed),
     ("BUILD.manifest_static_bindings", test_manifest_static_bindings_fail_closed),
     ("BUILD.manifest_real_minimal", test_manifest_real_minimal),
+    ("BUILD.manifest_adapter_v2", test_manifest_adapter_v2_fail_closed),
+    ("BUILD.manifest_real_file", test_manifest_real_file),
+    ("BUILD.manifest_real_expose", test_manifest_real_expose),
 )

@@ -88,6 +88,16 @@ class AdapterRegistry:
     def interface_names(self):
         return tuple(sorted(self._interfaces))
 
+    def profile_contracts(self):
+        """Detached sealed metadata for trusted build correspondence only.
+
+        No factory loading, registration, permission, or adapter creation.
+        """
+        if not self._sealed:
+            self._fail("ADAPTER_UNSEALED", "Adapter registration is not closed")
+        return {"profiles": {name: tuple(methods) for name, methods in self._interfaces.items()},
+                "lifecycle_methods": tuple(_LIFECYCLE_METHODS)}
+
     def interfaces(self, name):
         """Return declared profiles, not inferred methods or access rights."""
         if not _valid_name(name) or name not in self._factories:

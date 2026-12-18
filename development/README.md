@@ -2,7 +2,7 @@
 
 ## Backend/common manifest integration (2026-12-18)
 
-See [integration checkpoint](BACKEND_MANIFEST_INTEGRATION.md). Runtime baseline `a087d9f6`; 0.6.7 CW model, checkpoint 0.1.1 actual BASIC/MEM manifest static preflight and native registry correspondence; production admission still open. Existing foundation queue remains active; prior dated baseline counts are historical.
+See [integration checkpoint](BACKEND_MANIFEST_INTEGRATION.md). Runtime baseline `a087d9f6`; 0.6.9 CW model, checkpoint 0.1.2 actual BASIC/MEM/FILE/EXPOSE_CONTROL manifest static preflight and native registry correspondence; production admission still open. Existing foundation queue remains active; prior dated baseline counts are historical.
 
 ## Active restoration queue (2026-12-05, v0.2.0)
 

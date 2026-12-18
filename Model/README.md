@@ -6,7 +6,7 @@ This is the first **actual sharded CW project** in the AIGMos-1.9 repository. Be
 
 ## Canonical entry point
 
-`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `75` `#CTRCT` Nodes, `16` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.6.7).
+`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `75` `#CTRCT` Nodes, `16` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.6.9).
 
 - Contract Ruleset semantics live in CCF/Core: `contract.members` lists canonical scope; it is not source-code implementation correspondence.
 - A Contract without established #LOGIC member has `members: []` rather than a guessed implementation.
@@ -82,3 +82,8 @@ D-026 / BEM-001–BEM-013: the active functional type vocabulary is command, inp
 ## 0.6.7 Common manifest and CW preflight
 
 CMM-001–009: [Common Module Manifest v0.1.0](../developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.0.json) defines the single candidate common manifest binding, typed operation/command references, inherited lifecycle and fail-closed dependency class matrix. Backend uses that binding; no dedicated loader, parser, scheduler or cross-layer exemption. D-026 / BEM-G01–04 guide design reconciliation; concrete implementation/ABI and runtime correspondence remain open. The existing ESP8266 OSC contract member now references the OSC OUT Entity (precise Function selection retained under COMMUNICATION_SELECTION), as required by the pinned Node section reader. Official validator from CW commit cdd552e3c16d1d7afb58661347065eaea6543559 with the unchanged hash-pinned CW_CORE_v1.6.0 returned READY, zero findings, after the fix. Spec lint: PASS, zero errors. 22 manifest schema fixtures and 24 dependency matrix comparisons passed. Neither READY nor these tests prove runtime or locked status. See [preflight](../developer/audits/AIGMos_1.9_Common_Manifest_CW_Preflight_2026-12-18_v0.1.0.json).
+
+
+## 0.6.9 Adapter binding delta
+
+[CMM-010–012 / common manifest adapter binding delta v0.1.1](../developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.1.json): V2 declares the exact registered name, factory, selected registry profiles and unique required instance-method bindings. The already selected AdapterRegistry profile definitions remain authoritative; runtime ownership and close are retained. The historical V1 schema remains pinned, without inference of missing adapter bindings. Actual BASIC, MEM, FILE and EXPOSE_CONTROL sources are represented in partial static preflight. G-016 explicitly retains trusted host wrapper, remaining owner, interface/config, runtime admission and lifecycle work. This is a candidate model, not an accepted implementation.

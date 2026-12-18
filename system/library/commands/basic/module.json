@@ -1,6 +1,6 @@
 {
   "kind": "AIGMOS_MODULE",
-  "protocol": "AIGMOS_MODULE_V1",
+  "protocol": "AIGMOS_MODULE_V2",
   "version": 1,
   "type": "command",
   "module_id": "BASIC",

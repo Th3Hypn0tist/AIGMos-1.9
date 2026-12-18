@@ -85,6 +85,30 @@
               "source_record_ref": "CMM-009",
               "provenance_class": "derived_candidate_requirement",
               "status": "unlocked"
+            },
+            {
+              "id": "CMM-010",
+              "requirement": "The adapter entrypoint binding declares the exact registered adapter name, factory artifact/export, selected profile identities and one implementation binding for each required public instance method. Resolve profile identities against the selected existing AdapterRegistry profile definitions; method identities are the union of the selected profile methods and mandatory lifecycle methods. A method shared by profiles has a single implementation binding. A profile declaration is not a permission grant. No inference from method presence or alternate adapter registration.",
+              "source_file": "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.1.json",
+              "source_record_ref": "CMM-010",
+              "provenance_class": "derived_candidate_requirement",
+              "status": "unlocked"
+            },
+            {
+              "id": "CMM-011",
+              "requirement": "The adapter provides projection matches its selected profile identities. Distinct selected module owners cannot claim the same adapter registry name. Validate factory and method bindings against selected owned sources and existing trusted composition. The runtime mount/adapter owner retains creation and close responsibility; each adapter declares its runtime-managed instance resource and release reference to the single declared mandatory close method (no second authored implementation binding for close). Other owned resources follow CMM-004/005; no implicit persistence deletion.",
+              "source_file": "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.1.json",
+              "source_record_ref": "CMM-011",
+              "provenance_class": "derived_candidate_requirement",
+              "status": "unlocked"
+            },
+            {
+              "id": "CMM-012",
+              "requirement": "Interpret V1 and V2 by explicit protocol. Preserve V1 structural semantics and historical pinned source; do not silently infer factory/profile bindings for V1 adapters. V2 derives the common schema from V1, changes only schema identity/protocol and adapter entrypoints; all other functional types, communication fields, dependency rules and lifecycle requirements are inherited. A V1 adapter must be explicitly migrated before active V2 adapter preflight.",
+              "source_file": "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.1.json",
+              "source_record_ref": "CMM-012",
+              "provenance_class": "derived_candidate_requirement",
+              "status": "unlocked"
             }
           ]
         },
@@ -110,7 +134,9 @@
           "primitive_contract_ref": "#CTRCT:AIGMOS19:MODULES:MODULE_PRIMITIVES",
           "communication_contract_ref": "#CTRCT:AIGMOS19:MODULES:EXTERNAL_COMMUNICATION",
           "dependency_classes_contract_ref": "#CTRCT:AIGMOS19:MODULES:MODULE_DEPENDENCY_CLASSES",
-          "backend_contract_ref": "#CTRCT:AIGMOS19:MODULES:BACKEND"
+          "backend_contract_ref": "#CTRCT:AIGMOS19:MODULES:BACKEND",
+          "active_adapter_binding_delta_ref": "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.1.json#/schema_delta",
+          "adapter_manifest_protocol": "AIGMOS_MODULE_V2"
         },
         "properties": {
           "binding_status": "candidate",
@@ -145,8 +171,12 @@
       "CMM-006",
       "CMM-007",
       "CMM-008",
-      "CMM-009"
+      "CMM-009",
+      "CMM-010",
+      "CMM-011",
+      "CMM-012"
     ],
-    "review_status": "UNLOCKED"
+    "review_status": "UNLOCKED",
+    "adapter_binding_delta_source": "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.1.json"
   }
 }

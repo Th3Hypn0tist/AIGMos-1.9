@@ -1,23 +1,28 @@
 # deps: ["HC.CS"]
-# libs: []
+# libs: ["ADAPTER_REGISTRY", "ERROR"]
 # target: CP
 """Offline common-manifest preflight for the existing source builder.
 
-CMM v0.1.0, MEC v0.1.0, BEM v0.1.0. No module execution or admission.
+CMM v0.1.0 + adapter delta v0.1.1, MEC v0.1.0, BEM v0.1.0. No module execution or admission.
 The pinned schema remains the only structural authority. This intentionally
 supports only its keyword subset, not arbitrary JSON Schema documents.
 """
 import ast
+from copy import deepcopy
 import hashlib
 import json
 import math
 import re
 from pathlib import Path
 from system.hc.cs.command_registry import command_name_from_source
+from system.lib.adapter_registry import AdapterRegistry
+from system.lib.contracts.errors import Error
 
 
 CONTRACT = "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.0.json"
 CONTRACT_BLOB = "a3334e54dcc732d244647a57d6573edabbeea5ee"
+ADAPTER_DELTA = "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.1.json"
+ADAPTER_DELTA_BLOB = "71052f2879459bf4da0b622d3075f6c6ae4721c5"
 
 
 class ManifestError(ValueError):
@@ -188,7 +193,7 @@ def _static_export(path, export, raw):
     return node.lineno
 
 
-def _manifest_bindings(owner, manifest, manifest_path, selected_sources, files):
+def _manifest_bindings(owner, manifest, manifest_path, selected_sources, files, adapter_contract=None):
     """Candidate CP static reference evidence over the selected snapshot.
 
     This is not a loader, executable ABI, lifecycle completion, or permission.
@@ -218,7 +223,14 @@ def _manifest_bindings(owner, manifest, manifest_path, selected_sources, files):
     def resolve(reference):
         return _resolve_local(manifest_path, manifest, reference, files, evidence)
 
-    for name, value in sorted(manifest["entrypoints"].items()):
+    entries = manifest["entrypoints"]
+    if adapter_contract is not None:
+        binding("factory", entries["factory"])
+        for method, value in sorted(entries["methods"].items()):
+            if value["export"].rsplit(".", 1)[-1] != method:
+                _fail(method, "adapter method export identity differs from interface method")
+            binding("methods/" + method, value)
+    for name, value in (() if adapter_contract is not None else sorted(entries.items())):
         if name in ("commands", "operations"):
             for identity, operation in sorted(value.items()):
                 record = binding(name + "/" + identity, operation["implementation"],
@@ -238,20 +250,62 @@ def _manifest_bindings(owner, manifest, manifest_path, selected_sources, files):
             or type(plan.get("actions")) is not list
             or any(type(action) is not str or not action.strip() for action in plan["actions"])):
         _fail(owner, "invalid local cleanup plan reference")
+    adapter_release = False
     for resource in manifest["lifecycle"]["runtime_resources"]:
         release = resolve(resource["release_ref"])
         if (type(release) is not dict or release.get("module_id") != owner
                 or release.get("resource_id") != resource["id"]
                 or release.get("managed_by") != resource["managed_by"]):
             _fail(owner, "release reference differs from resource identity or owner")
-        if "implementation" in release:
+        if "adapter_method" in release:
+            if (adapter_contract is None or "implementation" in release
+                    or type(release["adapter_method"]) is not str
+                    or release["adapter_method"] not in entries["methods"]):
+                _fail(owner, "invalid adapter release method reference")
+            if resource["managed_by"] == "runtime" and release["adapter_method"] == "close":
+                adapter_release = True
+        elif "implementation" in release:
+            if adapter_contract is not None and release["implementation"] == entries["methods"]["close"]:
+                _fail(owner, "adapter close release must reference existing method binding")
             binding("resource/" + resource["id"] + "/release", release["implementation"])
         elif resource["managed_by"] == "module":
             _fail(owner, "module-managed release needs an implementation binding")
-    return {"bindings": bindings, "reference_files": dict(sorted(evidence.items())),
+    if adapter_contract is not None and not adapter_release:
+        _fail(owner, "adapter instance release must bind mandatory close method")
+    result = {"bindings": bindings, "reference_files": dict(sorted(evidence.items())),
             "cleanup_plan_ref": manifest["lifecycle"]["cleanup_plan_ref"],
             "runtime_release_refs": [resource["release_ref"] for resource in manifest["lifecycle"]["runtime_resources"]],
             "status": "static_reference_evidence_only"}
+    if adapter_contract is not None:
+        result["adapter_profiles"] = adapter_contract
+    return result
+
+
+def _adapter_contract(owner, manifest, registry):
+    if manifest["protocol"] != "AIGMOS_MODULE_V2":
+        _fail(owner, "V1 adapter requires explicit factory/profile migration")
+    if not isinstance(registry, AdapterRegistry):
+        _fail(owner, "selected sealed adapter profile registry required")
+    try:
+        catalog = registry.profile_contracts()
+    except Error as error:
+        raise ManifestError(owner + ": adapter profile registry is not sealed") from error
+    entry = manifest["entrypoints"]
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", entry["registry_name"]):
+        _fail(owner, "invalid adapter registry name")
+    profiles = entry["profiles"]
+    if not set(profiles).issubset(catalog["profiles"]):
+        _fail(owner, "unresolved selected adapter profile")
+    required = set(catalog["lifecycle_methods"])
+    for profile in profiles:
+        required.update(catalog["profiles"][profile])
+    if required != set(entry["methods"]):
+        _fail(owner, "adapter method set differs from selected profiles and lifecycle")
+    if set(manifest["provides"]) != set(profiles):
+        _fail(owner, "adapter provides projection differs from selected profiles")
+    return {"registry_name": entry["registry_name"],
+            "profiles": {name: sorted(catalog["profiles"][name]) for name in sorted(profiles)},
+            "required_methods": sorted(required)}
 
 
 class ManifestSpec:
@@ -266,6 +320,24 @@ class ManifestSpec:
                 _fail(uri, "duplicate contract URI")
             self._refs[uri] = _pinned(root, entry["path"], entry["blob_sha"])
         self._root_uri = self._schema["$id"]
+        delta = _pinned(root, ADAPTER_DELTA, ADAPTER_DELTA_BLOB)
+        if delta["base_contract"] != {"path": CONTRACT, "blob_sha": CONTRACT_BLOB,
+                                      "protocol": self._schema["properties"]["protocol"]["const"]}:
+            _fail("schema", "adapter delta base contract mismatch")
+        update = delta["schema_delta"]
+        self._v2 = deepcopy(self._schema)
+        self._v2["$id"] = update["schema_id"]
+        self._v2["properties"]["protocol"] = {"const": update["protocol"]}
+        adapters = [branch for branch in self._v2["allOf"]
+                    if branch["if"]["properties"]["type"]["const"] == "adapter"]
+        if len(adapters) != 1:
+            _fail("schema", "ambiguous adapter delta target")
+        adapters[0]["then"]["properties"]["entrypoints"] = update["replace_adapter_entrypoints"]
+        if self._v2["$id"] in self._refs:
+            _fail("schema", "duplicate adapter delta schema identity")
+        self._refs[self._v2["$id"]] = self._v2
+        self._schemas = {self._schema["properties"]["protocol"]["const"]: self._schema,
+                         self._v2["properties"]["protocol"]["const"]: self._v2}
 
     def _ref(self, reference, uri):
         base, sep, pointer = reference.partition("#")
@@ -347,7 +419,10 @@ class ManifestSpec:
     def parse(self, raw):
         """Strict metadata decode and structural validation; no code loading."""
         manifest = _decode(raw)
-        self._check(manifest, self._schema, self._root_uri, "module.json")
+        if type(manifest) is not dict or type(manifest.get("protocol")) is not str or manifest["protocol"] not in self._schemas:
+            _fail("module.json", "unknown manifest protocol")
+        schema = self._schemas[manifest["protocol"]]
+        self._check(manifest, schema, schema["$id"], "module.json")
         self._unique_ids(manifest["external_communication"], "external_communication")
         for surface in manifest["external_communication"]:
             labels = [surface[k] for k in ("id", "transport", "protocol", "purpose", "managed_by")]
@@ -370,7 +445,7 @@ class ManifestSpec:
             _fail(path, "duplicate local identity")
 
     def preflight(self, owners, categories, manifests, declared_edges, *,
-                  manifest_paths, selected_sources, files):
+                  manifest_paths, selected_sources, files, adapter_registry=None):
         """Validate metadata for exactly the selected module owners.
 
         declared_edges is the existing validated source report, not a
@@ -394,8 +469,17 @@ class ManifestSpec:
                     "core_api" if categories[ref] == "hardcore" else "module")
                 header_refs[owner].add((manifest_kind, ref))
         commands = set()
+        adapter_names = set()
+        adapters = {}
         surfaces = []
         for owner, m in parsed.items():
+            if m["type"] == "adapter":
+                descriptor = _adapter_contract(owner, m, adapter_registry)
+                name = descriptor["registry_name"]
+                if name in adapter_names:
+                    _fail(owner, "duplicate selected adapter registry name")
+                adapter_names.add(name)
+                adapters[owner] = descriptor
             entry_key = {"command": "commands", "backend": "operations"}.get(m["type"])
             if entry_key is not None and set(m["provides"]) != set(m["entrypoints"][entry_key]):
                 _fail(owner, "provides projection differs from declared entrypoint identities")
@@ -419,9 +503,9 @@ class ManifestSpec:
                         _fail(name, "unresolved or undeclared Backend operation dependency")
             for surface in sorted(m["external_communication"], key=lambda s: s["id"]):
                 surfaces.append({"module_id": owner, "surface": surface})
-        static_bindings = {owner: _manifest_bindings(owner, m, manifest_paths[owner], selected_sources, files)
+        static_bindings = {owner: _manifest_bindings(owner, m, manifest_paths[owner], selected_sources, files, adapters.get(owner))
                            for owner, m in parsed.items()}
-        return {"status": "partial_preflight", "static_bindings": static_bindings, "schema_blob": CONTRACT_BLOB,
+        return {"status": "partial_preflight", "static_bindings": static_bindings, "schema_blob": CONTRACT_BLOB, "adapter_delta_blob": ADAPTER_DELTA_BLOB,
                 "module_ids": sorted(selected), "external_communication": surfaces,
                 "communication_implementation_evidence": "unverified",
                 "admission": "not_performed",

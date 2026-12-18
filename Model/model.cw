@@ -7,7 +7,7 @@
     "id": "AIGMOS19_CW_MODEL",
     "name": "AIGMos 1.9 canonical CW model",
     "type": "system_architecture",
-    "version": "0.6.7"
+    "version": "0.6.9"
   },
   "specification_ref": "git-blob:Th3Hypn0tist/CW/spec_sets/CW_CORE_v1.6.0.json@3b712798e8a21a15c4981119188f340a335334b7",
   "status": "unlocked",
@@ -569,6 +569,13 @@
       "status": "open",
       "entity_ref": "#CTRCT:AIGMOS19:MODULES:BACKEND",
       "description": "CMM defines the common candidate manifest/operation-binding, lifecycle and fail-closed class semantics. Open: actual runtime adapter/registry, selected concrete provider/instance contracts, legacy effect parity and model-to-implementation correspondence/acceptance tests. No alternate command path or automatic dependency exception."
+    },
+    {
+      "gap_id": "G-016",
+      "type": "unresolved_semantics",
+      "status": "open",
+      "entity_ref": "#CTRCT:AIGMOS19:MODULES:COMMON_MANIFEST",
+      "description": "V2 adapter factory/profile/method bindings use the sealed selected AdapterRegistry profiles. Static metadata and native MEM/FILE correspondence are limited evidence. Trusted host factory wrappers (including SQLite), remaining owners, complete interface/config resolution, runtime admission and lifecycle verification remain open."
     }
   ],
   "prose": {
@@ -588,9 +595,10 @@
       "developer/contracts/AIGMos_1.9_NodeManager_Serial_CS_Delta_v0.1.0.json",
       "developer/contracts/AIGMos_1.9_Module_Manifest_External_Communication_v0.1.0.json",
       "developer/contracts/AIGMos_1.9_Backend_Module_v0.1.0.json",
-      "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.0.json"
+      "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.0.json",
+      "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.1.json"
     ],
-    "source_requirements": 139,
+    "source_requirements": 142,
     "excluded_source_decisions": [
       {
         "id": "A19-046",

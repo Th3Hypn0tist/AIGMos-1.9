@@ -1,0 +1,65 @@
+{
+  "interfaces": {
+    "expose.start": {
+      "module_id": "EXPOSE_CONTROL",
+      "type": "command",
+      "operation_id": "expose.start",
+      "inputs": [
+        {
+          "name": "identity",
+          "type_ref": "selected Expose identity"
+        }
+      ],
+      "outputs": [],
+      "result_contract": "CS internal Outcome / CSo",
+      "runtime_handler_evidence": {
+        "artifact_ref": "system/library/commands/expose/start.py",
+        "factory": "bind_action"
+      }
+    },
+    "expose.stop": {
+      "module_id": "EXPOSE_CONTROL",
+      "type": "command",
+      "operation_id": "expose.stop",
+      "inputs": [
+        {
+          "name": "identity",
+          "type_ref": "selected Expose identity"
+        }
+      ],
+      "outputs": [],
+      "result_contract": "CS internal Outcome / CSo",
+      "runtime_handler_evidence": {
+        "artifact_ref": "system/library/commands/expose/start.py",
+        "factory": "bind_action"
+      }
+    },
+    "expose.status": {
+      "module_id": "EXPOSE_CONTROL",
+      "type": "command",
+      "operation_id": "expose.status",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "inventory",
+          "type_ref": "Expose owner inventory rows"
+        }
+      ],
+      "result_contract": "CS internal Outcome / CSo",
+      "runtime_handler_evidence": {
+        "artifact_ref": "system/library/commands/expose/status.py",
+        "factory": "bind"
+      }
+    }
+  },
+  "cleanup": {
+    "module_id": "EXPOSE_CONTROL",
+    "actions": [
+      "Close module command admission before removal. Expose lifecycle and transports remain owned by existing Expose runtime."
+    ]
+  },
+  "source_evidence": {
+    "composition": "system/library/commands/expose_control.py#register",
+    "direct_external_communication": "Command bindings delegate to Expose facade, do not implement a direct transport. Not network isolation proof."
+  }
+}

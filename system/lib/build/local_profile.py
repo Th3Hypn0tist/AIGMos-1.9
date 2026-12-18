@@ -1,5 +1,5 @@
 # deps: []
-# libs: ["SOURCE_SNAPSHOT"]
+# libs: ["SOURCE_SNAPSHOT", "ADAPTER_REGISTRY", "ERROR"]
 # target: CP
 """Provisional selected local profile; not a canonical Model or full build manifest."""
 
@@ -91,12 +91,30 @@ ONBOARD_CP_ROOTS = VIEW_CP_ROOTS + ("SETUP", "ONBOARD_CONFIG", "EXPOSE_PORTS")
 
 # Existing grouped owners, selected explicitly. More modules must be migrated
 # before the full local CP checkout can request common-manifest preflight.
+# Same selected extension profile definitions feed the existing BOOT host
+# and the metadata-only build registry; built-ins remain AdapterRegistry-owned.
+LOCAL_ADAPTER_INTERFACES = {"atomic_tree": ("replace_tree",)}
+
+
+def adapter_profile_registry():
+    from system.lib.adapter_registry import AdapterRegistry
+    from system.lib.contracts.errors import ErrorSystem
+    registry = AdapterRegistry(ErrorSystem())
+    for name, methods in sorted(LOCAL_ADAPTER_INTERFACES.items()):
+        registry.register_interface(name, methods)
+    registry.seal()
+    return registry
+
+
 MANIFEST_PATHS = {"BASIC": "system/library/commands/basic/module.json",
-                  "MEM": "system/library/adapters/mem/module.json"}
+                  "MEM": "system/library/adapters/mem/module.json",
+                  "FILE": "system/library/adapters/file/module.json",
+                  "EXPOSE_CONTROL": "system/library/commands/expose_control/module.json"}
 
 
 def selection(snap, target, roots=ROOTS, *, manifest_spec=None):
     return snap.select(OWNERSHIP, CATEGORIES, roots, target,
                        allowed_interfaces=INTERFACES, platform_modules=PLATFORM,
                        manifest_spec=manifest_spec,
-                       manifest_paths=MANIFEST_PATHS if manifest_spec is not None else None)
+                       manifest_paths=MANIFEST_PATHS if manifest_spec is not None else None,
+                       adapter_registry=adapter_profile_registry() if manifest_spec is not None else None)

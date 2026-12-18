@@ -1,0 +1,20 @@
+{
+  "cleanup": {
+    "module_id": "FILE",
+    "actions": [
+      "Runtime mount owner stops adapter access and calls close on each owned instance; release directory descriptor without deleting persisted documents."
+    ]
+  },
+  "releases": {
+    "file_instance": {
+      "module_id": "FILE",
+      "resource_id": "file_instance",
+      "managed_by": "runtime",
+      "adapter_method": "close"
+    }
+  },
+  "source_evidence": {
+    "implementation": "system/library/adapters/file.py",
+    "communication_scope": "Conservative declared local filesystem boundary, not network communication. Binding values are selected by BOOT/mount configuration; endpoint/resource conformance not yet fully verified."
+  }
+}

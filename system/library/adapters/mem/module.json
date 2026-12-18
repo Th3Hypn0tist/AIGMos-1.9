@@ -1,26 +1,50 @@
 {
   "kind": "AIGMOS_MODULE",
-  "protocol": "AIGMOS_MODULE_V1",
+  "protocol": "AIGMOS_MODULE_V2",
   "version": 1,
   "type": "adapter",
   "module_id": "MEM",
   "summary": "Existing volatile JSON-compatible state storage adapter.",
   "entrypoints": {
-    "read": {
+    "registry_name": "mem",
+    "factory": {
       "artifact_ref": "system/library/adapters/mem.py",
-      "export": "MemAdapter.get_entry"
+      "export": "create_adapter"
     },
-    "write": {
-      "artifact_ref": "system/library/adapters/mem.py",
-      "export": "MemAdapter.set"
-    },
-    "list": {
-      "artifact_ref": "system/library/adapters/mem.py",
-      "export": "MemAdapter.list_symbols"
-    },
-    "delete_if_allowed_by_contract": {
-      "artifact_ref": "system/library/adapters/mem.py",
-      "export": "MemAdapter.delete"
+    "profiles": [
+      "atomic_tree",
+      "navigation",
+      "storage"
+    ],
+    "methods": {
+      "close": {
+        "artifact_ref": "system/library/adapters/mem.py",
+        "export": "MemAdapter.close"
+      },
+      "delete": {
+        "artifact_ref": "system/library/adapters/mem.py",
+        "export": "MemAdapter.delete"
+      },
+      "get_entry": {
+        "artifact_ref": "system/library/adapters/mem.py",
+        "export": "MemAdapter.get_entry"
+      },
+      "list_entries": {
+        "artifact_ref": "system/library/adapters/mem.py",
+        "export": "MemAdapter.list_entries"
+      },
+      "list_symbols": {
+        "artifact_ref": "system/library/adapters/mem.py",
+        "export": "MemAdapter.list_symbols"
+      },
+      "replace_tree": {
+        "artifact_ref": "system/library/adapters/mem.py",
+        "export": "MemAdapter.replace_tree"
+      },
+      "set": {
+        "artifact_ref": "system/library/adapters/mem.py",
+        "export": "MemAdapter.set"
+      }
     }
   },
   "capabilities": [

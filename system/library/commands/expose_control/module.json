@@ -1,0 +1,85 @@
+{
+  "kind": "AIGMOS_MODULE",
+  "protocol": "AIGMOS_MODULE_V2",
+  "version": 1,
+  "type": "command",
+  "module_id": "EXPOSE_CONTROL",
+  "summary": "Existing local Expose CS command group; delegates to Expose owner.",
+  "entrypoints": {
+    "commands": {
+      "expose.start": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/expose/start.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/expose.start"
+      },
+      "expose.stop": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/expose/stop.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/expose.stop"
+      },
+      "expose.status": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/expose/status.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/expose.status"
+      }
+    }
+  },
+  "capabilities": [
+    {
+      "command": "expose.start",
+      "effect": "control"
+    },
+    {
+      "command": "expose.stop",
+      "effect": "control"
+    },
+    {
+      "command": "expose.status",
+      "effect": "read"
+    }
+  ],
+  "roots": [],
+  "policies": {
+    "authority": "Existing Expose owner and CS; no transport permission from manifest",
+    "owned_state": "none; Expose owns transport bindings and lifecycle",
+    "conditional_registration": "Requires selected Expose facade"
+  },
+  "tests": [
+    "HC.EXPOSE.runtime_control",
+    "BUILD.manifest_real_expose"
+  ],
+  "dependency_class": "system",
+  "external_communication": [],
+  "requires": [
+    {
+      "kind": "core_api",
+      "ref": "HC.CS",
+      "origin": "source_header"
+    },
+    {
+      "kind": "library",
+      "ref": "ERROR",
+      "origin": "source_header"
+    }
+  ],
+  "optional_requires": [],
+  "provides": [
+    "expose.start",
+    "expose.stop",
+    "expose.status"
+  ],
+  "target_requirements": [],
+  "resources": [
+    "bindings.json"
+  ],
+  "lifecycle": {
+    "cleanup_plan_ref": "bindings.json#/cleanup",
+    "runtime_resources": []
+  }
+}

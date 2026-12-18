@@ -66,7 +66,7 @@ class Snapshot:
                 "header_dialect": dialect, "headers": headers, "header_errors": errors}
 
     def select(self, ownership, categories, roots, target, *, allowed_interfaces,
-               platform_modules, dialect=LEGACY, manifest_spec=None, manifest_paths=None):
+               platform_modules, dialect=LEGACY, manifest_spec=None, manifest_paths=None, adapter_registry=None):
         """Resolve whole-owner closure from selected file headers, then validate.
 
         Ownership is path -> existing/proposed provider identity, not a
@@ -75,6 +75,8 @@ class Snapshot:
         """
         if (manifest_spec is None) != (manifest_paths is None):
             raise ValidationError("Explicit manifest spec and paths must be supplied together")
+        if adapter_registry is not None and manifest_spec is None:
+            raise ValidationError("Adapter profile evidence requires explicit manifest preflight")
         registry = DependencyRegistry()
         for identity, category in sorted(categories.items()):
             registry.register_provider(identity, category)
@@ -133,7 +135,8 @@ class Snapshot:
                 result["manifest_preflight"] = manifest_spec.preflight(
                     owners, categories, {owner: self._files[path] for owner, path in chosen.items()},
                     report["declared"], manifest_paths=chosen,
-                    selected_sources={path: ownership[path] for path in selected}, files=self._files)
+                    selected_sources={path: ownership[path] for path in selected}, files=self._files,
+                    adapter_registry=adapter_registry)
             except ManifestError as error:
                 raise ValidationError(str(error)) from error
             result["manifest_preflight"]["manifest_files"] = {

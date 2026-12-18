@@ -1,0 +1,189 @@
+{
+  "kind": "AIGMOS_MODULE",
+  "protocol": "AIGMOS_MODULE_V2",
+  "version": 1,
+  "type": "adapter",
+  "module_id": "FILE",
+  "summary": "Existing explicitly bound local JSON document adapter (POSIX CP).",
+  "entrypoints": {
+    "registry_name": "file",
+    "factory": {
+      "artifact_ref": "system/library/adapters/file.py",
+      "export": "create_adapter"
+    },
+    "profiles": [
+      "navigation",
+      "storage"
+    ],
+    "methods": {
+      "close": {
+        "artifact_ref": "system/library/adapters/file.py",
+        "export": "FileAdapter.close"
+      },
+      "delete": {
+        "artifact_ref": "system/library/adapters/file.py",
+        "export": "FileAdapter.delete"
+      },
+      "get_entry": {
+        "artifact_ref": "system/library/adapters/file.py",
+        "export": "FileAdapter.get_entry"
+      },
+      "list_entries": {
+        "artifact_ref": "system/library/adapters/file.py",
+        "export": "FileAdapter.list_entries"
+      },
+      "list_symbols": {
+        "artifact_ref": "system/library/adapters/file.py",
+        "export": "FileAdapter.list_symbols"
+      },
+      "set": {
+        "artifact_ref": "system/library/adapters/file.py",
+        "export": "FileAdapter.set"
+      }
+    }
+  },
+  "capabilities": [
+    "navigation",
+    "storage"
+  ],
+  "roots": [],
+  "policies": {
+    "authority": "Existing selected mount and explicit document mapping; no arbitrary command path or config-directory access",
+    "persistence": "Explicit JSON file storage; validated temporary document and replacement",
+    "target": "CP/POSIX capabilities selected explicitly; no MP device claim"
+  },
+  "tests": [
+    "FILE.presence",
+    "FILE.reopen_delete",
+    "FILE.replace_failure",
+    "FILE.bindings",
+    "FILE.links",
+    "FILE.close",
+    "BUILD.manifest_real_file"
+  ],
+  "dependency_class": "system",
+  "external_communication": [
+    {
+      "id": "directory_handle",
+      "direction": "outbound",
+      "transport": "local_filesystem",
+      "protocol": "POSIX file API and UTF-8 JSON",
+      "method": "os.open/os.close",
+      "destination": {
+        "binding_ref": "selected STATE FILE mount factory configuration",
+        "factory_parameters": [
+          "root",
+          "directory",
+          "documents"
+        ],
+        "scope": "existing bound data directory and named JSON documents only"
+      },
+      "purpose": "Open and release explicitly bound directory handle",
+      "data_out": [
+        "bound directory path"
+      ],
+      "data_in": [
+        "file descriptor or error"
+      ],
+      "managed_by": "FILE adapter instance"
+    },
+    {
+      "id": "document_read",
+      "direction": "outbound",
+      "transport": "local_filesystem",
+      "protocol": "POSIX file API and UTF-8 JSON",
+      "method": "os.stat/os.open/os.fstat/json.load",
+      "destination": {
+        "binding_ref": "selected STATE FILE mount factory configuration",
+        "factory_parameters": [
+          "root",
+          "directory",
+          "documents"
+        ],
+        "scope": "existing bound data directory and named JSON documents only"
+      },
+      "purpose": "Check and read bound regular JSON documents and project navigation",
+      "data_out": [
+        "bound document filename"
+      ],
+      "data_in": [
+        "file metadata",
+        "JSON value or error"
+      ],
+      "managed_by": "FILE adapter instance"
+    },
+    {
+      "id": "document_replace",
+      "direction": "outbound",
+      "transport": "local_filesystem",
+      "protocol": "POSIX file API and UTF-8 JSON",
+      "method": "os.open/os.fdopen/write/os.fsync/os.replace/os.unlink",
+      "destination": {
+        "binding_ref": "selected STATE FILE mount factory configuration",
+        "factory_parameters": [
+          "root",
+          "directory",
+          "documents"
+        ],
+        "scope": "existing bound data directory and named JSON documents only"
+      },
+      "purpose": "Write validated temporary JSON then publish explicit replacement; cleanup failed temporary file",
+      "data_out": [
+        "bound document filename",
+        "JSON value",
+        "temporary filename"
+      ],
+      "data_in": [
+        "filesystem status",
+        "validation readback or error"
+      ],
+      "managed_by": "FILE adapter instance"
+    },
+    {
+      "id": "document_delete",
+      "direction": "outbound",
+      "transport": "local_filesystem",
+      "protocol": "POSIX file API and UTF-8 JSON",
+      "method": "os.stat/os.unlink",
+      "destination": {
+        "binding_ref": "selected STATE FILE mount factory configuration",
+        "factory_parameters": [
+          "root",
+          "directory",
+          "documents"
+        ],
+        "scope": "existing bound data directory and named JSON documents only"
+      },
+      "purpose": "Remove explicitly bound document when requested",
+      "data_out": [
+        "bound document filename"
+      ],
+      "data_in": [
+        "filesystem status or error"
+      ],
+      "managed_by": "FILE adapter instance"
+    }
+  ],
+  "requires": [],
+  "optional_requires": [],
+  "provides": [
+    "navigation",
+    "storage"
+  ],
+  "target_requirements": [
+    "POSIX directory file descriptors, no-follow, exclusive temporary creation, fsync and atomic replacement"
+  ],
+  "resources": [
+    "bindings.json"
+  ],
+  "lifecycle": {
+    "cleanup_plan_ref": "bindings.json#/cleanup",
+    "runtime_resources": [
+      {
+        "id": "file_instance",
+        "managed_by": "runtime",
+        "release_ref": "bindings.json#/releases/file_instance"
+      }
+    ]
+  }
+}
