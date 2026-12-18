@@ -6,6 +6,50 @@ Status: UNLOCKED development notes; not canonical validation or implementation.
 ## Scope
 Extract the existing Q implementation into the Backend primitive before continuing remaining module manifest coverage. Reuse existing inference, queue, worker, provider and shared CS/AC/STATE mechanisms. QCM is the single multimodal command; do not introduce qca, qci or qcv.
 
+## Q conversation structure
+
+Conversation identity is independent of backend/model instances. Use the existing symbolic memory mechanisms with the following structure:
+
+```text
+#Q
+└── <id>
+    ├── ch
+    ├── model
+    ├── role
+    ├── tools
+    ├── thinking
+    └── last_prompt
+```
+
+- Bind the existing conversation panel to `#Q:<id>`; history resides at `#Q:<id>:ch`.
+- Preserve existing panel behavior; change the necessary address bindings rather than redesigning the conversation cycle.
+- Store conversation model and role bindings, thinking and last prompt under the conversation root.
+- `tools` references the existing `#T` tool registry; do not duplicate tool definitions.
+- Do not add last_response: the response is already available in conversation history.
+- Do not add status: use the existing queue as the execution-state source.
+- Defer the executable q command for now; retain conversation functionality. Inspect existing command dependencies before changing registrations.
+
+## QC
+
+`qc.<model> <output> [#T:scope] [#ROLE:id] <prompt>`
+
+- QC is stateless generative inference with shared tool calling.
+- Output is mandatory and must be a symbol with prefix `# Q Backend interface — owner decisions
+
+Date: 2026-12-18
+Status: UNLOCKED development notes; not canonical validation or implementation.
+
+## Scope
+Extract the existing Q implementation into the Backend primitive before continuing remaining module manifest coverage. Reuse existing inference, queue, worker, provider and shared CS/AC/STATE mechanisms. QCM is the single multimodal command; do not introduce qca, qci or qcv.
+
+, `&` or `#`.
+- Recognize optional tool and role arguments by their existing address prefixes. Use the existing #T scope and resolution contract without redefining it.
+- Pass the resolved #ROLE definition as the system prompt; it may include output serialization instructions.
+- Prompt is text processed through existing symbol resolution. A prompt consisting solely of a symbol reference is valid.
+- Reuse the AIGMos 1.8 symbol type and serialization contract in both directions; JSON uses #. Do not invent a QC-specific data format.
+- Apply existing AC authorization, CS error handling and hard-fail behavior.
+- Reuse existing inference, tool dispatch, provider and queue mechanisms. No parallel inference engine or tool registry.
+
 ## QS
 
 `qs.<model> <output-symbol> <rules-symbol> <input-symbol>`
@@ -51,6 +95,6 @@ If no rule meets the configured selection threshold, return `selection: "none"` 
 Select the highest native score if it meets the configured threshold. Multiple qualifying rules with different scores do not produce MULTI. Compare original native scores before percentage conversion or rounding. If two or more rules share the exact highest qualifying score, return `selection: "multi"` and an `options` array containing only those tied rules, each with its rule ID in `selection` and its score scaled to 0–100 in `probability`. No top-level probability for MULTI. Example: `{"selection":"multi","options":[{"selection":"energy","probability":94.0},{"selection":"transport","probability":94.0}]}`. Tied options have no meaningful order. Compare them by content and never use order to break a tie.
 
 ## Open decisions
-QCM input/output contract remains deliberately open and implementation is deferred. Prioritize working text inference (Q, QC and QS) before revisiting multimodality. Existing command compatibility and Backend operation bindings require inspection.
+QCM input/output contract remains deliberately open and implementation is deferred. Prioritize working text inference (QC and QS) and the existing Q panel address migration before revisiting multimodality. The executable q command is deferred. Existing command compatibility, Backend operation bindings, exact 1.8 symbol/serialization contracts and #T/#ROLE resolution must be inspected before implementation. Resolve any discrepancy with the current runtime without silently changing existing contracts.
 
 No runtime changes or tests in this documentation increment.
