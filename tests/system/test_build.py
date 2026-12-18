@@ -1041,22 +1041,36 @@ def test_manifest_communication_ids():
 
 
 def _manifest_selection(root):
-    ownership = {"system/cmd.py": "C", "system/engine.py": "B", "system/unused.py": "U"}
+    cmd = "system/library/commands/demo/run.py"
+    engine = "system/library/backends/demo/run.py"
+    ownership = {cmd: "C", engine: "B", "system/unused.py": "U"}
     categories = {"C": "system", "B": "core", "U": "system"}
     paths = {owner: "system/" + owner + "/module.json" for owner in categories}
-    base = Path(root) / "system"
-    base.mkdir()
-    (base / "cmd.py").write_bytes(source('["B"]'))
-    (base / "engine.py").write_bytes(source())
-    (base / "unused.py").write_bytes(source())
+    for path, raw in ((cmd, source('["B"]', body="def run():\n    pass\n")),
+                      (engine, source(body="def run():\n    pass\n")),
+                      ("system/unused.py", source())):
+        target = Path(root) / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(raw)
     command, backend = _manifest("command", "C", "system"), _manifest("backend", "B", "core")
     command["requires"] = [{"kind": "module", "ref": "B", "origin": "source_header"}]
     command["entrypoints"]["commands"]["demo.run"]["backend_operation"] = {
         "module_id": "B", "operation_id": "run"}
     backend["external_communication"] = [_surface()]
-    for owner, manifest in (("C", command), ("B", backend)):
+    for owner, manifest, artifact, name, entry in (
+            ("C", command, cmd, "demo.run", "commands"), ("B", backend, engine, "run", "operations")):
         target = Path(root) / paths[owner]
         target.parent.mkdir()
+        entrypoint = manifest["entrypoints"][entry][name]
+        entrypoint["implementation"]["artifact_ref"] = artifact
+        entrypoint["interface_ref"] = "bindings.json#/interface"
+        manifest["resources"] = ["bindings.json"]
+        manifest["provides"] = [name]
+        manifest["lifecycle"]["cleanup_plan_ref"] = "bindings.json#/cleanup"
+        (target.parent / "bindings.json").write_bytes(_manifest_bytes({
+            "interface": {"module_id": owner, "operation_id": name, "type": manifest["type"],
+                          "inputs": [], "outputs": []},
+            "cleanup": {"module_id": owner, "actions": []}}))
         target.write_bytes(_manifest_bytes(manifest))
     unused = Path(root) / paths["U"]
     unused.parent.mkdir()
@@ -1119,6 +1133,123 @@ def test_manifest_pins_fail_closed():
         rejects(lambda: ManifestSpec(root), "contract blob mismatch")
 
 
+def test_manifest_static_bindings_fail_closed():
+    with tempfile.TemporaryDirectory() as root:
+        ownership, categories, paths, command, backend = _manifest_selection(root)
+        import copy
+        target = Path(root) / paths["C"]
+        def reject(change, reason):
+            candidate = copy.deepcopy(command)
+            change(candidate)
+            target.write_bytes(_manifest_bytes(candidate))
+            rejects(lambda: _selected_manifests(root, ownership, categories, paths), reason)
+            target.write_bytes(_manifest_bytes(command))
+        def entry(m):
+            return m["entrypoints"]["commands"]["demo.run"]
+        reject(lambda m: entry(m)["implementation"].update(export="missing"), "missing or ambiguous Python export")
+        reject(lambda m: entry(m)["implementation"].update(artifact_ref=backend["entrypoints"]["operations"]["run"]["implementation"]["artifact_ref"]), "artifact not selected for declaring module")
+        reject(lambda m: entry(m).update(interface_ref="../B/bindings.json#/interface"), "expected exact relative path")
+        reject(lambda m: entry(m).update(interface_ref="bindings.json#/missing"), "unresolved module reference pointer")
+        reject(lambda m: m.update(resources=[]), "reference file not declared")
+        reject(lambda m: m["lifecycle"].update(cleanup_plan_ref="bindings.json#/interface"), "invalid local cleanup plan")
+        reject(lambda m: m.update(provides=[]), "provides projection")
+        def wrong_command(m):
+            m["entrypoints"]["commands"]["other"] = m["entrypoints"]["commands"].pop("demo.run")
+            m["provides"] = ["other"]
+        reject(wrong_command, "declared CS identity differs")
+        meta_path = target.parent / "bindings.json"
+        import json
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        meta["interface"]["outputs"] = [{"name": "x", "type_ref": ""}]
+        meta_path.write_bytes(_manifest_bytes(meta))
+        rejects(lambda: _selected_manifests(root, ownership, categories, paths), "invalid typed port")
+        meta["interface"]["outputs"] = []
+        meta["interface"]["operation_id"] = "foreign"
+        meta_path.write_bytes(_manifest_bytes(meta))
+        rejects(lambda: _selected_manifests(root, ownership, categories, paths), "interface identity differs")
+        meta["interface"]["operation_id"] = "demo.run"
+        meta["release"] = {"module_id": "C", "resource_id": "worker", "managed_by": "runtime"}
+        meta_path.write_bytes(_manifest_bytes(meta))
+        command["lifecycle"]["runtime_resources"] = [{"id": "worker", "managed_by": "module", "release_ref": "bindings.json#/release"}]
+        target.write_bytes(_manifest_bytes(command))
+        rejects(lambda: _selected_manifests(root, ownership, categories, paths), "release reference differs")
+        meta["release"]["managed_by"] = "module"
+        meta_path.write_bytes(_manifest_bytes(meta))
+        rejects(lambda: _selected_manifests(root, ownership, categories, paths), "module-managed release needs")
+
+
+def test_manifest_real_minimal():
+    import json
+    from system.lib.build.local_profile import MANIFEST_PATHS
+    source_root = Path(__file__).resolve().parents[2]
+    snap, spec = Snapshot(source_root), _manifest_spec()
+    for target in ("CP", "MP"):
+        report = selection(snap, target, ROOTS, manifest_spec=spec)
+        metadata = report["manifest_preflight"]
+        check(metadata["module_ids"] == ["BASIC", "MEM"], "Unexpected selected manifest owners")
+        check(metadata["external_communication"] == [], "Unexpected direct communication declaration")
+        check(metadata["communication_implementation_evidence"] == "unverified", "False isolation claim")
+        check(len(metadata["static_bindings"]["BASIC"]["bindings"]) == 10, "BASIC bindings incomplete")
+        check(len(metadata["static_bindings"]["MEM"]["bindings"]) == 5, "MEM bindings incomplete")
+        for owner in metadata["module_ids"]:
+            evidence = metadata["static_bindings"][owner]
+            check(evidence["status"] == "static_reference_evidence_only", "False runtime admission")
+            for path, digest in evidence["reference_files"].items():
+                check(digest == snap.inventory()["files"][path], "Reference file hash lost")
+        check(report["selected"] == selection(snap, target, ROOTS)["selected"], "Manifest changed source selection")
+    rejects(lambda: selection(snap, "CP", LOCAL_CP_ROOTS, manifest_spec=spec), "Missing or unexpected manifest")
+    # Test the actual selected local BOOT's registry, not a second registry
+    # or dynamically loaded manifest implementation. The full local profile
+    # is still legacy source-only; these are correspondence checks only.
+    from AIGMos import build
+    manifests = {owner: json.loads((source_root / path).read_text(encoding="utf-8"))
+                 for owner, path in MANIFEST_PATHS.items()}
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        local_config(root)
+        boot = build(root, test_enabled=False)
+        try:
+            boot.start()
+            registry = boot._cs._registry  # test-only trusted inspection
+            basic = manifests["BASIC"]
+            commands = basic["entrypoints"]["commands"]
+            actual = {name for name in registry.names()
+                      if registry.source_path(name) and registry.source_path(name).lstrip("/") in
+                      {binding["implementation"]["artifact_ref"] for binding in commands.values()}}
+            check(actual == set(basic["provides"]) == set(commands), "BASIC registry projection changed")
+            effects = {value["command"]: value["effect"] for value in basic["capabilities"]}
+            for name, binding in commands.items():
+                declared = binding["implementation"]
+                handler = registry.resolve(name)[0]
+                check(registry.source_path(name) == "/" + declared["artifact_ref"], "Registry source differs")
+                check(Path(handler.__code__.co_filename).resolve() == (source_root / declared["artifact_ref"]).resolve(), "Actual handler source differs")
+                check(handler.__qualname__.split(".")[0] == declared["export"], "Actual binding factory differs")
+                check(registry.effect(name) == effects[name], "Declared effect differs")
+            mem = manifests["MEM"]
+            correspondence = json.loads((source_root / MANIFEST_PATHS["MEM"]).with_name("bindings.json").read_text(encoding="utf-8"))["adapter_registration"]
+            instance = boot._mounts.resolve("$MEM")
+            adapters = boot._mounts._adapters
+            check(set(boot._mounts.interfaces("$MEM")) == set(mem["provides"]) == set(correspondence["profiles"]), "MEM profile projection differs")
+            factory = adapters._factories[correspondence["name"]][0]
+            check(Path(factory.__code__.co_filename).resolve() == (source_root / correspondence["factory"]["artifact_ref"]).resolve() and factory.__name__ == correspondence["factory"]["export"], "MEM factory differs")
+            for profile, methods in correspondence["profiles"].items():
+                check(set(adapters._interfaces[profile]) == set(methods), "MEM profile methods differ")
+                check(all(callable(getattr(instance, method)) for method in methods), "MEM method unavailable")
+            for binding in mem["entrypoints"].values():
+                method = getattr(instance, binding["export"].split(".")[-1])
+                check(method.__qualname__ == binding["export"] and Path(method.__code__.co_filename).resolve() == (source_root / binding["artifact_ref"]).resolve(), "MEM method binding differs")
+            check(boot.execute("set $MEM:manifest:sample 42").cso() == "OK", "Existing MEM command write")
+            check(boot.execute("get $MEM:manifest:sample").cso() == 42, "Existing MEM command read")
+        finally:
+            boot.close()
+        try:
+            instance.get_entry("manifest:sample")
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError("Existing BOOT cleanup left MEM instance open")
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -1157,4 +1288,6 @@ BUILD_CASES = (
     ("BUILD.manifest_selected_inventory", test_manifest_selected_inventory),
     ("BUILD.manifest_fail_closed", test_manifest_selection_fail_closed),
     ("BUILD.manifest_pins", test_manifest_pins_fail_closed),
+    ("BUILD.manifest_static_bindings", test_manifest_static_bindings_fail_closed),
+    ("BUILD.manifest_real_minimal", test_manifest_real_minimal),
 )

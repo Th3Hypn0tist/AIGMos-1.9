@@ -132,7 +132,8 @@ class Snapshot:
             try:
                 result["manifest_preflight"] = manifest_spec.preflight(
                     owners, categories, {owner: self._files[path] for owner, path in chosen.items()},
-                    report["declared"])
+                    report["declared"], manifest_paths=chosen,
+                    selected_sources={path: ownership[path] for path in selected}, files=self._files)
             except ManifestError as error:
                 raise ValidationError(str(error)) from error
             result["manifest_preflight"]["manifest_files"] = {

@@ -1,0 +1,68 @@
+{
+  "kind": "AIGMOS_MODULE",
+  "protocol": "AIGMOS_MODULE_V1",
+  "version": 1,
+  "type": "adapter",
+  "module_id": "MEM",
+  "summary": "Existing volatile JSON-compatible state storage adapter.",
+  "entrypoints": {
+    "read": {
+      "artifact_ref": "system/library/adapters/mem.py",
+      "export": "MemAdapter.get_entry"
+    },
+    "write": {
+      "artifact_ref": "system/library/adapters/mem.py",
+      "export": "MemAdapter.set"
+    },
+    "list": {
+      "artifact_ref": "system/library/adapters/mem.py",
+      "export": "MemAdapter.list_symbols"
+    },
+    "delete_if_allowed_by_contract": {
+      "artifact_ref": "system/library/adapters/mem.py",
+      "export": "MemAdapter.delete"
+    }
+  },
+  "capabilities": [
+    "storage",
+    "navigation",
+    "atomic_tree"
+  ],
+  "roots": [],
+  "policies": {
+    "authority": "Runtime-selected mount and adapter registry; no direct access grant",
+    "persistence": "volatile; no FILE persistence or network IO",
+    "value_domain": "existing JSON-compatible values and defensive copying"
+  },
+  "tests": [
+    "MEM.presence",
+    "MEM.isolation",
+    "MEM.atomic_rejection",
+    "MEM.delete_list",
+    "MEM.close",
+    "BUILD.manifest_real_minimal"
+  ],
+  "dependency_class": "system",
+  "external_communication": [],
+  "requires": [],
+  "optional_requires": [],
+  "provides": [
+    "atomic_tree",
+    "navigation",
+    "storage"
+  ],
+  "target_requirements": [],
+  "resources": [
+    "bindings.json"
+  ],
+  "lifecycle": {
+    "cleanup_plan_ref": "bindings.json#/cleanup",
+    "runtime_resources": [
+      {
+        "id": "mem_instance",
+        "managed_by": "runtime",
+        "release_ref": "bindings.json#/releases/mem_instance"
+      }
+    ]
+  }
+}

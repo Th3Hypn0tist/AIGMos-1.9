@@ -1,4 +1,4 @@
-# deps: []
+# deps: ["HC.CS"]
 # libs: []
 # target: CP
 """Offline common-manifest preflight for the existing source builder.
@@ -7,11 +7,13 @@ CMM v0.1.0, MEC v0.1.0, BEM v0.1.0. No module execution or admission.
 The pinned schema remains the only structural authority. This intentionally
 supports only its keyword subset, not arbitrary JSON Schema documents.
 """
+import ast
 import hashlib
 import json
 import math
 import re
 from pathlib import Path
+from system.hc.cs.command_registry import command_name_from_source
 
 
 CONTRACT = "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.0.json"
@@ -112,6 +114,144 @@ _KEYWORDS = {"$schema", "$id", "$defs", "$ref", "type", "const", "enum",
              "pattern", "minLength", "minimum", "minItems", "minProperties",
              "uniqueItems", "items", "properties", "required", "propertyNames",
              "additionalProperties", "allOf", "if", "then"}
+
+
+def _local_path(value):
+    if (type(value) is not str or not value or "\\" in value or "\x00" in value
+            or any(c.isspace() for c in value) or any(p in ("", ".", "..") for p in value.split("/"))):
+        _fail("binding", "expected exact relative path")
+    return value
+
+
+def _resolve_local(manifest_path, manifest, reference, files, evidence):
+    """Resolve candidate module-local JSON pointer from captured bytes only."""
+    filename, separator, pointer = reference.partition("#")
+    _local_path(filename)
+    if not separator or not pointer.startswith("/") or not filename.endswith(".json"):
+        _fail(reference, "expected module-local JSON pointer")
+    if filename not in manifest["resources"]:
+        _fail(reference, "reference file not declared in manifest resources")
+    path = manifest_path.rsplit("/", 1)[0] + "/" + filename
+    if path == manifest_path or path not in files:
+        _fail(reference, "unresolved captured module reference")
+    raw = files[path]
+    value = _decode(raw)
+    for key in pointer[1:].split("/"):
+        # JSON Pointer escapes must be well-formed; no reference traversal
+        # outside this one already captured JSON document.
+        if re.search(r"~(?![01])", key):
+            _fail(reference, "invalid JSON pointer escape")
+        key = key.replace("~1", "/").replace("~0", "~")
+        if type(value) is not dict or key not in value:
+            _fail(reference, "unresolved module reference pointer")
+        value = value[key]
+    evidence[path] = hashlib.sha256(raw).hexdigest()
+    return value
+
+
+def _unique_typed_ports(ports, path):
+    if type(ports) is not list:
+        _fail(path, "typed ports must be explicit arrays")
+    names = set()
+    for port in ports:
+        if (type(port) is not dict or set(port) != {"name", "type_ref"}
+                or any(type(port[key]) is not str or not port[key].strip() for key in port)):
+            _fail(path, "invalid typed port declaration")
+        if port["name"] in names:
+            _fail(path, "duplicate typed port name")
+        names.add(port["name"])
+
+
+def _static_export(path, export, raw):
+    """Only a direct Python declaration, not proof of runtime callability."""
+    parts = export.split(".")
+    if (len(parts) not in (1, 2)
+            or any(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", part) is None for part in parts)):
+        _fail(path, "unsupported Python export identity")
+    try:
+        tree = ast.parse(raw.decode("utf-8"), filename=path)
+    except (UnicodeError, SyntaxError, ValueError) as error:
+        raise ManifestError(path + ": invalid selected Python binding source") from error
+    definitions = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    nodes = [node for node in tree.body if isinstance(node, definitions) and node.name == parts[0]]
+    if len(nodes) != 1:
+        _fail(path, "missing or ambiguous Python export " + export)
+    node = nodes[0]
+    if len(parts) == 2:
+        if not isinstance(node, ast.ClassDef):
+            _fail(path, "unsupported nested Python export " + export)
+        nodes = [child for child in node.body if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
+                 and child.name == parts[1]]
+        if len(nodes) != 1:
+            _fail(path, "missing or ambiguous Python method " + export)
+        node = nodes[0]
+    return node.lineno
+
+
+def _manifest_bindings(owner, manifest, manifest_path, selected_sources, files):
+    """Candidate CP static reference evidence over the selected snapshot.
+
+    This is not a loader, executable ABI, lifecycle completion, or permission.
+    """
+    evidence, bindings = {}, []
+    def binding(entry, value, command=None):
+        if (type(value) is not dict or set(value) != {"artifact_ref", "export"}
+                or any(type(v) is not str or not v for v in value.values())):
+            _fail(entry, "invalid implementation binding")
+        source = _local_path(value["artifact_ref"])
+        if selected_sources.get(source) != owner or not source.endswith(".py"):
+            _fail(entry, "binding artifact not selected for declaring module")
+        if command is not None:
+            try:
+                expected = command_name_from_source("/" + source)
+            except ValueError as error:
+                raise ManifestError(entry + ": invalid selected CS source identity") from error
+            if expected != command:
+                _fail(entry, "declared CS identity differs from source binding")
+        raw = files[source]
+        line = _static_export(source, value["export"], raw)
+        record = {"entry": entry, "artifact_ref": source, "export": value["export"],
+                  "line": line, "sha256": hashlib.sha256(raw).hexdigest()}
+        bindings.append(record)
+        return record
+
+    def resolve(reference):
+        return _resolve_local(manifest_path, manifest, reference, files, evidence)
+
+    for name, value in sorted(manifest["entrypoints"].items()):
+        if name in ("commands", "operations"):
+            for identity, operation in sorted(value.items()):
+                record = binding(name + "/" + identity, operation["implementation"],
+                                 identity if name == "commands" else None)
+                interface = resolve(operation["interface_ref"])
+                if (type(interface) is not dict or interface.get("module_id") != owner
+                        or interface.get("operation_id") != identity
+                        or interface.get("type") != manifest["type"]):
+                    _fail(identity, "interface identity differs from declared entrypoint")
+                _unique_typed_ports(interface.get("inputs"), identity + "/inputs")
+                _unique_typed_ports(interface.get("outputs"), identity + "/outputs")
+                record["interface_ref"] = operation["interface_ref"]
+        else:
+            binding(name, value)
+    plan = resolve(manifest["lifecycle"]["cleanup_plan_ref"])
+    if (type(plan) is not dict or plan.get("module_id") != owner
+            or type(plan.get("actions")) is not list
+            or any(type(action) is not str or not action.strip() for action in plan["actions"])):
+        _fail(owner, "invalid local cleanup plan reference")
+    for resource in manifest["lifecycle"]["runtime_resources"]:
+        release = resolve(resource["release_ref"])
+        if (type(release) is not dict or release.get("module_id") != owner
+                or release.get("resource_id") != resource["id"]
+                or release.get("managed_by") != resource["managed_by"]):
+            _fail(owner, "release reference differs from resource identity or owner")
+        if "implementation" in release:
+            binding("resource/" + resource["id"] + "/release", release["implementation"])
+        elif resource["managed_by"] == "module":
+            _fail(owner, "module-managed release needs an implementation binding")
+    return {"bindings": bindings, "reference_files": dict(sorted(evidence.items())),
+            "cleanup_plan_ref": manifest["lifecycle"]["cleanup_plan_ref"],
+            "runtime_release_refs": [resource["release_ref"] for resource in manifest["lifecycle"]["runtime_resources"]],
+            "status": "static_reference_evidence_only"}
 
 
 class ManifestSpec:
@@ -229,7 +369,8 @@ class ManifestSpec:
         if len(set(ids)) != len(ids):
             _fail(path, "duplicate local identity")
 
-    def preflight(self, owners, categories, manifests, declared_edges):
+    def preflight(self, owners, categories, manifests, declared_edges, *,
+                  manifest_paths, selected_sources, files):
         """Validate metadata for exactly the selected module owners.
 
         declared_edges is the existing validated source report, not a
@@ -255,6 +396,9 @@ class ManifestSpec:
         commands = set()
         surfaces = []
         for owner, m in parsed.items():
+            entry_key = {"command": "commands", "backend": "operations"}.get(m["type"])
+            if entry_key is not None and set(m["provides"]) != set(m["entrypoints"][entry_key]):
+                _fail(owner, "provides projection differs from declared entrypoint identities")
             dependencies = m["requires"] + m["optional_requires"]
             projected = {(d["kind"], d["ref"]) for d in dependencies if d["origin"] == "source_header"}
             if projected != header_refs[owner]:
@@ -275,10 +419,12 @@ class ManifestSpec:
                         _fail(name, "unresolved or undeclared Backend operation dependency")
             for surface in sorted(m["external_communication"], key=lambda s: s["id"]):
                 surfaces.append({"module_id": owner, "surface": surface})
-        return {"status": "partial_preflight", "schema_blob": CONTRACT_BLOB,
+        static_bindings = {owner: _manifest_bindings(owner, m, manifest_paths[owner], selected_sources, files)
+                           for owner, m in parsed.items()}
+        return {"status": "partial_preflight", "static_bindings": static_bindings, "schema_blob": CONTRACT_BLOB,
                 "module_ids": sorted(selected), "external_communication": surfaces,
                 "communication_implementation_evidence": "unverified",
                 "admission": "not_performed",
-                "remaining_gates": ["interface_and_artifact_resolution", "optional_and_noncode_dependencies",
+                "remaining_gates": ["runtime_abi_and_typed_interface_correspondence", "optional_and_noncode_dependencies",
                                     "target_and_policy_correspondence", "communication_binding_and_evidence",
                                     "registry_and_lifecycle"]}

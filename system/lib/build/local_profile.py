@@ -89,6 +89,14 @@ VIEW_CP_ROOTS = PANEL_CP_ROOTS + ("VIEW_ENGINE", "VIEW_MENU_HOST")
 ONBOARD_CP_ROOTS = VIEW_CP_ROOTS + ("SETUP", "ONBOARD_CONFIG", "EXPOSE_PORTS")
 
 
-def selection(snap, target, roots=ROOTS):
+# Existing grouped owners, selected explicitly. More modules must be migrated
+# before the full local CP checkout can request common-manifest preflight.
+MANIFEST_PATHS = {"BASIC": "system/library/commands/basic/module.json",
+                  "MEM": "system/library/adapters/mem/module.json"}
+
+
+def selection(snap, target, roots=ROOTS, *, manifest_spec=None):
     return snap.select(OWNERSHIP, CATEGORIES, roots, target,
-                       allowed_interfaces=INTERFACES, platform_modules=PLATFORM)
+                       allowed_interfaces=INTERFACES, platform_modules=PLATFORM,
+                       manifest_spec=manifest_spec,
+                       manifest_paths=MANIFEST_PATHS if manifest_spec is not None else None)

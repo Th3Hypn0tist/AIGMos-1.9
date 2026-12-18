@@ -1,0 +1,387 @@
+{
+  "date": "2026-12-18",
+  "status": "UNLOCKED_PARTIAL_PREFLIGHT",
+  "parent_commit": "e78dda9dc5eabdde0758647957ff97634a83e0e6",
+  "canonical_model_version": "0.6.7",
+  "source_snapshot_sha256": "7bf53f45281619c4efeb270abaf50756894577361cb8ebc3500e538254e72f4a",
+  "profile_inventory": {
+    "minimal": {
+      "roots": [
+        "BOOT",
+        "BASIC",
+        "MEM"
+      ],
+      "provisional_module_owners": [
+        "BASIC",
+        "MEM"
+      ],
+      "with_actual_manifest": [
+        "BASIC",
+        "MEM"
+      ],
+      "pending_manifest_or_classification": []
+    },
+    "normal_local": {
+      "roots": [
+        "BOOT",
+        "BASIC",
+        "MEM",
+        "SQLITE",
+        "IMPORT.CODE",
+        "HELP",
+        "STATIC_HTML",
+        "EXPOSE_CONTROL",
+        "TEST"
+      ],
+      "provisional_module_owners": [
+        "BASIC",
+        "EXPOSE_CONTROL",
+        "HELP",
+        "IMPORT.CODE",
+        "MEM",
+        "SQLITE",
+        "STATIC_HTML",
+        "TEST"
+      ],
+      "with_actual_manifest": [
+        "BASIC",
+        "MEM"
+      ],
+      "pending_manifest_or_classification": [
+        "EXPOSE_CONTROL",
+        "HELP",
+        "IMPORT.CODE",
+        "SQLITE",
+        "STATIC_HTML",
+        "TEST"
+      ]
+    },
+    "interactive": {
+      "roots": [
+        "BOOT",
+        "BASIC",
+        "MEM",
+        "SQLITE",
+        "IMPORT.CODE",
+        "HELP",
+        "VIEW_ENGINE",
+        "CS_VIEW",
+        "STATIC_HTML",
+        "EXPOSE_CONTROL",
+        "TEST"
+      ],
+      "provisional_module_owners": [
+        "BASIC",
+        "CS_VIEW",
+        "EXPOSE_CONTROL",
+        "HELP",
+        "IMPORT.CODE",
+        "MEM",
+        "SQLITE",
+        "STATIC_HTML",
+        "TEST",
+        "VIEW_ENGINE"
+      ],
+      "with_actual_manifest": [
+        "BASIC",
+        "MEM"
+      ],
+      "pending_manifest_or_classification": [
+        "CS_VIEW",
+        "EXPOSE_CONTROL",
+        "HELP",
+        "IMPORT.CODE",
+        "SQLITE",
+        "STATIC_HTML",
+        "TEST",
+        "VIEW_ENGINE"
+      ]
+    },
+    "onboard": {
+      "roots": [
+        "BOOT",
+        "BASIC",
+        "MEM",
+        "SQLITE",
+        "IMPORT.CODE",
+        "HELP",
+        "MENUPANEL",
+        "DIALOG",
+        "VIEW_ENGINE",
+        "VIEW_MENU_HOST",
+        "SETUP",
+        "ONBOARD_CONFIG",
+        "EXPOSE_PORTS",
+        "STATIC_HTML",
+        "EXPOSE_CONTROL",
+        "TEST"
+      ],
+      "provisional_module_owners": [
+        "BASIC",
+        "DIALOG",
+        "EXPOSE_CONTROL",
+        "HELP",
+        "IMPORT.CODE",
+        "MEM",
+        "MENUPANEL",
+        "SETUP",
+        "SQLITE",
+        "STATIC_HTML",
+        "TEST",
+        "VIEW_ENGINE",
+        "VIEW_MENU_HOST"
+      ],
+      "with_actual_manifest": [
+        "BASIC",
+        "MEM"
+      ],
+      "pending_manifest_or_classification": [
+        "DIALOG",
+        "EXPOSE_CONTROL",
+        "HELP",
+        "IMPORT.CODE",
+        "MENUPANEL",
+        "SETUP",
+        "SQLITE",
+        "STATIC_HTML",
+        "TEST",
+        "VIEW_ENGINE",
+        "VIEW_MENU_HOST"
+      ]
+    }
+  },
+  "minimal_preflight": {
+    "manifest_files": {
+      "BASIC": {
+        "path": "system/library/commands/basic/module.json",
+        "sha256": "3f3836af1074468603680e866dc5c520be5910f6587fbec5f104926a946c1ff6"
+      },
+      "MEM": {
+        "path": "system/library/adapters/mem/module.json",
+        "sha256": "00550ff744891cc89cb89f7fa760226a7080be01c76f3d2c4c31b1e7fff2e82a"
+      }
+    },
+    "selected_owner_ids": [
+      "BASIC",
+      "MEM"
+    ],
+    "static_binding_evidence": {
+      "BASIC": {
+        "bindings": [
+          {
+            "entry": "commands/add",
+            "artifact_ref": "system/library/commands/add.py",
+            "export": "bind",
+            "line": 39,
+            "sha256": "2b961014afc07639aa35fa83fa5ba418eee46c39a5bb2ac5d63ef882cc50d26e",
+            "interface_ref": "bindings.json#/interfaces/add"
+          },
+          {
+            "entry": "commands/delete",
+            "artifact_ref": "system/library/commands/delete.py",
+            "export": "bind",
+            "line": 8,
+            "sha256": "329c81144531354893bc4b0dc129fc3f9ecd6bd29b5af6aa1bb586a805fff5dc",
+            "interface_ref": "bindings.json#/interfaces/delete"
+          },
+          {
+            "entry": "commands/event.emit",
+            "artifact_ref": "system/library/commands/event/emit.py",
+            "export": "bind",
+            "line": 8,
+            "sha256": "2d868b8d2b33b22df68fa60f4c6632ad602bb3d2040d25a0c5f7377d91cdb523",
+            "interface_ref": "bindings.json#/interfaces/event.emit"
+          },
+          {
+            "entry": "commands/get",
+            "artifact_ref": "system/library/commands/get.py",
+            "export": "bind",
+            "line": 8,
+            "sha256": "b50591d123c484c2e9d178d02d060af30a5ae1874b5c982ca175df331f2f7927",
+            "interface_ref": "bindings.json#/interfaces/get"
+          },
+          {
+            "entry": "commands/ls",
+            "artifact_ref": "system/library/commands/ls.py",
+            "export": "bind",
+            "line": 8,
+            "sha256": "7d70a61408c6f28506f07117657c8c67e59be381c0be5e73003e9f9c3004db60",
+            "interface_ref": "bindings.json#/interfaces/ls"
+          },
+          {
+            "entry": "commands/run.flush",
+            "artifact_ref": "system/library/commands/run/flush.py",
+            "export": "bind",
+            "line": 8,
+            "sha256": "32f311483a01269c16f84050a1767b1083c6dc7ab7888ecbcb0ae8c444da89cb",
+            "interface_ref": "bindings.json#/interfaces/run.flush"
+          },
+          {
+            "entry": "commands/run.start",
+            "artifact_ref": "system/library/commands/run/start.py",
+            "export": "bind",
+            "line": 8,
+            "sha256": "bc0b64bfb6dbea817ff8b613336a704f9943c2afa7982ad694e3eb13d074daf8",
+            "interface_ref": "bindings.json#/interfaces/run.start"
+          },
+          {
+            "entry": "commands/run.stop",
+            "artifact_ref": "system/library/commands/run/stop.py",
+            "export": "bind",
+            "line": 8,
+            "sha256": "beb22cf5c1876a92e0be00374a6336cf266a4cafa6f1cf35f9b1481c2ba9b876",
+            "interface_ref": "bindings.json#/interfaces/run.stop"
+          },
+          {
+            "entry": "commands/set",
+            "artifact_ref": "system/library/commands/set.py",
+            "export": "bind",
+            "line": 10,
+            "sha256": "2941743245bd337e7339004d0b615f2e6db63bb4b241bbd22f3ddc3c8902730b",
+            "interface_ref": "bindings.json#/interfaces/set"
+          },
+          {
+            "entry": "commands/state.eq",
+            "artifact_ref": "system/library/commands/state/eq.py",
+            "export": "bind",
+            "line": 9,
+            "sha256": "fe37c7236be244be248503f2060b4a9e311ce3060044d2244e070bf691213b4c",
+            "interface_ref": "bindings.json#/interfaces/state.eq"
+          }
+        ],
+        "reference_files": {
+          "system/library/commands/basic/bindings.json": "1379ba18033e06147f56bf47e9f0cbe963adfe3a103439815a175b6c1371b55a"
+        },
+        "cleanup_plan_ref": "bindings.json#/cleanup",
+        "runtime_release_refs": [],
+        "status": "static_reference_evidence_only"
+      },
+      "MEM": {
+        "bindings": [
+          {
+            "entry": "delete_if_allowed_by_contract",
+            "artifact_ref": "system/library/adapters/mem.py",
+            "export": "MemAdapter.delete",
+            "line": 67,
+            "sha256": "5ef6a3050f5de15954bf268e187e6c423d855d93afd597103794c5be33e33270"
+          },
+          {
+            "entry": "list",
+            "artifact_ref": "system/library/adapters/mem.py",
+            "export": "MemAdapter.list_symbols",
+            "line": 71,
+            "sha256": "5ef6a3050f5de15954bf268e187e6c423d855d93afd597103794c5be33e33270"
+          },
+          {
+            "entry": "read",
+            "artifact_ref": "system/library/adapters/mem.py",
+            "export": "MemAdapter.get_entry",
+            "line": 55,
+            "sha256": "5ef6a3050f5de15954bf268e187e6c423d855d93afd597103794c5be33e33270"
+          },
+          {
+            "entry": "write",
+            "artifact_ref": "system/library/adapters/mem.py",
+            "export": "MemAdapter.set",
+            "line": 61,
+            "sha256": "5ef6a3050f5de15954bf268e187e6c423d855d93afd597103794c5be33e33270"
+          },
+          {
+            "entry": "resource/mem_instance/release",
+            "artifact_ref": "system/library/adapters/mem.py",
+            "export": "MemAdapter.close",
+            "line": 113,
+            "sha256": "5ef6a3050f5de15954bf268e187e6c423d855d93afd597103794c5be33e33270"
+          }
+        ],
+        "reference_files": {
+          "system/library/adapters/mem/bindings.json": "06c4a5057c02f0063dcf611c5eacb46cba529b6d12311b9d0ee56c63e87c2f9c"
+        },
+        "cleanup_plan_ref": "bindings.json#/cleanup",
+        "runtime_release_refs": [
+          "bindings.json#/releases/mem_instance"
+        ],
+        "status": "static_reference_evidence_only"
+      }
+    },
+    "communication_inventory": [],
+    "communication_evidence": "unverified",
+    "admission": "not_performed"
+  },
+  "observed_gaps": [
+    {
+      "id": "MBI-001",
+      "module": "MEM",
+      "issue": "v0.1.0 adapter entrypoints omit factory, separate navigation and atomic-tree profile bindings; actual factory/profiles confirmed by existing AdapterRegistry and real CP BOOT fixture.",
+      "evidence": [
+        "system/library/adapters/mem.py",
+        "system/lib/adapter_registry.py",
+        "AIGMos.py",
+        "system/library/adapters/mem/bindings.json"
+      ],
+      "next": "Versioned common manifest adapter binding correction; retain source and existing registry."
+    },
+    {
+      "id": "MBI-002",
+      "module": "HELP",
+      "issue": "Direct alias /help has no source_path; source-derived entrypoint identity alone cannot verify alias correspondence.",
+      "evidence": [
+        "system/library/commands/help.py"
+      ]
+    },
+    {
+      "id": "MBI-003",
+      "module": "EXPOSE_CONTROL",
+      "issue": "stop.bind delegates to start.bind_action, so registry source/binder is not necessarily the returned handler source; preserve real shared primitive.",
+      "evidence": [
+        "system/library/commands/expose_control.py",
+        "system/library/commands/expose/start.py",
+        "system/library/commands/expose/stop.py"
+      ]
+    },
+    {
+      "id": "MBI-004",
+      "modules": [
+        "STATIC_HTML",
+        "CS_VIEW",
+        "VIEW_ENGINE",
+        "VIEW_MENU_HOST"
+      ],
+      "issue": "Existing local build ownership groups are provisional infrastructure, not automatically classified as functional modules."
+    },
+    {
+      "id": "MBI-005",
+      "modules": [
+        "IMPORT.CODE",
+        "SQLITE",
+        "TEST",
+        "DIALOG",
+        "MENUPANEL",
+        "SETUP",
+        "Q"
+      ],
+      "issue": "Real resource, communication and dependency/registry correspondence still required; no autogenerated empty external declarations."
+    }
+  ],
+  "test_evidence": {
+    "native_command": "python AIGMos.py --root <fresh isolated fixture root>; CS test all",
+    "python": "CPython 3.12.16",
+    "native_passed": 299,
+    "native_failed": 0,
+    "actual_native_cases": [
+      "BUILD.manifest_static_bindings",
+      "BUILD.manifest_real_minimal"
+    ],
+    "mp_target": "CP-hosted selected source closure only; no interpreter or hardware test",
+    "cw_spec_set": "CW_CORE_v1.6.0",
+    "cw_spec_lint": "2.1.0 PASS 0 errors",
+    "cw_validator": "2.5.0 READY 0 findings",
+    "not_claimed": [
+      "full production admission",
+      "runtime typed-interface enforcement",
+      "lifecycle disable/update/remove",
+      "external boundary isolation",
+      "MP device acceptance"
+    ]
+  }
+}

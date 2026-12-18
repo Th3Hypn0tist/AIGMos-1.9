@@ -1,0 +1,181 @@
+{
+  "interfaces": {
+    "add": {
+      "module_id": "BASIC",
+      "type": "command",
+      "operation_id": "add",
+      "inputs": [
+        {
+          "name": "address",
+          "type_ref": "CS $/#/& symbol reference"
+        },
+        {
+          "name": "value",
+          "type_ref": "literal string"
+        }
+      ],
+      "outputs": [],
+      "result_contract": "CS internal Outcome / CSo; no new result envelope",
+      "effect": "write"
+    },
+    "delete": {
+      "module_id": "BASIC",
+      "type": "command",
+      "operation_id": "delete",
+      "inputs": [
+        {
+          "name": "address",
+          "type_ref": "CS symbol reference"
+        }
+      ],
+      "outputs": [],
+      "result_contract": "CS internal Outcome / CSo; no new result envelope",
+      "effect": "write"
+    },
+    "event.emit": {
+      "module_id": "BASIC",
+      "type": "command",
+      "operation_id": "event.emit",
+      "inputs": [
+        {
+          "name": "event",
+          "type_ref": "TER event name"
+        }
+      ],
+      "outputs": [],
+      "result_contract": "CS internal Outcome / CSo; no new result envelope",
+      "effect": "control"
+    },
+    "get": {
+      "module_id": "BASIC",
+      "type": "command",
+      "operation_id": "get",
+      "inputs": [
+        {
+          "name": "address",
+          "type_ref": "CS symbol reference"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "value",
+          "type_ref": "JSON value or selected expression result"
+        }
+      ],
+      "result_contract": "CS internal Outcome / CSo; no new result envelope",
+      "effect": "read"
+    },
+    "ls": {
+      "module_id": "BASIC",
+      "type": "command",
+      "operation_id": "ls",
+      "inputs": [
+        {
+          "name": "address",
+          "type_ref": "CS symbol reference or > Expose root"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "entries",
+          "type_ref": "list of child names or Expose inventory rows"
+        }
+      ],
+      "result_contract": "CS internal Outcome / CSo; no new result envelope",
+      "effect": "unclassified"
+    },
+    "run.flush": {
+      "module_id": "BASIC",
+      "type": "command",
+      "operation_id": "run.flush",
+      "inputs": [
+        {
+          "name": "runner",
+          "type_ref": "TER runner name"
+        }
+      ],
+      "outputs": [],
+      "result_contract": "CS internal Outcome / CSo; no new result envelope",
+      "effect": "control"
+    },
+    "run.start": {
+      "module_id": "BASIC",
+      "type": "command",
+      "operation_id": "run.start",
+      "inputs": [
+        {
+          "name": "runner",
+          "type_ref": "TER runner name"
+        }
+      ],
+      "outputs": [],
+      "result_contract": "CS internal Outcome / CSo; no new result envelope",
+      "effect": "control"
+    },
+    "run.stop": {
+      "module_id": "BASIC",
+      "type": "command",
+      "operation_id": "run.stop",
+      "inputs": [
+        {
+          "name": "runner",
+          "type_ref": "TER runner name"
+        }
+      ],
+      "outputs": [],
+      "result_contract": "CS internal Outcome / CSo; no new result envelope",
+      "effect": "control"
+    },
+    "set": {
+      "module_id": "BASIC",
+      "type": "command",
+      "operation_id": "set",
+      "inputs": [
+        {
+          "name": "address",
+          "type_ref": "CS symbol reference"
+        },
+        {
+          "name": "value",
+          "type_ref": "JSON value or legacy literal assignment operand"
+        }
+      ],
+      "outputs": [],
+      "result_contract": "CS internal Outcome / CSo; no new result envelope",
+      "effect": "write"
+    },
+    "state.eq": {
+      "module_id": "BASIC",
+      "type": "command",
+      "operation_id": "state.eq",
+      "inputs": [
+        {
+          "name": "address",
+          "type_ref": "CS symbol reference"
+        },
+        {
+          "name": "expected",
+          "type_ref": "JSON value"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "equal",
+          "type_ref": "boolean"
+        }
+      ],
+      "result_contract": "CS internal Outcome / CSo; no new result envelope",
+      "effect": "compute"
+    }
+  },
+  "cleanup": {
+    "module_id": "BASIC",
+    "actions": [
+      "Close module command admission before removal. BASIC handlers own no active resource or persistent state; never delete externally owned state or runners."
+    ]
+  },
+  "source_evidence": {
+    "composition": "system/library/commands/basic.py#register",
+    "direct_external_communication": "No direct external channel in these source files; calls delegated facades. Not network-isolation proof."
+  }
+}

@@ -1,0 +1,170 @@
+{
+  "kind": "AIGMOS_MODULE",
+  "protocol": "AIGMOS_MODULE_V1",
+  "version": 1,
+  "type": "command",
+  "module_id": "BASIC",
+  "summary": "Existing statically composed BASIC CS command family.",
+  "entrypoints": {
+    "commands": {
+      "add": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/add.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/add"
+      },
+      "delete": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/delete.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/delete"
+      },
+      "event.emit": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/event/emit.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/event.emit"
+      },
+      "get": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/get.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/get"
+      },
+      "ls": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/ls.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/ls"
+      },
+      "run.flush": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/run/flush.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/run.flush"
+      },
+      "run.start": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/run/start.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/run.start"
+      },
+      "run.stop": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/run/stop.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/run.stop"
+      },
+      "set": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/set.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/set"
+      },
+      "state.eq": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/state/eq.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/state.eq"
+      }
+    }
+  },
+  "capabilities": [
+    {
+      "command": "add",
+      "effect": "write"
+    },
+    {
+      "command": "delete",
+      "effect": "write"
+    },
+    {
+      "command": "event.emit",
+      "effect": "control"
+    },
+    {
+      "command": "get",
+      "effect": "read"
+    },
+    {
+      "command": "ls",
+      "effect": "unclassified"
+    },
+    {
+      "command": "run.flush",
+      "effect": "control"
+    },
+    {
+      "command": "run.start",
+      "effect": "control"
+    },
+    {
+      "command": "run.stop",
+      "effect": "control"
+    },
+    {
+      "command": "set",
+      "effect": "write"
+    },
+    {
+      "command": "state.eq",
+      "effect": "compute"
+    }
+  ],
+  "roots": [],
+  "policies": {
+    "authority": "existing CS and selected STATE/TER/EXPOSE facades; no independent resource grant",
+    "owned_state": "none",
+    "conditional_registration": "run.start/run.stop/run.flush/event.emit require selected TER; minimal BOOT composition supplies TER"
+  },
+  "tests": [
+    "BOOT.basic_commands",
+    "BOOT.basic_source_bindings",
+    "BUILD.manifest_real_minimal"
+  ],
+  "dependency_class": "system",
+  "external_communication": [],
+  "requires": [
+    {
+      "kind": "core_api",
+      "ref": "HC.CS",
+      "origin": "source_header"
+    },
+    {
+      "kind": "library",
+      "ref": "ERROR",
+      "origin": "source_header"
+    }
+  ],
+  "optional_requires": [],
+  "provides": [
+    "add",
+    "delete",
+    "event.emit",
+    "get",
+    "ls",
+    "run.flush",
+    "run.start",
+    "run.stop",
+    "set",
+    "state.eq"
+  ],
+  "target_requirements": [],
+  "resources": [
+    "bindings.json"
+  ],
+  "lifecycle": {
+    "cleanup_plan_ref": "bindings.json#/cleanup",
+    "runtime_resources": []
+  }
+}
