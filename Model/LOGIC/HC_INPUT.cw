@@ -55,7 +55,20 @@
         }
       },
       "metadata": {
-        "authority": "source_derived_functional_role_not_exact_API"
+        "authority": "source_derived_functional_role_not_exact_API",
+        "implementation_evidence": {
+          "source": "system/core/input.py",
+          "symbol": "InputGate.write",
+          "test_file": "tests/test_hardcore_state.py",
+          "test_cases": [
+            "TestInput.test_input_only_relative_write",
+            "TestInput.test_input_reject_escape",
+            "TestInput.test_input_cannot_write_external_route"
+          ],
+          "scope": "Partial implementation: minimal $I MEM gate only; #I structured integration remains unresolved",
+          "verification": "CPYTHON_COMPONENT_TESTS_PASSED",
+          "report_ref": "developer/audits/AIGMos_1.9_Hardcore_State_Implementation_2026-12-18_v0.1.0.json"
+        }
       }
     },
     {
@@ -109,6 +122,11 @@
       "A19-006",
       "A19-054"
     ],
-    "authority": "source_derived_semantic_role_no_runtime_correspondence"
+    "authority": "source_derived_semantic_role_no_runtime_correspondence",
+    "implementation_evidence": {
+      "report_ref": "developer/audits/AIGMos_1.9_Hardcore_State_Implementation_2026-12-18_v0.1.0.json",
+      "status": "PARTIAL_COMPONENT_EVIDENCE",
+      "scope": "runtime symbol and normalized full semantic/ABI closure remain unresolved until composed runtime is verified"
+    }
   }
 }

@@ -66,7 +66,19 @@
         "source_requirement_ids": [
           "A19-055"
         ],
-        "authority": "source_derived_functional_role_not_exact_API"
+        "authority": "source_derived_functional_role_not_exact_API",
+        "implementation_evidence": {
+          "source": "system/core/state/memory.py",
+          "symbol": "MemAdapter.get",
+          "test_file": "tests/test_hardcore_state.py",
+          "test_cases": [
+            "TestMemory.test_defensive_copy",
+            "TestMemory.test_missing_and_null"
+          ],
+          "scope": "CPython evidence for volatile read",
+          "verification": "CPYTHON_COMPONENT_TESTS_PASSED",
+          "report_ref": "developer/audits/AIGMos_1.9_Hardcore_State_Implementation_2026-12-18_v0.1.0.json"
+        }
       }
     },
     {
@@ -90,7 +102,20 @@
         "source_requirement_ids": [
           "A19-055"
         ],
-        "authority": "source_derived_functional_role_not_exact_API"
+        "authority": "source_derived_functional_role_not_exact_API",
+        "implementation_evidence": {
+          "source": "system/core/state/memory.py",
+          "symbol": "MemAdapter.set",
+          "test_file": "tests/test_hardcore_state.py",
+          "test_cases": [
+            "TestMemory.test_defensive_copy",
+            "TestMemory.test_invalid_write_preserves_old",
+            "TestMemory.test_cyclic_write"
+          ],
+          "scope": "CPython evidence for volatile write; no FILE link",
+          "verification": "CPYTHON_COMPONENT_TESTS_PASSED",
+          "report_ref": "developer/audits/AIGMos_1.9_Hardcore_State_Implementation_2026-12-18_v0.1.0.json"
+        }
       }
     }
   ],
@@ -98,6 +123,11 @@
     "source_requirement_ids": [
       "A19-055"
     ],
-    "authority": "source_derived_functional_role_not_exact_API"
+    "authority": "source_derived_functional_role_not_exact_API",
+    "implementation_evidence": {
+      "report_ref": "developer/audits/AIGMos_1.9_Hardcore_State_Implementation_2026-12-18_v0.1.0.json",
+      "status": "PARTIAL_COMPONENT_EVIDENCE",
+      "scope": "runtime symbol and normalized full semantic/ABI closure remain unresolved until composed runtime is verified"
+    }
   }
 }

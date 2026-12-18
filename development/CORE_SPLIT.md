@@ -1,6 +1,6 @@
 # AIGMos 1.9 — Core hard kernel and modularization inventory
 
-**Status:** 1.8-source-based proposed partition, **unlocked**. No 1.9 source migration has been performed.  
+**Status:** 1.8-source-based proposed partition, **unlocked**. The first scoped STATE/MEM/FILE/INPUT migration is implemented in the implementation branch; other target-tree entries remain proposals. See [implementation status](IMPLEMENTATION.md).  
 **Source:** [AIGMos 1.8 @ 20383e681dd49f3be33070dba41bbcdc4034ef63](https://github.com/Th3Hypn0tist/AIGMos/tree/20383e681dd49f3be33070dba41bbcdc4034ef63).  
 **Dependency rule:** [DEPENDENCY_RULES.md](DEPENDENCY_RULES.md).
 

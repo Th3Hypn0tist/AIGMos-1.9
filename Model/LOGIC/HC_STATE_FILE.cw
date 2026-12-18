@@ -67,7 +67,19 @@
         "source_requirement_ids": [
           "A19-057"
         ],
-        "authority": "source_derived_functional_role_not_exact_API"
+        "authority": "source_derived_functional_role_not_exact_API",
+        "implementation_evidence": {
+          "source": "system/core/state/file.py",
+          "symbol": "FileAdapter.load_json",
+          "test_file": "tests/test_hardcore_state.py",
+          "test_cases": [
+            "TestFile.test_explicit_file_roundtrip",
+            "TestFile.test_existing_invalid_fails"
+          ],
+          "scope": "Explicit bound document load result (exists,value); BOOT owner not yet implemented",
+          "verification": "CPYTHON_COMPONENT_TESTS_PASSED",
+          "report_ref": "developer/audits/AIGMos_1.9_Hardcore_State_Implementation_2026-12-18_v0.1.0.json"
+        }
       }
     },
     {
@@ -96,7 +108,20 @@
         "source_requirement_ids": [
           "A19-057"
         ],
-        "authority": "source_derived_functional_role_not_exact_API"
+        "authority": "source_derived_functional_role_not_exact_API",
+        "implementation_evidence": {
+          "source": "system/core/state/file.py",
+          "symbol": "FileAdapter.save_json_atomic",
+          "test_file": "tests/test_hardcore_state.py",
+          "test_cases": [
+            "TestFile.test_failed_replace_preserves_file_and_mem",
+            "TestFile.test_verify_candidate_before_replace",
+            "TestFile.test_cleanup_error_preserves_operation_error"
+          ],
+          "scope": "CPython atomic replacement and failure semantics; no target filesystem/durability result",
+          "verification": "CPYTHON_COMPONENT_TESTS_PASSED",
+          "report_ref": "developer/audits/AIGMos_1.9_Hardcore_State_Implementation_2026-12-18_v0.1.0.json"
+        }
       }
     }
   ],
@@ -105,6 +130,11 @@
       "A19-055",
       "A19-057"
     ],
-    "authority": "source_derived_functional_role_not_exact_API"
+    "authority": "source_derived_functional_role_not_exact_API",
+    "implementation_evidence": {
+      "report_ref": "developer/audits/AIGMos_1.9_Hardcore_State_Implementation_2026-12-18_v0.1.0.json",
+      "status": "PARTIAL_COMPONENT_EVIDENCE",
+      "scope": "runtime symbol and normalized full semantic/ABI closure remain unresolved until composed runtime is verified"
+    }
   }
 }

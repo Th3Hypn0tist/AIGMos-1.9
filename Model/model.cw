@@ -7,7 +7,7 @@
     "id": "AIGMOS19_CW_MODEL",
     "name": "AIGMos 1.9 canonical CW model",
     "type": "system_architecture",
-    "version": "0.6.7"
+    "version": "0.6.8"
   },
   "specification_ref": "git-blob:Th3Hypn0tist/CW/spec_sets/CW_CORE_v1.6.0.json@3b712798e8a21a15c4981119188f340a335334b7",
   "status": "unlocked",
@@ -569,6 +569,13 @@
       "status": "open",
       "entity_ref": "#CTRCT:AIGMOS19:MODULES:BACKEND",
       "description": "CMM defines the common candidate manifest/operation-binding, lifecycle and fail-closed class semantics. Open: actual runtime adapter/registry, selected concrete provider/instance contracts, legacy effect parity and model-to-implementation correspondence/acceptance tests. No alternate command path or automatic dependency exception."
+    },
+    {
+      "gap_id": "G-016",
+      "type": "unresolved_semantics",
+      "status": "open",
+      "entity_ref": "#CTRCT:AIGMOS19:HARDCORE:STATE_ACCESS",
+      "description": "The private STATE/MEM/FILE and minimal $I INPUT implementation is tested on CPython. Actual BOOT binding, CS authorization/dispatch, TER integration, shared Error integration, #I selection, concrete target filesystem and MP execution are not yet verified; source correspondence retained as scoped evidence."
     }
   ],
   "prose": {
@@ -656,6 +663,12 @@
     "prior_draft": "developer/canonical/AIGMos_1.9_Errors_Logging_CTRCT_First_v0.1.0.json",
     "source_classification_status": "COMPLETE",
     "selected_specification_set": "CW_CORE_v1.6.0 (UNLOCKED opt-in)",
-    "updated_date": "2026-12-18"
+    "updated_date": "2026-12-18",
+    "implementation_evidence": [
+      {
+        "report_ref": "developer/audits/AIGMos_1.9_Hardcore_State_Implementation_2026-12-18_v0.1.0.json",
+        "scope": "first CPython-tested MEM/STATE/FILE/minimal INPUT implementation; not full Hardcore"
+      }
+    ]
   }
 }

@@ -50,7 +50,19 @@
         }
       },
       "metadata": {
-        "authority": "source_derived_functional_role_not_exact_API"
+        "authority": "source_derived_functional_role_not_exact_API",
+        "implementation_evidence": {
+          "source": "system/core/state/api.py",
+          "symbol": "StateEngine.read_state",
+          "test_file": "tests/test_hardcore_state.py",
+          "test_cases": [
+            "TestState.test_volatile_default",
+            "TestState.test_bound_route_longest_and_boundary"
+          ],
+          "scope": "Private implementation only; CS and AccessCore composition not yet implemented",
+          "verification": "CPYTHON_COMPONENT_TESTS_PASSED",
+          "report_ref": "developer/audits/AIGMos_1.9_Hardcore_State_Implementation_2026-12-18_v0.1.0.json"
+        }
       }
     },
     {
@@ -75,7 +87,20 @@
         }
       },
       "metadata": {
-        "authority": "source_derived_functional_role_not_exact_API"
+        "authority": "source_derived_functional_role_not_exact_API",
+        "implementation_evidence": {
+          "source": "system/core/state/api.py",
+          "symbol": "StateEngine.write_state",
+          "test_file": "tests/test_hardcore_state.py",
+          "test_cases": [
+            "TestState.test_writer_metadata_and_deletion",
+            "TestState.test_failed_write_does_not_increment",
+            "TestInput.test_input_internal_defense"
+          ],
+          "scope": "Private implementation only; CS ownership and shared Error integration not yet implemented",
+          "verification": "CPYTHON_COMPONENT_TESTS_PASSED",
+          "report_ref": "developer/audits/AIGMos_1.9_Hardcore_State_Implementation_2026-12-18_v0.1.0.json"
+        }
       }
     },
     {
@@ -122,6 +147,11 @@
       "A19-055",
       "A19-006"
     ],
-    "authority": "source_derived_semantic_role_no_runtime_correspondence"
+    "authority": "source_derived_semantic_role_no_runtime_correspondence",
+    "implementation_evidence": {
+      "report_ref": "developer/audits/AIGMos_1.9_Hardcore_State_Implementation_2026-12-18_v0.1.0.json",
+      "status": "PARTIAL_COMPONENT_EVIDENCE",
+      "scope": "runtime symbol and normalized full semantic/ABI closure remain unresolved until composed runtime is verified"
+    }
   }
 }
