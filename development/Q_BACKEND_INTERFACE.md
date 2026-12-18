@@ -14,7 +14,7 @@ Conversation identity is independent of backend/model instances. Use the existin
 #Q
 └── <id>
     ├── ch
-    ├── model
+    ├── bot
     ├── role
     ├── tools
     ├── thinking
@@ -23,7 +23,7 @@ Conversation identity is independent of backend/model instances. Use the existin
 
 - Bind the existing conversation panel to `#Q:<id>`; history resides at `#Q:<id>:ch`.
 - Preserve existing panel behavior; change the necessary address bindings rather than redesigning the conversation cycle.
-- Store conversation model and role bindings, thinking and last prompt under the conversation root.
+- Store conversation bot and role bindings, thinking and last prompt under the conversation root.
 - `tools` references the existing `#T` tool registry; do not duplicate tool definitions.
 - Do not add last_response: the response is already available in conversation history.
 - Do not add status: use the existing queue as the execution-state source.
@@ -31,7 +31,7 @@ Conversation identity is independent of backend/model instances. Use the existin
 
 ## QC
 
-`qc.<model> <output> [#T:scope] [#ROLE:id] <prompt>`
+`qc.<alias> <output> [#T:scope] [#ROLE:id] [#BOT:T:template] <prompt>`
 
 - QC is stateless generative inference with shared tool calling.
 - Output is mandatory and must be a symbol with prefix `# Q Backend interface — owner decisions
@@ -110,6 +110,42 @@ Select the highest native score if it meets the configured threshold. Multiple q
 - `system/lib/tools.py` already implements scope expansion; `system/library/tool_dispatch.py` implements authorized read-only dispatch. Reuse these without widening authority.
 - Backend contract v0.1.0 examples and BEM-T10 contain superseded Q assumptions. Prepare an explicit versioned delta rather than silently rewriting historical contracts.
 - Dependency classification, exact 1.8 serialization contract, panel bindings and complete dependency closure remain to be verified.
+
+## BOT profiles and parameter templates (2026-12-18)
+
+Owner-approved structure: `#BOT:<alias>` holds persistent bot configuration; `#BOT:T:<template>` holds reusable execution-specific parameter overrides. T is reserved, not a bot alias. Replace the conversation model binding with `#Q:<id>:bot`, referencing the bot profile. No separate PARAM namespace.
+
+`qc.<alias> <output> [#T:scope] [#ROLE:id] [#BOT:T:template] <prompt>`
+
+Resolve provider/model defaults, then explicit bot parameters, then explicit template overrides. Missing override keys inherit; templates do not mutate the bot. Resolve and authorize references using existing mechanisms; use an isolated effective parameter snapshot for each execution. Templates cannot change provider, model, digest, remote_enabled, credentials, authority or tool/role selection. Reject invalid or unsupported overrides before inference; no silent dropping, coercion, clamping or fallback. Panel and LMTS use the same resolution mechanism.
+
+### Validation derived from current implementation
+
+Source: system/cm/q/profiles.py, catalog.py, worker.py; system/library/adapters/{ollama,openai_compatible,compatible_sse,system1}.py; development/config.q.json.example.
+
+| Field | Existing validated constraint |
+|---|---|
+| timeout_seconds | exact integer 1..86400 |
+| max_tokens | exact integer 1..1048576 |
+| num_ctx | exact integer 1..16777216 |
+| stream, think, view_thinking | exact boolean |
+| provider/model | nonempty strings <=512 characters, no whitespace/NUL; provider selected |
+| digest | local required SHA-256 lowercase hex, optional sha256: prefix; remote null or same digest |
+| remote_enabled | exact boolean, true only for remote; disabled remote cannot execute |
+
+Effective max_tokens <= num_ctx. Preserve selected provider/model pin and live AC checks. Existing default alias requirement and provider selection remain until explicitly migrated. The existing profile field is num_ctx, not context_size; use num_ctx in this proposal to avoid duplicate names.
+
+Provider constraints: Ollama currently maps num_ctx to options.num_ctx and max_tokens to options.num_predict. OpenAI-compatible requires num_ctx equal to the configured model context and maps max_tokens to the configured token field; reasoning is explicitly mapped by deployment. Existing structured and tool routes are non-streaming; current chat streaming requires a supported provider and live mechanism and excludes tool binding. Thinking display is gated by think and view_thinking. System1 requires all three flags false and has its own native request limits; do not apply generative sampling to QS. Report context/budget failures through existing hard-fail behavior; a profile budget is not proof of actual model capacity.
+
+### Sampling extension — proposed validation, not existing support
+
+Current profile schema rejects additional sampling keys and inspected provider payloads do not forward them. Therefore temperature, top_p, top_k, min_p, repeat_penalty, presence_penalty, frequency_penalty and seed require explicit adapter capability and mapping implementation before acceptance.
+
+Proposed common type constraints: finite numeric temperature >=0; top_p and min_p in [0,1]; top_k exact nonnegative integer; repeat_penalty finite positive number; presence_penalty and frequency_penalty finite numbers; seed exact integer. Reject booleans as numbers, null overrides, unknown keys and duplicate JSON keys. Provider/model-specific supported ranges and sentinel values must be explicitly declared and verified; do not infer universal upper bounds or support from these type constraints. Preserve omitted provider defaults rather than inventing numeric defaults. No template may bypass effective budget or mode checks. These new sampling constraints and exact capability declaration format remain UNLOCKED pending verification.
+
+### Acceptance targets (not executed)
+
+Validate inheritance and precedence, unchanged bot configuration, isolated concurrent templates, reserved T alias, invalid/unknown/unsupported parameters, identity override rejection, context and token bounds, provider-specific payload mapping, denied reads, and no provider invocation/output mutation on invalid parameters. Verify each supported parameter is actually transmitted and accepted by the selected provider. Existing 1.8 symbol serialization and physical profile storage migration remain open.
 
 ## Open decisions
 QCM input/output contract remains deliberately open and implementation is deferred. Prioritize working text inference (QC and QS) and the existing Q panel address migration before revisiting multimodality. The executable q command is deferred. Existing command compatibility, Backend operation bindings, exact 1.8 symbol/serialization contracts and #T/#ROLE resolution must be inspected before implementation. Resolve any discrepancy with the current runtime without silently changing existing contracts.
