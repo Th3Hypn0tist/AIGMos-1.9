@@ -1,0 +1,31 @@
+{
+  "interfaces": {
+    "import.code": {
+      "module_id": "IMPORT.CODE",
+      "type": "command",
+      "operation_id": "import.code",
+      "inputs": [
+        {
+          "name": "source",
+          "type_ref": "local source path, exact selected resource alias or source symbol reference"
+        },
+        {
+          "name": "target",
+          "type_ref": "structured # STATE tree address"
+        }
+      ],
+      "outputs": [],
+      "result_contract": "CS internal Outcome / CSo"
+    }
+  },
+  "cleanup": {
+    "module_id": "IMPORT.CODE",
+    "actions": [
+      "Close command admission before removal; bounded synchronous file reads close via context manager. Imported data remains STATE-owned; no implicit deletion."
+    ]
+  },
+  "source_evidence": {
+    "composition": "AIGMos.py#build contextual commands, conditionally selected #SETUPS",
+    "communication_scope": "Conservative local filesystem declaration; no network endpoint and not a confinement proof."
+  }
+}

@@ -1,0 +1,197 @@
+{
+  "kind": "AIGMOS_MODULE",
+  "protocol": "AIGMOS_MODULE_V2",
+  "version": 1,
+  "type": "adapter",
+  "module_id": "SQLITE",
+  "summary": "Existing persistent SQLite STATE adapter, with deployment-root-bound factory (CP).",
+  "entrypoints": {
+    "registry_name": "sqlite",
+    "factory": {
+      "artifact_ref": "system/library/adapters/sqlite.py",
+      "export": "RootBoundSQLiteFactory.open"
+    },
+    "profiles": [
+      "atomic_tree",
+      "navigation",
+      "storage"
+    ],
+    "methods": {
+      "close": {
+        "artifact_ref": "system/library/adapters/sqlite.py",
+        "export": "SQLiteAdapter.close"
+      },
+      "delete": {
+        "artifact_ref": "system/library/adapters/sqlite.py",
+        "export": "SQLiteAdapter.delete"
+      },
+      "get_entry": {
+        "artifact_ref": "system/library/adapters/sqlite.py",
+        "export": "SQLiteAdapter.get_entry"
+      },
+      "list_entries": {
+        "artifact_ref": "system/library/adapters/sqlite.py",
+        "export": "SQLiteAdapter.list_entries"
+      },
+      "list_symbols": {
+        "artifact_ref": "system/library/adapters/sqlite.py",
+        "export": "SQLiteAdapter.list_symbols"
+      },
+      "replace_tree": {
+        "artifact_ref": "system/library/adapters/sqlite.py",
+        "export": "SQLiteAdapter.replace_tree"
+      },
+      "set": {
+        "artifact_ref": "system/library/adapters/sqlite.py",
+        "export": "SQLiteAdapter.set"
+      }
+    }
+  },
+  "capabilities": [
+    "storage",
+    "navigation",
+    "atomic_tree"
+  ],
+  "roots": [],
+  "policies": {
+    "authority": "Existing selected STATE mount and protected-config gate; trusted host supplies deployment root. No manifest grant or new confinement rule.",
+    "persistence": "One synchronous local SQLite connection per mounted instance; legacy kv table; atomic transaction for tree replacement. Explicit paths, no automatic parent directory creation.",
+    "target": "CP only; stdlib sqlite3 and local filesystem"
+  },
+  "tests": [
+    "SQLITE.presence",
+    "SQLITE.reopen_delete",
+    "SQLITE.isolation",
+    "SQLITE.invalid_save",
+    "SQLITE.sql_literals",
+    "SQLITE.transaction_failure",
+    "SQLITE.invalid_existing",
+    "SQLITE.schema",
+    "SQLITE.paths_close",
+    "SQLITE.navigation",
+    "SQLITE.atomic_tree_rollback",
+    "BUILD.manifest_real_sqlite"
+  ],
+  "dependency_class": "system",
+  "external_communication": [
+    {
+      "id": "database_connection",
+      "direction": "outbound",
+      "transport": "local_filesystem",
+      "protocol": "SQLite local database/VFS through Python sqlite3",
+      "method": "sqlite3.connect/Connection.close/os.path.isdir",
+      "destination": {
+        "binding_ref": "selected STATE SQLite mount factory configuration",
+        "factory_parameters": [
+          "trusted deployment root",
+          "path"
+        ],
+        "scope": "explicit persistent database path resolved by the existing local composition; SQLite-managed journal/auxiliary file I/O where applicable"
+      },
+      "purpose": "Open explicitly configured persistent database and release connection; check parent directory.",
+      "data_out": [
+        "resolved database filename"
+      ],
+      "data_in": [
+        "connection or error",
+        "filesystem status"
+      ],
+      "managed_by": "SQLITE adapter instance"
+    },
+    {
+      "id": "database_schema",
+      "direction": "outbound",
+      "transport": "local_filesystem",
+      "protocol": "SQLite local database/VFS through Python sqlite3",
+      "method": "Connection.execute (CREATE TABLE IF NOT EXISTS / PRAGMA table_info)",
+      "destination": {
+        "binding_ref": "selected STATE SQLite mount factory configuration",
+        "factory_parameters": [
+          "trusted deployment root",
+          "path"
+        ],
+        "scope": "explicit persistent database path resolved by the existing local composition; SQLite-managed journal/auxiliary file I/O where applicable"
+      },
+      "purpose": "Initialize and verify legacy kv layout.",
+      "data_out": [
+        "schema statements"
+      ],
+      "data_in": [
+        "table metadata or error"
+      ],
+      "managed_by": "SQLITE adapter instance"
+    },
+    {
+      "id": "database_read",
+      "direction": "outbound",
+      "transport": "local_filesystem",
+      "protocol": "SQLite local database/VFS through Python sqlite3",
+      "method": "Connection.execute (SELECT)",
+      "destination": {
+        "binding_ref": "selected STATE SQLite mount factory configuration",
+        "factory_parameters": [
+          "trusted deployment root",
+          "path"
+        ],
+        "scope": "explicit persistent database path resolved by the existing local composition; SQLite-managed journal/auxiliary file I/O where applicable"
+      },
+      "purpose": "Read persisted symbol data and project navigation.",
+      "data_out": [
+        "symbol key or query"
+      ],
+      "data_in": [
+        "symbol keys",
+        "JSON value or error"
+      ],
+      "managed_by": "SQLITE adapter instance"
+    },
+    {
+      "id": "database_transaction",
+      "direction": "outbound",
+      "transport": "local_filesystem",
+      "protocol": "SQLite local database/VFS through Python sqlite3",
+      "method": "Connection.execute / executemany / transaction context",
+      "destination": {
+        "binding_ref": "selected STATE SQLite mount factory configuration",
+        "factory_parameters": [
+          "trusted deployment root",
+          "path"
+        ],
+        "scope": "explicit persistent database path resolved by the existing local composition; SQLite-managed journal/auxiliary file I/O where applicable"
+      },
+      "purpose": "Persist, delete or atomically replace selected symbolic subtree.",
+      "data_out": [
+        "symbol keys",
+        "JSON values",
+        "transaction statements"
+      ],
+      "data_in": [
+        "transaction outcome or error"
+      ],
+      "managed_by": "SQLITE adapter instance"
+    }
+  ],
+  "requires": [],
+  "optional_requires": [],
+  "provides": [
+    "atomic_tree",
+    "navigation",
+    "storage"
+  ],
+  "target_requirements": [
+    "CP Python sqlite3 and persistent local database storage"
+  ],
+  "resources": [
+    "bindings.json"
+  ],
+  "lifecycle": {
+    "cleanup_plan_ref": "bindings.json#/cleanup",
+    "runtime_resources": [
+      {
+        "id": "sqlite_instance",
+        "managed_by": "runtime",
+        "release_ref": "bindings.json#/releases/sqlite_instance"
+      }
+    ]
+  }
+}

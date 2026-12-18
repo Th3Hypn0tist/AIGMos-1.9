@@ -1,0 +1,21 @@
+{
+  "cleanup": {
+    "module_id": "SQLITE",
+    "actions": [
+      "Existing mount owner closes each connection without deleting persisted data."
+    ]
+  },
+  "releases": {
+    "sqlite_instance": {
+      "module_id": "SQLITE",
+      "resource_id": "sqlite_instance",
+      "managed_by": "runtime",
+      "adapter_method": "close"
+    }
+  },
+  "source_evidence": {
+    "implementation": "system/library/adapters/sqlite.py",
+    "factory_binding": "AIGMos.py#build supplies resolved deployment root to RootBoundSQLiteFactory(root).open; raw create_adapter remains unchanged",
+    "communication_scope": "Local database/VFS, not a network SQL endpoint; file location and auxiliary I/O are deployment-specific and not certified by declaration."
+  }
+}

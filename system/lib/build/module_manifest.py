@@ -3,7 +3,7 @@
 # target: CP
 """Offline common-manifest preflight for the existing source builder.
 
-CMM v0.1.0 + adapter delta v0.1.1, MEC v0.1.0, BEM v0.1.0. No module execution or admission.
+CMM v0.1.0 + adapter delta v0.1.1 + alias clarification v0.1.2, MEC v0.1.0, BEM v0.1.0. No module execution or admission.
 The pinned schema remains the only structural authority. This intentionally
 supports only its keyword subset, not arbitrary JSON Schema documents.
 """
@@ -23,6 +23,8 @@ CONTRACT = "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.0.json"
 CONTRACT_BLOB = "a3334e54dcc732d244647a57d6573edabbeea5ee"
 ADAPTER_DELTA = "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.1.json"
 ADAPTER_DELTA_BLOB = "71052f2879459bf4da0b622d3075f6c6ae4721c5"
+ALIAS_CONTRACT = "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.2.json"
+ALIAS_CONTRACT_BLOB = "dea9780b58c676f37b88e7610c3afec68d348e96"
 
 
 class ManifestError(ValueError):
@@ -193,6 +195,51 @@ def _static_export(path, export, raw):
     return node.lineno
 
 
+
+def _static_alias_registration(source, export, raw, target, alias):
+    """Recognize the existing explicit, straight-line Python registry binding.
+
+    This is deliberately not a generic AST execution emulator. A different
+    composition pattern needs separate evidence, not an inferred alias.
+    """
+    tree = ast.parse(raw.decode("utf-8"), filename=source)
+    binders = [node for node in tree.body if isinstance(node, ast.FunctionDef)
+               and node.name == export]
+    if len(binders) != 1:
+        _fail(alias, "alias binder must be one explicit function")
+    calls = []
+    for stmt in binders[0].body:
+        if not isinstance(stmt, ast.Expr) or not isinstance(stmt.value, ast.Call):
+            continue
+        call = stmt.value
+        if not isinstance(call.func, ast.Attribute) or not isinstance(call.func.value, ast.Name):
+            continue
+        if call.func.attr not in ("register", "register_source") or not call.args:
+            continue
+        name = call.args[0]
+        if not isinstance(name, ast.Constant) or type(name.value) is not str:
+            continue
+        if (call.func.attr, name.value) in (("register", alias), ("register_source", "/" + source)):
+            calls.append(call)
+    regular = [call for call in calls if call.func.attr == "register_source"]
+    aliases = [call for call in calls if call.func.attr == "register"]
+    if len(regular) != 1 or len(aliases) != 1:
+        _fail(alias, "missing or ambiguous explicit alias registration")
+    primary, alternative = regular[0], aliases[0]
+    def descriptor(call):
+        if (len(call.args) != 2 or not isinstance(call.args[1], ast.Name)
+                or len(call.keywords) != 1 or call.keywords[0].arg != "effect"
+                or not isinstance(call.keywords[0].value, ast.Constant)
+                or call.keywords[0].value.value not in ("read", "compute", "result", "write", "control")):
+            _fail(alias, "unsupported explicit alias registration binding")
+        return (call.func.value.id, call.args[1].id, call.keywords[0].value.value)
+    if (command_name_from_source("/" + source) != target
+            or descriptor(primary) != descriptor(alternative)):
+        _fail(alias, "alias handler or effect differs from primary registration")
+    return {"primary_line": primary.lineno, "alias_line": alternative.lineno,
+            "effect": descriptor(primary)[2]}
+
+
 def _manifest_bindings(owner, manifest, manifest_path, selected_sources, files, adapter_contract=None):
     """Candidate CP static reference evidence over the selected snapshot.
 
@@ -233,8 +280,6 @@ def _manifest_bindings(owner, manifest, manifest_path, selected_sources, files, 
     for name, value in (() if adapter_contract is not None else sorted(entries.items())):
         if name in ("commands", "operations"):
             for identity, operation in sorted(value.items()):
-                record = binding(name + "/" + identity, operation["implementation"],
-                                 identity if name == "commands" else None)
                 interface = resolve(operation["interface_ref"])
                 if (type(interface) is not dict or interface.get("module_id") != owner
                         or interface.get("operation_id") != identity
@@ -242,6 +287,27 @@ def _manifest_bindings(owner, manifest, manifest_path, selected_sources, files, 
                     _fail(identity, "interface identity differs from declared entrypoint")
                 _unique_typed_ports(interface.get("inputs"), identity + "/inputs")
                 _unique_typed_ports(interface.get("outputs"), identity + "/outputs")
+                alias = None
+                if "alias_of" in interface:
+                    alias = interface["alias_of"]
+                    if (name != "commands" or manifest["protocol"] != "AIGMOS_MODULE_V2"
+                            or type(alias) is not str or alias == identity or alias not in value):
+                        _fail(identity, "invalid explicit command alias target")
+                    primary = value[alias]
+                    primary_interface = resolve(primary["interface_ref"])
+                    if (type(primary_interface) is not dict or "alias_of" in primary_interface
+                            or primary_interface.get("operation_id") != alias
+                            or {k: v for k, v in primary_interface.items() if k != "operation_id"}
+                            != {k: v for k, v in interface.items() if k not in ("alias_of", "operation_id")}
+                            or primary["implementation"] != operation["implementation"]
+                            or primary.get("backend_operation") != operation.get("backend_operation")):
+                        _fail(identity, "alias interface or implementation differs from primary")
+                record = binding(name + "/" + identity, operation["implementation"],
+                                 alias if alias is not None else identity if name == "commands" else None)
+                if alias is not None:
+                    record["alias_of"] = alias
+                    record["alias_registration"] = _static_alias_registration(
+                        record["artifact_ref"], record["export"], files[record["artifact_ref"]], alias, identity)
                 record["interface_ref"] = operation["interface_ref"]
         else:
             binding(name, value)
@@ -324,6 +390,11 @@ class ManifestSpec:
         if delta["base_contract"] != {"path": CONTRACT, "blob_sha": CONTRACT_BLOB,
                                       "protocol": self._schema["properties"]["protocol"]["const"]}:
             _fail("schema", "adapter delta base contract mismatch")
+        alias_contract = _pinned(root, ALIAS_CONTRACT, ALIAS_CONTRACT_BLOB)
+        if (alias_contract["base_contract"] != {"path": CONTRACT, "blob_sha": CONTRACT_BLOB}
+                or alias_contract["adapter_delta"] != {"path": ADAPTER_DELTA,
+                    "blob_sha": ADAPTER_DELTA_BLOB, "protocol": delta["schema_delta"]["protocol"]}):
+            _fail("schema", "alias clarification base contract mismatch")
         update = delta["schema_delta"]
         self._v2 = deepcopy(self._schema)
         self._v2["$id"] = update["schema_id"]
@@ -505,7 +576,7 @@ class ManifestSpec:
                 surfaces.append({"module_id": owner, "surface": surface})
         static_bindings = {owner: _manifest_bindings(owner, m, manifest_paths[owner], selected_sources, files, adapters.get(owner))
                            for owner, m in parsed.items()}
-        return {"status": "partial_preflight", "static_bindings": static_bindings, "schema_blob": CONTRACT_BLOB, "adapter_delta_blob": ADAPTER_DELTA_BLOB,
+        return {"status": "partial_preflight", "static_bindings": static_bindings, "schema_blob": CONTRACT_BLOB, "adapter_delta_blob": ADAPTER_DELTA_BLOB, "alias_contract_blob": ALIAS_CONTRACT_BLOB,
                 "module_ids": sorted(selected), "external_communication": surfaces,
                 "communication_implementation_evidence": "unverified",
                 "admission": "not_performed",

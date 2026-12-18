@@ -109,6 +109,14 @@
               "source_record_ref": "CMM-012",
               "provenance_class": "derived_candidate_requirement",
               "status": "unlocked"
+            },
+            {
+              "id": "CMM-013",
+              "requirement": "An explicitly registered alias is a distinct exact CS entrypoint in the selected V2 manifest. Its referenced local interface descriptor declares alias_of, naming a non-alias primary command in the same module. All other interface fields except the operation identity are identical; implementation and optional Backend operation binding match the primary. No alias chain, implicit name derivation, alternate execution path or authority grant. The existing trusted registry must bind the same handler, redaction and effect to both names. The candidate CP static checker recognizes only the existing explicit straight-line register_source and register pair with the same handler name, registry and literal effect; other binding patterns require separate explicit evidence. Source evidence is not runtime execution proof. V1 structural semantics are unchanged and V1 alias preflight does not infer a V2 binding.",
+              "source_file": "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.2.json",
+              "source_record_ref": "CMM-013",
+              "provenance_class": "derived_candidate_requirement",
+              "status": "unlocked"
             }
           ]
         },
@@ -136,7 +144,8 @@
           "dependency_classes_contract_ref": "#CTRCT:AIGMOS19:MODULES:MODULE_DEPENDENCY_CLASSES",
           "backend_contract_ref": "#CTRCT:AIGMOS19:MODULES:BACKEND",
           "active_adapter_binding_delta_ref": "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.1.json#/schema_delta",
-          "adapter_manifest_protocol": "AIGMOS_MODULE_V2"
+          "adapter_manifest_protocol": "AIGMOS_MODULE_V2",
+          "command_alias_clarification_ref": "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.2.json#/requirements"
         },
         "properties": {
           "binding_status": "candidate",
@@ -174,9 +183,11 @@
       "CMM-009",
       "CMM-010",
       "CMM-011",
-      "CMM-012"
+      "CMM-012",
+      "CMM-013"
     ],
     "review_status": "UNLOCKED",
-    "adapter_binding_delta_source": "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.1.json"
+    "adapter_binding_delta_source": "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.1.json",
+    "command_alias_clarification_source": "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.2.json"
   }
 }

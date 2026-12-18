@@ -1,0 +1,32 @@
+{
+  "interfaces": {
+    "test": {
+      "module_id": "TEST",
+      "type": "command",
+      "operation_id": "test",
+      "inputs": [
+        {
+          "name": "group",
+          "type_ref": "exact selected test group or all"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "report",
+          "type_ref": "native test result text"
+        }
+      ],
+      "result_contract": "CS internal Outcome / CSo"
+    }
+  },
+  "cleanup": {
+    "module_id": "TEST",
+    "actions": [
+      "Close command admission before removal. Existing synchronous runner must finish; fixture-owned resources and cleanup remain fixture responsibilities."
+    ]
+  },
+  "source_evidence": {
+    "composition": "tests/system/native_catalog.py#register_native selected by AIGMos.py#build; not a captured system source provider",
+    "direct_external_communication": "Binder returns report through CS; TEST_RUNNER invokes selected callable fixtures. Delegated fixture I/O is not classified or proven by this empty direct binder inventory."
+  }
+}

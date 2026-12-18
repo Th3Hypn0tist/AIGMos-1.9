@@ -2,7 +2,7 @@
 
 ## Backend/common manifest integration (2026-12-18)
 
-See [integration checkpoint](BACKEND_MANIFEST_INTEGRATION.md). Runtime baseline `a087d9f6`; 0.6.9 CW model, checkpoint 0.1.2 actual BASIC/MEM/FILE/EXPOSE_CONTROL manifest static preflight and native registry correspondence; production admission still open. Existing foundation queue remains active; prior dated baseline counts are historical.
+See [integration checkpoint](BACKEND_MANIFEST_INTEGRATION.md). Runtime baseline `a087d9f6`; 0.6.10 CW model, checkpoint 0.1.3 eight actual selected primitive manifests with native registry correspondence; production admission still open. Existing foundation queue remains active; prior dated baseline counts are historical.
 
 ## Active restoration queue (2026-12-05, v0.2.0)
 
@@ -13,7 +13,7 @@ Päivitetty 2026-12-02. Tilat: `[ ]` avoin · `[x]` todennettu kyseisessä rajat
 
 ## Aktiivinen vaihe — CW-first / UNLOCKED
 
-Nykyinen mallikandidaatti 0.6.9: 75 #CTRCT + 16 #LOGIC + 10 #ABS, 101 shardia + root. Aiemmat inventaarioluvut kuvaavat historiallisia lähtötiloja.
+Nykyinen mallikandidaatti 0.6.10: 75 #CTRCT + 16 #LOGIC + 10 #ABS, 101 shardia + root. Aiemmat inventaarioluvut kuvaavat historiallisia lähtötiloja.
 
 SSOT: [Model/model.cw](../Model/model.cw). Lähtötilanne: [CW-handover 2026-11-28](../developer/handovers/AIGMos_1.9_CW_Handoff_2026-11-28_v0.1.0.md). Malli tarkastettu revision `9f82a8985fce0f41ba55bbf708ca1445c9d545cf` pohjalta.
 

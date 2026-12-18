@@ -28,7 +28,7 @@ from system.library.expose.static_html import options as static_options, binding
 from system.library.commands.expose_control import register as register_expose
 from system.library.commands.basic import register
 from system.library.adapters.mem import create_adapter as mem
-from system.library.adapters.sqlite import create_adapter as sqlite
+from system.library.adapters.sqlite import RootBoundSQLiteFactory
 
 
 SOURCE_ROOT = Path(__file__).resolve().parent
@@ -304,9 +304,6 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
     # This checkout launcher is outside the current static source scope.
     import_code = import_module("system.library.commands.import.code")
 
-    def open_sqlite(path):
-        return sqlite(str(root / path))
-
     bundled = str(SOURCE_ROOT / "library/setups")
     setup_enabled = False
     initial_script = []
@@ -361,7 +358,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
     # set is explicit for this profile, not a recovery implementation.
     return Boot("CP", str(root), ("$SQLITE", "$MEM", "#SETUPS"), (), "$SQLITE",
                 {"mem": (mem, ("storage", "navigation", "atomic_tree")),
-                 "sqlite": (open_sqlite, ("storage", "navigation", "atomic_tree"))},
+                 "sqlite": (RootBoundSQLiteFactory(root).open, ("storage", "navigation", "atomic_tree"))},
                 None, restore, dependencies, contextual_command_setup=commands,
                 script_reader=scripts, expose_setup=expose_setup,
                 owners={"exposes": validate_exposes},

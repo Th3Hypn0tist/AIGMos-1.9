@@ -1,0 +1,51 @@
+{
+  "interfaces": {
+    "help": {
+      "module_id": "HELP",
+      "type": "command",
+      "operation_id": "help",
+      "inputs": [
+        {
+          "name": "command",
+          "type_ref": "optional exact selected CS command name"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "help",
+          "type_ref": "text"
+        }
+      ],
+      "result_contract": "CS internal Outcome / CSo"
+    },
+    "/help": {
+      "module_id": "HELP",
+      "type": "command",
+      "operation_id": "/help",
+      "inputs": [
+        {
+          "name": "command",
+          "type_ref": "optional exact selected CS command name"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "help",
+          "type_ref": "text"
+        }
+      ],
+      "result_contract": "CS internal Outcome / CSo",
+      "alias_of": "help"
+    }
+  },
+  "cleanup": {
+    "module_id": "HELP",
+    "actions": [
+      "Close command admission before removal; no owned active resource."
+    ]
+  },
+  "source_evidence": {
+    "composition": "system/library/commands/help.py#register",
+    "direct_external_communication": "No direct external channel in help binder; returns text via existing CS outcome. Not an AC-filtered projection."
+  }
+}

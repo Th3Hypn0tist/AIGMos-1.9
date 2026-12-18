@@ -1,0 +1,30 @@
+{
+  "document_type": "AIGMOS19_COMMON_MODULE_MANIFEST_ALIAS_CLARIFICATION",
+  "identity": {
+    "id": "AIGMOS19_COMMON_MODULE_MANIFEST",
+    "version": "0.1.2",
+    "date": "2026-12-18"
+  },
+  "status": "UNLOCKED",
+  "purpose": "Explicitly bind existing direct CS aliases without inferring command names or widening authority. The common V2 manifest schema is unchanged; this clarifies the referenced command interface descriptor and selected CP preflight evidence.",
+  "base_contract": {
+    "path": "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.0.json",
+    "blob_sha": "a3334e54dcc732d244647a57d6573edabbeea5ee"
+  },
+  "adapter_delta": {
+    "path": "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.1.json",
+    "blob_sha": "71052f2879459bf4da0b622d3075f6c6ae4721c5",
+    "protocol": "AIGMOS_MODULE_V2"
+  },
+  "requirements": [
+    {
+      "id": "CMM-013",
+      "rule": "An explicitly registered alias is a distinct exact CS entrypoint in the selected V2 manifest. Its referenced local interface descriptor declares alias_of, naming a non-alias primary command in the same module. All other interface fields except the operation identity are identical; implementation and optional Backend operation binding match the primary. No alias chain, implicit name derivation, alternate execution path or authority grant. The existing trusted registry must bind the same handler, redaction and effect to both names. The candidate CP static checker recognizes only the existing explicit straight-line register_source and register pair with the same handler name, registry and literal effect; other binding patterns require separate explicit evidence. Source evidence is not runtime execution proof. V1 structural semantics are unchanged and V1 alias preflight does not infer a V2 binding.",
+      "derivation": "CMM-001/002/003/008/009; CommandRegistry.register_source and register; existing HELP /help"
+    }
+  ],
+  "verification_scope": {
+    "static": "Exact selected source + explicit same-owner local interface reference with alias_of; no source load or runtime alias creation.",
+    "runtime": "Native registry handler, effect, redaction and invocation correspondence; no protected/remote HELP authority or production lifecycle admission."
+  }
+}

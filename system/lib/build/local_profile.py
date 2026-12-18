@@ -109,6 +109,10 @@ def adapter_profile_registry():
 MANIFEST_PATHS = {"BASIC": "system/library/commands/basic/module.json",
                   "MEM": "system/library/adapters/mem/module.json",
                   "FILE": "system/library/adapters/file/module.json",
+                  "SQLITE": "system/library/adapters/sqlite/module.json",
+                  "HELP": "system/library/commands/help/module.json",
+                  "TEST": "system/library/commands/test/module.json",
+                  "IMPORT.CODE": "system/library/commands/import/module.json",
                   "EXPOSE_CONTROL": "system/library/commands/expose_control/module.json"}
 
 

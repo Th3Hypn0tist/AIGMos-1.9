@@ -13,6 +13,7 @@ import json
 import math
 import os
 import sqlite3
+from pathlib import Path
 
 
 def _validate(value, active=None):
@@ -185,3 +186,17 @@ class SQLiteAdapter:
 
 def create_adapter(path):
     return SQLiteAdapter(path)
+
+
+class RootBoundSQLiteFactory:
+    """Trusted composition binds the deployment root before mount registration.
+
+    Does not open a resource until called by the existing AdapterRegistry.
+    Path authorization remains the composition's existing config gate; this
+    is not a new confinement rule and preserves absolute-path semantics.
+    """
+    def __init__(self, root):
+        self._root = Path(root)
+
+    def open(self, path):
+        return create_adapter(str(self._root / path))

@@ -1121,14 +1121,14 @@ def test_manifest_selection_fail_closed():
 
 
 def test_manifest_pins_fail_closed():
-    from system.lib.build.module_manifest import ManifestSpec, CONTRACT, ADAPTER_DELTA
+    from system.lib.build.module_manifest import ManifestSpec, CONTRACT, ADAPTER_DELTA, ALIAS_CONTRACT
     import shutil
     source_root = Path(__file__).resolve().parents[2]
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         shutil.copytree(source_root / "developer/contracts", root / "developer/contracts")
         ManifestSpec(root)
-        for ref in (CONTRACT, ADAPTER_DELTA):
+        for ref in (CONTRACT, ADAPTER_DELTA, ALIAS_CONTRACT):
             path = root / ref
             original = path.read_bytes()
             path.write_bytes(original + b" ")
@@ -1159,10 +1159,15 @@ def test_manifest_static_bindings_fail_closed():
         def wrong_command(m):
             m["entrypoints"]["commands"]["other"] = m["entrypoints"]["commands"].pop("demo.run")
             m["provides"] = ["other"]
-        reject(wrong_command, "declared CS identity differs")
         meta_path = target.parent / "bindings.json"
         import json
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        # Isolate source identity failure: give the wrong name a matching
+        # interface so it cannot pass solely by failing interface validation.
+        meta["interface"]["operation_id"] = "other"
+        meta_path.write_bytes(_manifest_bytes(meta))
+        reject(wrong_command, "declared CS identity differs")
+        meta["interface"]["operation_id"] = "demo.run"
         meta["interface"]["outputs"] = [{"name": "x", "type_ref": ""}]
         meta_path.write_bytes(_manifest_bytes(meta))
         rejects(lambda: _selected_manifests(root, ownership, categories, paths), "invalid typed port")
@@ -1200,7 +1205,8 @@ def test_manifest_real_minimal():
             for path, digest in evidence["reference_files"].items():
                 check(digest == snap.inventory()["files"][path], "Reference file hash lost")
         check(report["selected"] == selection(snap, target, ROOTS)["selected"], "Manifest changed source selection")
-    rejects(lambda: selection(snap, "CP", LOCAL_CP_ROOTS, manifest_spec=spec), "Missing or unexpected manifest")
+    check(selection(snap, "CP", LOCAL_CP_ROOTS, manifest_spec=spec)["manifest_preflight"]["module_ids"] == ["BASIC", "HELP", "IMPORT.CODE", "MEM", "SQLITE"], "Local selected primitive manifests incomplete")
+    rejects(lambda: selection(snap, "CP", LOCAL_CP_ROOTS + ("STATIC_HTML",), manifest_spec=spec), "Missing or unexpected manifest")
     # Test the actual selected local BOOT's registry, not a second registry
     # or dynamically loaded manifest implementation. The full local profile
     # is still legacy source-only; these are correspondence checks only.
@@ -1252,7 +1258,7 @@ def _check_adapter_registry(source_root, boot, mount_name, manifest, selected):
     check(boot._mounts.adapter_type(mount_name) == entry["registry_name"], "Adapter name differs")
     factory = adapters._factories[entry["registry_name"]][0]
     check(Path(factory.__code__.co_filename).resolve() == (source_root / entry["factory"]["artifact_ref"]).resolve()
-          and factory.__name__ == entry["factory"]["export"], "Actual adapter factory differs")
+          and factory.__qualname__ == entry["factory"]["export"], "Actual adapter factory differs")
     catalog = adapters.profile_contracts()
     for profile in entry["profiles"]:
         check(set(catalog["profiles"][profile]) == set(selected["profiles"][profile]), "Selected profile definition differs")
@@ -1406,6 +1412,205 @@ def test_manifest_real_expose():
             boot.close()
 
 
+def test_manifest_alias_fail_closed():
+    import copy
+    import json
+    from system.lib.build.module_manifest import _manifest_bindings
+    from system.lib.build.local_profile import MANIFEST_PATHS
+    source_root = Path(__file__).resolve().parents[2]
+    path = MANIFEST_PATHS["HELP"]
+    source = "system/library/commands/help.py"
+    resource = str(Path(path).with_name("bindings.json"))
+    manifest = json.loads((source_root / path).read_text())
+    bindings = json.loads((source_root / resource).read_text())
+    raw = (source_root / source).read_bytes()
+    def verify(m=manifest, b=bindings, code=raw):
+        return _manifest_bindings("HELP", m, path, {source: "HELP"},
+                                  {source: code, resource: _manifest_bytes(b)})
+    result = verify()
+    records = {r["entry"]: r for r in result["bindings"]}
+    check(records["commands//help"]["alias_of"] == "help"
+          and records["commands//help"]["alias_registration"]["effect"] == "read", "Alias evidence missing")
+    def invalid(change, reason):
+        candidate = copy.deepcopy(bindings)
+        change(candidate["interfaces"])
+        rejects(lambda: verify(b=candidate), reason)
+    invalid(lambda i: i["/help"].pop("alias_of"), "CS identity differs")
+    invalid(lambda i: i["/help"].update(alias_of="absent"), "invalid explicit command alias target")
+    invalid(lambda i: i["/help"].update(alias_of="/help"), "invalid explicit command alias target")
+    invalid(lambda i: i["help"].update(alias_of="/help"), "alias interface or implementation differs")
+    invalid(lambda i: i["/help"].update(inputs=[]), "alias interface or implementation differs")
+    v1 = copy.deepcopy(manifest)
+    v1["protocol"] = "AIGMOS_MODULE_V1"
+    rejects(lambda: verify(m=v1), "invalid explicit command alias target")
+    rejects(lambda: verify(code=raw.replace(b'registry.register("/help", handle, effect="read")',
+                        b'registry.register("/not_help", handle, effect="read")')),
+            "missing or ambiguous explicit alias registration")
+    rejects(lambda: verify(code=raw.replace(b'registry.register("/help", handle, effect="read")',
+                        b'registry.register("/help", handle, effect="write")')),
+            "alias handler or effect differs")
+    rejects(lambda: verify(code=raw.replace(b'registry.register("/help", handle, effect="read")',
+                        b'registry.register("/help", another, effect="read")')),
+            "alias handler or effect differs")
+
+
+def test_manifest_real_sqlite():
+    import json
+    import sqlite3
+    from AIGMos import build
+    from system.lib.build.local_profile import MANIFEST_PATHS
+    source_root = Path(__file__).resolve().parents[2]
+    snap, spec = Snapshot(source_root), _manifest_spec()
+    report = selection(snap, "CP", ROOTS + ("SQLITE",), manifest_spec=spec)["manifest_preflight"]
+    check(len(report["static_bindings"]["SQLITE"]["bindings"]) == 8, "SQLITE binding count")
+    check(len(report["external_communication"]) == 4 and all(s["module_id"] == "SQLITE" and s["surface"]["transport"] == "local_filesystem" for s in report["external_communication"]), "SQLITE boundary scope")
+    rejects(lambda: selection(snap, "MP", ROOTS + ("SQLITE",), manifest_spec=spec), "Incompatible target")
+    manifest = json.loads((source_root / MANIFEST_PATHS["SQLITE"]).read_text())
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        local_config(root)
+        boot = build(root, test_enabled=False)
+        try:
+            boot.start()
+            for mount in ("$SQLITE", "#SETUPS"):
+                _check_adapter_registry(source_root, boot, mount, manifest,
+                                        report["static_bindings"]["SQLITE"]["adapter_profiles"])
+            first, second = boot._mounts.resolve("$SQLITE"), boot._mounts.resolve("#SETUPS")
+            check(first is not second, "SQLite instances unexpectedly shared")
+            check(Path(first._path) == root / "state.sqlite" and Path(second._path) == root / "setups.sqlite",
+                  "Trusted host deployment path binding differs")
+            check(boot.execute("set $system:manifesttest 42").cso() == "OK", "SQLITE write failed")
+            check(boot.execute("get $system:manifesttest").cso() == 42, "SQLITE read failed")
+        finally:
+            boot.close()
+        for instance in (first, second):
+            try:
+                instance.get_entry("manifesttest")
+            except RuntimeError:
+                pass
+            else:
+                raise AssertionError("SQLite connection left open")
+        db = sqlite3.connect(root / "state.sqlite")
+        try:
+            check(db.execute("SELECT value FROM kv WHERE symbol=?", ("$system:manifesttest",)).fetchone() == ("42",), "SQLite persisted value differs")
+        finally:
+            db.close()
+        boot = build(root, test_enabled=False)
+        try:
+            boot.start()
+            check(boot.execute("get $system:manifesttest").cso() == 42, "SQLite restart lost value")
+        finally:
+            boot.close()
+
+
+def test_manifest_real_help():
+    import json
+    from AIGMos import build
+    from system.lib.build.local_profile import MANIFEST_PATHS
+    source_root = Path(__file__).resolve().parents[2]
+    snap, spec = Snapshot(source_root), _manifest_spec()
+    evidence = selection(snap, "CP", ROOTS + ("HELP",), manifest_spec=spec)["manifest_preflight"]["static_bindings"]["HELP"]
+    check(len(evidence["bindings"]) == 2, "HELP binding coverage")
+    manifest = json.loads((source_root / MANIFEST_PATHS["HELP"]).read_text())
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory); local_config(root)
+        boot = build(root, test_enabled=False)
+        try:
+            boot.start()
+            registry = boot._cs._registry
+            primary, alias = registry.resolve("help"), registry.resolve("/help")
+            check(primary == alias and primary[0] is alias[0], "Alias handler differs")
+            for name in manifest["provides"]:
+                binding = manifest["entrypoints"]["commands"][name]["implementation"]
+                handler = registry.resolve(name)[0]
+                check(registry.effect(name) == "read" and handler.__qualname__.split(".")[0] == binding["export"]
+                      and Path(handler.__code__.co_filename).resolve() == (source_root / binding["artifact_ref"]).resolve(), "HELP actual registry mismatch")
+            check(registry.source_path("help") == "/system/library/commands/help.py" and registry.source_path("/help") is None, "Direct alias provenance differs")
+            primary_result, alias_result = boot.execute("help get"), boot.execute("/help get")
+            check(not primary_result.is_failure() and primary_result.cso() == alias_result.cso(), "Alias result differs")
+        finally:
+            boot.close()
+
+
+def test_manifest_real_import():
+    import json
+    from AIGMos import build
+    from system.lib.build.local_profile import MANIFEST_PATHS
+    source_root = Path(__file__).resolve().parents[2]
+    snap, spec = Snapshot(source_root), _manifest_spec()
+    report = selection(snap, "CP", LOCAL_CP_ROOTS + ("FILE", "EXPOSE_CONTROL"), manifest_spec=spec)["manifest_preflight"]
+    check(report["module_ids"] == ["BASIC", "EXPOSE_CONTROL", "FILE", "HELP", "IMPORT.CODE", "MEM", "SQLITE"], "Combined selected primitive coverage differs")
+    check(len(report["external_communication"]) == 9, "Combined boundary inventory differs")
+    manifest = json.loads((source_root / MANIFEST_PATHS["IMPORT.CODE"]).read_text())
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory); local_config(root)
+        (root / "source.txt").write_text("manifest sample", encoding="utf-8")
+        boot = build(root, test_enabled=False)
+        try:
+            boot.start()
+            registry = boot._cs._registry
+            handler = registry.resolve("import.code")[0]
+            binding = manifest["entrypoints"]["commands"]["import.code"]["implementation"]
+            check(registry.source_path("import.code") == "/" + binding["artifact_ref"]
+                  and handler.__qualname__.split(".")[0] == binding["export"]
+                  and Path(handler.__code__.co_filename).resolve() == (source_root / binding["artifact_ref"]).resolve()
+                  and registry.effect("import.code") == "write", "IMPORT.CODE actual registry mismatch")
+            check(boot.execute("import.code source.txt #SETUPS:manifest").cso() == "OK", "Import failed")
+            check(boot.execute("get #SETUPS:manifest:source.txt").cso() == "manifest sample", "Import readback differs")
+            check(boot.execute("import.code config/config.json #SETUPS:manifest").is_failure(), "Protected import permitted")
+            check(boot.execute("get #SETUPS:manifest:source.txt").cso() == "manifest sample", "Rejected import mutated STATE")
+        finally:
+            boot.close()
+        def unstructured(config):
+            config["state"]["structured"] = False
+            config["state"]["bindings"].pop("#SETUPS")
+        local_config(root, unstructured)
+        boot = build(root, test_enabled=False)
+        try:
+            boot.start()
+            check(boot._cs._registry.resolve("import.code") is None, "Unselected structured command registered")
+        finally:
+            boot.close()
+
+
+
+def test_manifest_real_test():
+    import json
+    from AIGMos import build
+    from system.lib.build.local_profile import MANIFEST_PATHS
+    source_root = Path(__file__).resolve().parents[2]
+    snap, spec = Snapshot(source_root), _manifest_spec()
+    report = selection(snap, "CP", LOCAL_CP_ROOTS + ("FILE", "EXPOSE_CONTROL", "TEST"), manifest_spec=spec)["manifest_preflight"]
+    check(report["module_ids"] == ["BASIC", "EXPOSE_CONTROL", "FILE", "HELP", "IMPORT.CODE", "MEM", "SQLITE", "TEST"], "Combined manifest selection differs")
+    manifest = json.loads((source_root / MANIFEST_PATHS["TEST"]).read_text())
+    check(len(report["static_bindings"]["TEST"]["bindings"]) == 1, "TEST binding coverage")
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory); local_config(root)
+        boot = build(root, test_enabled=True)
+        try:
+            boot.start()
+            registry = boot._cs._registry
+            handler, redact = registry.resolve("test")
+            binding = manifest["entrypoints"]["commands"]["test"]["implementation"]
+            check(registry.source_path("test") == "/" + binding["artifact_ref"]
+                  and handler.__qualname__.split(".")[0] == binding["export"]
+                  and Path(handler.__code__.co_filename).resolve() == (source_root / binding["artifact_ref"]).resolve()
+                  and registry.effect("test") == "control" and redact("unknown") == "[REDACTED]", "TEST actual registry mismatch")
+            from tests.system.test_sqlite import SQLITE_CASES
+            result = boot.execute("test sqlite")
+            total = len(SQLITE_CASES)
+            check(not result.is_failure() and f"TOTAL {total} | OK {total} | ERROR 0" in result.cso(), "Selected SQLite fixtures failed")
+        finally:
+            boot.close()
+        boot = build(root, test_enabled=False)
+        try:
+            boot.start()
+            check(boot._cs._registry.resolve("test") is None, "Disabled native test command registered")
+        finally:
+            boot.close()
+
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -1449,4 +1654,9 @@ BUILD_CASES = (
     ("BUILD.manifest_adapter_v2", test_manifest_adapter_v2_fail_closed),
     ("BUILD.manifest_real_file", test_manifest_real_file),
     ("BUILD.manifest_real_expose", test_manifest_real_expose),
+    ("BUILD.manifest_alias_fail_closed", test_manifest_alias_fail_closed),
+    ("BUILD.manifest_real_sqlite", test_manifest_real_sqlite),
+    ("BUILD.manifest_real_help", test_manifest_real_help),
+    ("BUILD.manifest_real_import", test_manifest_real_import),
+    ("BUILD.manifest_real_test", test_manifest_real_test),
 )

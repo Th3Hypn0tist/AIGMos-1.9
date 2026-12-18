@@ -1,0 +1,85 @@
+{
+  "kind": "AIGMOS_MODULE",
+  "protocol": "AIGMOS_MODULE_V2",
+  "version": 1,
+  "type": "command",
+  "module_id": "IMPORT.CODE",
+  "summary": "Existing conditionally registered local UTF-8 file/tree import into structured STATE.",
+  "entrypoints": {
+    "commands": {
+      "import.code": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/import/code.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/import.code"
+      }
+    }
+  },
+  "capabilities": [
+    {
+      "command": "import.code",
+      "effect": "write"
+    }
+  ],
+  "roots": [],
+  "policies": {
+    "authority": "Existing trusted source root, selected resource aliases, protected config exclusion, STATE structured tree replacement; no new authority from manifest.",
+    "registration": "Existing local composition registers only when #SETUPS binding is selected.",
+    "owned_state": "No independent persistent store; writes through STATE replace_tree."
+  },
+  "tests": [
+    "BUILD.manifest_real_import"
+  ],
+  "dependency_class": "system",
+  "external_communication": [
+    {
+      "id": "source_tree_read",
+      "direction": "outbound",
+      "transport": "local_filesystem",
+      "protocol": "POSIX/Python pathlib and UTF-8 text",
+      "method": "Path.resolve/is_symlink/lstat/iterdir/open/read",
+      "destination": {
+        "binding_ref": "trusted import.code binder source_root and explicitly selected source aliases",
+        "scope": "installation root or exact selected source alias; protected config excluded by existing checks"
+      },
+      "purpose": "Collect bounded regular source files before STATE mutation",
+      "data_out": [
+        "source path or selected alias",
+        "requested file paths"
+      ],
+      "data_in": [
+        "source metadata",
+        "directory names",
+        "bounded UTF-8 contents or error"
+      ],
+      "managed_by": "import.code invocation"
+    }
+  ],
+  "requires": [
+    {
+      "kind": "core_api",
+      "ref": "HC.CS",
+      "origin": "source_header"
+    },
+    {
+      "kind": "library",
+      "ref": "ERROR",
+      "origin": "source_header"
+    }
+  ],
+  "optional_requires": [],
+  "provides": [
+    "import.code"
+  ],
+  "target_requirements": [
+    "CP filesystem and structured STATE atomic tree capability when registered"
+  ],
+  "resources": [
+    "bindings.json"
+  ],
+  "lifecycle": {
+    "cleanup_plan_ref": "bindings.json#/cleanup",
+    "runtime_resources": []
+  }
+}

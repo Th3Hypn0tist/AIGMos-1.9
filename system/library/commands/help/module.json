@@ -1,0 +1,74 @@
+{
+  "kind": "AIGMOS_MODULE",
+  "protocol": "AIGMOS_MODULE_V2",
+  "version": 1,
+  "type": "command",
+  "module_id": "HELP",
+  "summary": "Existing local selected command help, including explicit /help alias.",
+  "entrypoints": {
+    "commands": {
+      "help": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/help.py",
+          "export": "register"
+        },
+        "interface_ref": "bindings.json#/interfaces/help"
+      },
+      "/help": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/help.py",
+          "export": "register"
+        },
+        "interface_ref": "bindings.json#/interfaces/~1help"
+      }
+    }
+  },
+  "capabilities": [
+    {
+      "command": "help",
+      "effect": "read"
+    },
+    {
+      "command": "/help",
+      "effect": "read"
+    }
+  ],
+  "roots": [],
+  "policies": {
+    "authority": "Existing local CS registry; help is not AC-filtered and is not approved as a protected/remote discovery mechanism",
+    "owned_state": "none; selected registry metadata read only",
+    "registration": "help via register_source; /help via explicit direct register using same read handler"
+  },
+  "tests": [
+    "BUILD.local_cs_view_help",
+    "BUILD.manifest_real_help",
+    "BUILD.manifest_alias_fail_closed"
+  ],
+  "dependency_class": "system",
+  "external_communication": [],
+  "requires": [
+    {
+      "kind": "core_api",
+      "ref": "HC.CS",
+      "origin": "source_header"
+    },
+    {
+      "kind": "library",
+      "ref": "ERROR",
+      "origin": "source_header"
+    }
+  ],
+  "optional_requires": [],
+  "provides": [
+    "help",
+    "/help"
+  ],
+  "target_requirements": [],
+  "resources": [
+    "bindings.json"
+  ],
+  "lifecycle": {
+    "cleanup_plan_ref": "bindings.json#/cleanup",
+    "runtime_resources": []
+  }
+}

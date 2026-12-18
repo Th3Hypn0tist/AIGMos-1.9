@@ -6,7 +6,7 @@ This is the first **actual sharded CW project** in the AIGMos-1.9 repository. Be
 
 ## Canonical entry point
 
-`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `75` `#CTRCT` Nodes, `16` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.6.9).
+`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `75` `#CTRCT` Nodes, `16` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.6.10).
 
 - Contract Ruleset semantics live in CCF/Core: `contract.members` lists canonical scope; it is not source-code implementation correspondence.
 - A Contract without established #LOGIC member has `members: []` rather than a guessed implementation.
@@ -87,3 +87,8 @@ CMM-001–009: [Common Module Manifest v0.1.0](../developer/contracts/AIGMos_1.9
 ## 0.6.9 Adapter binding delta
 
 [CMM-010–012 / common manifest adapter binding delta v0.1.1](../developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.1.json): V2 declares the exact registered name, factory, selected registry profiles and unique required instance-method bindings. The already selected AdapterRegistry profile definitions remain authoritative; runtime ownership and close are retained. The historical V1 schema remains pinned, without inference of missing adapter bindings. Actual BASIC, MEM, FILE and EXPOSE_CONTROL sources are represented in partial static preflight. G-016 explicitly retains trusted host wrapper, remaining owner, interface/config, runtime admission and lifecycle work. This is a candidate model, not an accepted implementation.
+
+
+## 0.6.10 Explicit command alias binding
+
+[CMM-013 / common manifest v0.1.2](../developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.2.json) clarifies exact same-owner command alias correspondence via the existing selected interface reference. V2 manifest schema is unchanged. HELP retains its existing direct /help registration with the same handler and effect; no alias inference. SQLite's existing root-bound factory becomes a named owned method, not a new registration mechanism. IMPORT.CODE and development TEST use existing conditional composition. G-016 remains open for other wrappers/owners, complete resolution, production admission and lifecycle.

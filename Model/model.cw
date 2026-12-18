@@ -7,7 +7,7 @@
     "id": "AIGMOS19_CW_MODEL",
     "name": "AIGMos 1.9 canonical CW model",
     "type": "system_architecture",
-    "version": "0.6.9"
+    "version": "0.6.10"
   },
   "specification_ref": "git-blob:Th3Hypn0tist/CW/spec_sets/CW_CORE_v1.6.0.json@3b712798e8a21a15c4981119188f340a335334b7",
   "status": "unlocked",
@@ -575,7 +575,7 @@
       "type": "unresolved_semantics",
       "status": "open",
       "entity_ref": "#CTRCT:AIGMOS19:MODULES:COMMON_MANIFEST",
-      "description": "V2 adapter factory/profile/method bindings use the sealed selected AdapterRegistry profiles. Static metadata and native MEM/FILE correspondence are limited evidence. Trusted host factory wrappers (including SQLite), remaining owners, complete interface/config resolution, runtime admission and lifecycle verification remain open."
+      "description": "V2 adapter factory/profile/method bindings use the sealed selected AdapterRegistry profiles. Native MEM/FILE/SQLite factory, method and cleanup correspondence plus the explicit HELP alias have limited fixture evidence. Other trusted host wrappers, remaining owners, complete interface/config resolution, runtime admission and lifecycle verification remain open."
     }
   ],
   "prose": {
@@ -596,9 +596,10 @@
       "developer/contracts/AIGMos_1.9_Module_Manifest_External_Communication_v0.1.0.json",
       "developer/contracts/AIGMos_1.9_Backend_Module_v0.1.0.json",
       "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.0.json",
-      "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.1.json"
+      "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.1.json",
+      "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.2.json"
     ],
-    "source_requirements": 142,
+    "source_requirements": 143,
     "excluded_source_decisions": [
       {
         "id": "A19-046",

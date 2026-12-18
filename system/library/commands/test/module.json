@@ -1,0 +1,66 @@
+{
+  "kind": "AIGMOS_MODULE",
+  "protocol": "AIGMOS_MODULE_V2",
+  "version": 1,
+  "type": "command",
+  "module_id": "TEST",
+  "summary": "Existing development-local command for explicitly selected native test groups.",
+  "entrypoints": {
+    "commands": {
+      "test": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/test.py",
+          "export": "register"
+        },
+        "interface_ref": "bindings.json#/interfaces/test"
+      }
+    }
+  },
+  "capabilities": [
+    {
+      "command": "test",
+      "effect": "control"
+    }
+  ],
+  "roots": [],
+  "policies": {
+    "authority": "Trusted host-selected native fixture catalog; no arbitrary module discovery from CS input. Development only, not a production or remote command grant.",
+    "registration": "The local CP host registers only when test_enabled; native catalog is outside the current system source snapshot and its executable closure is NOT covered by this manifest preflight.",
+    "owned_state": "Invocation-local test materialization cache/report; delegated fixtures may create external effects independently."
+  },
+  "tests": [
+    "BUILD.local_native_test_command",
+    "BUILD.manifest_real_test"
+  ],
+  "dependency_class": "system",
+  "external_communication": [],
+  "requires": [
+    {
+      "kind": "core_api",
+      "ref": "HC.CS",
+      "origin": "source_header"
+    },
+    {
+      "kind": "library",
+      "ref": "ERROR",
+      "origin": "source_header"
+    },
+    {
+      "kind": "library",
+      "ref": "TEST_RUNNER",
+      "origin": "source_header"
+    }
+  ],
+  "optional_requires": [],
+  "provides": [
+    "test"
+  ],
+  "target_requirements": [],
+  "resources": [
+    "bindings.json"
+  ],
+  "lifecycle": {
+    "cleanup_plan_ref": "bindings.json#/cleanup",
+    "runtime_resources": []
+  }
+}
