@@ -404,7 +404,12 @@ def test_ter_symbol_names():
     flag[0] = True
     ter.trigger_step()
     ter.event_step()
-    ter.runner_step()
+    # Reload keeps the stopped fixture runner as well as the new runner.
+    # Exercise a complete round-robin cycle, not an assumed first slot.
+    check(len(ter.runners["zone:runner.1"]["queue"]) == 1,
+          "Valid event was not admitted after rejection")
+    for _ in range(len(ter.runners)):
+        ter.runner_step()
     check(observed == ["valid"], "Valid definition lost after rejection")
 
 

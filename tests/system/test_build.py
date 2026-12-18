@@ -1,5 +1,5 @@
 # deps: ["HC.CS", "IMPORT.CODE"]
-# libs: ["DEPENDENCY_REGISTRY", "DEPENDENCY_VALIDATOR", "SOURCE_SNAPSHOT", "LOCAL_PROFILE", "ERROR", "LOGGING"]
+# libs: ["DEPENDENCY_REGISTRY", "DEPENDENCY_VALIDATOR", "SOURCE_SNAPSHOT", "MODULE_MANIFEST", "LOCAL_PROFILE", "ERROR", "LOGGING"]
 # target: CP
 """Native build checks, including the selected local CP checkout launcher."""
 from pathlib import Path
@@ -948,6 +948,177 @@ def test_onboarding_missing_root():
         rejects(lambda: onboard(root, commit), "unprovisioned")
 
 
+# Common-manifest preflight is part of the same native BUILD test group.
+def _manifest_spec():
+    from system.lib.build.module_manifest import ManifestSpec
+    return ManifestSpec(Path(__file__).resolve().parents[2])
+
+
+def _manifest_fixtures():
+    import json
+    path = (Path(__file__).resolve().parents[2] / "developer/tests/"
+            "AIGMos_1.9_Common_Module_Manifest_Spec_Fixtures_v0.1.0.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _manifest(kind, identity, category):
+    fixture = next(c["manifest"] for c in _manifest_fixtures()["schema_cases"]
+                   if c["expected_valid"] and c["manifest"]["type"] == kind)
+    fixture["module_id"], fixture["dependency_class"] = identity, category
+    return fixture
+
+
+def _manifest_bytes(value):
+    import json
+    return json.dumps(value, ensure_ascii=False).encode("utf-8")
+
+
+def test_manifest_schema_fixtures():
+    from system.lib.build.module_manifest import ManifestError
+    spec = _manifest_spec()
+    fixtures = _manifest_fixtures()["schema_cases"]
+    check(len(fixtures) == 22, "Unexpected fixture baseline")
+    for case in fixtures:
+        try:
+            spec.parse(_manifest_bytes(case["manifest"]))
+            valid = True
+        except ManifestError:
+            valid = False
+        check(valid == case["expected_valid"], "Manifest fixture mismatch: " + case["id"])
+
+
+def test_manifest_matrix_existing_validator():
+    fixtures = _manifest_fixtures()["matrix_cases"]
+    check(len(fixtures) == 24, "Unexpected matrix baseline")
+    for case in fixtures:
+        r = DependencyRegistry()
+        dest = "external_module" if case["provider"] == "external" else case["provider"]
+        r.register_provider("A", case["consumer"])
+        r.register_provider("B", dest)
+        r.add_source("a.py", "A", source('["B"]'), LEGACY)
+        paths = ("a.py",)
+        if dest != "external_module":
+            r.add_source("b.py", "B", source(), LEGACY)
+            paths += ("b.py",)
+        try:
+            validate(r, paths, "CP", allowed_interfaces=(("A", "B"),),
+                     external_targets={"B": ("CP",)})
+            allowed = True
+        except ValidationError:
+            allowed = False
+        check(allowed == case["expected_allowed"], "Runtime matrix mismatch: " + str(case))
+
+
+def test_manifest_strict_metadata():
+    spec = _manifest_spec()
+    rejects(lambda: spec.parse(b'{"kind":"a","kind":"b"}'), "duplicate JSON member")
+    rejects(lambda: spec.parse(b'{"x":NaN}'), "non-finite")
+    rejects(lambda: spec.parse(b'{"x":1e400}'), "non-finite")
+    m = _manifest("backend", "B", "core")
+    m["version"] = True
+    rejects(lambda: spec.parse(_manifest_bytes(m)), "wrong JSON type")
+    m = _manifest("backend", "B", "core")
+    m["lifecycle"]["runtime_resources"] = [
+        {"id": "worker", "managed_by": "runtime", "release_ref": "ref:a"},
+        {"id": "worker", "managed_by": "module", "release_ref": "ref:b"}]
+    rejects(lambda: spec.parse(_manifest_bytes(m)), "duplicate local identity")
+
+
+def _surface(identity="http"):
+    return {"id": identity, "direction": "outbound", "transport": "tcp", "protocol": "http",
+            "method": "POST", "destination": {"endpoint_ref": "config.demo.url"},
+            "purpose": "synthetic_test", "data_out": ["request"], "data_in": ["reply"],
+            "managed_by": "backend"}
+
+
+def test_manifest_communication_ids():
+    spec = _manifest_spec()
+    m = _manifest("backend", "B", "core")
+    m["external_communication"] = [_surface(), dict(_surface(), purpose="different")]
+    rejects(lambda: spec.parse(_manifest_bytes(m)), "duplicate local identity")
+    m["external_communication"] = [dict(_surface(), protocol=" ")]
+    rejects(lambda: spec.parse(_manifest_bytes(m)), "blank communication detail")
+
+
+def _manifest_selection(root):
+    ownership = {"system/cmd.py": "C", "system/engine.py": "B", "system/unused.py": "U"}
+    categories = {"C": "system", "B": "core", "U": "system"}
+    paths = {owner: "system/" + owner + "/module.json" for owner in categories}
+    base = Path(root) / "system"
+    base.mkdir()
+    (base / "cmd.py").write_bytes(source('["B"]'))
+    (base / "engine.py").write_bytes(source())
+    (base / "unused.py").write_bytes(source())
+    command, backend = _manifest("command", "C", "system"), _manifest("backend", "B", "core")
+    command["requires"] = [{"kind": "module", "ref": "B", "origin": "source_header"}]
+    command["entrypoints"]["commands"]["demo.run"]["backend_operation"] = {
+        "module_id": "B", "operation_id": "run"}
+    backend["external_communication"] = [_surface()]
+    for owner, manifest in (("C", command), ("B", backend)):
+        target = Path(root) / paths[owner]
+        target.parent.mkdir()
+        target.write_bytes(_manifest_bytes(manifest))
+    unused = Path(root) / paths["U"]
+    unused.parent.mkdir()
+    unused.write_bytes(b"not a manifest; deliberately unselected")
+    return ownership, categories, paths, command, backend
+
+
+def _selected_manifests(root, ownership, categories, paths):
+    snap = Snapshot(root)
+    report = snap.select(ownership, categories, ("C",), "CP", allowed_interfaces=(),
+                         platform_modules=(), manifest_spec=_manifest_spec(), manifest_paths=paths)
+    return snap, report
+
+
+def test_manifest_selected_inventory():
+    with tempfile.TemporaryDirectory() as root:
+        ownership, categories, paths, _, _ = _manifest_selection(root)
+        snap, report = _selected_manifests(root, ownership, categories, paths)
+        m = report["manifest_preflight"]
+        check(m["module_ids"] == ["B", "C"], "Incorrect manifest owner closure")
+        check(m["external_communication"] == [{"module_id": "B", "surface": _surface()}],
+              "Wrong external inventory")
+        check(m["admission"] == "not_performed" and m["communication_implementation_evidence"] == "unverified", "False conformance")
+        check(m["manifest_files"]["B"]["sha256"] == snap.inventory()["files"][paths["B"]], "Missing manifest provenance")
+        rejects(lambda: snap.emit(Path(root) / "out", report), "admission incomplete")
+        check(not (Path(root) / "out").exists(), "Partial package emitted")
+        # The existing source-only development path remains unchanged.
+        legacy = snap.select(ownership, categories, ("C",), "CP", allowed_interfaces=(), platform_modules=())
+        check("manifest_preflight" not in legacy, "Implicit manifest admission")
+
+
+def test_manifest_selection_fail_closed():
+    with tempfile.TemporaryDirectory() as root:
+        ownership, categories, paths, command, backend = _manifest_selection(root)
+        rejects(lambda: _selected_manifests(root, ownership, categories, {"C": paths["C"]}), "Missing or unexpected manifest")
+        rejects(lambda: _selected_manifests(root, ownership, categories, dict(paths, B=paths["C"])), "Duplicate manifest path")
+        command["requires"] = []
+        target = Path(root) / paths["C"]
+        target.write_bytes(_manifest_bytes(command))
+        rejects(lambda: _selected_manifests(root, ownership, categories, paths), "source-header dependency projection")
+        command["requires"] = [{"kind": "module", "ref": "B", "origin": "source_header"}]
+        command["entrypoints"]["commands"]["demo.run"]["backend_operation"]["operation_id"] = "absent"
+        target.write_bytes(_manifest_bytes(command))
+        rejects(lambda: _selected_manifests(root, ownership, categories, paths), "unresolved or undeclared Backend")
+        backend["dependency_class"] = "user"
+        (Path(root) / paths["B"]).write_bytes(_manifest_bytes(backend))
+        rejects(lambda: _selected_manifests(root, ownership, categories, paths), "manifest identity or class")
+
+
+def test_manifest_pins_fail_closed():
+    from system.lib.build.module_manifest import ManifestSpec, CONTRACT
+    import shutil
+    source_root = Path(__file__).resolve().parents[2]
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        shutil.copytree(source_root / "developer/contracts", root / "developer/contracts")
+        ManifestSpec(root)
+        path = root / CONTRACT
+        path.write_bytes(path.read_bytes() + b" ")
+        rejects(lambda: ManifestSpec(root), "contract blob mismatch")
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -979,4 +1150,11 @@ BUILD_CASES = (
     ("BUILD.static_html", test_static_html),
     ("BUILD.protected_configuration_layout", test_protected_configuration_layout),
     ("BUILD.onboarding_missing_root", test_onboarding_missing_root),
+    ("BUILD.manifest_schema_fixtures", test_manifest_schema_fixtures),
+    ("BUILD.manifest_matrix", test_manifest_matrix_existing_validator),
+    ("BUILD.manifest_strict_metadata", test_manifest_strict_metadata),
+    ("BUILD.manifest_communication_ids", test_manifest_communication_ids),
+    ("BUILD.manifest_selected_inventory", test_manifest_selected_inventory),
+    ("BUILD.manifest_fail_closed", test_manifest_selection_fail_closed),
+    ("BUILD.manifest_pins", test_manifest_pins_fail_closed),
 )

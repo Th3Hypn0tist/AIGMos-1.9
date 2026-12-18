@@ -1215,6 +1215,102 @@
         "child_ref": "#CTRCT:AIGMOS19:NODEMANAGER:SERIAL_CS",
         "properties": {}
       }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_MODULES_EXTERNAL_COMMUNICATION__FROM__ABS_AIGMOS19_CORE_MODULES",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#ABS:AIGMOS19:CORE_MODULES",
+        "child_ref": "#CTRCT:AIGMOS19:MODULES:EXTERNAL_COMMUNICATION",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_MODULES_EXTERNAL_COMMUNICATION__FROM__ABS_AIGMOS19_SYSTEM_MODULES",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#ABS:AIGMOS19:SYSTEM_MODULES",
+        "child_ref": "#CTRCT:AIGMOS19:MODULES:EXTERNAL_COMMUNICATION",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_MODULES_EXTERNAL_COMMUNICATION__FROM__ABS_AIGMOS19_USER_MODULES",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#ABS:AIGMOS19:USER_MODULES",
+        "child_ref": "#CTRCT:AIGMOS19:MODULES:EXTERNAL_COMMUNICATION",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_MODULES_BACKEND__FROM__ABS_AIGMOS19_SYSTEM_MODULES",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#ABS:AIGMOS19:SYSTEM_MODULES",
+        "child_ref": "#CTRCT:AIGMOS19:MODULES:BACKEND",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_MODULES_BACKEND__FROM__ABS_AIGMOS19_USER_MODULES",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#ABS:AIGMOS19:USER_MODULES",
+        "child_ref": "#CTRCT:AIGMOS19:MODULES:BACKEND",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_MODULES_COMMON_MANIFEST__FROM__ABS_AIGMOS19_CORE_MODULES",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#ABS:AIGMOS19:CORE_MODULES",
+        "child_ref": "#CTRCT:AIGMOS19:MODULES:COMMON_MANIFEST",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_MODULES_COMMON_MANIFEST__FROM__ABS_AIGMOS19_SYSTEM_MODULES",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#ABS:AIGMOS19:SYSTEM_MODULES",
+        "child_ref": "#CTRCT:AIGMOS19:MODULES:COMMON_MANIFEST",
+        "properties": {}
+      }
+    },
+    {
+      "id": "LINK_CTRCT_AIGMOS19_MODULES_COMMON_MANIFEST__FROM__ABS_AIGMOS19_USER_MODULES",
+      "property_type_ref": "link",
+      "ruleset_ref": "RULESET_LINK",
+      "status": "unlocked",
+      "value": {
+        "link_type_ref": "#ABS:AIGMOS19:CONTRACT_NAVIGATION",
+        "parent_ref": "#ABS:AIGMOS19:USER_MODULES",
+        "child_ref": "#CTRCT:AIGMOS19:MODULES:COMMON_MANIFEST",
+        "properties": {}
+      }
     }
   ]
 }

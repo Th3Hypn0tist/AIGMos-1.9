@@ -6,7 +6,7 @@ This is the first **actual sharded CW project** in the AIGMos-1.9 repository. Be
 
 ## Canonical entry point
 
-`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `72` `#CTRCT` Nodes, `16` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.6.4).
+`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `75` `#CTRCT` Nodes, `16` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.6.7).
 
 - Contract Ruleset semantics live in CCF/Core: `contract.members` lists canonical scope; it is not source-code implementation correspondence.
 - A Contract without established #LOGIC member has `members: []` rather than a guessed implementation.
@@ -70,3 +70,15 @@ OSC out remains outside EXPOSE. At least one EXPOSE interface is required for co
 ## 0.6.4 NodeManager serial-cs
 
 NodeManager requires a host-side serial-cs client for node configuration via Serial EXPOSE. Node-side CS executes requests and retains authority; no parallel command implementation. OSC out remains independent. G-013 tracks exact framing, feedback/status, command scope, retention and verification. NodeManager's actual implementation location is not yet established in this repository.
+
+## 0.6.5 common module manifest — external communication
+
+D-025 / MEC-001–MEC-006: `#CTRCT:AIGMOS19:MODULES:EXTERNAL_COMMUNICATION` records the common manifest obligation, including explicit communication mechanism and conscious external boundary crossing. The [versioned manifest extension](../developer/contracts/AIGMos_1.9_Module_Manifest_External_Communication_v0.1.0.json) defines the proposed `external_communication` field. Historical pinned contracts and source dependency authority are preserved. The same contract is navigable from Core, System and User Modules without duplicating semantics. G-014 tracks remaining schema integration, evidence and validator/Build Tool work. No official CW validation or runtime verification has been performed for this increment.
+
+## 0.6.6 Backend primitive and boundary
+
+D-026 / BEM-001–BEM-013: the active functional type vocabulary is command, input, adapter, backend, panel. A19-022 is superseded; the original pinned specification and historical source records remain unchanged. The new [Backend contract](../developer/contracts/AIGMos_1.9_Backend_Module_v0.1.0.json) separates shared domain engine responsibility from CS command binding; legacy Output effects migrate to Command and retain applicable effect constraints. `#CTRCT:AIGMOS19:MODULES:BACKEND` is navigable from System and User Modules. Common communication declarations remain authoritative in MEC; no privilege class, runtime parser, dependency exemption or implementation identity is invented. G-015 records open common manifest/ABI, lifecycle, dependency admission, migration and verification. The existing pinned CW_CORE_v1.6.0 context is unchanged; the project-provided older CCF/NodeTypes/Rulesets do not replace it. This increment records candidates; no official CW or runtime validation has been run.
+
+## 0.6.7 Common manifest and CW preflight
+
+CMM-001–009: [Common Module Manifest v0.1.0](../developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.0.json) defines the single candidate common manifest binding, typed operation/command references, inherited lifecycle and fail-closed dependency class matrix. Backend uses that binding; no dedicated loader, parser, scheduler or cross-layer exemption. D-026 / BEM-G01–04 guide design reconciliation; concrete implementation/ABI and runtime correspondence remain open. The existing ESP8266 OSC contract member now references the OSC OUT Entity (precise Function selection retained under COMMUNICATION_SELECTION), as required by the pinned Node section reader. Official validator from CW commit cdd552e3c16d1d7afb58661347065eaea6543559 with the unchanged hash-pinned CW_CORE_v1.6.0 returned READY, zero findings, after the fix. Spec lint: PASS, zero errors. 22 manifest schema fixtures and 24 dependency matrix comparisons passed. Neither READY nor these tests prove runtime or locked status. See [preflight](../developer/audits/AIGMos_1.9_Common_Manifest_CW_Preflight_2026-12-18_v0.1.0.json).

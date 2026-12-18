@@ -1,6 +1,6 @@
 # AIGMos 1.9 — SYSTEM-moduulien yhtenäistäminen
 
-**Tila:** `unlocked` — View/Panel-nimet päätetty; toteutuksen yksityiskohdat tarkistetaan 1.8:n koodia vasten.  
+**Tila:** `unlocked` — View/Panel-nimet ja Backend/Output-tyyppijoukko päätetty; toteutuksen yksityiskohdat tarkistetaan 1.8:n koodia vasten.
 **Lähtöpiste:** [AIGMos 1.8 / tarkasteltu Git-revisio](https://github.com/Th3Hypn0tist/AIGMos/tree/20383e681dd49f3be33070dba41bbcdc4034ef63).  
 **Aktiivinen kehitysvaihe:** P0, optimointi ja modularisointi. Ei vielä tehtyjä koodisiirtoja.
 
@@ -11,6 +11,8 @@ SYSTEM-moduuleilla on yksi looginen sijoituspaikka ja USER-moduulien kanssa yhte
 **SYSTEM ja USER erotetaan omistajuuden ja oikeuksien mukaan, ei viemällä niiden moduulirakenteita eri periaatteilla toteutettuihin järjestelmiin.** SYSTEM-moduuli voi tarvita rajatumpia tai laajempia järjestelmäoikeuksia kuin USER-moduuli; USER-moduulin rajoituksia ei poisteta, eikä SYSTEM saa oikeuksia pelkän tiedostopolun perusteella.
 
 Tämä on vanhojen SYSTEM-moduulien järjestely ja latausmekanismien selkeytys. **Coreen kuuluvat suoritusmoottorit eivät automaattisesti muutu moduuleiksi.** INPUT, STATE, TER, CS ja Runnerin `&` ovat Core-rajan lähtökohta.
+
+**Nykyinen 1.9-primitiivijoukko (D-026):** `command / input / adapter / backend / panel`. Output on poistettu omana tyyppinään; sen effect-toiminnot siirretään Command-vastuulle, tarvittaessa erilliseen Backend-moottoriin. View on kompositio. Katso [Backend Module v0.1.0](../developer/contracts/AIGMos_1.9_Backend_Module_v0.1.0.json).
 
 ## 1. Todettu nykytila (1.8, yllä oleva revisio)
 
@@ -47,7 +49,7 @@ AIGMos-1.9/
 │       │       └── tests/
 │       ├── inputs/
 │       │   └── <module_id>/...
-│       ├── outputs/
+│       ├── backends/
 │       │   └── <module_id>/...
 │       ├── adapters/
 │       │   └── <module_id>/...
@@ -66,7 +68,7 @@ AIGMos-1.9/
 └── library/                 # USER-moduulien vastaava jako
     ├── commands/<module_id>/...
     ├── inputs/<module_id>/...
-    ├── outputs/<module_id>/...
+    ├── backends/<module_id>/...
     ├── adapters/<module_id>/...
     ├── panels/<module_id>/...
     └── views/<view_id>/...
@@ -100,13 +102,13 @@ SYSTEM- ja USER-moduulien sijaintien yhdenmukaistaminen ei saa jättää piilori
 ## 4. Migraatiojärjestys (P0)
 
 - [ ] Pinnaa 1.8:n lähtörevisio ja tallenna toiminta-/import-/startup-regressiot.
-- [ ] Laadi todellinen inventory: command/input/output/adapter + pienet UI-moduulit (Panel) + View-kompositiot + engine/runtime/resurssit.
+- [ ] Laadi todellinen inventory: command/input/adapter/backend + pienet UI-moduulit (Panel) + View-kompositiot + engine/runtime/resurssit.
 - [ ] Päätä jokaisen inventoidun komponentin Core-, USE-, SYSTEM-, USER- tai resurssivastuu. Erota **moduulityyppi** ja **auktoriteetti**.
 - [ ] Lukitse SYSTEM-moduulin manifesti- ja discovery-sopimus niin, että se on yhteensopiva viiden primitiivin kanssa eikä tulkitse USER-oikeuksia uusiksi.
 - [ ] Muodosta uudet pakettijuuret sekä yhtenäiset resolvointi-, rekisteröinti- ja reload-rajapinnat.
 - [ ] Siirrä yksi ei-kriittinen komentomoduuli ja todenna register/help/dispatch/reload.
 - [ ] Siirrä muut luokitellut komentomoduulit; pidä CS-parseri ja dispatcher erillään.
-- [ ] Siirrä valinnaiset Input-/Adapter-/Output-paketit; säilytä Coren tarvitsemat state- ja IO-perusmekanismit.
+- [ ] Siirrä valinnaiset Input-/Adapter-/Backend-paketit ja inventoi vanhat Output-effectit Command-migraatiota varten; säilytä Coren tarvitsemat state- ja IO-perusmekanismit.
 - [ ] Nimeä pienet UI-moduulit (Panel) erilleen View-kompositioista; siirrä koodi ja View-määritykset omiin vakioituihin luokkiinsa. Erota jaetut helperit ja moottori.
 - [ ] Poista vanhojen hakemistorakenteiden pakolliset runtime-riippuvuudet; päivitä testit, help ja dokumentaatio.
 - [ ] Varmista, ettei Minimal Coren käynnistyminen importoi valinnaisia SYSTEM- tai View-moduuleja.
@@ -116,7 +118,7 @@ SYSTEM- ja USER-moduulien sijaintien yhdenmukaistaminen ei saa jättää piilori
 
 - SYSTEM-moduulit löytyvät vakioidun hakemistorakenteen alta; View-kompositiot ja pienet UI-moduulit ovat eri tyyppejä.
 - Jokaisen paketin omistajuus, lataus ja riippuvuudet ovat jäljitettäviä.
-- Komento-, Input-, Adapter- ja View-toiminnallisuus toimii siirron jälkeen. Output-toiminnallisuuden todellinen 1.8-tilanne inventoidaan; sitä ei oleteta olevaksi.
+- Komento-, Input-, Adapter- ja View-toiminnallisuus toimii siirron jälkeen. Backend-tyyppi on erillinen moottorivastuu; Output-effectien todellinen 1.8-tilanne inventoidaan ja migroidaan Command-vastuulle. Olemassaoloa ei oleteta.
 - `system/cs/`, `system/state/`, `system/runtime/` ja valinnaisen View-ajomoottorin koodi ovat edelleen infrastruktuuria, eivät modulaarisen pakkauksen perusteella automaattisia USER-tyyppejä.
 - Vanhat kovakoodatut polkuoletukset on poistettu tai eksplisiittisesti migroitu.
 - SYSTEM- ja USER-moduulien auktoriteetit eivät sekoitu.

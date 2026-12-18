@@ -1,0 +1,227 @@
+{
+  "document_type": "AIGMOS_1_9_CONFIRMED_DECISION_DELTA",
+  "identity": {
+    "id": "AIGMOS19_MODULE_MANIFEST_EXTERNAL_COMMUNICATION",
+    "version": "0.1.0",
+    "date": "2026-12-14"
+  },
+  "status": "UNLOCKED",
+  "authority": "User decisions 2026-12-14: direct Backend communication is permitted as a conscious boundary gap; how it communicates must be declared in the common module manifest and recorded in the contracts. Field spellings and the schema fragment are the proposed implementation binding, pending validation.",
+  "confirmed": [
+    {
+      "id": "MEC-001",
+      "rule": "Every module manifest, regardless of module type or SYSTEM/USER ownership class, must explicitly declare external_communication as an array of its direct external communication surfaces. An empty array declares none; omission is not equivalent to an empty array."
+    },
+    {
+      "id": "MEC-002",
+      "rule": "Every declared surface must identify how communication occurs: unique surface ID, initiation direction, transport, protocol, protocol operation, destination or explicit binding/configuration reference, purpose, outbound and inbound data categories, and managing owner. Non-applicable protocol operations must be explicitly marked; unknown communication details must not be silently treated as absent."
+    },
+    {
+      "id": "MEC-003",
+      "rule": "A Backend may communicate directly across the AIGMos boundary. Direct external communication is a consciously declared surface outside the ordinary internal CS/AccessCore control boundary; it is not prohibited merely because it is direct. This declaration does not widen existing module-type responsibilities or permit bypass of internal CS, STATE, ownership or authorization rules."
+    },
+    {
+      "id": "MEC-004",
+      "rule": "A communication declaration is descriptive, not a permission grant, runtime enforcement mechanism or proof of implementation conformance. Direct communication must not be represented as AccessCore-controlled unless that control is actually established."
+    },
+    {
+      "id": "MEC-005",
+      "rule": "Missing or malformed external_communication declarations, ambiguous surface identities, or established undeclared direct communication are hard failures in manifest/conformance validation. Unverified implementation correspondence must remain explicitly unverified."
+    },
+    {
+      "id": "MEC-006",
+      "rule": "The Build Tool must derive an inventory of external communication surfaces for the selected composition from its module manifests, preserving the declaring module identity and surface ID. A composition without declared surfaces must not be represented as proven network-isolated solely on that basis."
+    }
+  ],
+  "manifest_extension": {
+    "canonical_filename": "module.json",
+    "applies_to": "Common module manifest across module types and ownership classes, not a Backend-specific extension.",
+    "base_reference": {
+      "repository": "Th3Hypn0tist/AIGMos_docs",
+      "commit": "535c1dacfc4ee72f1fbc00dedea3f3672178dbe2",
+      "path": "canonical/json/runtime/modules/02_Module_Manifest_Schema.json",
+      "identity": "AIGMOS_MODULE_MANIFEST_SCHEMA",
+      "version": 2
+    },
+    "binding_status": "unlocked",
+    "schema_fragment": {
+      "type": "object",
+      "required": [
+        "external_communication"
+      ],
+      "properties": {
+        "external_communication": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "direction",
+              "transport",
+              "protocol",
+              "method",
+              "destination",
+              "purpose",
+              "data_out",
+              "data_in",
+              "managed_by"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "direction": {
+                "enum": [
+                  "inbound",
+                  "outbound",
+                  "bidirectional"
+                ]
+              },
+              "transport": {
+                "type": "string",
+                "minLength": 1
+              },
+              "protocol": {
+                "type": "string",
+                "minLength": 1
+              },
+              "method": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "destination": {
+                "type": "object",
+                "minProperties": 1
+              },
+              "purpose": {
+                "type": "string",
+                "minLength": 1
+              },
+              "data_out": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "uniqueItems": true
+              },
+              "data_in": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "uniqueItems": true
+              },
+              "managed_by": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "field_semantics": {
+      "id": "Unique within the declaring module; composition identity is module identity plus surface ID.",
+      "direction": "Who initiates communication across the AIGMos instance boundary, not the direction of individual request/response data. Bidirectional means both sides can initiate.",
+      "transport": "Actual communication transport or physical mechanism, e.g. tcp, udp, serial.",
+      "protocol": "Actual protocol or explicit communication format.",
+      "method": "Protocol-specific operation, or null only where an operation is not applicable.",
+      "destination": "Explicit peer, endpoint, or listener/binding target, or references resolving to these in the selected deployment. Shape is protocol-specific; no implicit arbitrary target is inferred. Do not store credential secrets.",
+      "purpose": "Declared reason for communication.",
+      "data_out": "Categories of data that may leave the instance; [] means none, not unknown.",
+      "data_in": "Categories of data that may enter the instance; [] means none, not unknown.",
+      "managed_by": "Explicit communication owner or owner reference; not a claim that AccessCore enforces it."
+    },
+    "examples": [
+      {
+        "description": "No direct external communication",
+        "manifest_fragment": {
+          "external_communication": []
+        }
+      },
+      {
+        "description": "Illustrative Q-to-Ollama communication; config references and actual payload categories are not yet established implementation bindings.",
+        "manifest_fragment": {
+          "external_communication": [
+            {
+              "id": "ollama_inference",
+              "direction": "outbound",
+              "transport": "tcp",
+              "protocol": "http",
+              "method": "POST",
+              "destination": {
+                "host_ref": "config.ollama.host",
+                "port_ref": "config.ollama.port",
+                "path": "/api/chat"
+              },
+              "purpose": "model_inference",
+              "data_out": [
+                "prompt",
+                "context",
+                "parameters",
+                "media"
+              ],
+              "data_in": [
+                "inference_response"
+              ],
+              "managed_by": "backend"
+            }
+          ]
+        }
+      }
+    ],
+    "semantic_checks": [
+      "Surface IDs unique within each manifest (uniqueItems alone does not enforce this).",
+      "Declared endpoint or binding information must be explicit and resolvable at the applicable configuration/admission stage; missing or unresolved binding must not be interpreted as unrestricted access.",
+      "Direction, transport, protocol, method and endpoint shape must be mutually consistent; protocol-specific checks remain to be defined.",
+      "A declaration must not authorize a previously forbidden module responsibility.",
+      "If a module delegates communication to another declared module, the direct surface belongs to its actual owner; derive consumers through dependency references, not duplicate independent truth."
+    ]
+  },
+  "preserved": [
+    "Source dependency headers retain authority for code-level deps/libs/target declarations; communication metadata in the manifest is a separate concern.",
+    "The pinned older manifest contract remains unchanged; this is a versioned 1.9 addition, not a rewrite of the historical source.",
+    "Hardcore, existing Expose ingress, CS dispatch, optional AccessCore hook, mount ownership and other type boundaries are unchanged by this delta.",
+    "No mandatory network listener, firewall, sandbox, runtime monitor or new module type is created by this field."
+  ],
+  "acceptance_tests": [
+    {
+      "id": "MEC-T01",
+      "assertion": "Missing external_communication or non-array value is rejected; [] is valid for a module with no direct external communication."
+    },
+    {
+      "id": "MEC-T02",
+      "assertion": "Missing required surface fields, invalid direction, or duplicate IDs are rejected."
+    },
+    {
+      "id": "MEC-T03",
+      "assertion": "A declared Q HTTP request/response surface is represented as outbound initiation with both data directions."
+    },
+    {
+      "id": "MEC-T04",
+      "assertion": "Established direct communication absent from the declaration is a hard failure; a declaration alone is never reported as verified implementation."
+    },
+    {
+      "id": "MEC-T05",
+      "assertion": "Build inventory includes selected surfaces with owner provenance and excludes unselected modules; no automatic permission grant."
+    },
+    {
+      "id": "MEC-T06",
+      "assertion": "Manifest communication declarations do not alter source-header dependency authority or internal authorization rules."
+    }
+  ],
+  "open": [
+    "Final general module manifest protocol/version and its full schema migration, including module-type changes, are separate decisions.",
+    "Protocol-specific destination schema and exact config reference resolution, including dynamically selected endpoints.",
+    "Implementation evidence collection for direct or delegated communication (static inspection/runtime observation), validator and Build Tool integration.",
+    "No firewall or runtime enforcement mechanism selected by this contract."
+  ]
+}

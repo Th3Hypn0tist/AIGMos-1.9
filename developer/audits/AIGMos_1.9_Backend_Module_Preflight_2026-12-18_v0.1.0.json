@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-18",
+  "base_commit": "f7dd68dbf60401a85da72061bda6c4fe3c39afed",
+  "model_version": "0.6.6",
+  "scope": "limited structural and source-trace preflight for changed specs and root/navigation",
+  "status": "PASS_LIMITED_PREFLIGHT",
+  "checks": {
+    "shard_count": 100,
+    "changed_shards": 3,
+    "unique_shard_refs": true,
+    "all_shard_paths_present": true,
+    "changed_shard_id_and_local_property_ids_valid": true,
+    "navigation_links": 106,
+    "navigation_refs_resolved": true,
+    "navigation_acyclic": true,
+    "requirement_count": 13,
+    "acceptance_test_count": 10,
+    "requirement_test_links_resolve": true,
+    "all_new_requirements_projected_once": true,
+    "source_trace_text_matches": true,
+    "manifest_type_enum_matches_CW_data": true,
+    "existing_CW_pin_unchanged": true,
+    "existing_MEC_contract_unchanged": true
+  },
+  "not_run": [
+    "official CW validator",
+    "runtime tests / acceptance tests",
+    "manifest/operation ABI implementation validation",
+    "full prior-model conformance",
+    "actual 1.8 Output migration audit"
+  ],
+  "notes": [
+    "Repo active specification set CW_CORE_v1.6.0 was fetched by pinned blob plus pinned CCF 2.6.0/NodeTypes 1.19.0/Rulesets 4.4.0; project copies CCF 2.4.2/NodeTypes 1.15.1/Rulesets 3.11.0 are not substituted.",
+    "The requirement inventory and primitive vocabulary are inert structured data under RULESET_DATA; this does not implement a domain semantic validator. BEM-G01–G04 remain open.",
+    "Historical pinned contracts and baseline source records unchanged."
+  ]
+}

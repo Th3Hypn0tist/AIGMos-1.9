@@ -42,14 +42,14 @@ AIGMos-1.9/
 │   └── library/
 │       ├── commands/<module_id>/
 │       ├── inputs/<module_id>/
-│       ├── outputs/<module_id>/
+│       ├── backends/<module_id>/
 │       ├── adapters/<module_id>/
 │       ├── panels/<panel_id>/  # Panelin koodi + manifesti + testit
 │       └── views/<view_id>/      # deklaratiivinen View, ei panel
 └── library/                      # USER-puolen vastaava jako
     ├── commands/<module_id>/
     ├── inputs/<module_id>/
-    ├── outputs/<module_id>/
+    ├── backends/<module_id>/
     ├── adapters/<module_id>/
     ├── panels/<panel_id>/
     └── views/<view_id>/
@@ -63,13 +63,13 @@ D-023 korvaa aiemman .view-ehdotuksen: `.tmpl` säilytetään, View-tiedosto on 
 
 Aiemmissa, pinnaatuissa 2.0-lähdesopimuksissa viiden tyypin joukko on `command / input / output / adapter / view`, missä `view` tarkoittaa deklaratiivista UI-kompositiota.
 
-Käyttäjän nyt määrittelemä 1.9-nimimalli **erottaa komposition ja sen toteuttavan pienemmän moduulin**. Siksi mahdollinen uusi viiden **käyttöliittymämoduulin toteutusluokan** joukko olisi:
+Käyttäjän nyt määrittelemä 1.9-nimimalli **erottaa komposition ja sen toteuttavan pienemmän moduulin**. D-026:n jälkeen nykyinen viiden toiminnallisen moduulityypin joukko on:
 
 ```text
-command / input / output / adapter / panel
+command / input / adapter / backend / panel
 ```
 
-`view` olisi tällöin **deklaratiivinen kompositio**, ei Panelin moduuliluokka. Tämä on 1.9:ään ehdotettu **tietoinen skeemamuutos**, ei alkuperäisen locked USER-sopimuksen tämänhetkinen sisältö. Sitä EI saa ottaa käyttöön pelkällä hakemiston uudelleennimeämisellä:
+`view` olisi tällöin **deklaratiivinen kompositio**, ei Panelin moduuliluokka. Output→Backend on erillinen D-026-tyyppijoukon muutos, ei Output-koodin automaattinen uudelleennimeäminen. Tämä on 1.9:n **tietoinen skeemamuutos**, ei alkuperäisen locked USER-sopimuksen tämänhetkinen sisältö. Sitä EI saa ottaa käyttöön pelkällä hakemiston uudelleennimeämisellä:
 
 - [x] UI-komponenttimoduulin nimeksi on valittu `panel` (nimeämispäätös; manifestimuutos ei vielä tehty).
 - [ ] Määritä uuden `panel`-manifestin sopimus 1.9:n omana versiona, mukaan lukien identiteetti ja näkyvät entrypointit.

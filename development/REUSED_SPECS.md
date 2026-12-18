@@ -1,5 +1,9 @@
 # AIGMos 1.9 — Reused specifications
 
+**Nykyinen 1.9-primitiivijoukko (D-026):** `command / input / adapter / backend / panel`. Output on poistettu omana tyyppinään; sen effect-toiminnot siirretään Command-vastuulle, tarvittaessa erilliseen Backend-moottoriin. View on kompositio. Katso [Backend Module v0.1.0](../developer/contracts/AIGMos_1.9_Backend_Module_v0.1.0.json).
+
+Aiemmat alla olevat Output- ja View-kuvaukset ovat pinnatun lähteen historiallista semantiikkaa, eivät aktiivinen 1.9-tyyppijoukko.
+
 ## Rajattu poikkeus: mitä vanhemmista 2.0-määrityksistä käytetään
 
 **Vain kaksi olemassa olevaa määrityskokonaisuutta siirretään AIGMos 1.9:n suunnittelun lähtötiedoksi:**

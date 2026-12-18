@@ -4,10 +4,7 @@
   "entity_type_ref": "contract",
   "status": "unlocked",
   "members": [
-    {
-      "entity_ref": "#LOGIC:AIGMOS19:OSC.OUT",
-      "property_ref": "FUNCTION_OSC_OUT"
-    },
+    "#LOGIC:AIGMOS19:OSC.OUT",
     "#LOGIC:AIGMOS19:HC.EXPOSE"
   ],
   "properties": [

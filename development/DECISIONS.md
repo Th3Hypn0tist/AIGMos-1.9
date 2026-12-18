@@ -35,7 +35,7 @@ Tämä tiedosto erottaa **vahvistetut** linjaukset ehdotuksista ja avoimista suu
 **Päätös:** Aiemmista 2.0-määrityksistä tuodaan AIGMos 1.9:ään **vain** (1) USER-moduulien järkeistetty viiden primitiivin malli sopimuksineen ja (2) Expose-kokonaisuus (nanoCMS + NetworkService). Näiden valmista määrittelytyötä ei toisteta. Lähdespesifikaatioiden sisältö ja Git-revisio on dokumentoitu [REUSED_SPECS.md](REUSED_SPECS.md). Kaikki muut 2.0-määritykset jäävät pois 1.9:n kehitysscopesta. Lähteen locked-tila ei tarkoita, että 1.9-integraatio olisi tehty.
 
 ### D-011 — SYSTEM-moduulien yhtenäinen hakemistorakenne
-**Päätös:** 1.8:n hajallaan olevat SYSTEM-moduulien toteutukset ja omat resurssit kootaan yhden `system/library/`-juuren alle. View tarkoittaa jatkossa nykyistä deklaratiivista näkymätemplatea; sen pienemmät toteutusmoduulit saavat erillisen nimen (ehdotus: panel). Alustavat juuret: `system/library/{commands,inputs,outputs,adapters,panels}/<module_id>/` ja `system/library/views/<view_id>/`. Core-/engine-koodi ei muutu moduuleiksi pelkän polkusiirron vuoksi. SYSTEM- ja USER-moduulien oikeudet pidetään eksplisiittisesti erillään. Todelliset vanhat polut, lataajat sekä migraatio on kuvattu [SYSTEM_MODULES.md](SYSTEM_MODULES.md). Yhdenmukaistaminen on sovittu tavoite; lopullinen pienmoduulin nimi Panel on vahvistettu; tiedostomuoto on avoin ja migraatio on vielä toteuttamatta.
+**Päätös:** 1.8:n hajallaan olevat SYSTEM-moduulien toteutukset ja omat resurssit kootaan yhden `system/library/`-juuren alle. View tarkoittaa jatkossa nykyistä deklaratiivista näkymätemplatea; sen pienemmät toteutusmoduulit saavat erillisen nimen (ehdotus: panel). Alkuperäinen alustava juurijoukko (D-026 korvaa outputs/-tyypin backends/-tyypillä): `system/library/{commands,inputs,outputs,adapters,panels}/<module_id>/` ja `system/library/views/<view_id>/`. Core-/engine-koodi ei muutu moduuleiksi pelkän polkusiirron vuoksi. SYSTEM- ja USER-moduulien oikeudet pidetään eksplisiittisesti erillään. Todelliset vanhat polut, lataajat sekä migraatio on kuvattu [SYSTEM_MODULES.md](SYSTEM_MODULES.md). Yhdenmukaistaminen on sovittu tavoite; lopullinen pienmoduulin nimi Panel on vahvistettu; tiedostomuoto on avoin ja migraatio on vielä toteuttamatta.
 
 ### D-012 — View tarkoittaa kompositiota, ei pienmoduulia
 **Päätös:** 1.9:n **View** on nykyistä View-templatea vastaava kokonainen, deklaratiivinen näkymä, joka koostuu pienemmistä UI-moduuleista. Näiden UI-moduulien uudeksi nimeksi on vahvistettu **Panel**. Nykyinen `system/layout/modules/*.py` ja `system/library/layout/*.tmpl` erotetaan omiin tehtäviinsä. `view → panel` -tyyppimuutos poikkeaa aiemmasta lukitusta USER-sopimuksesta ja tehdään vain eksplisiittisenä, versionhallittuna 1.9-muutoksena. Ks. [VIEW_NAMING.md](VIEW_NAMING.md).
@@ -91,12 +91,23 @@ Tämä tiedosto erottaa **vahvistetut** linjaukset ehdotuksista ja avoimista suu
 
 Tietovirta: STATE → Trigger (!) → Event (@) → CS (käskyn suoritus). Lukuriippuvuudet vastakkaiseen suuntaan: Trigger lukee STATE-tietoa, Event lukee Trigger-tietoa. Runner (%) on TER:n suorituksen ohjauksen, rutiinien ja elinkaaren rooli; varsinaisen käskyn suorittaa sama CSi/CS, ei toinen komentomoottori. Ei Event → Trigger -käynnistyssuuntaa. Ei EXP-riippuvuutta (D-017). INPUT kirjoittaa vain rajattuun STATE-alueeseen. A19-009:n olemassa oleva CS-välitteinen STATE-lukuraja ja A19-008:n TER-kokonaisuus säilyvät, ellei omistaja erikseen muuta rajapintasopimusta: semanttinen lukusuhde ei yksin määrittele suoraa koodi-importtia tai ohitusreittiä. Nykyisen trigger_step / event_step / runner_step -toteutuksen ja omistajan Event-lukusemantiikan täsmällinen vastaavuus tarkistetaan W04.02/04/05/10:ssa; ei poisteta jonoja, %:n elinkaaritoimintoja tai palautumista kuvan perusteella. Ei uutta hyväksyntää tai runtime-muutosta.
 
+### D-025 — Ulkoisen kommunikaation deklarointi yhteisessä moduulimanifestissa
+**Päätös:** Jokainen moduuli deklaroi `module.json`-manifestissa suorat ulkoiset kommunikaatiopintansa `external_communication`-taulukkona. Tyhjä taulukko tarkoittaa, ettei suoraa kommunikaatiota ole; puuttuva kenttä on virhe. Deklaraatio kertoo mekanismin, suunnan, protokollan, kohteen/sidonnan, tarkoituksen, tietovirrat ja omistajan. Backendin suoraa kommunikaatiota ei kielletä, mutta se on tietoinen hallintarajan ylitys eikä manifesti myönnä oikeuksia tai todista valvontaa. Ilmoittamaton todennettu kommunikaatio on hard fail. Sopimus: [External Communication v0.1.0](../developer/contracts/AIGMos_1.9_Module_Manifest_External_Communication_v0.1.0.json). Kenttäskeema on UNLOCKED; toteutusta tai validaattoria ei ole todennettu. Ei muuta lähdekoodin deps/libs/target-auktoriteettia.
+
+### D-026 — Backend korvaa Output-primitiivin
+**Päätös:** Viisi toiminnallista moduulityyppiä ovat Command, Input, Adapter, Backend ja Panel. Output ei tarjoa erillistä primitiivivastuuta Commandiin nähden; olemassa olevien ulkoisten vaikutusten sopimusrajat säilytetään migraatiossa. Backend omistaa toiminnallisen moottorin ja sen rajatun domain-tilan, Command rekisteröidyn CS-käyttöpinnan. View on kompositio, Expose pysyy Hardcoressa. Backendin suora ulkoinen kommunikaatio noudattaa D-025:ta; se ei oikeuta ohittamaan sisäisiä CS/STATE/AC-rajoja. [Backend Module v0.1.0](../developer/contracts/AIGMos_1.9_Backend_Module_v0.1.0.json) kokoaa handoffin yleiset Backend-vaatimukset UNLOCKED-ehdokkaaksi; hakemistopolku, yhteisen manifestin entrypoint-ABI, elinkaari ja luokkakohtainen riippuvuussovitus ovat vielä avoimia. A19-022 korvataan BEM-001:llä; vanhoja locked-lähdesopimuksia ei kirjoiteta uudelleen.
+
+#### D-026:n rakennejohdettu manifestisidonta (tarkennusehdokas)
+[Common Module Manifest v0.1.0](../developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.0.json) johtaa yhteisen versionoidun module.json-skeeman, rekisteröityjen Commandien ja Backend-operationien sidonnan sekä elinkaaren pinnatuista lähtösopimuksista. Ei uutta loaderia, scheduleria tai ABI:a kaikkiin kieliin. D-015:n matriisi on fail-closed: samantason System→System ja AIGM User→AIGM User eivät ole sallittuja ilman erillistä päätöstä. Pakollinen Backend-sidonta on riippuvuus myös Core-resolverin kautta. Manifesti ei myönnä oikeuksia. Tarkat kenttänimet ovat UNLOCKED-sidontaehdotus; ajonaikainen toteutus ja valittujen domainien luokitus todentamatta.
+
+**Viiteidentiteettien sovitus:** spec/backend-module-0.1.0 -haaran D-016 (external communication) ja D-017 (Backend) ovat tässä kehityshaarassa D-025 ja D-026. Runtime-haaran aiemmat D-016 (primitivisointi) ja D-017 (TER ilman EXP:tä) sekä D-018–024 säilyvät. Alkuperäisten pinnautuneiden JSON-sopimusten historialliset lähdeviitteet luetaan niiden oman lähderevision kontekstissa; BEM/MEC/CMM-identiteetit eivät muutu.
+
 ## Avoimet päätökset
 
 - **O-001:** `#`-puutilan sijoitus: Core vai USE? Lähtöhypoteesi on USE, ei vielä lukittu.
 - **O-002:** STATE:n minimisemantiikka ja datan elinkaari.
 - **O-003:** `&`-rutiinien tallennus sekä sähkökatkosta palautuminen.
-- **O-004:** Moduulimanifestin lopullinen skeema, rekisteröinti ja versiointikäytännöt.
+- **O-004:** Yhteinen versionoitu skeemaehdokas määritelty (CMM); runtime-rekisteröinnin ja migraation toteutus/todentaminen.
 - **O-005:** View-rajapinnan ja LMTS UI -palikan täsmällinen toteutussopimus.
 - **O-006:** ESP32-C6:n firmware-tuki, suoritusympäristö ja mitatut resurssirajat.
 - **O-007:** Build-tuloksen muoto (MicroPython-paketti tai valmis firmware-image).
@@ -106,6 +117,8 @@ Tietovirta: STATE → Trigger (!) → Event (@) → CS (käskyn suoritus). Lukur
 - **O-011:** Mitkä vanhat SYSTEM-toteutukset ovat oikeasti moduuleita ja mitkä Core-/View-engine-komponentteja, ja miten yhteinen discovery toteutetaan ESP32-C6:ssa resurssitehokkaasti?
 - **O-012:** Miten Panel-moduulin manifesti erotetaan View-komposition määrityksestä ja versioidaan aiemman `type=view`-sopimuksen migraatio?
 - **O-013:** RATKAISTU D-023: .tmpl säilyy, nimi.tmpl ilman view-kohtaista välisegmenttiä. Toteutus vielä avoin.
+
+- **O-014:** Backend/Command-yhteissidonta ja elinkaari määritelty CMM:ssä; runtime-adapterin ABI, luokkakohtainen toteutustodennus ja elinkaaritestit vielä avoimia. System→System ei ole sallittu ilman erillistä päätöstä. Ks. CMM:n gap_reconciliation.
 
 ## Kehitysehdotus vs. toteutettu
 

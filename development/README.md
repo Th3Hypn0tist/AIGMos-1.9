@@ -1,5 +1,9 @@
 # AIGMos 1.9 — Development
 
+## Backend/common manifest integration (2026-12-18)
+
+See [integration checkpoint](BACKEND_MANIFEST_INTEGRATION.md). Runtime baseline `a087d9f6`; 0.6.7 CW model, manifest build preflight only. Existing foundation queue remains active; prior dated baseline counts are historical.
+
 ## Active restoration queue (2026-12-05, v0.2.0)
 
 [FOUNDATION_WORKLIST_v0.2.0.md](FOUNDATION_WORKLIST_v0.2.0.md) is the active 74-task execution and status queue. [BASIC_CAPABILITY_AUDIT_v0.1.0.md](BASIC_CAPABILITY_AUDIT_v0.1.0.md) is evidence, not completion status. New-session handover: [AIGMos-1.9-handover-2026-12-05-v0.2.0.json](AIGMos-1.9-handover-2026-12-05-v0.2.0.json). Current checkpoint 2026-12-10: read DECISIONS (D-016–024), current LOCAL_RUNTIME section and handover. Owner retest expected 290; next flat View templates and exposes Panel, then resume foundation queue. Earlier task order/status notes below are historical. No canonical Model changes.
@@ -22,6 +26,8 @@ Tämä hakemisto kokoaa AIGMos 1.9:n **tavoitteet, tehtävät ja arkkitehtuurip�
 - [RISKS.md](RISKS.md) — 1.8-lähdekoodista tunnistetut modularisoinnin riskit ja migraation estoehdot
 - [DEPENDENCY_RULES.md](DEPENDENCY_RULES.md) — kerroksittaiset riippuvuussäännöt, ei piiloriippuvuuksia
 - [CORE_SPLIT.md](CORE_SPLIT.md) — 1.8-koodista johdettu kovaytimen ja modularisoitavien osien hakemistopuu
+
+**Nykyinen 1.9-primitiivijoukko (D-026):** `command / input / adapter / backend / panel`. Output on poistettu omana tyyppinään; sen effect-toiminnot siirretään Command-vastuulle, tarvittaessa erilliseen Backend-moottoriin. View on kompositio. Katso [Backend Module v0.1.0](../developer/contracts/AIGMos_1.9_Backend_Module_v0.1.0.json).
 
 ## Roadmap (järjestys)
 

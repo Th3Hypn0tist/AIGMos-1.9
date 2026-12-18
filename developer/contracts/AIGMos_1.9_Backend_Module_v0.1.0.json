@@ -1,0 +1,382 @@
+{
+  "document_type": "AIGMOS_1_9_BACKEND_MODULE_CONTRACT_DELTA",
+  "identity": {
+    "id": "AIGMOS19_BACKEND_MODULE",
+    "version": "0.1.0",
+    "date": "2026-12-18"
+  },
+  "status": "UNLOCKED",
+  "purpose": "Versioned 1.9 adaptation of the five primitive types and generic Backend boundary; not a new domain implementation or replacement common runtime.",
+  "sources": [
+    {
+      "document": "AIGMos-backend-module-handoff-v2.json",
+      "version": 2,
+      "sha256": "0d545900b2a5d240df3ec922d890cf222dcf59e6ee24a764491feaa03770bb28",
+      "status": "proposed",
+      "sections": [
+        "decision_context",
+        "proposed_module_type",
+        "responsibility_split",
+        "execution_model",
+        "q_backend",
+        "acceptance_criteria",
+        "open_decisions"
+      ]
+    },
+    {
+      "repository": "Th3Hypn0tist/AIGMos_docs",
+      "commit": "535c1dacfc4ee72f1fbc00dedea3f3672178dbe2",
+      "paths": [
+        "canonical/json/runtime/modules/00_Primitive_UserModule_Profiles.json",
+        "canonical/json/runtime/modules/01_Extension_Lifecycle.json",
+        "canonical/json/runtime/modules/02_Module_Manifest_Schema.json",
+        "canonical/json/runtime/modules/03_User_Adapter.json",
+        "canonical/json/runtime/modules/04_User_Command.json",
+        "canonical/json/runtime/modules/05_User_Input.json",
+        "canonical/json/runtime/modules/06_User_Output.json",
+        "canonical/json/runtime/modules/07_User_View.json",
+        "canonical/json/runtime/modules/08_UM.json"
+      ]
+    },
+    {
+      "document": "developer/contracts/AIGMos_1.9_Module_Manifest_External_Communication_v0.1.0.json",
+      "requirements": [
+        "MEC-001",
+        "MEC-002",
+        "MEC-003",
+        "MEC-004",
+        "MEC-005",
+        "MEC-006"
+      ]
+    }
+  ],
+  "supersedes": [
+    {
+      "source": "developer/contracts/AIGMos_1.9_Decision_Baseline_v0.3.0.json",
+      "id": "A19-022",
+      "replacement": "BEM-001",
+      "reason": "Output effects can be expressed by Command; Backend is a distinct engine responsibility."
+    }
+  ],
+  "requirements": [
+    {
+      "id": "BEM-001",
+      "rule": "The five functional module primitives of AIGMos 1.9 are command, input, adapter, backend and panel. A module has exactly one functional primitive type. Output is retired as a separate type; View is declarative composition and EXPOSE remains Hardcore.",
+      "authority": "owner_decision",
+      "source": "conversation: Output redundancy and Backend replacement; D-012/D-013; A19-022 superseded",
+      "status": "unlocked"
+    },
+    {
+      "id": "BEM-002",
+      "rule": "Existing Output effects are migrated by responsibility to declared Command operations (and Backend engines where genuinely shared domain functionality is needed), not by renaming every Output to Backend. Preserve applicable effect, target, validation, safety and authorization constraints; no silent feature loss.",
+      "authority": "derived_from_confirmed_decision",
+      "source": "00_Primitive_UserModule_Profiles; 04_User_Command; 06_User_Output; CLEAN-001",
+      "status": "unlocked"
+    },
+    {
+      "id": "BEM-003",
+      "rule": "A Backend encapsulates reusable domain functionality, operations and any state that it explicitly owns. It is not a storage mount, input collector, presentation component, Expose implementation or independent command parser. A Backend need not be stateful or a separate service.",
+      "authority": "handoff_requirement",
+      "source": "proposed_module_type.definition, responsibilities, non_responsibilities",
+      "status": "unlocked"
+    },
+    {
+      "id": "BEM-004",
+      "rule": "All ordinary AIGMos-facing invocations of Backend operations by humans, bots, UI and Runtime automation use the existing registered CS command surface. Command owns command grammar, argument binding and dispatch to the declared Backend operation; Backend owns domain validation and execution. There is no second AIGMos command authority. Internal implementation calls and explicitly permitted direct external communication are not a second CS surface.",
+      "authority": "handoff_requirement",
+      "source": "execution_model.routes, invariants_proposed; D-016",
+      "status": "unlocked"
+    },
+    {
+      "id": "BEM-005",
+      "rule": "Preserve the originating trusted identity and scope across the CS-to-Backend binding. AccessCore enforcement is at the existing CS boundary when selected and active; structural ownership restrictions apply also without AccessCore. No discovery, manifest, provider result, module identity or direct external channel grants AIGMos command or data authority.",
+      "authority": "derived_from_existing_contract",
+      "source": "execution_model.invariants_proposed; A19-012, A19-072; MEC-003, MEC-004",
+      "status": "unlocked"
+    },
+    {
+      "id": "BEM-006",
+      "rule": "Backend-owned domain state and any canonical data access obey the declared ownership and public STATE/DWH or applicable authorized adapter/target contracts. Private engine state is not free authority to mutate system roots or another module's state. No new symbol family; no mandatory database or relocation of Panel instance state.",
+      "authority": "handoff_requirement",
+      "source": "proposed_module_type.responsibilities, non_responsibilities; q_backend.ownership_constraints; 08_UM",
+      "status": "unlocked"
+    },
+    {
+      "id": "BEM-007",
+      "rule": "Declare the callable operations and their typed input/output boundaries, including collections or multiple named ports where required. Results and errors follow existing CS internal outcome/CSo and Error contracts; use explicit validated domain results and do not invent a replacement transport response envelope. External/provider data does not become executable or authoritative by itself.",
+      "authority": "handoff_requirement",
+      "source": "proposed_module_type.responsibilities; execution_model.invariants_proposed; CS/INTERNAL_RESULT, CS/UNWRAPPED_CSO, ERROR/HARD_FAIL",
+      "status": "unlocked"
+    },
+    {
+      "id": "BEM-008",
+      "rule": "Reuse common module discovery, admission, registration, enable/disable, removal and cleanup. Registration or discovery alone does not initiate domain execution. Lifecycle hooks/resource ownership and stopping active work are declared where applicable; disable/remove stops or releases the owned runtime resources according to the common lifecycle contract. No mandatory process, polling loop or scheduler is implied.",
+      "authority": "handoff_requirement",
+      "source": "proposed_module_type.lifecycle_candidates, non_responsibilities; 01_Extension_Lifecycle",
+      "status": "unlocked"
+    },
+    {
+      "id": "BEM-009",
+      "rule": "Use existing TER/Runner mechanisms for AIGMos workflow execution; a Backend may implement domain work but does not introduce a parallel AIGMos scheduler. Completion of a dependent operation means actual validated completion, not acknowledgement of enqueueing.",
+      "authority": "handoff_requirement",
+      "source": "responsibility_split; execution_model.invariants_proposed",
+      "status": "unlocked"
+    },
+    {
+      "id": "BEM-010",
+      "rule": "Direct external communication by a Backend is permitted as a deliberate boundary outside normal CS/AccessCore mediation. Use the existing common external_communication declaration MEC-001–MEC-006. Declaration is neither a grant nor proof of enforcement; it does not authorize an alternate internal AIGMos invocation path.",
+      "authority": "owner_decision",
+      "source": "D-016; MEC-001–MEC-006",
+      "status": "unlocked"
+    },
+    {
+      "id": "BEM-011",
+      "rule": "Backend is a functional type, not a dependency/privilege class. Apply the existing module class matrix, explicit source-header deps/libs/target authority, manifest resource/communication declarations and selected build closure. Required external services remain dependencies; declaration of direct communication alone never relaxes the matrix. No System-to-System exception is inferred.",
+      "authority": "derived_from_existing_contract",
+      "source": "A19-017–A19-020, A19-049–A19-052; D-015, D-016",
+      "status": "unlocked"
+    },
+    {
+      "id": "BEM-012",
+      "rule": "A Backend is selectable and removable without a mandatory dependency on a Panel, View, Q, bot, external network stack or any particular domain engine. An unselected Backend and its exclusive dependencies are absent from selected builds. Dependencies actually required by an individual Backend remain explicit.",
+      "authority": "handoff_requirement",
+      "source": "proposed_module_type; q_backend; u3dme_reference_integration; A19-021; existing target pruning",
+      "status": "unlocked"
+    },
+    {
+      "id": "BEM-013",
+      "rule": "The common module manifest type vocabulary must use the five current primitives and include the existing external_communication field. Backend operation binding is part of this shared registration/manifest contract, not a second Backend manifest or independent discovery system. Historical locked manifest versions remain interpreted with their own type vocabulary; migration is explicit.",
+      "authority": "derived_from_confirmed_decision",
+      "source": "BEM-001; MEC-001; pinned 02_Module_Manifest_Schema; D-013, D-016",
+      "status": "unlocked"
+    }
+  ],
+  "primitive_vocabulary": {
+    "current": [
+      "command",
+      "input",
+      "adapter",
+      "backend",
+      "panel"
+    ],
+    "cardinality_per_module": 1,
+    "retired": [
+      "output"
+    ],
+    "non_primitive": [
+      "view",
+      "layout",
+      "expose"
+    ],
+    "migration": [
+      {
+        "former": "output",
+        "target": "command",
+        "condition": "declared effect invocation",
+        "shared_functionality": "backend only when independent functional engine is warranted"
+      },
+      {
+        "former": "view",
+        "target": "panel",
+        "condition": "UI component; actual declarative View composition is not a module type"
+      }
+    ]
+  },
+  "responsibility_boundary": {
+    "command": [
+      "registered CS name and argument contract",
+      "call binding and result projection"
+    ],
+    "backend": [
+      "domain engine",
+      "declared typed operations",
+      "domain validation",
+      "declared owned state",
+      "declared direct external communication if used"
+    ],
+    "input": [
+      "bounded acquisition into declared state"
+    ],
+    "adapter": [
+      "declared symbol-bound data bridge"
+    ],
+    "panel": [
+      "UI component and instance state within existing ownership"
+    ],
+    "view": [
+      "declarative composition"
+    ],
+    "expose": [
+      "existing external AIGMos interface binding"
+    ]
+  },
+  "common_manifest_delta": {
+    "binding_status": "unlocked",
+    "canonical_filename": "module.json",
+    "base": "AIGMOS_MODULE_MANIFEST_SCHEMA v2 (historical pin above)",
+    "changes": {
+      "type_schema": {
+        "enum": [
+          "command",
+          "input",
+          "adapter",
+          "backend",
+          "panel"
+        ]
+      },
+      "required_common_field_ref": {
+        "document": "developer/contracts/AIGMos_1.9_Module_Manifest_External_Communication_v0.1.0.json",
+        "pointer": "/manifest_extension/schema_fragment"
+      },
+      "backend_entrypoint_requirements": {
+        "operation_identity": "explicit unique operation identifier",
+        "implementation_binding": "resolvable declared implementation reference",
+        "input_contract": "explicit typed input contract; empty when none",
+        "output_contract": "explicit typed output contract; empty when none",
+        "lifecycle": "declare required resource/lifecycle behavior where applicable",
+        "command_mapping": "registered CS command binding identifies operation; no implicit command creation"
+      }
+    },
+    "note": "Semantic entrypoint requirements, not final serialized entrypoint keys, module protocol version or language ABI. The previous manifest schema is not changed in place. Backend uses the common manifest and loader; no domain-specific required fields in the generic manifest."
+  },
+  "placement": {
+    "status": "candidate",
+    "system": "system/library/backends/<module_id>/",
+    "user": "library/backends/<module_id>/",
+    "rule": "Same common module discovery; placement does not decide dependency class or privileges."
+  },
+  "examples": [
+    {
+      "backend": "Q",
+      "commands": [
+        "q",
+        "qc",
+        "qca (planned)",
+        "qci (planned)"
+      ],
+      "notes": "Maintain q instance state / qc role-data separation. Provider communication must be declared by its actual owner. Modality syntax is outside this contract."
+    },
+    {
+      "backend": "U3DME",
+      "notes": "Independent mathematical geometry engine; use registered commands. MCP/S3D do not gain independent AIGMos mutation authority."
+    },
+    {
+      "backend": "KnowledgeEngine",
+      "notes": "Domain functionality; reuse shared CS/TER/data capabilities. No mandatory KE-specific runtime duplicates."
+    }
+  ],
+  "acceptance_tests": [
+    {
+      "id": "BEM-T01",
+      "requirement_refs": [
+        "BEM-001",
+        "BEM-013"
+      ],
+      "assertion": "The new manifest version admits exactly the five declared types and rejects output/view/layout/expose as primitive types; pinned historical versions still resolve under their respective contracts.",
+      "status": "specified_not_run"
+    },
+    {
+      "id": "BEM-T02",
+      "requirement_refs": [
+        "BEM-002"
+      ],
+      "assertion": "Migrate one legacy Output to an explicit Command; old effect/policy behavior and target validation survive, with no silent Output-to-Backend rename.",
+      "status": "specified_not_run"
+    },
+    {
+      "id": "BEM-T03",
+      "requirement_refs": [
+        "BEM-003",
+        "BEM-004",
+        "BEM-007"
+      ],
+      "assertion": "Minimal deterministic Backend is discoverable and invoked by a registered Command without a domain-specific parser, GUI, Q or mandatory network.",
+      "status": "specified_not_run"
+    },
+    {
+      "id": "BEM-T04",
+      "requirement_refs": [
+        "BEM-004",
+        "BEM-005",
+        "BEM-006"
+      ],
+      "assertion": "Equivalent CS, remote Expose, bot and Runner callers with equivalent permitted context get equivalent domain behavior; denied/invalid calls do not mutate state; no authority bypass from provider response.",
+      "status": "specified_not_run"
+    },
+    {
+      "id": "BEM-T05",
+      "requirement_refs": [
+        "BEM-005",
+        "BEM-006"
+      ],
+      "assertion": "An operation cannot write undeclared or protected roots or borrow another caller's scope; structural restrictions also hold in a build without AC.",
+      "status": "specified_not_run"
+    },
+    {
+      "id": "BEM-T06",
+      "requirement_refs": [
+        "BEM-008",
+        "BEM-009"
+      ],
+      "assertion": "Discover/register without domain execution; stop owned work and release resources on disable/remove according to declared common lifecycle; enqueue acknowledgment does not unblock a dependent step.",
+      "status": "specified_not_run"
+    },
+    {
+      "id": "BEM-T07",
+      "requirement_refs": [
+        "BEM-010",
+        "BEM-013"
+      ],
+      "assertion": "Use common MEC tests, including no-surface declaration, explicit direct surface, hard failure on established undeclared direct communication and separation of declaration from enforcement.",
+      "status": "specified_not_run"
+    },
+    {
+      "id": "BEM-T08",
+      "requirement_refs": [
+        "BEM-011",
+        "BEM-012"
+      ],
+      "assertion": "Validate allowed and disallowed dependency classes and source-header closure; omit unselected backends and exclusive dependencies; manifest cannot grant a forbidden import.",
+      "status": "specified_not_run"
+    },
+    {
+      "id": "BEM-T09",
+      "requirement_refs": [
+        "BEM-007"
+      ],
+      "assertion": "Typed wrong input and domain errors use established CS/Error outcome; no new wrapping of successful CSo, no implicit arbitrary code dispatch.",
+      "status": "specified_not_run"
+    },
+    {
+      "id": "BEM-T10",
+      "requirement_refs": [
+        "BEM-006",
+        "BEM-012"
+      ],
+      "assertion": "Q regression: q Panel-instance state and qc role state remain distinct; no mandatory View for qc. qca/qci implementation remains outside generic acceptance.",
+      "status": "specified_not_run"
+    }
+  ],
+  "open": [
+    {
+      "id": "BEM-G01",
+      "scope": "Common manifest protocol/version, concrete entrypoints and operation-binding ABI, lifecycle hooks and instance/concurrency/cleanup semantics.",
+      "blocking": "implementation_and_lock"
+    },
+    {
+      "id": "BEM-G02",
+      "scope": "System-to-System dependency admission and external service dependency classification for concrete Q/KE/U3DME packaging; do not silently broaden existing class rules.",
+      "blocking": "affected_compositions"
+    },
+    {
+      "id": "BEM-G03",
+      "scope": "Inventory actual 1.8 Output effects and explicit migration; resolve exact paths and test each preserved behavior.",
+      "blocking": "parity_and_migration"
+    },
+    {
+      "id": "BEM-G04",
+      "scope": "Formal CW operation/member and machine-enforced manifest validation rules, actual runtime correspondence and acceptance tests. No invented #LOGIC identifiers.",
+      "blocking": "readiness_and_release"
+    }
+  ]
+}

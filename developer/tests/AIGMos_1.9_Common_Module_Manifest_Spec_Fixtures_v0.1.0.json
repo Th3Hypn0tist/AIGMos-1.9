@@ -1,0 +1,1084 @@
+{
+  "document_type": "AIGMOS_COMMON_MANIFEST_SPEC_FIXTURES",
+  "note": "Schema fixtures are synthetic and not installed modules. Provider/binding resolver, lifecycle and evidence checks are not exercised by JSON Schema. Dependency matrix tests compare declared policy with independently specified D-015 expectations, not runtime edges. No runtime dependency added.",
+  "schema_validator": "4.26.0",
+  "schema_cases": [
+    {
+      "id": "CMM-S01-backend",
+      "expected_valid": true,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_MODULE_V1",
+        "version": 1,
+        "type": "backend",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "operations": {
+            "run": {
+              "implementation": {
+                "artifact_ref": "src/example.py",
+                "export": "run"
+              },
+              "interface_ref": "contract:example-operation"
+            }
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "user",
+        "external_communication": [],
+        "requires": [],
+        "optional_requires": [],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "cleanup_plan_ref": "contract:cleanup",
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": true
+    },
+    {
+      "id": "CMM-S02-command",
+      "expected_valid": true,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_MODULE_V1",
+        "version": 1,
+        "type": "command",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "commands": {
+            "demo.run": {
+              "implementation": {
+                "artifact_ref": "src/example.py",
+                "export": "run"
+              },
+              "interface_ref": "contract:example-operation"
+            }
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "user",
+        "external_communication": [],
+        "requires": [],
+        "optional_requires": [],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "cleanup_plan_ref": "contract:cleanup",
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": true
+    },
+    {
+      "id": "CMM-S03-input",
+      "expected_valid": true,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_MODULE_V1",
+        "version": 1,
+        "type": "input",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "input_handler": {
+            "artifact_ref": "src/example.py",
+            "export": "run"
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "user",
+        "external_communication": [],
+        "requires": [],
+        "optional_requires": [],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "cleanup_plan_ref": "contract:cleanup",
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": true
+    },
+    {
+      "id": "CMM-S04-adapter",
+      "expected_valid": true,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_MODULE_V1",
+        "version": 1,
+        "type": "adapter",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "read": {
+            "artifact_ref": "src/example.py",
+            "export": "run"
+          },
+          "write": {
+            "artifact_ref": "src/example.py",
+            "export": "run"
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "user",
+        "external_communication": [],
+        "requires": [],
+        "optional_requires": [],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "cleanup_plan_ref": "contract:cleanup",
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": true
+    },
+    {
+      "id": "CMM-S05-panel",
+      "expected_valid": true,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_MODULE_V1",
+        "version": 1,
+        "type": "panel",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "component": {
+            "artifact_ref": "src/example.py",
+            "export": "run"
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "user",
+        "external_communication": [],
+        "requires": [],
+        "optional_requires": [],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "cleanup_plan_ref": "contract:cleanup",
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": true
+    },
+    {
+      "id": "CMM-reject-type-output",
+      "expected_valid": false,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_MODULE_V1",
+        "version": 1,
+        "type": "output",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "operations": {
+            "run": {
+              "implementation": {
+                "artifact_ref": "src/example.py",
+                "export": "run"
+              },
+              "interface_ref": "contract:example-operation"
+            }
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "user",
+        "external_communication": [],
+        "requires": [],
+        "optional_requires": [],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "cleanup_plan_ref": "contract:cleanup",
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": false
+    },
+    {
+      "id": "CMM-reject-type-view",
+      "expected_valid": false,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_MODULE_V1",
+        "version": 1,
+        "type": "view",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "operations": {
+            "run": {
+              "implementation": {
+                "artifact_ref": "src/example.py",
+                "export": "run"
+              },
+              "interface_ref": "contract:example-operation"
+            }
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "user",
+        "external_communication": [],
+        "requires": [],
+        "optional_requires": [],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "cleanup_plan_ref": "contract:cleanup",
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": false
+    },
+    {
+      "id": "CMM-reject-type-layout",
+      "expected_valid": false,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_MODULE_V1",
+        "version": 1,
+        "type": "layout",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "operations": {
+            "run": {
+              "implementation": {
+                "artifact_ref": "src/example.py",
+                "export": "run"
+              },
+              "interface_ref": "contract:example-operation"
+            }
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "user",
+        "external_communication": [],
+        "requires": [],
+        "optional_requires": [],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "cleanup_plan_ref": "contract:cleanup",
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": false
+    },
+    {
+      "id": "CMM-reject-type-expose",
+      "expected_valid": false,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_MODULE_V1",
+        "version": 1,
+        "type": "expose",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "operations": {
+            "run": {
+              "implementation": {
+                "artifact_ref": "src/example.py",
+                "export": "run"
+              },
+              "interface_ref": "contract:example-operation"
+            }
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "user",
+        "external_communication": [],
+        "requires": [],
+        "optional_requires": [],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "cleanup_plan_ref": "contract:cleanup",
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": false
+    },
+    {
+      "id": "CMM-reject-missing-communication",
+      "expected_valid": false,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_MODULE_V1",
+        "version": 1,
+        "type": "backend",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "operations": {
+            "run": {
+              "implementation": {
+                "artifact_ref": "src/example.py",
+                "export": "run"
+              },
+              "interface_ref": "contract:example-operation"
+            }
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "user",
+        "requires": [],
+        "optional_requires": [],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "cleanup_plan_ref": "contract:cleanup",
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": false
+    },
+    {
+      "id": "CMM-reject-incomplete-surface",
+      "expected_valid": false,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_MODULE_V1",
+        "version": 1,
+        "type": "backend",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "operations": {
+            "run": {
+              "implementation": {
+                "artifact_ref": "src/example.py",
+                "export": "run"
+              },
+              "interface_ref": "contract:example-operation"
+            }
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "user",
+        "external_communication": [
+          {
+            "id": "bad"
+          }
+        ],
+        "requires": [],
+        "optional_requires": [],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "cleanup_plan_ref": "contract:cleanup",
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": false
+    },
+    {
+      "id": "CMM-declared-surface",
+      "expected_valid": true,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_MODULE_V1",
+        "version": 1,
+        "type": "backend",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "operations": {
+            "run": {
+              "implementation": {
+                "artifact_ref": "src/example.py",
+                "export": "run"
+              },
+              "interface_ref": "contract:example-operation"
+            }
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "user",
+        "external_communication": [
+          {
+            "id": "provider",
+            "direction": "outbound",
+            "transport": "tcp",
+            "protocol": "https",
+            "method": "POST",
+            "destination": {
+              "path": "/query",
+              "host_ref": "config:provider"
+            },
+            "purpose": "query",
+            "data_out": [
+              "request"
+            ],
+            "data_in": [
+              "response"
+            ],
+            "managed_by": "module"
+          }
+        ],
+        "requires": [],
+        "optional_requires": [],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "cleanup_plan_ref": "contract:cleanup",
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": true
+    },
+    {
+      "id": "CMM-reject-backend-commands",
+      "expected_valid": false,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_MODULE_V1",
+        "version": 1,
+        "type": "backend",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "commands": {
+            "run": {
+              "implementation": {
+                "artifact_ref": "src/example.py",
+                "export": "run"
+              },
+              "interface_ref": "contract:example-operation"
+            }
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "user",
+        "external_communication": [],
+        "requires": [],
+        "optional_requires": [],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "cleanup_plan_ref": "contract:cleanup",
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": false
+    },
+    {
+      "id": "CMM-reject-missing-interface",
+      "expected_valid": false,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_MODULE_V1",
+        "version": 1,
+        "type": "backend",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "operations": {
+            "run": {
+              "implementation": {
+                "artifact_ref": "src/example.py",
+                "export": "run"
+              }
+            }
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "user",
+        "external_communication": [],
+        "requires": [],
+        "optional_requires": [],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "cleanup_plan_ref": "contract:cleanup",
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": false
+    },
+    {
+      "id": "CMM-reject-reserved-command",
+      "expected_valid": false,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_MODULE_V1",
+        "version": 1,
+        "type": "command",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "commands": {
+            "#test": {
+              "implementation": {
+                "artifact_ref": "src/example.py",
+                "export": "run"
+              },
+              "interface_ref": "contract:example-operation"
+            }
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "user",
+        "external_communication": [],
+        "requires": [],
+        "optional_requires": [],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "cleanup_plan_ref": "contract:cleanup",
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": false
+    },
+    {
+      "id": "CMM-reject-missing-cleanup",
+      "expected_valid": false,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_MODULE_V1",
+        "version": 1,
+        "type": "backend",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "operations": {
+            "run": {
+              "implementation": {
+                "artifact_ref": "src/example.py",
+                "export": "run"
+              },
+              "interface_ref": "contract:example-operation"
+            }
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "user",
+        "external_communication": [],
+        "requires": [],
+        "optional_requires": [],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": false
+    },
+    {
+      "id": "CMM-explicit-backend-binding",
+      "expected_valid": true,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_MODULE_V1",
+        "version": 1,
+        "type": "command",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "commands": {
+            "demo.run": {
+              "implementation": {
+                "artifact_ref": "src/example.py",
+                "export": "run"
+              },
+              "interface_ref": "contract:example-operation",
+              "backend_operation": {
+                "module_id": "engine",
+                "operation_id": "run"
+              }
+            }
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "user",
+        "external_communication": [],
+        "requires": [],
+        "optional_requires": [],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "cleanup_plan_ref": "contract:cleanup",
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": true
+    },
+    {
+      "id": "CMM-reject-legacy-protocol",
+      "expected_valid": false,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_USER_MODULE_V1",
+        "version": 1,
+        "type": "backend",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "operations": {
+            "run": {
+              "implementation": {
+                "artifact_ref": "src/example.py",
+                "export": "run"
+              },
+              "interface_ref": "contract:example-operation"
+            }
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "user",
+        "external_communication": [],
+        "requires": [],
+        "optional_requires": [],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "cleanup_plan_ref": "contract:cleanup",
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": false
+    },
+    {
+      "id": "CMM-reject-unknown-class",
+      "expected_valid": false,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_MODULE_V1",
+        "version": 1,
+        "type": "backend",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "operations": {
+            "run": {
+              "implementation": {
+                "artifact_ref": "src/example.py",
+                "export": "run"
+              },
+              "interface_ref": "contract:example-operation"
+            }
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "backend",
+        "external_communication": [],
+        "requires": [],
+        "optional_requires": [],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "cleanup_plan_ref": "contract:cleanup",
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": false
+    },
+    {
+      "id": "CMM-reject-invalid-required-edge",
+      "expected_valid": false,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_MODULE_V1",
+        "version": 1,
+        "type": "backend",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "operations": {
+            "run": {
+              "implementation": {
+                "artifact_ref": "src/example.py",
+                "export": "run"
+              },
+              "interface_ref": "contract:example-operation"
+            }
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "user",
+        "external_communication": [],
+        "requires": [
+          {
+            "kind": "module",
+            "ref": "engine"
+          }
+        ],
+        "optional_requires": [],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "cleanup_plan_ref": "contract:cleanup",
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": false
+    },
+    {
+      "id": "CMM-reject-untyped-optional-dep",
+      "expected_valid": false,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_MODULE_V1",
+        "version": 1,
+        "type": "backend",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "operations": {
+            "run": {
+              "implementation": {
+                "artifact_ref": "src/example.py",
+                "export": "run"
+              },
+              "interface_ref": "contract:example-operation"
+            }
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "user",
+        "external_communication": [],
+        "requires": [],
+        "optional_requires": [
+          {
+            "kind": "module",
+            "ref": "engine",
+            "origin": "source_header"
+          }
+        ],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "cleanup_plan_ref": "contract:cleanup",
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": false
+    },
+    {
+      "id": "CMM-reject-undeclared-startup",
+      "expected_valid": false,
+      "manifest": {
+        "kind": "AIGMOS_MODULE",
+        "protocol": "AIGMOS_MODULE_V1",
+        "version": 1,
+        "type": "backend",
+        "module_id": "demo",
+        "summary": "Example",
+        "entrypoints": {
+          "operations": {
+            "run": {
+              "implementation": {
+                "artifact_ref": "src/example.py",
+                "export": "run"
+              },
+              "interface_ref": "contract:example-operation"
+            }
+          },
+          "arbitrary": {
+            "artifact_ref": "src/example.py",
+            "export": "run"
+          }
+        },
+        "capabilities": [],
+        "roots": [],
+        "policies": {},
+        "tests": [
+          "test:demo"
+        ],
+        "dependency_class": "user",
+        "external_communication": [],
+        "requires": [],
+        "optional_requires": [],
+        "provides": [],
+        "target_requirements": [],
+        "resources": [],
+        "lifecycle": {
+          "cleanup_plan_ref": "contract:cleanup",
+          "runtime_resources": []
+        }
+      },
+      "observed_valid": false
+    }
+  ],
+  "matrix_cases": [
+    {
+      "consumer": "core",
+      "provider": "aigm_user",
+      "expected_allowed": false,
+      "observed_allowed": false
+    },
+    {
+      "consumer": "core",
+      "provider": "core",
+      "expected_allowed": false,
+      "observed_allowed": false
+    },
+    {
+      "consumer": "core",
+      "provider": "external",
+      "expected_allowed": false,
+      "observed_allowed": false
+    },
+    {
+      "consumer": "core",
+      "provider": "hardcore",
+      "expected_allowed": true,
+      "observed_allowed": true
+    },
+    {
+      "consumer": "core",
+      "provider": "system",
+      "expected_allowed": false,
+      "observed_allowed": false
+    },
+    {
+      "consumer": "core",
+      "provider": "user",
+      "expected_allowed": false,
+      "observed_allowed": false
+    },
+    {
+      "consumer": "system",
+      "provider": "aigm_user",
+      "expected_allowed": false,
+      "observed_allowed": false
+    },
+    {
+      "consumer": "system",
+      "provider": "core",
+      "expected_allowed": true,
+      "observed_allowed": true
+    },
+    {
+      "consumer": "system",
+      "provider": "external",
+      "expected_allowed": false,
+      "observed_allowed": false
+    },
+    {
+      "consumer": "system",
+      "provider": "hardcore",
+      "expected_allowed": true,
+      "observed_allowed": true
+    },
+    {
+      "consumer": "system",
+      "provider": "system",
+      "expected_allowed": false,
+      "observed_allowed": false
+    },
+    {
+      "consumer": "system",
+      "provider": "user",
+      "expected_allowed": false,
+      "observed_allowed": false
+    },
+    {
+      "consumer": "aigm_user",
+      "provider": "aigm_user",
+      "expected_allowed": false,
+      "observed_allowed": false
+    },
+    {
+      "consumer": "aigm_user",
+      "provider": "core",
+      "expected_allowed": true,
+      "observed_allowed": true
+    },
+    {
+      "consumer": "aigm_user",
+      "provider": "external",
+      "expected_allowed": false,
+      "observed_allowed": false
+    },
+    {
+      "consumer": "aigm_user",
+      "provider": "hardcore",
+      "expected_allowed": true,
+      "observed_allowed": true
+    },
+    {
+      "consumer": "aigm_user",
+      "provider": "system",
+      "expected_allowed": true,
+      "observed_allowed": true
+    },
+    {
+      "consumer": "aigm_user",
+      "provider": "user",
+      "expected_allowed": false,
+      "observed_allowed": false
+    },
+    {
+      "consumer": "user",
+      "provider": "aigm_user",
+      "expected_allowed": true,
+      "observed_allowed": true
+    },
+    {
+      "consumer": "user",
+      "provider": "core",
+      "expected_allowed": true,
+      "observed_allowed": true
+    },
+    {
+      "consumer": "user",
+      "provider": "external",
+      "expected_allowed": true,
+      "observed_allowed": true
+    },
+    {
+      "consumer": "user",
+      "provider": "hardcore",
+      "expected_allowed": true,
+      "observed_allowed": true
+    },
+    {
+      "consumer": "user",
+      "provider": "system",
+      "expected_allowed": true,
+      "observed_allowed": true
+    },
+    {
+      "consumer": "user",
+      "provider": "user",
+      "expected_allowed": true,
+      "observed_allowed": true
+    }
+  ]
+}

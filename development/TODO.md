@@ -1,5 +1,9 @@
 # AIGMos 1.9 — TODO
 
+## Backend/common manifest integration (2026-12-18)
+
+See [integration checkpoint](BACKEND_MANIFEST_INTEGRATION.md). Runtime baseline `a087d9f6`; 0.6.7 CW model, manifest build preflight only. Existing foundation queue remains active; prior dated baseline counts are historical.
+
 ## Active restoration queue (2026-12-05, v0.2.0)
 
 [FOUNDATION_WORKLIST_v0.2.0.md](FOUNDATION_WORKLIST_v0.2.0.md) is the active 74-task execution and status queue. [BASIC_CAPABILITY_AUDIT_v0.1.0.md](BASIC_CAPABILITY_AUDIT_v0.1.0.md) is evidence, not completion status. New-session handover: [AIGMos-1.9-handover-2026-12-05-v0.2.0.json](AIGMos-1.9-handover-2026-12-05-v0.2.0.json). Begin W00.00 (owner baseline), then W00.01 (protected import gap). Earlier task order/status notes below are historical. No canonical Model changes.
@@ -9,7 +13,7 @@ Päivitetty 2026-12-02. Tilat: `[ ]` avoin · `[x]` todennettu kyseisessä rajat
 
 ## Aktiivinen vaihe — CW-first / UNLOCKED
 
-Nykyinen mallikandidaatti 0.6.4: 72 #CTRCT + 16 #LOGIC + 10 #ABS, 98 shardia + root. Aiemmat inventaarioluvut kuvaavat historiallisia lähtötiloja.
+Nykyinen mallikandidaatti 0.6.7: 75 #CTRCT + 16 #LOGIC + 10 #ABS, 101 shardia + root. Aiemmat inventaarioluvut kuvaavat historiallisia lähtötiloja.
 
 SSOT: [Model/model.cw](../Model/model.cw). Lähtötilanne: [CW-handover 2026-11-28](../developer/handovers/AIGMos_1.9_CW_Handoff_2026-11-28_v0.1.0.md). Malli tarkastettu revision `9f82a8985fce0f41ba55bbf708ca1445c9d545cf` pohjalta.
 
@@ -113,7 +117,7 @@ Alla olevat tehtävät eivät ole nykyisen CW-vaiheen toteutusjärjestys. Niiden
 - [ ] Tee `SYSTEM_MODULES.md`-dokumentin mukainen SYSTEM-module/engine/resource-inventaario; selvitä `system/cs/commands`, `system/inputs`, `system/adapters`, `system/layout/modules` ja `system/library/layout`.
 - [x] Päätä UI-moduulin uusi nimi: **Panel**. View tarkoittaa entistä template-kompositiota (päätös kirjattu; koodia ei vielä muutettu).
 - [ ] Versioi USER-moduulien vanhan `type=view`-sopimuksen semanttinen muutos 1.9:ään; älä muuta lähteen locked-sopimusta hiljaisesti.
-- [ ] Yhtenäistä SYSTEM-moduulipakettien sijainnit ehdotettuun `system/library/{commands,inputs,outputs,adapters,panels}/<module_id>/`-rakenteeseen ja sijoita deklaratiiviset View-määritykset `system/library/views/<view_id>/`-rakenteeseen. Panel-nimi on vahvistettu; tiedostomuoto ja manifestisopimus vahvistetaan ennen koodisiirtoja.
+- [ ] Yhtenäistä SYSTEM-moduulipakettien sijainnit ehdotettuun `system/library/{commands,inputs,adapters,backends,panels}/<module_id>/`-rakenteeseen ja sijoita deklaratiiviset View-määritykset `system/library/views/<view_id>/`-rakenteeseen. Panel-nimi on vahvistettu; tiedostomuoto ja manifestisopimus vahvistetaan ennen koodisiirtoja.
 - [ ] Erottele View (kokonainen näkymä), Panel (yksittäinen UI-toiminto) ja valinnainen View Engine (runtime) sekä tee vanhoille `layout`, `module`, `.tmpl` ja `view` -nimille migraatiokartta.
 - [ ] Päivitä moduulien discovery, importit, reload, template-resoluutio ja polkuviittaukset hallitusti; todenna regressiot.
 - [ ] Selvitä ja erota Core-/engine-infrastruktuuri varsinaisista SYSTEM-moduuleista. SYSTEM-/USER-identiteetti ei yksin anna runtime-valtuuksia.
@@ -160,6 +164,24 @@ Edellytys: P0:n View/Panel-nimeämisen migraatio ja erilliset moduuli-/View-disc
 - [ ] Määritä target-paketointi, firmware-työkaluketjun kutsu ja artefaktin muoto.
 - [ ] Tuota build-manifesti, lukittu riippuvuusjoukko ja jäljitettävyysraportti.
 - [ ] Todenna discovery, kaksi erilaista kompositiota, ristiriitatilanteet ja ylimääräisen runtimen poissulku.
+
+## Backend-moduuli ja Output-migraatio (D-026)
+
+- [x] Yleinen Backend-sopimusehdokas ja viiden primitiivin aktiivinen CW-luokittelu kirjattu: [Backend Module v0.1.0](../developer/contracts/AIGMos_1.9_Backend_Module_v0.1.0.json).
+- [x] Määritä yhteisen manifestin versioitu skeemaehdokas, operation-/Command-sidonta ja yhteinen elinkaari: [Common Module Manifest v0.1.0](../developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.0.json).
+- [x] Aja virallinen CW-validointi samalla pinnautuneella CW_CORE_v1.6.0:lla; koko 0.6.7-malli READY (0 löydöstä), spec lint PASS. 22 skeematapausta ja 24 matriisisolua tarkistettu.
+- [ ] Toteuta ja todenna runtime-adapterin ABI, registry/admission, elinkaaren resurssienhallinta ja Build Tool -integraatio.
+- [ ] Ratkaise todellisten Q/KE/U3DME-kompositioiden riippuvuusluokat ennen hyväksyntää; älä salli System→System- tai ulkoisia riippuvuuksia manifestilla.
+- [x] Tarkista pinnautunut 1.8-lähde: hpost ja tiedostoviennit jo Command-kutsuja, Q:n provider-IO yhteisessä moottorissa; ei erillistä Output-moduulihakemistoa tarkastellussa puussa.
+- [ ] Todenna kaikkien vaikutusten ja mahdollisten ulkoisten legacy-pakettien migraatiopariteetti; säilytä vaikutus-, turvallisuus- ja käyttöoikeusrajat.
+- [ ] Aja BEM-T01–T10 ja olemassa olevat MEC-T01–T06; mallinna todelliset operation/implementation-viitteet ja todenna CW sekä toteutus erikseen.
+
+## Yhteinen moduulimanifesti — external_communication (D-025)
+
+- [x] Integroi skeemaehdokkaaseen [External Communication -sopimuksen](../developer/contracts/AIGMos_1.9_Module_Manifest_External_Communication_v0.1.0.json) pakollinen kenttä 1.9:n yleiseen manifestiskeemaan (kaikki moduulityypit).
+- [ ] Validoi deklaroinnit, yksilölliset tunnisteet, protokollakohtaiset sidonnat ja todennetut ilmoittamattomat kommunikaatiopinnat; ei hiljaista hyväksyntää.
+- [x] Johda valitun lähdekoodisulkeuman kommunikaatiopinnat Build Toolin eksplisiittisessä metadata-preflightissa (MEC-006:n inventaario-osuus, fixture-todennus).
+- [ ] Todenna kaikkien todellisten moduulien manifestit ja kommunikaatiopintojen sidonnat sekä implementaatiohavainto; MEC-T01–MEC-T06 kokonaisuutena vielä avoin.
 
 ## Avoimet kysymykset
 
