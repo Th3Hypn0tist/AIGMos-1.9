@@ -108,7 +108,7 @@ Alla olevat tehtävät eivät ole nykyisen CW-vaiheen toteutusjärjestys. Niiden
 - [ ] Tee `SYSTEM_MODULES.md`-dokumentin mukainen SYSTEM-module/engine/resource-inventaario; selvitä `system/cs/commands`, `system/inputs`, `system/adapters`, `system/layout/modules` ja `system/library/layout`.
 - [x] Päätä UI-moduulin uusi nimi: **Panel**. View tarkoittaa entistä template-kompositiota (päätös kirjattu; koodia ei vielä muutettu).
 - [ ] Versioi USER-moduulien vanhan `type=view`-sopimuksen semanttinen muutos 1.9:ään; älä muuta lähteen locked-sopimusta hiljaisesti.
-- [ ] Yhtenäistä SYSTEM-moduulipakettien sijainnit ehdotettuun `system/library/{commands,inputs,outputs,adapters,panels}/<module_id>/`-rakenteeseen ja sijoita deklaratiiviset View-määritykset `system/library/views/<view_id>/`-rakenteeseen. Panel-nimi on vahvistettu; tiedostomuoto ja manifestisopimus vahvistetaan ennen koodisiirtoja.
+- [ ] Yhtenäistä SYSTEM-moduulipakettien sijainnit ehdotettuun `system/library/{commands,inputs,adapters,backends,panels}/<module_id>/`-rakenteeseen ja sijoita deklaratiiviset View-määritykset `system/library/views/<view_id>/`-rakenteeseen. Panel-nimi on vahvistettu; tiedostomuoto ja manifestisopimus vahvistetaan ennen koodisiirtoja.
 - [ ] Erottele View (kokonainen näkymä), Panel (yksittäinen UI-toiminto) ja valinnainen View Engine (runtime) sekä tee vanhoille `layout`, `module`, `.tmpl` ja `view` -nimille migraatiokartta.
 - [ ] Päivitä moduulien discovery, importit, reload, template-resoluutio ja polkuviittaukset hallitusti; todenna regressiot.
 - [ ] Selvitä ja erota Core-/engine-infrastruktuuri varsinaisista SYSTEM-moduuleista. SYSTEM-/USER-identiteetti ei yksin anna runtime-valtuuksia.
@@ -155,6 +155,14 @@ Edellytys: P0:n View/Panel-nimeämisen migraatio ja erilliset moduuli-/View-disc
 - [ ] Määritä target-paketointi, firmware-työkaluketjun kutsu ja artefaktin muoto.
 - [ ] Tuota build-manifesti, lukittu riippuvuusjoukko ja jäljitettävyysraportti.
 - [ ] Todenna discovery, kaksi erilaista kompositiota, ristiriitatilanteet ja ylimääräisen runtimen poissulku.
+
+## Backend-moduuli ja Output-migraatio (D-017)
+
+- [x] Yleinen Backend-sopimusehdokas ja viiden primitiivin aktiivinen CW-luokittelu kirjattu: [Backend Module v0.1.0](../developer/contracts/AIGMos_1.9_Backend_Module_v0.1.0.json).
+- [ ] Sovita yhteisen manifestin tyypit ja Backendin operation-/Command-sidonta, entrypoint-ABI sekä elinkaari (ei uutta loaderia).
+- [ ] Ratkaise todellisten Q/KE/U3DME-kompositioiden riippuvuusluokat ennen hyväksyntää; älä salli System→System- tai ulkoisia riippuvuuksia manifestilla.
+- [ ] Inventoi vanhat Output-effectit, migroi Command-vastuulle, säilytä vaikutus-, turvallisuus- ja käyttöoikeusrajat.
+- [ ] Aja BEM-T01–T10 ja olemassa olevat MEC-T01–T06; mallinna todelliset operation/implementation-viitteet ja todenna CW sekä toteutus erikseen.
 
 ## Yhteinen moduulimanifesti — external_communication (D-016)
 

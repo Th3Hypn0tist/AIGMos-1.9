@@ -46,7 +46,7 @@ Hardcoren viisi mekanismia:
 
 **Tavoite:** erottaa 1.8:n toiminnallisuudet itsenäisiksi System-moduuleiksi ja siirtää käyttöliittymä, transportit ja muut valinnaiset toteutukset Hardcoren ulkopuolelle.
 
-- Yhtenäinen moduulirakenne: `system/library/` ja selkeä jako komentoihin, inputteihin, outputteihin, adaptereihin, Paneleihin ja View-kompositioihin.
+- Yhtenäinen moduulirakenne: `system/library/` ja selkeä jako komentoihin, inputteihin, adaptereihin, Backendeihin, Paneleihin ja View-kompositioihin (D-017; vanhat Output-effectit migroidaan Command-vastuulle).
 - **Transport-kirjasto:** `serial`, `telnet`, `http`, `osc` ja mahdolliset muut toteutukset. Vain verkkopohjaiset toteutukset tarvitsevat verkkopinon.
 - **View/Panel:** View on deklaratiivinen näkymäkompositio, Panel yksittäinen UI-komponentti. Valinnainen View Engine voidaan integroida olemassa olevasta LMTS:n UI-komponentista.
 - **IAM ja AccessCore:** sovitetaan olemassa olevista spesifikaatioistaan AIGMos 1.9:n rajapintoihin. IAM/AC eivät ole AIGMos 1.8:n migroitavia osia. Ne eivät ole pakollisia Hardcoressa; lopullinen moduuliluokka määräytyy niiden todellisista riippuvuuksista.

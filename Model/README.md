@@ -6,7 +6,7 @@ This is the first **actual sharded CW project** in the AIGMos-1.9 repository. Be
 
 ## Canonical entry point
 
-`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `73` `#CTRCT` Nodes, `16` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.6.5).
+`Model/model.cw` (the sharded CW root) + its explicit `shards` closure: `74` `#CTRCT` Nodes, `16` `#LOGIC` skeleton Nodes and `10` `#ABS` Nodes (candidate 0.6.6).
 
 - Contract Ruleset semantics live in CCF/Core: `contract.members` lists canonical scope; it is not source-code implementation correspondence.
 - A Contract without established #LOGIC member has `members: []` rather than a guessed implementation.
@@ -74,3 +74,7 @@ NodeManager requires a host-side serial-cs client for node configuration via Ser
 ## 0.6.5 common module manifest — external communication
 
 D-016 / MEC-001–MEC-006: `#CTRCT:AIGMOS19:MODULES:EXTERNAL_COMMUNICATION` records the common manifest obligation, including explicit communication mechanism and conscious external boundary crossing. The [versioned manifest extension](../developer/contracts/AIGMos_1.9_Module_Manifest_External_Communication_v0.1.0.json) defines the proposed `external_communication` field. Historical pinned contracts and source dependency authority are preserved. The same contract is navigable from Core, System and User Modules without duplicating semantics. G-014 tracks remaining schema integration, evidence and validator/Build Tool work. No official CW validation or runtime verification has been performed for this increment.
+
+## 0.6.6 Backend primitive and boundary
+
+D-017 / BEM-001–BEM-013: the active functional type vocabulary is command, input, adapter, backend, panel. A19-022 is superseded; the original pinned specification and historical source records remain unchanged. The new [Backend contract](../developer/contracts/AIGMos_1.9_Backend_Module_v0.1.0.json) separates shared domain engine responsibility from CS command binding; legacy Output effects migrate to Command and retain applicable effect constraints. `#CTRCT:AIGMOS19:MODULES:BACKEND` is navigable from System and User Modules. Common communication declarations remain authoritative in MEC; no privilege class, runtime parser, dependency exemption or implementation identity is invented. G-015 records open common manifest/ABI, lifecycle, dependency admission, migration and verification. The existing pinned CW_CORE_v1.6.0 context is unchanged; the project-provided older CCF/NodeTypes/Rulesets do not replace it. This increment records candidates; no official CW or runtime validation has been run.

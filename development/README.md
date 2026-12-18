@@ -16,6 +16,8 @@ Tämä hakemisto kokoaa AIGMos 1.9:n **tavoitteet, tehtävät ja arkkitehtuurip�
 - [DEPENDENCY_RULES.md](DEPENDENCY_RULES.md) — kerroksittaiset riippuvuussäännöt, ei piiloriippuvuuksia
 - [CORE_SPLIT.md](CORE_SPLIT.md) — 1.8-koodista johdettu kovaytimen ja modularisoitavien osien hakemistopuu
 
+**Nykyinen 1.9-primitiivijoukko (D-017):** `command / input / adapter / backend / panel`. Output on poistettu omana tyyppinään; sen effect-toiminnot siirretään Command-vastuulle, tarvittaessa erilliseen Backend-moottoriin. View on kompositio. Katso [Backend Module v0.1.0](../developer/contracts/AIGMos_1.9_Backend_Module_v0.1.0.json).
+
 ## Roadmap (järjestys)
 
 **Voimassa oleva vaiheistus:** **Core → Core Modules → System Modules → Build Tool → ESP32-C6 Build**.

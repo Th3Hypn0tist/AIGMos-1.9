@@ -7,7 +7,7 @@
     "id": "AIGMOS19_CW_MODEL",
     "name": "AIGMos 1.9 canonical CW model",
     "type": "system_architecture",
-    "version": "0.6.5"
+    "version": "0.6.6"
   },
   "specification_ref": "git-blob:Th3Hypn0tist/CW/spec_sets/CW_CORE_v1.6.0.json@3b712798e8a21a15c4981119188f340a335334b7",
   "status": "unlocked",
@@ -425,6 +425,10 @@
     {
       "entity_ref": "#CTRCT:AIGMOS19:MODULES:EXTERNAL_COMMUNICATION",
       "artifact_ref": "CTRCT/MODULES/EXTERNAL_COMMUNICATION.cw"
+    },
+    {
+      "entity_ref": "#CTRCT:AIGMOS19:MODULES:BACKEND",
+      "artifact_ref": "CTRCT/MODULES/BACKEND.cw"
     }
   ],
   "constraints": {
@@ -554,6 +558,13 @@
       "status": "open",
       "entity_ref": "#CTRCT:AIGMOS19:MODULES:EXTERNAL_COMMUNICATION",
       "description": "Common module manifest field binding and protocol-specific destination/config resolution, conformance evidence collection, validator and Build Tool integration remain to be implemented and verified. Declaration does not prove runtime isolation or AccessCore coverage."
+    },
+    {
+      "gap_id": "G-015",
+      "type": "unresolved_semantics",
+      "status": "open",
+      "entity_ref": "#CTRCT:AIGMOS19:MODULES:BACKEND",
+      "description": "BEM-G01–G04: common manifest entrypoint ABI and lifecycle, actual dependency class admission, legacy Output audit, executable model/implementation correspondence and acceptance tests. No alternate command path or automatic dependency exception."
     }
   ],
   "prose": {
@@ -571,9 +582,10 @@
       "developer/contracts/AIGMos_1.9_OSC_Direction_Boundary_Delta_v0.1.0.json",
       "developer/contracts/AIGMos_1.9_ESP8266_Configuration_Expose_Delta_v0.1.0.json",
       "developer/contracts/AIGMos_1.9_NodeManager_Serial_CS_Delta_v0.1.0.json",
-      "developer/contracts/AIGMos_1.9_Module_Manifest_External_Communication_v0.1.0.json"
+      "developer/contracts/AIGMos_1.9_Module_Manifest_External_Communication_v0.1.0.json",
+      "developer/contracts/AIGMos_1.9_Backend_Module_v0.1.0.json"
     ],
-    "source_requirements": 118,
+    "source_requirements": 130,
     "excluded_source_decisions": [
       {
         "id": "A19-046",
@@ -629,11 +641,16 @@
         "id": "ESP8266-003",
         "status": "superseded",
         "reason": "ESP8266-004 selects Serial EXPOSE for configuration."
+      },
+      {
+        "id": "A19-022",
+        "status": "superseded",
+        "reason": "BEM-001 replaces Output with Backend in the five primitive set; historical source retained."
       }
     ],
     "prior_draft": "developer/canonical/AIGMos_1.9_Errors_Logging_CTRCT_First_v0.1.0.json",
     "source_classification_status": "COMPLETE",
     "selected_specification_set": "CW_CORE_v1.6.0 (UNLOCKED opt-in)",
-    "updated_date": "2026-12-14"
+    "updated_date": "2026-12-18"
   }
 }

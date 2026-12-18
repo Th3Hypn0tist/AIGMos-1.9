@@ -50,6 +50,8 @@ Tässä `STATE API` kuuluu **Core-perustaan**, eikä sitä luokitella erilliseks
 
 **AIGM USER** ja **USER** ovat kaksi eri riippuvuusluokkaa. Ne eivät ole sama luokka kahdella eri nimellä, vaikka käyttävät yhteistä moduulipakettimallia.
 
+Backendin toiminnallinen tyyppi ei tee poikkeusta edellä olevaan riippuvuusmatriisiin. D-016:n mukainen suora ulkoinen kommunikaatio on deklaroitava; pakollinen ulkoinen palvelu on edelleen riippuvuus, eikä manifesti myönnä uutta oikeutta. Koodiriippuvuuksien SSOT ovat lähdetiedostojen dependency-headerit (A19-051), manifestiin vain johdettu/validoitu projektio. Katso [Backend Module v0.1.0](../developer/contracts/AIGMos_1.9_Backend_Module_v0.1.0.json).
+
 ## 3. Riippuvuudet ovat manifestissa — aina
 
 Jokaisella moduulilla, **myös Core-moduulilla**, on oma manifesti, joka ilmoittaa sen suorat riippuvuudet.
@@ -58,7 +60,7 @@ Tietosisältövaatimukset (ei vielä lopullinen JSON-skeema):
 
 | Kenttä / tieto | Tarkoitus |
 |---|---|
-| Identiteetti | Vakaa moduulitunniste, versio, riippuvuusluokka ja toiminnallinen tyyppi (command/input/output/adapter/panel...) |
+| Identiteetti | Vakaa moduulitunniste, versio, riippuvuusluokka ja toiminnallinen tyyppi (command/input/adapter/backend/panel) |
 | `requires` | Kaikki pakolliset **suorat** riippuvuudet: Core API, muu sallittu moduuli, resurssi, palvelu tai ympäristöominaisuus |
 | `optional_requires` | Ehdolliset riippuvuudet, aktivointiehto ja puuttumisen eksplisiittinen käyttäytyminen |
 | `provides` | Julkiset rajapinnat ja capabilityt, joita muut saavat käyttää |

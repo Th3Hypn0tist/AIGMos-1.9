@@ -39,7 +39,7 @@ AIGMos-1.9/
 │   └── library/                         # [S] SYSTEM-MODULES — vain sallitut Core-riippuvuudet
 │       ├── commands/                    #     1.8 system/cs/commands/* inventoidaan
 │       ├── inputs/                      #     1.8 system/inputs/* (esim. OSC, jos rajat täyttyvät)
-│       ├── outputs/                     #     eksplisiittiset output-moduulit, ei oleteta 1.8:ssa
+│       ├── backends/                    #     toiminnalliset moottorit; D-017, ehdotettu polku
 │       ├── adapters/                    #     esim. mem/state-backend-sovittimet
 │       ├── panels/                      #     1.8 system/layout/modules/*
 │       ├── views/                       #     1.8 system/library/layout/*.tmpl
@@ -50,7 +50,7 @@ AIGMos-1.9/
 │   └── library/                         #     riippuvuudet vain Core + SYSTEM, ei ulkoisia
 │       ├── commands/
 │       ├── inputs/
-│       ├── outputs/
+│       ├── backends/
 │       ├── adapters/
 │       ├── panels/
 │       └── views/
@@ -58,7 +58,7 @@ AIGMos-1.9/
 ├── library/                             # [U] USER-MODULES — myös ulkoiset riippuvuudet sallittu
 │   ├── commands/
 │   ├── inputs/
-│   ├── outputs/
+│   ├── backends/
 │   ├── adapters/
 │   ├── panels/
 │   ├── views/
