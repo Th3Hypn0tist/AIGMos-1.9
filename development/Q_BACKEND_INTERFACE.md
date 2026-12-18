@@ -22,7 +22,10 @@ Successful output is deliberately minimal:
 
 Reuse existing definition normalization (`system/lib/classification.py`), native System1 adapter (`system/library/adapters/system1.py`) and shared Q execution mechanisms. Existing classifier projection (`system/cm/q/classifier.py`) is distinct from the minimal QS output. No generative fallback.
 
+## No-match result
+If no rule meets the configured selection threshold, return `selection: "none"` and `probability: (1 - max_score) * 100`, where max_score is the highest native score across the complete nonempty rule set. Example: max_score 0.08 yields `{"selection":"none","probability":92.0}`. This complement is a derived score, not a calibrated probability that no rule applies. An empty rule set or technical failure produces a normal CS error, not a no-match result.
+
 ## Open decisions
-Winner selection policy, ties, empty rules and whether no selection is permitted remain unresolved. Do not infer a threshold or silently choose a policy. Exact QCM input/output contract remains open. Existing command compatibility and Backend operation bindings require inspection.
+Winner selection policy, ties, threshold value/configuration and collision handling for the reserved no-match value `none` remain unresolved. Do not infer a threshold or silently choose a policy. Exact QCM input/output contract remains open. Existing command compatibility and Backend operation bindings require inspection.
 
 No runtime changes or tests in this documentation increment.
