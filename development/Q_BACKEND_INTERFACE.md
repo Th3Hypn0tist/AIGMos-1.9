@@ -94,6 +94,23 @@ If no rule meets the configured selection threshold, return `selection: "none"` 
 ## Winner selection and ties
 Select the highest native score if it meets the configured threshold. Multiple qualifying rules with different scores do not produce MULTI. Compare original native scores before percentage conversion or rounding. If two or more rules share the exact highest qualifying score, return `selection: "multi"` and an `options` array containing only those tied rules, each with its rule ID in `selection` and its score scaled to 0–100 in `probability`. No top-level probability for MULTI. Example: `{"selection":"multi","options":[{"selection":"energy","probability":94.0},{"selection":"transport","probability":94.0}]}`. Tied options have no meaningful order. Compare them by content and never use order to break a tie.
 
+## Naming and command retirement decisions (2026-12-18)
+
+- Symbol names use singular form. The canonical role namespace is `#ROLE`, not `#ROLES`.
+- Role references use `#ROLE:<id>` (including hierarchical IDs), without a `.role` suffix. The owner does not require the .role suffix anywhere.
+- Migrate legacy role references across source, configuration, authorization, contracts and tests. Inspect physical role file discovery before changing it; do not assume a replacement file format.
+- Retire the separate executable `qt` command: tool calling is part of QC through the existing #T scope mechanism. Preserve applicable tool functionality and authorization restrictions.
+- The inference command families are QC, QS and deferred QCM. The executable q command remains deferred; conversation functionality remains available through the existing panel.
+- Inspect existing q/qt consumers and auxiliary queue/catalog/live commands before changing registrations; no silent feature loss.
+
+### Source inspection findings
+
+- `system/cm/q/roles.py` and `chat.py` currently require legacy #ROLES references and .role suffixes; chat roots currently use $Q.
+- `system/cm/q/service.py` currently accepts only $ and # addresses and registers q, qc and qt families. Its command registration and argument binding must be separated from Backend execution in accordance with BEM-004.
+- `system/lib/tools.py` already implements scope expansion; `system/library/tool_dispatch.py` implements authorized read-only dispatch. Reuse these without widening authority.
+- Backend contract v0.1.0 examples and BEM-T10 contain superseded Q assumptions. Prepare an explicit versioned delta rather than silently rewriting historical contracts.
+- Dependency classification, exact 1.8 serialization contract, panel bindings and complete dependency closure remain to be verified.
+
 ## Open decisions
 QCM input/output contract remains deliberately open and implementation is deferred. Prioritize working text inference (QC and QS) and the existing Q panel address migration before revisiting multimodality. The executable q command is deferred. Existing command compatibility, Backend operation bindings, exact 1.8 symbol/serialization contracts and #T/#ROLE resolution must be inspected before implementation. Resolve any discrepancy with the current runtime without silently changing existing contracts.
 
