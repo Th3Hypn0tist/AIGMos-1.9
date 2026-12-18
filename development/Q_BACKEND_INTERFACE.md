@@ -8,9 +8,23 @@ Extract the existing Q implementation into the Backend primitive before continui
 
 ## QS
 
-`qs <output-symbol> <rules-symbol> <input-symbol>`
+`qs.<model> <output-symbol> <rules-symbol> <input-symbol>`
+
+Resolve the model alias as in QC. QS accepts System1 models only. Use QC separately for generative models.
 
 All three arguments are symbolic references. No inline rules or input. Resolve through existing mechanisms; enforce read access to rules/input and write access to output through existing AC boundaries.
+
+Before inference, reject output and input references that resolve to the same symbol, even when AC grants both permissions.
+
+### Validation
+
+- Require a nonempty JSON object as input. Validate only. Serialize the complete object for System1 without filtering, rewriting, truncating or splitting it. Reject context overflow.
+- Require one root-level `threshold` per rule set, shared by every item. It must be an integer from 1 through 100 inclusive. No default, coercion or per-item overrides. A rule qualifies when `native_score >= threshold / 100`.
+- Validate the QS threshold separately and reuse existing definition normalization for `name` and `items`. Reserve `none` and `multi` as result identifiers. Reject the entire set before inference if any item is invalid or uses a reserved ID.
+- Empty rule sets fail validation. One rule gives a binary choice between its ID and `none`.
+- All errors are hard failures. Return a CS error with the reason, without retry or output write. Leave any existing output unchanged. Write only after successful result validation.
+
+### Result
 
 Successful output is deliberately minimal:
 
@@ -26,9 +40,9 @@ Reuse existing definition normalization (`system/lib/classification.py`), native
 If no rule meets the configured selection threshold, return `selection: "none"` and `probability: (1 - max_score) * 100`, where max_score is the highest native score across the complete nonempty rule set. Example: max_score 0.08 yields `{"selection":"none","probability":92.0}`. This complement is a derived score, not a calibrated probability that no rule applies. An empty rule set or technical failure produces a normal CS error, not a no-match result.
 
 ## Winner selection and ties
-Select the highest native score if it meets the configured threshold. Multiple qualifying rules with different scores do not produce MULTI. Compare original native scores before percentage conversion or rounding. If two or more rules share the exact highest qualifying score, return `selection: "multi"` and an `options` array containing only those tied rules, each with its rule ID in `selection` and its score scaled to 0–100 in `probability`. No top-level probability for MULTI. Example: `{"selection":"multi","options":[{"selection":"energy","probability":94.0},{"selection":"transport","probability":94.0}]}`. Preserve the existing no-match and technical-error semantics.
+Select the highest native score if it meets the configured threshold. Multiple qualifying rules with different scores do not produce MULTI. Compare original native scores before percentage conversion or rounding. If two or more rules share the exact highest qualifying score, return `selection: "multi"` and an `options` array containing only those tied rules, each with its rule ID in `selection` and its score scaled to 0–100 in `probability`. No top-level probability for MULTI. Example: `{"selection":"multi","options":[{"selection":"energy","probability":94.0},{"selection":"transport","probability":94.0}]}`. Tied options have no meaningful order. Compare them by content and never use order to break a tie.
 
 ## Open decisions
-Threshold value/configuration, ordering of tied options and enforcement of reserved result identifiers `none` and `multi` remain unresolved. Do not infer a threshold or silently choose a policy. Exact QCM input/output contract remains open. Existing command compatibility and Backend operation bindings require inspection.
+Exact QCM input/output contract remains open. Existing command compatibility and Backend operation bindings require inspection.
 
 No runtime changes or tests in this documentation increment.
