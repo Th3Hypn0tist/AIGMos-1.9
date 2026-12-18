@@ -14,7 +14,7 @@ Resolve the model alias as in QC. QS accepts System1 models only. Use QC separat
 
 All three arguments are symbolic references. No inline rules or input. Resolve through existing mechanisms; enforce read access to rules/input and write access to output through existing AC boundaries.
 
-Before inference, reject output and input references that resolve to the same symbol, even when AC grants both permissions.
+Before inference, reject the command if the output reference resolves to the same symbol as either the input or the rule set, even when AC grants all required permissions.
 
 ### Validation
 
