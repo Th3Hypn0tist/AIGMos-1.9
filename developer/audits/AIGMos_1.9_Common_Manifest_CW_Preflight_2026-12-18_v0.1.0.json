@@ -1,0 +1,139 @@
+{
+  "date": "2026-12-18",
+  "status": "PASS_SPEC_STRUCTURE_AND_SCHEMA_FIXTURES_RUNTIME_UNVERIFIED",
+  "model_version": "0.6.7",
+  "base_branch_commit": "d2c30177c2e3aada0de045b1f1ec48073805e8d4",
+  "cw": {
+    "tool_commit": "cdd552e3c16d1d7afb58661347065eaea6543559",
+    "pinned_specification_ref": "git-blob:Th3Hypn0tist/CW/spec_sets/CW_CORE_v1.6.0.json@3b712798e8a21a15c4981119188f340a335334b7",
+    "pinned_blobs_verified": true,
+    "spec_lint": {
+      "version": "2.1.0",
+      "result": "PASS",
+      "errors": 0
+    },
+    "initial_model": {
+      "version": "0.6.6",
+      "result": "INVALID_MODEL",
+      "finding": {
+        "code": "NODE_SECTION_REF_INVALID",
+        "entity_ref": "#CTRCT:AIGMOS19:PLATFORM:ESP8266_OSC_OUT_ONLY",
+        "reason": "members item was a structured Property reference; selected reader accepts Entity reference string"
+      }
+    },
+    "correction": "Use #LOGIC:AIGMOS19:OSC.OUT Entity member. Precise FUNCTION_OSC_OUT remains in COMMUNICATION_SELECTION; no OSC direction change.",
+    "final_model": {
+      "version": "0.6.7",
+      "validator_version": "2.5.0",
+      "result": "READY",
+      "findings": []
+    },
+    "commands": [
+      "python linter/cw_spec_lint.py --spec-set spec_sets/CW_CORE_v1.6.0.json --coverage",
+      "python linter/cw_validate.py <AIGMos-1.9>/Model --spec-set spec_sets/CW_CORE_v1.6.0.json --json"
+    ]
+  },
+  "manifest": {
+    "contract": "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.0.json",
+    "fixture_file": "developer/tests/AIGMos_1.9_Common_Module_Manifest_Spec_Fixtures_v0.1.0.json",
+    "schema_cases": {
+      "passed": 22,
+      "total": 22
+    },
+    "dependency_matrix": {
+      "passed": 24,
+      "total": 24
+    },
+    "no_new_runtime_dependency": true
+  },
+  "source_review": {
+    "repo": "Th3Hypn0tist/AIGMos",
+    "commit": "20383e681dd49f3be33070dba41bbcdc4034ef63",
+    "evidence": [
+      {
+        "path": "system/cs/command_registry.py",
+        "blob_sha": "db18d376e871dc02a54acac423f53671852f9b7e"
+      },
+      {
+        "path": "system/cs/commands/q.py",
+        "blob_sha": "eeb4abbb9ca271103f4fd31fc77967c31be7f37f"
+      },
+      {
+        "path": "system/cs/commands/qc.py",
+        "blob_sha": "43967b44afc52b29d7f251352f9862202e8d8d09"
+      },
+      {
+        "path": "system/lib/q/worker.py",
+        "blob_sha": "63c6c944ca5021c6e38de0c77d578aa761ded089"
+      },
+      {
+        "path": "system/lib/q/transport.py",
+        "blob_sha": "a742fad3ca55e2aa9011d88e44992dd6d5866b79"
+      },
+      {
+        "path": "system/lib/q/providers.py",
+        "blob_sha": "3badc901336f010d3e385eeae2bc9c608e76a2d3"
+      },
+      {
+        "path": "system/cs/commands/hpost.py",
+        "blob_sha": "f62d01ee2ba84d98baf4566be8cd151b1c9ad789"
+      },
+      {
+        "path": "system/cs/commands/hget.py",
+        "blob_sha": "e2c836a1aa33cc97483ea1f15eeb27c89029d440"
+      },
+      {
+        "path": "system/cs/commands/export_file.py",
+        "blob_sha": "21e98af64d38109381eb1ad42ed1473b0d58f461"
+      },
+      {
+        "path": "system/cs/commands/export_json.py",
+        "blob_sha": "0f7df6f129b716f1bc0702bd32d87539e4fd2c48"
+      },
+      {
+        "path": "system/cs/commands/export_code.py",
+        "blob_sha": "2848f52495daff9e7193f8bb68e71a2e3be0a900"
+      },
+      {
+        "path": "system/cs/lib/http_transport.py",
+        "blob_sha": "ad8e76766d342edc9b7c9def8d3054ead0f68ffa"
+      },
+      {
+        "path": "system/cs/lib/file_export.py",
+        "blob_sha": "dde227b67599a9aa518a29a158eb1ffbec3ff154"
+      },
+      {
+        "path": "system/runtime/osc.py",
+        "blob_sha": "2376e0958007565a6fc5b1ed9e1093959dbc35f2"
+      },
+      {
+        "path": "system/extensions.py",
+        "blob_sha": "777f6fbf66c59f84e6f78d935df1246212f0dd43"
+      },
+      {
+        "path": "system/adapters/registry.py",
+        "blob_sha": "e5a20dd412580720cb7c5794efa796cae53e4629"
+      },
+      {
+        "path": "system/inputs/registry.py",
+        "blob_sha": "7542af051f7f5190d3817e5a60e4e85681533470"
+      },
+      {
+        "path": "system/layout/loader.py",
+        "blob_sha": "81e01de9d3b50acc23b6aa31e83385246486da43"
+      }
+    ],
+    "findings": [
+      "The pinned runtime registry imports system.cs.commands / extensions.commands and requires register() -> CommandDef; q/qc explicitly register and call existing shared q worker. Existing q.profile suffix behavior is grammar compatibility evidence, not an unrestricted new alias.",
+      "Q's private domain task worker/scheduler and transport are existing engine functionality. They are not a second general TER/Runner authority; asynchronous queue acknowledgement is not proof of actual operation completion.",
+      "hpost/hget and export.file/export.json/export.code exist as registered Command implementations; shared transport/file helpers already exist. OSC runtime file reviewed is inbound OSC server, not proof of OSC out. No dedicated type=output package tree was found at the pinned revision; any externally installed legacy packages require separate inventory.",
+      "1.8 has distinct legacy command/input/adapter/layout loaders and no demonstrated common 1.9 manifest loader. Reuse responsibilities, not a fictional existing common implementation."
+    ]
+  },
+  "limits": [
+    "CW READY validates declared canonical structure in the selected pinned set, not unmodeled runtime behavior or completeness.",
+    "Schema fixtures test structure; no actual registry/binding resolver, source-header scanner, permissions, resource lifecycle or external communication evidence tested.",
+    "No executed BEM-T01–10 runtime suite or actual legacy effect migration; no claim of release readiness or locked status.",
+    "New serialized field names/protocol and lifecycle binding are candidate choices that preserve existing semantics, not pre-existing implementation."
+  ]
+}

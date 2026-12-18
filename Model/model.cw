@@ -7,7 +7,7 @@
     "id": "AIGMOS19_CW_MODEL",
     "name": "AIGMos 1.9 canonical CW model",
     "type": "system_architecture",
-    "version": "0.6.6"
+    "version": "0.6.7"
   },
   "specification_ref": "git-blob:Th3Hypn0tist/CW/spec_sets/CW_CORE_v1.6.0.json@3b712798e8a21a15c4981119188f340a335334b7",
   "status": "unlocked",
@@ -429,6 +429,10 @@
     {
       "entity_ref": "#CTRCT:AIGMOS19:MODULES:BACKEND",
       "artifact_ref": "CTRCT/MODULES/BACKEND.cw"
+    },
+    {
+      "entity_ref": "#CTRCT:AIGMOS19:MODULES:COMMON_MANIFEST",
+      "artifact_ref": "CTRCT/MODULES/COMMON_MANIFEST.cw"
     }
   ],
   "constraints": {
@@ -529,7 +533,7 @@
       "type": "unresolved_semantics",
       "status": "open",
       "entity_ref": "#CTRCT:AIGMOS19:MODULES:MODULE_DEPENDENCY_CLASSES",
-      "description": "System→System imports/dependency authorization, lifecycle and module registry not yet final."
+      "description": "The existing four-class dependency matrix is interpreted fail-closed in CMM-006 (same-level edges not granted); any new privilege relaxation requires an explicit decision. Actual selected provider classifications and runtime registry/admission verification remain open."
     },
     {
       "gap_id": "G-011",
@@ -557,14 +561,14 @@
       "type": "unresolved_semantics",
       "status": "open",
       "entity_ref": "#CTRCT:AIGMOS19:MODULES:EXTERNAL_COMMUNICATION",
-      "description": "Common module manifest field binding and protocol-specific destination/config resolution, conformance evidence collection, validator and Build Tool integration remain to be implemented and verified. Declaration does not prove runtime isolation or AccessCore coverage."
+      "description": "The common manifest structural field binding is defined in COMMON_MANIFEST. Concrete protocol-specific endpoint/config resolution, conformance evidence, validator and Build Tool integration remain to be implemented/verified. No declaration proves runtime isolation or AccessCore coverage."
     },
     {
       "gap_id": "G-015",
       "type": "unresolved_semantics",
       "status": "open",
       "entity_ref": "#CTRCT:AIGMOS19:MODULES:BACKEND",
-      "description": "BEM-G01–G04: common manifest entrypoint ABI and lifecycle, actual dependency class admission, legacy Output audit, executable model/implementation correspondence and acceptance tests. No alternate command path or automatic dependency exception."
+      "description": "CMM defines the common candidate manifest/operation-binding, lifecycle and fail-closed class semantics. Open: actual runtime adapter/registry, selected concrete provider/instance contracts, legacy effect parity and model-to-implementation correspondence/acceptance tests. No alternate command path or automatic dependency exception."
     }
   ],
   "prose": {
@@ -583,9 +587,10 @@
       "developer/contracts/AIGMos_1.9_ESP8266_Configuration_Expose_Delta_v0.1.0.json",
       "developer/contracts/AIGMos_1.9_NodeManager_Serial_CS_Delta_v0.1.0.json",
       "developer/contracts/AIGMos_1.9_Module_Manifest_External_Communication_v0.1.0.json",
-      "developer/contracts/AIGMos_1.9_Backend_Module_v0.1.0.json"
+      "developer/contracts/AIGMos_1.9_Backend_Module_v0.1.0.json",
+      "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.0.json"
     ],
-    "source_requirements": 130,
+    "source_requirements": 139,
     "excluded_source_decisions": [
       {
         "id": "A19-046",

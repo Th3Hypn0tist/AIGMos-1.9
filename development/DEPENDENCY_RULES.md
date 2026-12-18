@@ -42,7 +42,7 @@ Tässä `STATE API` kuuluu **Core-perustaan**, eikä sitä luokitella erilliseks
 | **AIGM USER MODULE** | **CORE** ja **SYSTEM** sekä niiden määritellyt rajapinnat | Ulkoiset kirjastot, palvelut ja moduulit riippuvuuksina; tavalliset USER-moduulit. AIGM User→AIGM User ei ole erikseen sallittu tässä rajauksessa |
 | **USER MODULE** | **Mikä tahansa**, myös ulkoiset kirjastot, moduulit ja palvelut | Ei alkuperään perustuvaa riippuvuusrajoitusta — manifesti, yhteensopivuus ja erilliset käyttöoikeussäännöt ovat edelleen pakollisia |
 
-**System→System- ja AIGM User→AIGM User -riippuvuuksien asema:** käyttäjän nimenomaisesti luettelemat sallitut riippuvuuskohteet eivät vielä sisällä samantasoista moduuliriippuvuutta. Siksi näitä ei automaattisesti sallita tulkinnalla, vaan mahdollinen poikkeus tarvitsee eksplisiittisen päätöksen. Tämä ei estä saman tason moduuleja käyttämästä yhteistä Core-palvelua.
+**System→System- ja AIGM User→AIGM User -riippuvuuksien asema:** käyttäjän nimenomaisesti luettelemat sallitut riippuvuuskohteet eivät vielä sisällä samantasoista moduuliriippuvuutta. Siksi nämä reunat hylätään nykyisessä fail-closed-tulkinnassa; mahdollinen poikkeus tarvitsee eksplisiittisen päätöksen (CMM-006). Tämä ei estä saman tason moduuleja käyttämästä yhteistä Core-palvelua.
 
 ### Riippuvuuden ja käyttöoikeuden ero
 
@@ -71,6 +71,8 @@ Tietosisältövaatimukset (ei vielä lopullinen JSON-skeema):
 **Core-moduulin ulkoinen runtime-paketti on kielletty,** vaikka se merkittäisiin manifestiin. Kohdealustan sisäänrakennettu API on eri asia kuin erikseen lisättävä kolmannen osapuolen riippuvuus. Alustavaatimukset on silti kirjattava.
 
 Manifestin luokka ratkaisee, mitä riippuvuusreunoja saa olla. Hakemistopolku `system/library/` tai `library/` ei yksin määrää luokkaa eikä oikeuksia. Lähdespesifikaation mahdollinen ero merkitään 1.9:n versioituun manifestisopimukseen; locked-lähdetiedostoja ei muokata hiljaisesti.
+
+Yhteinen versionoitu serialisointiehdokas: [Common Module Manifest v0.1.0](../developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.0.json). Koodiriippuvuuksien manifestireunat ovat lähdeheaderien projektioita; pakollinen Command→Backend-sidonta ei katoa Core-resolverin kautta.
 
 ## 4. Validointisääntö
 

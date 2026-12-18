@@ -125,6 +125,21 @@
         },
         "properties": {}
       }
+    },
+    {
+      "id": "COMMON_BINDING",
+      "property_type_ref": "data",
+      "ruleset_ref": "RULESET_DATA",
+      "status": "unlocked",
+      "value": {
+        "data_type_ref": "A19_CONTRACT_BINDING_REF",
+        "value": {
+          "contract_ref": "#CTRCT:AIGMOS19:MODULES:COMMON_MANIFEST",
+          "source_ref": "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.0.json#/gap_reconciliation",
+          "status": "candidate_binding_defined_runtime_unverified"
+        },
+        "properties": {}
+      }
     }
   ],
   "metadata": {

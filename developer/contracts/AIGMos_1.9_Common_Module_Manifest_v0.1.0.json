@@ -1,0 +1,791 @@
+{
+  "document_type": "AIGMOS_1_9_COMMON_MODULE_MANIFEST_BINDING",
+  "identity": {
+    "id": "AIGMOS19_COMMON_MODULE_MANIFEST",
+    "version": "0.1.0",
+    "date": "2026-12-18"
+  },
+  "status": "UNLOCKED",
+  "purpose": "A single candidate serialization and admission contract derived from the existing 1.9 module structure, pinned lifecycle/manifest/command contracts and Backend/communication deltas. No second loader or runtime implementation.",
+  "authority": {
+    "source_manifest": {
+      "repository": "Th3Hypn0tist/AIGMos_docs",
+      "commit": "535c1dacfc4ee72f1fbc00dedea3f3672178dbe2",
+      "path": "canonical/json/runtime/modules/02_Module_Manifest_Schema.json",
+      "blob_sha": "14bc53cdde1609cf6caf471f7f9ba94409171a13"
+    },
+    "source_lifecycle": {
+      "repository": "Th3Hypn0tist/AIGMos_docs",
+      "commit": "535c1dacfc4ee72f1fbc00dedea3f3672178dbe2",
+      "path": "canonical/json/runtime/modules/01_Extension_Lifecycle.json",
+      "blob_sha": "2689e69cead5109fe9dad2898e9e482f919f6786"
+    },
+    "references": [
+      "BEM-001–013",
+      "MEC-001–006",
+      "A19-017–020",
+      "A19-049–052",
+      "A19-051",
+      "D-012–017",
+      "CSO-01",
+      "pinned User Command and Input/Adapter/Output/View contracts"
+    ],
+    "candidate_serialization": [
+      "AIGMOS_MODULE / AIGMOS_MODULE_V1",
+      "dependency_class normalized values",
+      "artifact_ref/export",
+      "interface_ref",
+      "entrypoints.operations and commands map",
+      "lifecycle cleanup plan/resource declarations",
+      "dependency origin/kind records"
+    ],
+    "note": "Names/serialization are a proposed explicit version binding of known semantics, not an already existing runtime ABI or owner-approved privilege change. Actual pinned 1.8 Python register() / CommandDef is evidence for the existing runtime adapter, not imposed on every language or MP target."
+  },
+  "offline_ref_registry": [
+    {
+      "uri": "urn:aigmos:contract:backend:0.1.0",
+      "repository": "Th3Hypn0tist/AIGMos-1.9",
+      "commit": "d2c30177c2e3aada0de045b1f1ec48073805e8d4",
+      "path": "developer/contracts/AIGMos_1.9_Backend_Module_v0.1.0.json",
+      "blob_sha": "86412ee2c8f5862210f4d6f388b153fadee83dd3"
+    },
+    {
+      "uri": "urn:aigmos:contract:external-communication:0.1.0",
+      "repository": "Th3Hypn0tist/AIGMos-1.9",
+      "commit": "d2c30177c2e3aada0de045b1f1ec48073805e8d4",
+      "path": "developer/contracts/AIGMos_1.9_Module_Manifest_External_Communication_v0.1.0.json",
+      "blob_sha": "cb712c080292f96d3deed277b09edbfc28f3e9e6"
+    }
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:aigmos:manifest:1.9:0.1.0",
+    "type": "object",
+    "required": [
+      "kind",
+      "protocol",
+      "version",
+      "type",
+      "module_id",
+      "summary",
+      "entrypoints",
+      "capabilities",
+      "roots",
+      "policies",
+      "tests",
+      "dependency_class",
+      "external_communication",
+      "requires",
+      "optional_requires",
+      "provides",
+      "target_requirements",
+      "resources",
+      "lifecycle"
+    ],
+    "properties": {
+      "kind": {
+        "const": "AIGMOS_MODULE"
+      },
+      "protocol": {
+        "const": "AIGMOS_MODULE_V1"
+      },
+      "version": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "type": {
+        "$ref": "urn:aigmos:contract:backend:0.1.0#/common_manifest_delta/changes/type_schema"
+      },
+      "module_id": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+      },
+      "summary": {
+        "type": "string",
+        "minLength": 1
+      },
+      "dependency_class": {
+        "enum": [
+          "core",
+          "system",
+          "aigm_user",
+          "user"
+        ]
+      },
+      "entrypoints": {
+        "type": "object"
+      },
+      "capabilities": {
+        "type": [
+          "array",
+          "object"
+        ]
+      },
+      "roots": {
+        "type": [
+          "array",
+          "object"
+        ]
+      },
+      "policies": {
+        "type": [
+          "array",
+          "object"
+        ]
+      },
+      "tests": {
+        "type": [
+          "array",
+          "object"
+        ],
+        "minItems": 1,
+        "minProperties": 1
+      },
+      "external_communication": {
+        "$ref": "urn:aigmos:contract:external-communication:0.1.0#/manifest_extension/schema_fragment/properties/external_communication"
+      },
+      "requires": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/dependency"
+        },
+        "uniqueItems": true
+      },
+      "optional_requires": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/optional_dependency"
+        },
+        "uniqueItems": true
+      },
+      "provides": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uniqueItems": true
+      },
+      "target_requirements": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uniqueItems": true
+      },
+      "resources": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uniqueItems": true
+      },
+      "lifecycle": {
+        "type": "object",
+        "properties": {
+          "cleanup_plan_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "runtime_resources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+                },
+                "managed_by": {
+                  "enum": [
+                    "module",
+                    "runtime"
+                  ]
+                },
+                "release_ref": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "id",
+                "managed_by",
+                "release_ref"
+              ],
+              "additionalProperties": false
+            },
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "cleanup_plan_ref",
+          "runtime_resources"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$defs": {
+      "binding": {
+        "type": "object",
+        "properties": {
+          "artifact_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "export": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "artifact_ref",
+          "export"
+        ],
+        "additionalProperties": false
+      },
+      "operation": {
+        "type": "object",
+        "properties": {
+          "implementation": {
+            "$ref": "#/$defs/binding"
+          },
+          "interface_ref": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "implementation",
+          "interface_ref"
+        ],
+        "additionalProperties": false
+      },
+      "command": {
+        "type": "object",
+        "properties": {
+          "implementation": {
+            "$ref": "#/$defs/binding"
+          },
+          "interface_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "backend_operation": {
+            "type": "object",
+            "properties": {
+              "module_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+              },
+              "operation_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+              }
+            },
+            "required": [
+              "module_id",
+              "operation_id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "implementation",
+          "interface_ref"
+        ],
+        "additionalProperties": false
+      },
+      "dependency": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "core_api",
+              "module",
+              "library",
+              "service",
+              "resource",
+              "platform"
+            ]
+          },
+          "ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "origin": {
+            "enum": [
+              "source_header",
+              "manifest"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "ref",
+          "origin"
+        ],
+        "additionalProperties": false
+      },
+      "optional_dependency": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "core_api",
+              "module",
+              "library",
+              "service",
+              "resource",
+              "platform"
+            ]
+          },
+          "ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "origin": {
+            "enum": [
+              "source_header",
+              "manifest"
+            ]
+          },
+          "condition_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "missing_behavior_ref": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "kind",
+          "ref",
+          "origin",
+          "condition_ref",
+          "missing_behavior_ref"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "allOf": [
+      {
+        "if": {
+          "properties": {
+            "type": {
+              "const": "command"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "entrypoints": {
+              "type": "object",
+              "properties": {
+                "commands": {
+                  "type": "object",
+                  "minProperties": 1,
+                  "propertyNames": {
+                    "pattern": "^(?![#$])\\S+$"
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/command"
+                  }
+                },
+                "startup_handler": {
+                  "$ref": "#/$defs/binding"
+                },
+                "shutdown_handler": {
+                  "$ref": "#/$defs/binding"
+                }
+              },
+              "required": [
+                "commands"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "type": {
+              "const": "backend"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "entrypoints": {
+              "type": "object",
+              "properties": {
+                "operations": {
+                  "type": "object",
+                  "minProperties": 1,
+                  "propertyNames": {
+                    "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/operation"
+                  }
+                },
+                "startup_handler": {
+                  "$ref": "#/$defs/binding"
+                },
+                "shutdown_handler": {
+                  "$ref": "#/$defs/binding"
+                },
+                "status_handler": {
+                  "$ref": "#/$defs/binding"
+                }
+              },
+              "required": [
+                "operations"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "type": {
+              "const": "input"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "entrypoints": {
+              "type": "object",
+              "properties": {
+                "input_handler": {
+                  "$ref": "#/$defs/binding"
+                },
+                "poll_handler": {
+                  "$ref": "#/$defs/binding"
+                },
+                "stream_handler": {
+                  "$ref": "#/$defs/binding"
+                },
+                "startup_handler": {
+                  "$ref": "#/$defs/binding"
+                },
+                "shutdown_handler": {
+                  "$ref": "#/$defs/binding"
+                }
+              },
+              "required": [
+                "input_handler"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "type": {
+              "const": "adapter"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "entrypoints": {
+              "type": "object",
+              "properties": {
+                "read": {
+                  "$ref": "#/$defs/binding"
+                },
+                "write": {
+                  "$ref": "#/$defs/binding"
+                },
+                "list": {
+                  "$ref": "#/$defs/binding"
+                },
+                "exists": {
+                  "$ref": "#/$defs/binding"
+                },
+                "delete_if_allowed_by_contract": {
+                  "$ref": "#/$defs/binding"
+                },
+                "startup_handler": {
+                  "$ref": "#/$defs/binding"
+                },
+                "shutdown_handler": {
+                  "$ref": "#/$defs/binding"
+                }
+              },
+              "required": [
+                "read",
+                "write"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "type": {
+              "const": "panel"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "entrypoints": {
+              "type": "object",
+              "properties": {
+                "component": {
+                  "$ref": "#/$defs/binding"
+                },
+                "input_handler": {
+                  "$ref": "#/$defs/binding"
+                },
+                "clear_handler": {
+                  "$ref": "#/$defs/binding"
+                },
+                "focus_handler": {
+                  "$ref": "#/$defs/binding"
+                },
+                "startup_handler": {
+                  "$ref": "#/$defs/binding"
+                },
+                "shutdown_handler": {
+                  "$ref": "#/$defs/binding"
+                }
+              },
+              "required": [
+                "component"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    ],
+    "additionalProperties": false
+  },
+  "requirements": [
+    {
+      "id": "CMM-001",
+      "rule": "One versioned common module.json for every module; use the prior required fields, explicit lifecycle/dependency/projection metadata and the existing MEC-001–006 external_communication schema. The separate type vocabulary is resolved from BEM-001; no Backend-specific manifest or implicit legacy alias.",
+      "status": "unlocked",
+      "derivation": "existing_contract_composition"
+    },
+    {
+      "id": "CMM-002",
+      "rule": "Select the primitive-specific entrypoint shape by type. Command entries are exact registered CS command names; Backend entries are module-local operation identifiers with declared implementation and typed interface references. No Backend operation is automatically a CS command. A Command that calls a Backend declares the operation binding; exact name/implementation correspondence must be verified against registry/source, not inferred from filenames.",
+      "status": "unlocked",
+      "derivation": "existing_contract_composition"
+    },
+    {
+      "id": "CMM-003",
+      "rule": "Resolve interface_ref against the pinned operation/argument/data contract (empty input/output explicitly where none). Resolve binding artifact_ref and export against declared package sources. Use the existing CS context, internal outcome, CSo, Buffer and Error contracts; implementation language ABI is the selected runtime adapter's concern, not a second universal protocol.",
+      "status": "unlocked",
+      "derivation": "existing_contract_composition"
+    },
+    {
+      "id": "CMM-004",
+      "rule": "Reuse the selected extension lifecycle states discovered, validated, loaded, enabled, disabled, error, removed. Discovery is metadata-only; validate manifest, dependencies, target, binding identity and permissions before loading. Register only declared entries; admit invocations only when enabled. Loading/registration is not domain execution. Disable closes admission and completes declared cancellation/stop/cleanup of owned active entities before successful disable; removal requires the cleanup plan. Fail closed on failure, never report successful removal while owned active work remains. The same admission/cleanup gates govern update/reload; validate the candidate and preserve owned state unless an explicit migration or deletion is authorized. No new update scheduler or implied rollback.",
+      "status": "unlocked",
+      "derivation": "existing_contract_composition"
+    },
+    {
+      "id": "CMM-005",
+      "rule": "Stateless modules need no lifecycle handlers or runtime resources; declare [] and cleanup plan. Active resource/instance ownership and release are explicit; runtime-managed resources are released by runtime, module-managed by declared release binding. Multiple instances, asynchronous operation completion and concurrency constraints derive from operation/ownership contracts and target runtime; no generic Backend thread, queue, process, instance root or scheduler.",
+      "status": "unlocked",
+      "derivation": "existing_contract_composition"
+    },
+    {
+      "id": "CMM-006",
+      "rule": "Functional type does not determine dependency class. Resolve every required or selected optional provider and enforce the existing class matrix fail-closed. Unapproved same-level edges are denied, including System→System and AIGM User→AIGM User. Composition over shared Hardcore APIs is not a hidden-dependency exemption: a Command bound to a specific Backend has an explicit dependency even if a resolver dispatches the call. A direct external surface is declared, not authorization; required external providers still count as dependencies.",
+      "status": "unlocked",
+      "derivation": "existing_contract_composition"
+    },
+    {
+      "id": "CMM-007",
+      "rule": "Source headers remain the only authored authority for code deps/libs/target. Manifest requires/optional_requires entries with source_header origin are derived/verified against those headers. Non-code resources and service/config bindings use explicit manifest declarations. provides/target_requirements are derived declarations where the sources supply them; no competing independent edit authority. Validate direct edges, transitive closure, conditions, class and target separately.",
+      "status": "unlocked",
+      "derivation": "existing_contract_composition"
+    },
+    {
+      "id": "CMM-008",
+      "rule": "Maintain legacy Output policy/validation by explicit responsibility migration into Command effects, with reusable engine extraction only when needed. Historical manifests and pins are not reinterpreted as new module types. View composition is a separate artifact; a Panel binds a component implementation, not a View template. No silent type rename or widening of rights.",
+      "status": "unlocked",
+      "derivation": "existing_contract_composition"
+    },
+    {
+      "id": "CMM-009",
+      "rule": "Validate common structural schema, declared provider/binding references, lifecycle/resource and communication evidence separately from runtime conformance. CW readiness of declared canonical structure is not an implementation certification; admission must fail when an obligatory reference or selected dependency is not resolved, and absent evidence remains unverified.",
+      "status": "unlocked",
+      "derivation": "existing_contract_composition"
+    }
+  ],
+  "dependency_policy": {
+    "module_class_allowed_provider_classes": {
+      "core": [
+        "hardcore"
+      ],
+      "system": [
+        "hardcore",
+        "core"
+      ],
+      "aigm_user": [
+        "hardcore",
+        "core",
+        "system"
+      ],
+      "user": [
+        "core",
+        "system",
+        "aigm_user",
+        "user",
+        "hardcore",
+        "external"
+      ]
+    },
+    "default": "deny",
+    "classification_rule": "Use declared and verified provider class, not path or functional module type. Permitted Hardcore API and selected Core modules only where existing contract grants access. System libraries are distinct from System modules; their specific allowed interfaces remain governed by their own existing contracts. No blanket library exception.",
+    "mission": "No relaxation of existing matrix; provider class and source evidence required for mandatory integration."
+  },
+  "lifecycle": {
+    "states": [
+      "discovered",
+      "validated",
+      "loaded",
+      "enabled",
+      "disabled",
+      "error",
+      "removed"
+    ],
+    "transitions": [
+      {
+        "from": "discovered",
+        "to": "validated",
+        "requires": [
+          "manifest_valid",
+          "references_resolved",
+          "dependency_closure_valid",
+          "target_compatible",
+          "policy_valid"
+        ]
+      },
+      {
+        "from": "validated",
+        "to": "loaded",
+        "requires": [
+          "validated_sources",
+          "declared_binding_resolution"
+        ]
+      },
+      {
+        "from": "loaded",
+        "to": "enabled",
+        "requires": [
+          "declared_registration",
+          "owned_resources_ready"
+        ]
+      },
+      {
+        "from": "enabled",
+        "to": "disabled",
+        "requires": [
+          "new_calls_closed",
+          "owned_work_stopped",
+          "runtime_resources_released_or_quiesced"
+        ]
+      },
+      {
+        "from": "disabled",
+        "to": "enabled",
+        "requires": [
+          "revalidate_selected_composition",
+          "owned_resources_ready"
+        ]
+      },
+      {
+        "from": "disabled",
+        "to": "removed",
+        "requires": [
+          "cleanup_plan_complete",
+          "no_owned_active_work",
+          "registry_bindings_removed"
+        ]
+      },
+      {
+        "from": "loaded",
+        "to": "removed",
+        "requires": [
+          "cleanup_plan_complete",
+          "no_owned_active_work",
+          "registry_bindings_removed"
+        ]
+      },
+      {
+        "from": "error",
+        "to": "disabled",
+        "requires": [
+          "new_calls_closed",
+          "explicit_cleanup_succeeded",
+          "no_owned_active_work"
+        ]
+      }
+    ],
+    "error": "Failure reports Error and closes new invocation admission; explicit cleanup may move to disabled only after owned work has stopped, then ordinary removal or revalidation/re-enable. No implicit success or rollback.",
+    "scope": "common lifecycle requirement projection; not claimed executable scheduler or exact runtime API",
+    "update": {
+      "rule": "Validate candidate manifest, selected dependencies, target, binding compatibility and declared state migration before replacing active bindings. Close admission and quiesce/stop owned work according to the existing common lifecycle before replacement. Reuse normal loading/enabling. Do not silently erase persistent/module state; migration or deletion requires the explicit state/cleanup contract. On failure report Error, do not claim new version enabled. No implicit rollback or new update scheduler.",
+      "authority": "01_Extension_Lifecycle and 08_UM state reload preservation; candidate composition, not runtime atomicity claim"
+    }
+  },
+  "semantic_checks": {
+    "dependency_and_binding": [
+      "unique module IDs in admitted selection",
+      "provider refs resolve to one selected provider",
+      "required and selected optional edges pass dependency_policy",
+      "command backend_operation resolves to selected Backend op and explicit dependency edge",
+      "registry exact CS command identity and handler correspondence verified; reject reserved names/conflicts; an existing declared command grammar (e.g. q.<profile>) may resolve a parameter suffix under the registered base name, never an arbitrary undeclared command or unrestricted wildcard",
+      "typed interface and artifact/export references resolve",
+      "source_header projection compared against source; manifests do not override headers",
+      "provides projection matches offered entries"
+    ],
+    "lifecycle": [
+      "runtime resource IDs unique; cleanup/release refs resolve",
+      "module-managed release is explicitly provided; runtime-managed release belongs to the runtime",
+      "no invocation before enabled or after admission closes; active failures do not report success"
+    ],
+    "communication": "Apply existing MEC semantic_checks by immutable source reference, including unique surface IDs, binding resolution and evidence. Structural schema is not proof of actual external isolation.",
+    "existing_capability_shape": "Existing type/policy/root/test contracts remain normative; array/object envelopes are only structural minimum and do not replace their own semantic validation."
+  },
+  "gap_reconciliation": [
+    {
+      "id": "BEM-G01",
+      "design": "candidate common manifest/entrypoint/resource-lifecycle binding defined",
+      "remaining": "actual runtime adapter mapping, selected module-specific contracts and executable verification"
+    },
+    {
+      "id": "BEM-G02",
+      "design": "generic class edge decision derives fail-closed matrix",
+      "remaining": "actual provider classification for each Q/KE/U3DME deployment; no type-based exemption"
+    },
+    {
+      "id": "BEM-G03",
+      "design": "legacy effects remain Command; existing source inventory in preflight",
+      "remaining": "runtime parity and any actual legacy external packages not in pinned source"
+    },
+    {
+      "id": "BEM-G04",
+      "design": "CW and manifest-schema check separately",
+      "remaining": "runtime correspondence/effect/permission tests and generic admission/Build Tool integration"
+    }
+  ]
+}

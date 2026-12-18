@@ -55,12 +55,15 @@ Tämä tiedosto erottaa **vahvistetut** linjaukset ehdotuksista ja avoimista suu
 ### D-017 — Backend korvaa Output-primitiivin
 **Päätös:** Viisi toiminnallista moduulityyppiä ovat Command, Input, Adapter, Backend ja Panel. Output ei tarjoa erillistä primitiivivastuuta Commandiin nähden; olemassa olevien ulkoisten vaikutusten sopimusrajat säilytetään migraatiossa. Backend omistaa toiminnallisen moottorin ja sen rajatun domain-tilan, Command rekisteröidyn CS-käyttöpinnan. View on kompositio, Expose pysyy Hardcoressa. Backendin suora ulkoinen kommunikaatio noudattaa D-016:ta; se ei oikeuta ohittamaan sisäisiä CS/STATE/AC-rajoja. [Backend Module v0.1.0](../developer/contracts/AIGMos_1.9_Backend_Module_v0.1.0.json) kokoaa handoffin yleiset Backend-vaatimukset UNLOCKED-ehdokkaaksi; hakemistopolku, yhteisen manifestin entrypoint-ABI, elinkaari ja luokkakohtainen riippuvuussovitus ovat vielä avoimia. A19-022 korvataan BEM-001:llä; vanhoja locked-lähdesopimuksia ei kirjoiteta uudelleen.
 
+#### D-017:n rakennejohdettu manifestisidonta (tarkennusehdokas)
+[Common Module Manifest v0.1.0](../developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.0.json) johtaa yhteisen versionoidun module.json-skeeman, rekisteröityjen Commandien ja Backend-operationien sidonnan sekä elinkaaren pinnatuista lähtösopimuksista. Ei uutta loaderia, scheduleria tai ABI:a kaikkiin kieliin. D-015:n matriisi on fail-closed: samantason System→System ja AIGM User→AIGM User eivät ole sallittuja ilman erillistä päätöstä. Pakollinen Backend-sidonta on riippuvuus myös Core-resolverin kautta. Manifesti ei myönnä oikeuksia. Tarkat kenttänimet ovat UNLOCKED-sidontaehdotus; ajonaikainen toteutus ja valittujen domainien luokitus todentamatta.
+
 ## Avoimet päätökset
 
 - **O-001:** `#`-puutilan sijoitus: Core vai USE? Lähtöhypoteesi on USE, ei vielä lukittu.
 - **O-002:** STATE:n minimisemantiikka ja datan elinkaari.
 - **O-003:** `&`-rutiinien tallennus sekä sähkökatkosta palautuminen.
-- **O-004:** Moduulimanifestin lopullinen skeema, rekisteröinti ja versiointikäytännöt.
+- **O-004:** Yhteinen versionoitu skeemaehdokas määritelty (CMM); runtime-rekisteröinnin ja migraation toteutus/todentaminen.
 - **O-005:** View-rajapinnan ja LMTS UI -palikan täsmällinen toteutussopimus.
 - **O-006:** ESP32-C6:n firmware-tuki, suoritusympäristö ja mitatut resurssirajat.
 - **O-007:** Build-tuloksen muoto (MicroPython-paketti tai valmis firmware-image).
@@ -71,7 +74,7 @@ Tämä tiedosto erottaa **vahvistetut** linjaukset ehdotuksista ja avoimista suu
 - **O-012:** Miten Panel-moduulin manifesti erotetaan View-komposition määrityksestä ja versioidaan aiemman `type=view`-sopimuksen migraatio?
 - **O-013:** Vaihdetaanko vanha `.tmpl`-pääte `.view`-päätteeksi vai pidetäänkö tiedostomuoto erillisenä päätöksenä?
 
-- **O-014:** Backendin ja Commandin rekisteröintisidonta, elinkaari ja tarkka ABI samassa moduulimanifestissa; System→System-riippuvuus ei ole automaattisesti sallittu. Ks. BEM-G01–G04.
+- **O-014:** Backend/Command-yhteissidonta ja elinkaari määritelty CMM:ssä; runtime-adapterin ABI, luokkakohtainen toteutustodennus ja elinkaaritestit vielä avoimia. System→System ei ole sallittu ilman erillistä päätöstä. Ks. CMM:n gap_reconciliation.
 
 ## Kehitysehdotus vs. toteutettu
 

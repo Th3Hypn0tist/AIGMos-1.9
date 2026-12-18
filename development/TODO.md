@@ -159,14 +159,17 @@ Edellytys: P0:n View/Panel-nimeämisen migraatio ja erilliset moduuli-/View-disc
 ## Backend-moduuli ja Output-migraatio (D-017)
 
 - [x] Yleinen Backend-sopimusehdokas ja viiden primitiivin aktiivinen CW-luokittelu kirjattu: [Backend Module v0.1.0](../developer/contracts/AIGMos_1.9_Backend_Module_v0.1.0.json).
-- [ ] Sovita yhteisen manifestin tyypit ja Backendin operation-/Command-sidonta, entrypoint-ABI sekä elinkaari (ei uutta loaderia).
+- [x] Määritä yhteisen manifestin versioitu skeemaehdokas, operation-/Command-sidonta ja yhteinen elinkaari: [Common Module Manifest v0.1.0](../developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.0.json).
+- [x] Aja virallinen CW-validointi samalla pinnautuneella CW_CORE_v1.6.0:lla; koko 0.6.7-malli READY (0 löydöstä), spec lint PASS. 22 skeematapausta ja 24 matriisisolua tarkistettu.
+- [ ] Toteuta ja todenna runtime-adapterin ABI, registry/admission, elinkaaren resurssienhallinta ja Build Tool -integraatio.
 - [ ] Ratkaise todellisten Q/KE/U3DME-kompositioiden riippuvuusluokat ennen hyväksyntää; älä salli System→System- tai ulkoisia riippuvuuksia manifestilla.
-- [ ] Inventoi vanhat Output-effectit, migroi Command-vastuulle, säilytä vaikutus-, turvallisuus- ja käyttöoikeusrajat.
+- [x] Tarkista pinnautunut 1.8-lähde: hpost ja tiedostoviennit jo Command-kutsuja, Q:n provider-IO yhteisessä moottorissa; ei erillistä Output-moduulihakemistoa tarkastellussa puussa.
+- [ ] Todenna kaikkien vaikutusten ja mahdollisten ulkoisten legacy-pakettien migraatiopariteetti; säilytä vaikutus-, turvallisuus- ja käyttöoikeusrajat.
 - [ ] Aja BEM-T01–T10 ja olemassa olevat MEC-T01–T06; mallinna todelliset operation/implementation-viitteet ja todenna CW sekä toteutus erikseen.
 
 ## Yhteinen moduulimanifesti — external_communication (D-016)
 
-- [ ] Integroi [External Communication -sopimuksen](../developer/contracts/AIGMos_1.9_Module_Manifest_External_Communication_v0.1.0.json) pakollinen kenttä 1.9:n yleiseen manifestiskeemaan (kaikki moduulityypit).
+- [x] Integroi skeemaehdokkaaseen [External Communication -sopimuksen](../developer/contracts/AIGMos_1.9_Module_Manifest_External_Communication_v0.1.0.json) pakollinen kenttä 1.9:n yleiseen manifestiskeemaan (kaikki moduulityypit).
 - [ ] Validoi deklaroinnit, yksilölliset tunnisteet, protokollakohtaiset sidonnat ja todennetut ilmoittamattomat kommunikaatiopinnat; ei hiljaista hyväksyntää.
 - [ ] Johda valitun komposition kommunikaatiopintojen inventaario Build Toolille ja todenna MEC-T01–MEC-T06. Deklaraatio ei ole runtime-valvonta.
 
