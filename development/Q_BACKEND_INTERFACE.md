@@ -14,7 +14,15 @@ Resolve the model alias as in QC. QS accepts System1 models only. Use QC separat
 
 All three arguments are symbolic references. No inline rules or input. Resolve through existing mechanisms; enforce read access to rules/input and write access to output through existing AC boundaries.
 
-Before inference, reject the command if the output reference resolves to the same symbol as either the input or the rule set, even when AC grants all required permissions.
+Before inference, require all three references to resolve to distinct symbols, even when AC grants all required permissions.
+
+### Symbol lifecycle and concurrency
+
+- Capture validated input and rules snapshots under AC read authorization. Subsequent content changes or revocation of read access do not invalidate the already authorized snapshots.
+- Recheck AC write authorization at result commit; for a new symbol require applicable creation authorization. Denial is a hard fail.
+- Create a missing output symbol only on successful inference and result validation, with ownership assigned to the creator through existing ownership mechanisms.
+- Replace existing output content completely, preserving ownership. No merge.
+- Last Takes Present (LTP): the last successful authorized write determines output content. Concurrent writes alone do not cause failure; coordination is the caller's responsibility.
 
 ### Validation
 
@@ -43,6 +51,6 @@ If no rule meets the configured selection threshold, return `selection: "none"` 
 Select the highest native score if it meets the configured threshold. Multiple qualifying rules with different scores do not produce MULTI. Compare original native scores before percentage conversion or rounding. If two or more rules share the exact highest qualifying score, return `selection: "multi"` and an `options` array containing only those tied rules, each with its rule ID in `selection` and its score scaled to 0–100 in `probability`. No top-level probability for MULTI. Example: `{"selection":"multi","options":[{"selection":"energy","probability":94.0},{"selection":"transport","probability":94.0}]}`. Tied options have no meaningful order. Compare them by content and never use order to break a tie.
 
 ## Open decisions
-Exact QCM input/output contract remains open. Existing command compatibility and Backend operation bindings require inspection.
+QCM input/output contract remains deliberately open and implementation is deferred. Prioritize working text inference (Q, QC and QS) before revisiting multimodality. Existing command compatibility and Backend operation bindings require inspection.
 
 No runtime changes or tests in this documentation increment.
