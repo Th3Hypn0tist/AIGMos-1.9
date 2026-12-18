@@ -25,7 +25,10 @@ Reuse existing definition normalization (`system/lib/classification.py`), native
 ## No-match result
 If no rule meets the configured selection threshold, return `selection: "none"` and `probability: (1 - max_score) * 100`, where max_score is the highest native score across the complete nonempty rule set. Example: max_score 0.08 yields `{"selection":"none","probability":92.0}`. This complement is a derived score, not a calibrated probability that no rule applies. An empty rule set or technical failure produces a normal CS error, not a no-match result.
 
+## Winner selection and ties
+Select the highest native score if it meets the configured threshold. Multiple qualifying rules with different scores do not produce MULTI. Compare original native scores before percentage conversion or rounding. If two or more rules share the exact highest qualifying score, return `selection: "multi"` and an `options` array containing only those tied rules, each with its rule ID in `selection` and its score scaled to 0–100 in `probability`. No top-level probability for MULTI. Example: `{"selection":"multi","options":[{"selection":"energy","probability":94.0},{"selection":"transport","probability":94.0}]}`. Preserve the existing no-match and technical-error semantics.
+
 ## Open decisions
-Winner selection policy, ties, threshold value/configuration and collision handling for the reserved no-match value `none` remain unresolved. Do not infer a threshold or silently choose a policy. Exact QCM input/output contract remains open. Existing command compatibility and Backend operation bindings require inspection.
+Threshold value/configuration, ordering of tied options and enforcement of reserved result identifiers `none` and `multi` remain unresolved. Do not infer a threshold or silently choose a policy. Exact QCM input/output contract remains open. Existing command compatibility and Backend operation bindings require inspection.
 
 No runtime changes or tests in this documentation increment.
