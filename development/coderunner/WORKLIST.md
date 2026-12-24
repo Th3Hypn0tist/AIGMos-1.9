@@ -79,3 +79,13 @@ No production credentials, policy, network listener or repo updates.
 - [ ] Real FS-MCP model-callable read tools, #TOOLSsystem/#TOOLS scopes, math and timedate.
 - [ ] Reusable WebEngine routine projector and remaining editor System routines,
   MetaModule declaration and selected manifest closure.
+
+## Expose management acceptance
+
+- Module manifests declare recommended ports and parameter definitions; no implicit listener or reservation.
+- Persist actual instance parameters separately; multiple instances per type.
+- CS-mediated create/edit/remove/start/stop/restart and boot order through HC.EXPOSE.
+- Enumerate local interface addresses without external IP services; wildcard binds expand to actual addresses. Distinguish LAN from public WAN; never infer NAT reachability.
+- Display scheme, address and port; omit standard HTTP/HTTPS ports in URLs. Open/Copy endpoint actions; stopped instances clearly marked.
+- Homebrain WebEngine front: 0.0.0.0:80. Do not run the whole runtime as root to obtain a privileged port.
+- CodeRunner is a MetaModule behind normal WebEngine, not a separate listener.
