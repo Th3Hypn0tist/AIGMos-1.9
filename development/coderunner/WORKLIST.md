@@ -1,0 +1,60 @@
+# CodeRunner vertical — AIGMos 1.9
+
+Status: UNLOCKED development worklist, not a new canonical contract or production admission.
+Branch: coderunner, base 33b6762cec416449da752f4f6036edd9e55893bd.
+Reference implementation: Th3Hypn0tist/Code-Runner d165662120f980a5bb8492fc3984ff254622cec9.
+The standalone application is reference material, not another runtime to integrate.
+
+## Owner direction, 2026-12-24
+
+CodeRunner is a MetaModule composition. Chats are compositions of history (STATE/DWH),
+Q, roles, tools, MCP and a selected routine. Per routine master role and per-step role;
+the Routine Editor is one reusable projector, full/embedded/compact. Routines are
+ordered command lists and bindings. The runner does not interpret command semantics.
+Symbolic memory is STATE in AIGMos; symbols resolve through selected mounts/adapters.
+
+## Vertical increments / acceptance
+
+1. **Protected execution spine** (implemented and deterministic fixture passed): existing BOOT, HC.TER, CS, AC/IAM,
+   Q/QC, DWH, STATE and SQLite. A selected event admits a routine. A QC result
+   is written to symbolic STATE, not a repository file. The next command must
+   wait for QC completion. Unauthorized actor and resource requests are rejected. An invalid QC result cannot publish or advance the routine.
+   Restart preserves the result. Mount #MCP:filesystem:FS to MCP/filesystem/FS.json
+   with the existing explicit FILE adapter. Test-only role, user, policy, fixture
+   inventory and provider are isolated in a temporary installation.
+2. **Real CodeRunner tools:** reconcile existing #T registry with the new #TOOLS
+   owner naming and argument-schema editor; existing #ROLES *.role addresses
+   with extensionless symbol addressing. Select real FS-MCP instance/config
+   via #MCP; adapter/tool command and actual MCP scope enforcement. Use existing
+   read-only ToolDispatch first; no free shell, external execution or policy
+   changes via model output.
+3. **Real architecture task:** inspect repository through the explicitly
+   selected FS-MCP read tools and produce #ARCHITECTURE in the module's namespace.
+   Current resolved fixture address is #CODERUNNER:ARCHITECTURE; short local
+   symbol resolution remains to be specified, not a second alias registry.
+4. **MetaModule composition declaration:** reconcile existing module manifest and
+   composition selection with selected role/tool/MCP scope, state mounts and Q
+   binding. Reuse existing #Q history/queue and actual CS command families.
+   No automatic grant from composition, mount or role.
+5. **Routine Editor:** single reusable WebEngine projector for ordered CS list
+   + binder, master/step roles; full, embedded and compact projections.
+   Reuse existing TER validation/admission and actual AC boundaries; no parallel
+   runner. Bind edits through CS; queued routine snapshots remain immutable.
+6. **Chat projections:** chat type is a MetaModule composition with one locked
+   routine; routine/tool/role outputs are drafts in the same relevant editors.
+   State/history and retention semantics derive from actual STATE/DWH and Q.
+7. **Full vertical dogfood:** authenticated WebEngine ingress → CS → TER → Q/AC
+   → tools/MCP → STATE → projection. Read/write separation, revoke during run,
+   deterministic failures, output verification; operator-controlled tool
+   installation, shell/Python execution only after its execution boundary.
+8. **Implementation closure:** reconcile canonical CW/contracts and selected build
+   manifests, module provenance and dependency rules. Do not add a separate
+   runtime, duplicate state or grant policy, or skip unresolved AC requirements.
+
+## Execute first spine
+
+From repo root: `PYTHONPATH=. python3 tests/coderunner_vertical.py`.
+Optional real local Ollama: supply `--model <installed-tag> --digest <exact SHA256>`.
+No repository is inspected in this increment; input is deliberately synthetic.
+Default test is deterministic. Live model output is still operator-reviewed.
+No production credentials, policy, network listener or repo updates.

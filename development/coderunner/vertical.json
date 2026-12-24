@@ -1,0 +1,65 @@
+{
+  "status": "development_fixture",
+  "purpose": "CodeRunner architecture-output vertical through protected AIGMos 1.9",
+  "mounts": {
+    "#CODERUNNER": {
+      "adapter": "sqlite"
+    },
+    "#MCP:filesystem": {
+      "adapter": "file",
+      "directory": "MCP/filesystem",
+      "documents": {
+        "FS": "FS.json"
+      }
+    }
+  },
+  "symbols": {
+    "task": "#CODERUNNER:TASK",
+    "definition": "#CODERUNNER:DEFINITION",
+    "architecture": "#CODERUNNER:ARCHITECTURE",
+    "status": "#CODERUNNER:STATUS",
+    "filesystem": "#MCP:filesystem:FS"
+  },
+  "mcp": {
+    "endpoint": "http://127.0.0.1:9999/mcp",
+    "tools": [
+      "list_files",
+      "read_file",
+      "search_files"
+    ]
+  },
+  "role": {
+    "symbol": "#ROLES:system:coderunner_architect.role",
+    "definition": {
+      "kind": "role",
+      "protocol": "AIGMOS_CODERUNNER_VERTICAL_V1",
+      "version": 1,
+      "role_id": "coderunner_architect",
+      "system_prompt": "Inspect only the supplied synthetic repository inventory and description. Return a JSON string containing a short Markdown architecture description, not a file. Do not invent unread source material.",
+      "output_schema": {
+        "type": "string"
+      }
+    }
+  },
+  "qc": {
+    "alias": "architect",
+    "definition": "#CODERUNNER:DEFINITION"
+  },
+  "event": "coderunner:architecture",
+  "runner": "coderunner:architecture",
+  "routine": [
+    "qc.architect #CODERUNNER:ARCHITECTURE #CODERUNNER:TASK",
+    "set #CODERUNNER:STATUS \"complete\""
+  ],
+  "fixture": {
+    "task": "Document the architecture of the supplied synthetic repository.",
+    "definition": {
+      "files": {
+        "app.py": "Application entry and orchestration",
+        "storage.py": "Storage access boundary",
+        "README.md": "Application usage"
+      }
+    },
+    "expected": "# Architecture\nApplication entry orchestrates storage through the storage boundary."
+  }
+}
