@@ -67,6 +67,14 @@ No production credentials, policy, network listener or repo updates.
   read through &R.system and admitted by existing TER.
 - [x] Authenticated same-origin HTTPS REST panel for task + manually supplied evidence,
   selected local Ollama profile, output in STATE; deterministic scripted HTTPS fixture passed.
+- [ ] Normal AIGMos Expose composition: WebEngine is the machine's front on
+  TCP 80, bind 0.0.0.0; address/port are instance configuration, not transport
+  constants. Keep authenticated privileged operations behind the selected AC
+  boundary; HTTP front does not imply cleartext credential or token submission.
+  Extend the existing Expose View with instance list, create/edit/remove,
+  start/stop/restart, boot order and live status through CS and HC.EXPOSE.
+  Currently new instance registration is boot-only; dynamic lifecycle is pending.
+  Retire the separate CodeRunner launcher once the normal composition works.
 - [ ] Live owner test and restart/resume of selected development installation.
 - [ ] Real FS-MCP model-callable read tools, #TOOLSsystem/#TOOLS scopes, math and timedate.
 - [ ] Reusable WebEngine routine projector and remaining editor System routines,
