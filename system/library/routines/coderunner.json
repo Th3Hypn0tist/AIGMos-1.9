@@ -1,0 +1,8 @@
+{
+  "architecture": [
+    "set #CODERUNNER:STATUS \"running\"",
+    "set #REST:run false",
+    "qc.architect #CODERUNNER:ARCHITECTURE #REST:task",
+    "set #CODERUNNER:STATUS \"complete\""
+  ]
+}

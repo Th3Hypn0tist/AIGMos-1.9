@@ -47,6 +47,21 @@ class _Handler(BaseHTTPRequestHandler):
         if (len(host) != 1 or host[0] not in hosts
                 or (origin and origin != [scheme + "://" + host[0]])):
             return self._reply(mapping.reject(403, "REST_ORIGIN"))
+        assets = getattr(self.server, "public_assets", {})
+        if self.command == "GET" and self.path in assets:
+            if self.headers.get_all("Transfer-Encoding") or self.headers.get_all("Content-Length"):
+                return self._reply(mapping.reject(400, "REST_BODY"))
+            mime, body = assets[self.path]
+            self.send_response(200)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         credential = None
         authorization = self.headers.get_all("Authorization") or []
         if self.server.scheme == "https":
@@ -155,7 +170,7 @@ class AuthenticatedRESTBinding(LocalRESTBinding):
     The host allowlist is explicit and independent of bind address.
     """
     def __init__(self, mapping, port, certfile, keyfile, allowed_hosts,
-                 bind_ip="127.0.0.1"):
+                 bind_ip="127.0.0.1", public_assets=None):
         if (not isinstance(mapping, AuthenticatedRest)
                 or type(port) is not int or not 1 <= port <= 65535
                 or type(bind_ip) is not str
@@ -174,6 +189,9 @@ class AuthenticatedRESTBinding(LocalRESTBinding):
         self._hosts = tuple(allowed_hosts)
         self._certfile = certfile
         self._keyfile = keyfile
+        self._assets = dict(public_assets or {})
+        if any(path not in ("/", "/app.js", "/style.css") or type(row) is not tuple or len(row)!=2 or row[0] not in ("text/html; charset=utf-8","text/javascript; charset=utf-8","text/css; charset=utf-8") or type(row[1]) is not bytes for path,row in self._assets.items()):
+            raise ValueError("Invalid selected public assets")
         self._server = None
 
     def start(self):
@@ -187,6 +205,7 @@ class AuthenticatedRESTBinding(LocalRESTBinding):
         server.scheme = "https"
         server.allowed_hosts = self._hosts
         server.tls = tls
+        server.public_assets = self._assets
         server.timeout = 0
         self._server = server
 

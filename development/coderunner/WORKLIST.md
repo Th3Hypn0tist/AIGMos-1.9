@@ -58,3 +58,16 @@ Optional real local Ollama: supply `--model <installed-tag> --digest <exact SHA2
 No repository is inspected in this increment; input is deliberately synthetic.
 Default test is deterministic. Live model output is still operator-reviewed.
 No production credentials, policy, network listener or repo updates.
+
+## Expose / LIB increment
+
+- [x] LIB JSON directory adapter, colon directory + dotted document-member routing;
+  R/RW immutable installation capability. R denied even under a write grant.
+- [x] One actual System routine in system/library/routines/coderunner.json,
+  read through &R.system and admitted by existing TER.
+- [x] Authenticated same-origin HTTPS REST panel for task + manually supplied evidence,
+  selected local Ollama profile, output in STATE; deterministic scripted HTTPS fixture passed.
+- [ ] Live owner test and restart/resume of selected development installation.
+- [ ] Real FS-MCP model-callable read tools, #TOOLSsystem/#TOOLS scopes, math and timedate.
+- [ ] Reusable WebEngine routine projector and remaining editor System routines,
+  MetaModule declaration and selected manifest closure.

@@ -1,0 +1,67 @@
+# CodeRunner HTTPS Expose — first runnable composition
+
+UNLOCKED development installation. This launcher selects the existing AIGMos BOOT,
+HC.EXPOSE, HTTPS REST, CS, TER, Q/QC, IAM/AC, STATE, DWH and SQLite. No standalone
+runtime, no production policy changes, no arbitrary CS endpoint.
+
+## Run on homebrain
+
+From the repository root on the coderunner branch, choose the actual LAN address
+and installed Ollama tag. The exact model digest is read from the local inventory.
+
+```bash
+IP=192.168.0.18   # replace with homebrain's actual address
+MODEL=gpt-oss:20b # replace with an installed tag
+DIGEST=$(curl -fsS http://127.0.0.1:11434/api/tags | python3 -c 'import json,sys; print(next(x["digest"] for x in json.load(sys.stdin)["models"] if x["name"]==sys.argv[1]))' "$MODEL")
+mkdir -p "$HOME/.local/share/aigmos-coderunner-tls"
+TLS="$HOME/.local/share/aigmos-coderunner-tls"
+if [ ! -e "$TLS/key.pem" ] && [ ! -e "$TLS/cert.pem" ]; then
+  ( umask 077; openssl req -x509 -newkey rsa:2048 -nodes -days 30 \
+    -subj "/CN=$IP" -addext "subjectAltName=IP:$IP" \
+    -keyout "$TLS/key.pem" -out "$TLS/cert.pem" )
+fi
+PYTHONPATH=. python3 development/coderunner/expose.py \
+  --root "$HOME/aigmos-coderunner-dev-1" --model "$MODEL" --digest "$DIGEST" \
+  --bind 0.0.0.0 --host "$IP" --port 8885 --cert "$TLS/cert.pem" --key "$TLS/key.pem"
+```
+
+Open https://<actual-homebrain-ip>:8885. Verify/trust the certificate via the
+browser's appropriate certificate trust mechanism. The terminal prints the
+temporary operator bearer token. Paste it into the page; it is retained only
+in page memory. Do not expose this development listener to the Internet.
+
+Set a task, paste source evidence, and run. The browser POSTs only typed STATE
+values; the selected TER trigger admits the immutable System routine. The Q
+response is published to #CODERUNNER:ARCHITECTURE. The browser reads it through
+the authenticated, restricted REST projection.
+
+The launcher requires a **new** --root and never modifies an existing installation.
+It uses persistent SQLite within that directory but restart/resume of that
+directory is not yet implemented. Use an existing valid certificate if available;
+do not overwrite existing TLS private keys. Production IAM/policy and full
+WebEngine projectors are separate next increments.
+
+## Library adapter
+
+- &R.system → system/library/routines (R)
+- &R → library/routines (RW)
+- #MCP → MCP (R for this composition)
+- &R.system:coderunner.architecture → coderunner.json → architecture array
+- Colon segments select directories; final dotted segments select JSON members.
+- R rejects set/delete before filesystem mutation, even when AC allows.
+- JSON-only first slice; roles retain existing pinned .role loader. System/user
+  TOOLS mounts and editor integration, routine manifests/build closure and
+  migration from #T remain open.
+
+## Verification
+
+```bash
+PYTHONPATH=. python3 tests/coderunner_expose.py
+PYTHONPATH=. python3 tests/coderunner_vertical.py
+```
+
+Both deterministic integration fixtures pass. The HTTPS test generates an isolated
+test certificate, authenticates the real REST ingress, submits a task, checks
+STATE output, and demonstrates R/RW isolation. It uses a scripted provider; live
+Ollama, browser acceptance and FS-MCP model tools still require owner testing.
+The first web panel is a minimal same-origin HTML projection, not yet WebEngine.
