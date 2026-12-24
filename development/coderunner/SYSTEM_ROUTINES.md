@@ -110,3 +110,22 @@ these routines. Do not publish empty runnable lists or grant authority through a
   System routine names. No unrestricted eval or shell.
 - Scope, exact arguments/outputs and mapping to existing CS must be resolved per vertical.
   Do not invent a second runner or rename existing canonical roots without reconciliation.
+
+## Owner correction — tool roots and precedence
+
+Physical paths and symbolic roots (case-sensitive as specified):
+
+| Owner | Definition directory | Example symbol |
+|---|---|---|
+| System | `system/library/TOOLS/` | `#TOOLSsystem:math` |
+| User | `library/TOOLS/` | `#TOOLS:mytool` |
+
+System and user definitions are distinct namespaces. A user definition cannot shadow,
+replace, delete or otherwise write into `#TOOLSsystem`. Identical leaf names do not
+establish precedence or fallback. Ownership and the write boundary are enforced by the
+actual adapter/selected AC path, not by the user interface. System tools are selectable
+only through the installed composition and its permissions.
+
+This is the owner's target naming decision. Existing runtime `#T:system:...` and
+lowercase tool roots are still in place; reconcile them explicitly before migrating.
+No automatic aliases, override behaviour or parallel registry.
