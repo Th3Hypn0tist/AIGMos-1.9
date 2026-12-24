@@ -20,6 +20,12 @@ def bind(errors, execute, prepare, publish):
             candidate = prepare(before)
         except (OSError, ValueError):
             errors.fail("SETUP_CONFIG", "Invalid selected configuration", "SETUP", cs=context)
+        library = execute("dialog #SETUPS:menupanel:onboarding:dialog:system_library.json").require_success().value
+        if library is None:
+            return success(False)
+        if type(library) is not int or library not in (0, 1):
+            errors.fail("SETUP_VALUE", "Invalid System Library selection", "SETUP", cs=context)
+        candidate["system_library_import"] = library == 1
         lines = json.dumps(candidate, indent=2, ensure_ascii=True,
                            allow_nan=False).splitlines()
         execute("set $onboarding:preview " +

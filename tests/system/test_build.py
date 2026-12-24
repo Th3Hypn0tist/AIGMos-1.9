@@ -518,9 +518,12 @@ def test_onboarding_provision():
                 return {"Instance name": "Demo instance", "Instance IP": "192.0.2.10",
                         "Instance group": "test", "STATE SQLite path": "custom-state.sqlite",
                         "SETUPS SQLite path": "custom-setups.sqlite"}[title]
+            if title == "Import bundled System Library?":
+                return 0
             if kind == "preview":
                 bundle = json.loads("\n".join(data["preview"][1]))
                 candidate = bundle["config.json"]
+                check(bundle["system_library_import"] is False, "Library skip not confirmed")
                 from AIGMos import default_exposes
                 check(bundle["exposes.json"] == default_exposes(), "Expose preview missing")
                 check(candidate["instance_name"] == "Demo instance", "Preview identity")
@@ -1714,6 +1717,51 @@ def test_webengine_expose():
             boot.close()
 
 
+def test_onboarding_system_library():
+    import os
+    import json
+    from AIGMos import onboard, SOURCE_ROOT
+    from system.lib.onboarding import import_system_library
+    if os.name != "posix":
+        return
+
+    class Renderer:
+        def interact(self, kind, title, data):
+            if title == "Import bundled System Library?":
+                return 1
+            if kind == "preview":
+                bundle = json.loads("\n".join(data["preview"][1]))
+                check(bundle["system_library_import"] is True, "Library import not in preview")
+                return 1
+            return 1
+
+    def run(views, bind, finished, start):
+        bind(Renderer())
+        check(start() is True, "Setup not selected")
+        panel = views.current.panel()
+        panel.select("1")
+        check(panel.select("c").value is True and finished(), "Library onboarding failed")
+
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        check(onboard(root, run), "Library onboarding not committed")
+        source = SOURCE_ROOT / "system/library"
+        target = root / "system/library"
+        selection = json.loads((source / "manifest.json").read_text())
+        check(all((target / name).read_bytes() == (source / name).read_bytes()
+                  for name in selection["files"]), "Imported library differs")
+        import_system_library(root, SOURCE_ROOT)  # matching retry
+        changed = target / "routines/coderunner.json"
+        changed.write_text("changed")
+        try:
+            import_system_library(root, SOURCE_ROOT)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Differing library replaced")
+        check(changed.read_text() == "changed", "Existing library overwritten")
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -1735,6 +1783,7 @@ BUILD_CASES = (
     ("BUILD.view_closure", test_view_closure),
     ("BUILD.onboarding_closure", test_onboarding_closure),
     ("BUILD.onboarding_provision", test_onboarding_provision),
+    ("BUILD.onboarding_system_library", test_onboarding_system_library),
     ("BUILD.onboarding_cancel_existing", test_onboarding_cancel_existing),
     ("BUILD.onboarding_publication", test_onboarding_publication),
     ("BUILD.onboarding_full_config_validation", test_onboarding_full_config_validation),

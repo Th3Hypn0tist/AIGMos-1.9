@@ -188,7 +188,7 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
     No persistent runtime, network, AC emulation or scheduler execution.
     Close the temporary composition before normal BOOT is constructed.
     """
-    from system.lib.onboarding import configuration, publish, DRAFT_DEFAULTS, startup_menu, existing_exposes
+    from system.lib.onboarding import configuration, publish, DRAFT_DEFAULTS, startup_menu, existing_exposes, import_system_library
     from system.lib.panel.dialog import DialogSession
     from system.library.commands.dialog import bind as bind_dialog
     from system.library.commands.setup.configure import bind as bind_configure
@@ -252,6 +252,8 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
 
     def commit(candidate):
         nonlocal committed
+        if candidate["system_library_import"] is True:
+            import_system_library(root, SOURCE_ROOT)
         publish(root, candidate["config.json"], candidate["exposes.json"],
                 lambda config, exposes: _local_dependencies(root, config, {"exposes": exposes}))
         committed = True

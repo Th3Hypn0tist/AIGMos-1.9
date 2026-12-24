@@ -183,6 +183,100 @@ def publish(root, config, exposes, validate):
                 pass
 
 
+def import_system_library(root, source_root):
+    """Install the build-selected bundled System Library, without a network fetch.
+
+    Only listed, bounded regular file bytes are imported. Existing copies
+    must match exactly for selected files; never merge differing code or
+    load/execute source on import. BOOT config remains the commit marker.
+    """
+    root, source_root = Path(root).resolve(), Path(source_root).resolve()
+    source = source_root / "system/library"
+    target = root / "system/library"
+    limit = 16 * 1024 * 1024
+    budget = 64 * 1024 * 1024
+
+    def checked_file(base, relative):
+        if (type(relative) is not str or not relative or len(relative) > 1024
+                or "\x00" in relative or "\\" in relative):
+            raise ValueError("Invalid system library file")
+        parts = relative.split("/")
+        if any(part in ("", ".", "..") for part in parts) or len(parts) > 64:
+            raise ValueError("Invalid system library file")
+        path = base
+        for part in parts:
+            path = path / part
+            if path.is_symlink():
+                raise ValueError("Linked system library path")
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > limit:
+                raise ValueError("Unsafe system library source")
+            data = stream.read(limit + 1)
+        if len(data) > limit:
+            raise ValueError("System library file too large")
+        return data
+
+    if source.parent.is_symlink() or source.is_symlink() or not source.is_dir():
+        raise ValueError("Bundled system library unavailable")
+    raw = checked_file(source, "manifest.json")
+    selection = json.loads(raw.decode("utf-8"))
+    if (type(selection) is not dict or set(selection) != {"kind", "version", "files"}
+            or selection["kind"] != "AIGMOS_SYSTEM_LIBRARY_FILE_SELECTION"
+            or selection["version"] != 1 or type(selection["files"]) is not list
+            or not 1 <= len(selection["files"]) <= 8192
+            or any(type(name) is not str for name in selection["files"])
+            or len(set(selection["files"])) != len(selection["files"])
+            or "manifest.json" not in selection["files"]):
+        raise ValueError("Invalid bundled System Library selection")
+    files = {}
+    total = 0
+    for name in selection["files"]:
+        data = raw if name == "manifest.json" else checked_file(source, name)
+        total += len(data)
+        if total > budget:
+            raise ValueError("System Library exceeds import bound")
+        files[name] = data
+    # In-place checkout: it already owns these exact source files.
+    if target == source:
+        return
+    if target.parent.is_symlink() or target.is_symlink():
+        raise ValueError("Linked System Library destination")
+    if os.path.lexists(target):
+        if not target.is_dir() or any(checked_file(target, name) != data
+                                      for name, data in files.items()):
+            raise ValueError("Existing System Library differs; explicit restore required")
+        return
+    created_dirs, created_files = [], []
+    try:
+        if not target.parent.exists():
+            target.parent.mkdir(mode=0o700)
+            created_dirs.append(target.parent)
+        # Exclusive mkdir/file creation. Do not overwrite another copy.
+        target.mkdir(mode=0o700)
+        created_dirs.append(target)
+        for name, data in files.items():
+            dest = target / name
+            current = target
+            for part in name.split("/")[:-1]:
+                current = current / part
+                if current not in created_dirs:
+                    current.mkdir(mode=0o700)
+                    created_dirs.append(current)
+            with dest.open("xb") as stream:
+                created_files.append(dest)
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+    except BaseException:
+        for path in reversed(created_files):
+            path.unlink()
+        for directory in reversed(created_dirs):
+            directory.rmdir()
+        raise
+
+
 def startup_menu(execute):
     """Use the ordinary selected dialogs; return to start after every test."""
     base = "#SETUPS:menupanel:onboarding:dialog:"

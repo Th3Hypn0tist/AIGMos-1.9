@@ -1,0 +1,9 @@
+{
+  "type": "select",
+  "title": "Import bundled System Library?",
+  "options": [
+    "No - configure only",
+    "Yes - install bundled System Library"
+  ],
+  "selected": 0
+}
