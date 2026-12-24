@@ -95,3 +95,42 @@ No production credentials, policy, network listener or repo updates.
 - Normal CP launcher now accepts the backward-compatible `instances` catalog for multiple selected StaticHTML instances, with explicit boot order and actual per-instance ports.
 - `/expose` in the local CS View displays registered services, status, bind and concrete HTTP(S) addresses, and delegates start/stop/restart to existing CS actions. Refresh explicitly. Copy endpoint text using terminal selection.
 - Add/edit/remove currently via the protected owner configuration before boot; live registration, browser Open/Copy controls and the actual WebEngine transport/AC composition remain pending. StaticHTML is not WebEngine.
+
+## MetaModule composition — owner clarification 2026-12-24
+
+This section refines the presentation and composition requirements above.
+A MetaModule declares a coherent functional composition, including Layouts,
+WebModules, schemas, routines, roles, tools, MCP selections, symbolic mounts,
+Q bindings and event/trigger bindings. It is not a new execution engine.
+A Layout (.tmbl in owner terminology; verify canonical repository extension)
+ is a definition; a View is its runtime instance. Panels are reusable components
+bound within the Layout. A CS panel can bind to a chat composition, including
+routine-authoring workflows equivalent to the web presentation. WebModules
+and Layouts are distinct presentation resources of the same MetaModule.
+
+### Implementation sequence
+
+- [ ] Inspect existing manifest, Layout/View/Panel, WebModule and schema contracts;
+  reconcile naming and references before extending them. No parallel registries.
+- [ ] Define MetaModule composition manifest with explicit resource references,
+  dependency validation and selected composition admission; no implicit AC grants.
+- [ ] Implement normal Expose lifecycle and management panel per acceptance above;
+  bind panel into existing Layout/View mechanism, not a standalone UI.
+- [ ] Integrate WebEngine as a normal Expose type, with instance port 80 on homebrain.
+- [ ] Compose CodeRunner resources in one MetaModule: schemas, mounts, Q, roles,
+  tools, MCP, routines, Layouts and WebModules. Remove separate launcher only
+  after equivalent normal composition is verified.
+- [ ] Implement real FS-MCP read tools and protected architecture routine.
+- [ ] Bind reusable Routine Editor and chat-bound CS panel into console Layouts;
+  provide equivalent web authoring through WebModules. Both use the same CS,
+  routine validation and STATE; generated definitions are drafts until admitted.
+- [ ] Verify shared state and routine semantics across View instances and web
+  presentation, independent instance bindings, restart/resume and AC denial.
+- [ ] Dogfood CodeRunner to author a MetaModule Editor; reuse the same composition
+  mechanism to create subsequent MetaModules. No autonomous shell, tests or git
+  execution by the CodeRunner bot.
+
+Acceptance: one CodeRunner MetaModule composition supplies both console and web
+presentation without duplicating domain logic or runtime state. A Layout is not
+ a View instance; a Panel does not own its Layout. Verify actual repository
+file extension before any rename or migration.
