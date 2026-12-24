@@ -1,5 +1,5 @@
 # deps: []
-# libs: ["PANEL_LIB", "ERROR"]
+# libs: ["PANEL_LIB", "ERROR", "EXPOSE_PORTS"]
 # target: CP
 """Selected interactive CS View, with the original 1.8 greeting.
 
@@ -10,6 +10,7 @@ from collections import deque
 from unicodedata import east_asian_width
 from system.lib.panel.model import ViewFrame
 from system.lib.contracts.errors import Error
+from system.lib.expose_ports import local_ipv4, endpoint_urls
 
 GREETING = (
     "   #    ###  #####  #     #",
@@ -59,7 +60,11 @@ class ConsoleSession:
         self.scroll = 0
         self.closed = False
         self.failed = False
-        self.append("Ready | /help  /clear  /greeting  /exit | PgUp/PgDn scroll")
+        self.expose_mode = False
+        self.expose_rows = []
+        self.expose_index = 0
+        self.expose_message = ""
+        self.append("Ready | /help  /expose  /clear  /greeting  /exit | PgUp/PgDn scroll")
 
     def append(self, text):
         for line in str(text).split("\n"):
@@ -79,6 +84,11 @@ class ConsoleSession:
         if not self.history or self.history[-1] != line:
             self.history.append(line)
         # Exact local presentation controls, not protected STATE operations.
+        if line.strip() == "/expose":
+            self.expose_mode = True
+            self.expose_message = ""
+            self.refresh_expose()
+            return
         if line.strip() == "/exit":
             self.closed = True
             return
@@ -96,7 +106,64 @@ class ConsoleSession:
         else:
             self.append(outcome.cso())
 
+    def refresh_expose(self):
+        outcome = self.execute("expose.status")
+        if outcome.is_failure():
+            self.expose_rows = []
+            self.expose_message = diagnostic(outcome.error)
+            return
+        addresses = local_ipv4()
+        self.expose_rows = [(row, endpoint_urls(row.get("endpoint"), addresses))
+                            for row in outcome.value]
+        self.expose_index = min(self.expose_index, max(0, len(self.expose_rows)-1))
+
+    def expose_lines(self):
+        lines = ["Expose | Up/Down select | S Start | X Stop | R Restart | F Refresh | Esc Back", ""]
+        if not self.expose_rows:
+            lines.append("No registered Expose instances.")
+        for i, (row, urls) in enumerate(self.expose_rows):
+            ep = row.get("endpoint") or {}
+            lines.append(("> " if i == self.expose_index else "  ") +
+                         row["identity"] + "  " + row["status"] + "  " +
+                         str(ep.get("bind_ip", "-")) + ":" + str(ep.get("port", "-")))
+            for url in urls:
+                lines.append("    " + url + ("  (stopped)" if row["status"] != "RUNNING" else ""))
+        if self.expose_message:
+            lines.extend(("", self.expose_message))
+        lines.extend(("", "Endpoint text: select/copy in your terminal."))
+        return tuple(lines)
+
+    def expose_key(self, key):
+        if key in ("\x1b", "q", "Q"):
+            self.expose_mode = False
+            return
+        if key == curses.KEY_UP:
+            self.expose_index = max(0, self.expose_index-1)
+        elif key == curses.KEY_DOWN:
+            self.expose_index = min(max(0, len(self.expose_rows)-1), self.expose_index+1)
+        elif key in ("f", "F"):
+            self.expose_message = ""
+            self.refresh_expose()
+        elif key in ("s", "S", "x", "X", "r", "R") and self.expose_rows:
+            identity = self.expose_rows[self.expose_index][0]["identity"]
+            # Exact identity passed as a literal CS argument, never a shell command.
+            if any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789>._:-" for c in identity):
+                self.expose_message = "Unsupported Expose identity"
+                return
+            actions = {"s": ("start",), "x": ("stop",), "r": ("stop", "start")}[key.lower()]
+            for action in actions:
+                result = self.execute("expose." + action + " " + identity)
+                if result.is_failure():
+                    self.expose_message = diagnostic(result.error)
+                    break
+            else:
+                self.expose_message = "OK"
+            self.refresh_expose()
+
     def key(self, key, page=10):
+        if self.expose_mode:
+            self.expose_key(key)
+            return
         if key in ("\n", "\r", curses.KEY_ENTER):
             self.submit()
         elif key == "\x04":
@@ -163,9 +230,9 @@ class ConsolePanel:
     def frame(self):
         session = self.session
         if self.kind == "monitor":
-            lines = tuple(session.lines)
+            lines = session.expose_lines() if session.expose_mode else tuple(session.lines)
         elif self.kind == "label":
-            lines = (session.title,)
+            lines = ("Expose | " + session.title if session.expose_mode else session.title,)
         else:
             lines = (session.text,)
         return ViewFrame(self.kind, "", lines)
@@ -279,6 +346,9 @@ def run_console(view, session):
                             x, y, w, h = x+1, y+1, w-2, h-2
                         kind = view.panel(identity).kind if identity is not None else "text"
                         if kind == "cs":
+                            if session.expose_mode:
+                                draw(y+h-1, x, "Esc: return to CS", w)
+                                continue
                             prompt = clip("CS> ", max(0, w-1))
                             draw(y+h-1, x, prompt, w, curses.A_BOLD)
                             text, cursor = session.viewport(max(1, w-cells(prompt)))
@@ -286,12 +356,17 @@ def run_console(view, session):
                             cursor_position = (y+h-1, min(x+w-1, x+cells(prompt)+cursor))
                             continue
                         lines = by_id[identity].lines if identity is not None else (attrs["text"],)
-                        if kind == "monitor":
+                        if kind == "monitor" and not session.expose_mode:
                             end = max(0, len(lines) - session.scroll)
                             lines = lines[:end]
-                        flow = attrs.get("flow", "bottom")
+                        flow = "top" if kind == "monitor" and session.expose_mode else attrs.get("flow", "bottom")
                         if flow == "top":
-                            visible = lines[:h]
+                            if kind == "monitor" and session.expose_mode and h > 2:
+                                selected = next((i for i, line in enumerate(lines) if line.startswith("> ")), 0)
+                                begin = max(2, selected - (h-3)//2)
+                                visible = lines[:2] + lines[begin:begin+h-2]
+                            else:
+                                visible = lines[:h]
                             offset = 0
                         elif flow == "middle":
                             begin = max(0, (len(lines)-h)//2)

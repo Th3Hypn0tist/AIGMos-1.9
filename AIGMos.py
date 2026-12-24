@@ -24,7 +24,7 @@ from system.lib.contracts.errors import Error
 from system.lib.build.snapshot import Snapshot
 from system.lib.build.dependency_validator import ValidationError
 from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS, STATIC_CP_ROOTS, LOCAL_ADAPTER_INTERFACES
-from system.library.expose.static_html import options as static_options, bindings as static_bindings
+from system.library.expose.static_html import instance_options as static_options, bindings as static_bindings
 from system.library.commands.expose_control import register as register_expose
 from system.library.commands.basic import register
 from system.library.adapters.mem import create_adapter as mem
@@ -158,8 +158,8 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
     # Other owner documents and obsolete root files do not decide whether
     # this installation is provisioned. Existing Expose settings are retained.
     saved_exposes = existing_exposes(root)
-    selected_static = static_options(saved_exposes) if saved_exposes is not None else None
-    available = [] if selected_static is None else [">static:" + str(selected_static[1])]
+    selected_static = static_options(saved_exposes) if saved_exposes is not None else {}
+    available = sorted(selected_static)
     initial_order = [] if saved_exposes is None else saved_exposes.get("boot_order", available)
     defaults = dict(DRAFT_DEFAULTS, expose_order=list(initial_order))
     selection(Snapshot(SOURCE_ROOT), "CP", ONBOARD_CP_ROOTS + TEST_CP_ROOTS)

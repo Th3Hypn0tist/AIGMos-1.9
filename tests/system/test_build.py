@@ -803,6 +803,24 @@ def test_static_html():
     if os.name != "posix":
         return
     check(options({"static": {}}) == ("127.0.0.1", 80), "Static default port")
+    from system.library.expose.static_html import instance_options
+    from system.lib.expose_ports import endpoint_urls, local_ipv4
+    catalog = {"instances": {">front": {"type": "static", "port": 80, "bind_ip": "0.0.0.0"},
+                             ">second": {"type": "static", "port": 8886}}, "boot_order": [">front"]}
+    check(instance_options(catalog) == {">front": ("0.0.0.0", 80),
+                                        ">second": ("127.0.0.1", 8886)}, "Multiple instances")
+    rejects(lambda: instance_options({"instances": {">front": {"type": "arbitrary"}}}),
+            "Unselected Expose instance")
+    rejects(lambda: instance_options(dict(catalog, boot_order=[">missing"])), "Invalid Expose boot order")
+    check(endpoint_urls({"scheme": "http", "bind_ip": "0.0.0.0", "port": 80},
+                        ("192.168.0.18", "127.0.0.1")) ==
+          ("http://192.168.0.18", "http://127.0.0.1"), "Wildcard endpoint projection")
+    check(endpoint_urls({"scheme": "https", "bind_ip": "127.0.0.1", "port": 8885},
+                        ("192.168.0.18",)) == ("https://127.0.0.1:8885",), "Specific bind projection")
+    with tempfile.TemporaryDirectory() as directory:
+        fib = Path(directory) / "fib_trie"
+        fib.write_text(" |-- 192.168.0.18\n    /32 host LOCAL\n |-- 192.168.0.255\n    /32 link BROADCAST\n")
+        check(local_ipv4(fib) == ("192.168.0.18",), "Local route inventory")
     snap = real_snapshot()
     selected = selection(snap, "CP", LOCAL_CP_ROOTS + STATIC_CP_ROOTS)
     check("system/library/expose/static_html.py" in selected["selected"], "Static closure")

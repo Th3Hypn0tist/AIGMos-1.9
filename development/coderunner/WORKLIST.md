@@ -89,3 +89,9 @@ No production credentials, policy, network listener or repo updates.
 - Display scheme, address and port; omit standard HTTP/HTTPS ports in URLs. Open/Copy endpoint actions; stopped instances clearly marked.
 - Homebrain WebEngine front: 0.0.0.0:80. Do not run the whole runtime as root to obtain a privileged port.
 - CodeRunner is a MetaModule behind normal WebEngine, not a separate listener.
+
+### Local Expose panel increment
+
+- Normal CP launcher now accepts the backward-compatible `instances` catalog for multiple selected StaticHTML instances, with explicit boot order and actual per-instance ports.
+- `/expose` in the local CS View displays registered services, status, bind and concrete HTTP(S) addresses, and delegates start/stop/restart to existing CS actions. Refresh explicitly. Copy endpoint text using terminal selection.
+- Add/edit/remove currently via the protected owner configuration before boot; live registration, browser Open/Copy controls and the actual WebEngine transport/AC composition remain pending. StaticHTML is not WebEngine.

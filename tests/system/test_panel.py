@@ -529,6 +529,30 @@ def test_cs_view_session():
         view.close()
 
 
+def test_expose_console_projection():
+    import curses
+    from system.view.cs_host import ConsoleSession
+    calls = []
+    row = {"identity": ">front", "status": "RUNNING",
+           "endpoint": {"scheme": "http", "bind_ip": "192.168.0.18", "port": 80}}
+    def execute(line):
+        calls.append(line)
+        return success([row]) if line == "expose.status" else success()
+    session = ConsoleSession(execute, lambda: None, "AIGMos")
+    for key in "/expose":
+        session.key(key)
+    session.key("\n")
+    assert session.expose_mode
+    assert "http://192.168.0.18" in "\n".join(session.expose_lines())
+    session.key("r")
+    assert calls == ["expose.status", "expose.stop >front", "expose.start >front", "expose.status"]
+    session.key("q")
+    assert not session.expose_mode
+
+
+PANEL_CASES += (("PANEL.expose_console_projection", test_expose_console_projection),)
+
+
 def test_cs_splash():
     import curses
     from system.view.cs_host import GREETING, splash, cells

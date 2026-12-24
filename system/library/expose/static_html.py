@@ -46,6 +46,33 @@ def options(expose):
     return result
 
 
+def instance_options(expose):
+    """Selected instance catalog. Legacy single-static documents remain valid."""
+    if type(expose) is not dict:
+        raise ValueError("Invalid local Expose configuration")
+    if "instances" not in expose:
+        selected = options(expose)
+        return {} if selected is None else {identity(selected[1]): selected}
+    if set(expose) - {"instances", "boot_order"}:
+        raise ValueError("Cannot mix legacy and instance Expose configuration")
+    instances = expose["instances"]
+    if type(instances) is not dict or len(instances) > 128:
+        raise ValueError("Invalid Expose instances")
+    result = {}
+    for name, config in instances.items():
+        if (type(name) is not str or not name.startswith(">") or not 1 < len(name) <= 128
+                or not all(c.isascii() and (c.isalnum() or c in "._:-") for c in name[1:])
+                or type(config) is not dict or set(config) - {"type", "port", "bind_ip"}
+                or config.get("type") != "static"):
+            raise ValueError("Unselected Expose instance")
+        result[name] = options({"static": {k: v for k, v in config.items() if k != "type"}})
+    order = expose.get("boot_order", sorted(result))
+    if (type(order) is not list or any(type(n) is not str or n not in result for n in order)
+            or len(set(order)) != len(order)):
+        raise ValueError("Invalid Expose boot order")
+    return result
+
+
 def _public_directory(root):
     fd = os.open(root, _DIR_FLAGS)
     try:
@@ -219,8 +246,5 @@ class StaticHTMLBinding:
 
 
 def bindings(root, expose, errors):
-    selected = options(expose)
-    if selected is None:
-        return {}
-    bind_ip, port = selected
-    return {identity(port): StaticHTMLBinding(root, bind_ip, port, errors)}
+    return {name: StaticHTMLBinding(root, bind_ip, port, errors)
+            for name, (bind_ip, port) in instance_options(expose).items()}

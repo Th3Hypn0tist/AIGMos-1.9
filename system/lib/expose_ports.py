@@ -4,6 +4,7 @@
 """Read-only local Linux socket inventory. No probing or connection attempts."""
 from pathlib import Path
 import socket
+import ipaddress
 import sys
 
 MAX_ROWS = 4000
@@ -79,3 +80,54 @@ def port_lines(proc_root="/proc/net"):
     if truncated or len(rows) > MAX_ROWS:
         lines.append("Inventory truncated; not a complete port availability check.")
     return lines
+
+
+def local_ipv4(fib_path="/proc/net/fib_trie"):
+    """Read Linux local address routes, including secondary interface addresses."""
+    addresses = set()
+    candidate = None
+    try:
+        with Path(fib_path).open(encoding="ascii") as stream:
+            for line in stream:
+                value = line.strip()
+                if value.startswith("|-- "):
+                    try:
+                        candidate = ipaddress.IPv4Address(value[4:].strip())
+                    except ValueError:
+                        candidate = None
+                elif value == "/32 host LOCAL" and candidate is not None:
+                    if not candidate.is_unspecified and not candidate.is_multicast:
+                        addresses.add(candidate)
+                    candidate = None
+                elif not value.startswith("/"):
+                    candidate = None
+    except (OSError, UnicodeError):
+        pass
+    return tuple(str(ip) for ip in sorted(addresses, key=lambda ip: (ip.is_loopback, int(ip))))
+
+
+def endpoint_urls(endpoint, addresses):
+    """Project actual bind addresses. Never infer NAT/public reachability."""
+    if type(endpoint) is not dict or endpoint.get("scheme") not in ("http", "https"):
+        return ()
+    scheme, port = endpoint["scheme"], endpoint.get("port")
+    if type(port) is not int or not 1 <= port <= 65535:
+        return ()
+    try:
+        bind = ipaddress.ip_address(endpoint.get("bind_ip"))
+    except ValueError:
+        return ()
+    names = addresses if bind.is_unspecified and bind.version == 4 else (str(bind),)
+    result = []
+    for name in names:
+        try:
+            ip = ipaddress.ip_address(name)
+        except ValueError:
+            continue
+        if ip.is_unspecified or ip.is_multicast or ip.version != bind.version:
+            continue
+        host = "[" + str(ip) + "]" if ip.version == 6 else str(ip)
+        url = scheme + "://" + host + ("" if port == (80 if scheme == "http" else 443) else ":" + str(port))
+        if url not in result:
+            result.append(url)
+    return tuple(result)
