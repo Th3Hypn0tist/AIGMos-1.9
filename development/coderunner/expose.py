@@ -6,6 +6,7 @@ The operator supplies repository evidence; FS-MCP tool loop is a later slice.
 """
 import argparse
 import json
+import ipaddress
 import secrets
 import time
 from pathlib import Path
@@ -18,6 +19,7 @@ from system.library.adapters.lib import create_adapter as lib
 from system.library.adapters.ollama import Ollama
 from system.library.expose.rest import AuthenticatedRest
 from system.library.expose.rest_http_cp import AuthenticatedRESTBinding
+from system.library.expose.webengine import public_assets
 from system.library.security.composition import SecurityComposition
 from system.lib.private_store import PrivateStore
 from system.lib.contracts.errors import Error
@@ -85,7 +87,7 @@ def resource(kind, value):
     raise ValueError("Undeclared Q resource")
 
 
-def initialize(root, profile, selection="architecture"):
+def initialize(root, profile, selection="architecture", console_config=None):
     output, alias, routine_ref, role_ref = selected(selection)
     # Explicit fresh development installation only. Refuse all overwrites.
     root.mkdir(mode=0o700, parents=True, exist_ok=False)
@@ -113,15 +115,19 @@ def initialize(root, profile, selection="architecture"):
             "exp":{"source":"coderunner","path":"rest"}}
     (root/"config/config.json").write_text(json.dumps(config),encoding="utf-8")
     (root/"config/q.json").write_text(json.dumps({"default":profile,alias:profile}),encoding="utf-8")
-    actions={TASK:("read","write"),EVIDENCE:("read","write"),SUBMIT:("read","write"),
-             output:("read","write"),STATUS:("read","write"),routine_ref:("read","write"),
-             "#MCP:filesystem:FS":("read",),role_ref:("read",),model_id(profile):("infer",),
-             "@"+EVENT:("write",),"%"+RUNNER:("write",)}
-    actions.update({"?REST:"+name:("read",) for name in REST})
-    policy={"commands":{name:{"execute":{"user":["operator"]}} for name in
-             ("get","set","state.eq","run.start","qc."+alias)},
-            "resources":{ref:{action:{"user":["operator"]} for action in allowed}
-                         for ref,allowed in actions.items()}}
+    if console_config is not None:
+        config["instance_name"] = "AIGMos Coder (development)"
+        config["ip"] = console_config["bind"]
+        (root/"config/config.json").write_text(json.dumps(config), encoding="utf-8")
+        expose = {"instances": {">webengine": {"type": "webengine",
+                  "port": console_config["port"], "host": console_config["host"],
+                  "cert": console_config["cert"], "key": console_config["key"]}},
+                  "boot_order": []}
+        (root/"config/exposes.json").write_text(json.dumps(expose, indent=2), encoding="utf-8")
+        (root/"config/coder.json").write_text(json.dumps({
+            "selection": selection, "ollama_port": console_config["ollama_port"]
+        }, indent=2), encoding="utf-8")
+    policy = declared_policy(profile, selection, console_config is not None)
     private=sqlite(str(root/"security.sqlite"))
     try:
         PrivateStore(private,"iam","coderunner").provision({"users":{"operator":{"groups":[]}},"groups":{}})
@@ -131,7 +137,27 @@ def initialize(root, profile, selection="architecture"):
     return policy
 
 
-def compose(root, profile, provider, policy, token, endpoint, selection="architecture"):
+def declared_policy(profile, selection, console=False):
+    """Fixture declaration/initial grants; actual grants load from private AC."""
+    output, alias, routine_ref, role_ref = selected(selection)
+    actions={TASK:("read","write"),EVIDENCE:("read","write"),SUBMIT:("read","write"),
+             output:("read","write"),STATUS:("read","write"),routine_ref:("read","write"),
+             "#MCP:filesystem:FS":("read",),role_ref:("read",),model_id(profile):("infer",),
+             "@"+EVENT:("write",),"%"+RUNNER:("write",)}
+    actions.update({"?REST:"+name:("read",) for name in REST})
+    commands = ["get", "set", "state.eq", "run.start", "qc."+alias]
+    if console:
+        actions[">webengine"] = ("read", "start", "stop")
+        commands.extend(("ls", "expose.status", "expose.start", "expose.stop"))
+    policy={"commands":{name:{"execute":{"user":["operator"]}} for name in
+             commands},
+            "resources":{ref:{action:{"user":["operator"]} for action in allowed}
+                         for ref,allowed in actions.items()}}
+    return policy
+
+
+def compose(root, profile, provider, policy, token, endpoint, selection="architecture",
+            console_docs=None):
     output, alias, routine_ref, role_ref = selected(selection)
     rest = dict(REST, architecture="get " + output)
     roles=Roles.from_roots(root/"roles",None)
@@ -177,17 +203,94 @@ def compose(root, profile, provider, policy, token, endpoint, selection="archite
             mime, page = assets["/"]
             page = page.decode("utf-8").replace("Architecture task", selection.title()+" task").replace("Run architecture routine", "Run "+selection+" routine").replace(OUTPUT, output).replace("Inspect the supplied repository evidence and describe its architecture.", "Complete the selected task using supplied evidence.")
             assets["/"] = (mime, page.encode("utf-8"))
+        if console_docs is not None:
+            assets = public_assets(HERE.parents[1], assets)
+        host = endpoint["host"] + ("" if endpoint["port"] == 443 else ":"+str(endpoint["port"]))
         binding=AuthenticatedRESTBinding(mapping,endpoint["port"],endpoint["cert"],endpoint["key"],
-            [endpoint["host"]+":"+str(endpoint["port"])],bind_ip=endpoint["bind"],public_assets=assets)
-        return {">coderunner":binding}
+            [host],bind_ip=endpoint["bind"],public_assets=assets)
+        return {(">webengine" if console_docs is not None else ">coderunner"):binding}
     mounts=("$MEM","#REST","#CODERUNNER","&R.system","&R","#MCP")
+    owners = None
+    if console_docs is not None:
+        owners = {name: (lambda value, expected=doc: value == expected)
+                  for name, doc in console_docs.items()}
     return build(str(root),mounts,mounts,"$MEM",security=security,declare_state=declare,
         restore=restore,ter_context_setup=ter_setup,authenticated_expose_setup=expose_setup,
         adapter_extensions={"lib":(lib,("storage","navigation"))},
         expression_sources={"coderunner":lambda path:lambda key:rest.get(key[5:]) if key.startswith("REST:") else None},
         expression_resource=lambda address:address,
-        check_dependencies=lambda cfg,components:cfg["state"]["backend"]=="mem" and set(components)=={"q"},
-        **q.boot_options())
+        check_dependencies=lambda cfg,components: cfg["state"]["backend"]=="mem" and
+            set(components)==({"q"} if console_docs is None else {"q", "exposes", "coder"}) and
+            (console_docs is None or cfg.get("ip")==endpoint["bind"]),
+        authenticated_expose_control=(None if console_docs is None else
+                                      lambda name: ">webengine" if name == ">webengine" else None),
+        expose_clock=lambda: time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()),
+        **q.boot_options(owners))
+
+
+def prepare_console(root, args):
+    """Normal console development profile; explicit fresh initialization."""
+    if args.initialize:
+        if root.exists():
+            raise ValueError("Coder initialization requires a new root")
+        if not all((args.model, args.digest, args.cert, args.key)):
+            raise ValueError("Coder initialization requires model pin and TLS certificate/key")
+        profile = Profiles({"default": {"provider": "ollama", "model": args.model,
+            "digest": args.digest, "num_ctx": args.num_ctx, "max_tokens": args.max_tokens,
+            "timeout_seconds": args.timeout, "stream": False, "think": False,
+            "view_thinking": False}}, {"ollama": "local"}).resolve("default")
+        provider = Ollama(port=args.ollama_port, mode="generate")
+        if not provider.check_pin(profile):
+            raise ValueError("Selected installed model pin unavailable")
+        bind = args.bind
+        host = args.host or bind
+        if (ipaddress.ip_address(bind).version != 4 or host == "0.0.0.0"
+                or not host or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-" for c in host)):
+            raise ValueError("Select IPv4 bind and an exact browser host")
+        cert, key = str(Path(args.cert).resolve()), str(Path(args.key).resolve())
+        if not Path(cert).is_file() or not Path(key).is_file():
+            raise ValueError("TLS identity unavailable")
+        if not 1 <= args.port <= 65535:
+            raise ValueError("Invalid WebEngine port")
+        initialize(root, profile, args.routine, {"bind": bind, "host": host,
+            "cert": cert, "key": key, "port": args.port, "ollama_port": args.ollama_port})
+
+    def read(name):
+        return json.loads((root / "config" / (name+".json")).read_text(encoding="utf-8"))
+
+    cfg, expose, coder, qcfg = (read(name) for name in ("config", "exposes", "coder", "q"))
+    if type(cfg) is not dict or type(qcfg) is not dict:
+        raise ValueError("Invalid selected instance configuration")
+    if (type(coder) is not dict or set(coder) != {"selection", "ollama_port"}
+            or coder["selection"] not in SELECTIONS or type(coder["ollama_port"]) is not int
+            or not 1 <= coder["ollama_port"] <= 65535):
+        raise ValueError("Invalid selected Coder profile")
+    if (type(expose) is not dict or set(expose) != {"instances", "boot_order"}
+            or type(expose["instances"]) is not dict or set(expose["instances"]) != {">webengine"}
+            or expose["boot_order"] not in ([], [">webengine"])):
+        raise ValueError("Invalid selected WebEngine catalog")
+    row = expose["instances"][">webengine"]
+    if (type(row) is not dict or set(row) != {"type", "port", "host", "cert", "key"}
+            or row["type"] != "webengine" or type(row["port"]) is not int
+            or not 1 <= row["port"] <= 65535
+            or any(type(row[k]) is not str or not row[k] for k in ("host", "cert", "key"))
+            or cfg.get("ac") != {"enabled": True} or row["host"] == "0.0.0.0"):
+        raise ValueError("Invalid selected WebEngine endpoint")
+    bind = cfg.get("ip")
+    if type(bind) is not str or ipaddress.ip_address(bind).version != 4:
+        raise ValueError("Invalid installation network address")
+    selection = coder["selection"]
+    _, alias, _, _ = selected(selection)
+    profile = Profiles(qcfg, {"ollama": "local"}).resolve(alias)
+    provider = Ollama(port=coder["ollama_port"], mode="generate")
+    if not provider.check_pin(profile):
+        raise ValueError("Selected installed model pin unavailable")
+    token = secrets.token_urlsafe(32)
+    endpoint = dict(row, bind=bind)
+    boot = compose(root, profile, provider, declared_policy(profile, selection, True),
+                   token, endpoint, selection, {"exposes": expose, "coder": coder})
+    url = "https://" + row["host"] + ("" if row["port"] == 443 else ":" + str(row["port"]))
+    return boot, token, url
 
 
 def main():

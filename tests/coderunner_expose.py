@@ -31,10 +31,13 @@ def main():
                         "-keyout",str(key),"-out",str(cert)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         with socket.socket() as sock:
             sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
-        policy=initialize(root,PROFILE)
+        endpoint={"bind":"127.0.0.1","host":"127.0.0.1",
+                  "port":port,"cert":str(cert),"key":str(key),"ollama_port":11434}
+        policy=initialize(root,PROFILE,console_config=endpoint)
+        docs={name:json.loads((root/"config"/(name+".json")).read_text())
+              for name in ("exposes","coder")}
         token="fixture-token"
-        boot=compose(root,PROFILE,Provider(),policy,token,{"bind":"127.0.0.1","host":"127.0.0.1",
-                    "port":port,"cert":str(cert),"key":str(key)})
+        boot=compose(root,PROFILE,Provider(),policy,token,endpoint,console_docs=docs)
         failure=[]
         finished=threading.Event()
         def client():
@@ -49,6 +52,7 @@ def main():
                     with urllib.request.urlopen(req,context=context,timeout=5) as response:
                         return response.status,response.read()
                 assert b"Architecture task" in call("/",auth=False)[1]
+                assert call("/lib/webengine/webengine.js",auth=False)[0]==200
                 try: call("/rest/status",auth=False)
                 except urllib.error.HTTPError as error: assert error.code==401
                 else: raise AssertionError("Missing credential accepted")
@@ -64,6 +68,10 @@ def main():
             finally: finished.set()
         try:
             boot.start()
+            rows=boot.execute("expose.status",token).require_success().value
+            assert len(rows)==1 and rows[0]["identity"]==">webengine" and rows[0]["status"]=="STOPPED"
+            assert boot.execute("expose.start >webengine","wrong-token").is_failure()
+            boot.execute("expose.start >webengine",token).require_success()
             boot.execute("run.start "+RUNNER,token).require_success()
             # Deliberately granted in the test installation: LIB R must still deny.
             assert boot.execute("set "+ROUTINE+" []",token).is_failure()
@@ -77,6 +85,8 @@ def main():
                 time.sleep(.002)
             worker.join()
             if failure: raise failure[0]
+            boot.execute("expose.stop >webengine",token).require_success()
+            assert boot.execute("expose.status",token).require_success().value[0]["status"]=="STOPPED"
         finally: boot.close()
         lib=LibraryAdapter(str(root/"library/routines"),"RW")
         try:

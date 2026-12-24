@@ -39,6 +39,7 @@ class AccessBoundary:
         self._access = access
         self._errors = errors
         self._active = False
+        self._local_surface = False
         self._frame = None
         self._depth = 0
         self._credential = None
@@ -112,7 +113,7 @@ class AccessBoundary:
             return None
 
     def execute(self, line, credential=None):
-        return self._execute(line, credential, False)
+        return self._execute(line, credential, False, local=True)
 
     def authenticated(self, credential):
         """Live IAM admission, not a command or resource grant."""
@@ -131,10 +132,11 @@ class AccessBoundary:
             self._errors.fail("AC_DENIED", "Access denied", "AC")
         return self._execute(line, credential, restricted)
 
-    def _execute(self, line, credential, restricted):
+    def _execute(self, line, credential, restricted, local=False):
         if self._dispatcher is None or self._active:
             self._errors.fail("AC_CONTEXT", "Execution context unavailable", "AC")
         self._active = True
+        self._local_surface = local
         self._frame = object()
         self._depth = 1
         self._credential = credential
@@ -147,6 +149,7 @@ class AccessBoundary:
             self._frame = None
             self._depth = 0
             self._active = False
+            self._local_surface = False
 
     def management_actor(self, command):
         """Private selected handler boundary; never returns a credential.
@@ -283,6 +286,55 @@ class AccessBoundary:
         and adapters whose key semantics are known may use this facade.
         """
         return _GuardedState(self, state, canonical_resource)
+
+    def guarded_expose(self, owner, canonical_resource):
+        """Selected AC-only facade. Canonical IDs come from trusted ownership."""
+        if (not self._activation_prepared or not self._enabled
+                or not callable(canonical_resource)):
+            raise ValueError("Guarded Expose requires active AC and resource selection")
+        return _GuardedExpose(self, owner, canonical_resource)
+
+
+class _GuardedExpose:
+    """No registration, binding, transport or lifecycle-owner access for CS."""
+    def __init__(self, boundary, owner, canonical_resource):
+        self._boundary = boundary
+        self._owner = owner
+        self._canonical = canonical_resource
+
+    def _allowed(self, action, name):
+        b = self._boundary
+        # Expose management is direct local operator CS only: not remote
+        # ingress, a nested expression, routine or deferred bot invocation.
+        if (not b._active or not b._enabled or not b._local_surface
+                or b._depth != 1 or b.restricted()
+                or name not in self._owner.bindings):
+            return False
+        try:
+            resource = self._canonical(name)
+            return type(resource) is str and bool(resource) and b.authorize_resource(action, resource)
+        except Exception:
+            return False
+
+    def _require(self, action, name):
+        if not self._allowed(action, name):
+            self._boundary._errors.fail("AC_DENIED", "Expose access denied", "AC")
+
+    def start_service(self, name):
+        self._require("start", name)
+        self._owner.start_service(name)
+
+    def stop_service(self, name):
+        self._require("stop", name)
+        self._owner.stop_service(name)
+
+    def report(self):
+        return [row for row in self._owner.report()
+                if self._allowed("read", row["identity"])]
+
+    def inventory(self):
+        return tuple(row for row in self._owner.inventory()
+                     if self._allowed("read", row[0]))
 
 
 class _DeferredActor:

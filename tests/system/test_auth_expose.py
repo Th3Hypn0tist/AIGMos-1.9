@@ -15,7 +15,7 @@ from system.library.expose.rest_http_cp import LocalRESTBinding, AuthenticatedRE
 from system.lib.contracts.errors import Error
 
 
-def fixture(enabled=True):
+def fixture(enabled=True, control=False):
     config = {"state": {"bindings": {"$MEM": {"adapter": "mem", "config": {}},
                                      "#REST": {"adapter": "mem", "config": {}}},
                         "backend": "mem", "structured": True},
@@ -42,6 +42,14 @@ def fixture(enabled=True):
                                          "write": {"user": ["a"]}},
                           "#REST:plain": {"write": {"user": ["a"]}}}},
             iam.resolve, lambda resource: (resource,), lambda *args: "allow")
+        if control:
+            policy = ac.snapshot()
+            for command in ("ls", "expose.start", "expose.stop", "expose.status"):
+                policy["commands"][command] = {"execute": {"all": True}}
+            policy["resources"][">front"] = {"read": {"all": True},
+                                             "start": {"user": ["a"]},
+                                             "stop": {"user": ["a"]}}
+            ac.replace_policy(policy)
         boundary = AccessBoundary(ac, errors)
         result["ac"] = ac
         result["boundary"] = boundary
@@ -51,13 +59,28 @@ def fixture(enabled=True):
     def contextual(registry, state, ter, expose, root, components, errors, execute, authorize):
         exp = Expressions(root["exp"], {"fixture": lambda path: definitions.get},
                           execute, authorize, lambda address: address, errors)
+        if control:
+            from system.library.commands.expose_control import register as register_expose
+            register_expose(registry, errors, expose)
         return register(registry, errors, state, ter, expose, exp)
 
     def expose_setup(root, components, errors, ingress, restricted, authenticated):
         mapping = AuthenticatedRest("#", restricted, errors, authenticated,
                                     ingress, lambda address: address[1:] in definitions)
         result["mapping"] = mapping
-        return {}
+        if not control:
+            return {}
+
+        class Binding:
+            def __init__(self):
+                self.active = False
+            def start(self):
+                self.active = True
+            def endpoint(self):
+                return {"port": 80} if self.active else None
+            def close(self):
+                self.active = False
+        return {">front": Binding(), ">hidden": Binding()}
 
     def restore(state, components):
         state.set("$value", False)
@@ -67,10 +90,13 @@ def fixture(enabled=True):
     boot = Boot("CP", ".", ("$MEM", "#REST"), (), "$MEM",
                 {"mem": (mem, ("storage", "navigation"))}, None,
                 restore, lambda *args: True,
-                reader=lambda path: json.dumps(config), script_reader=lambda root: None,
+                reader=lambda path: json.dumps({"boot_order": []} if path.endswith("/exposes.json") else config),
+                owners={"exposes": lambda value: value == {"boot_order": []}} if control else None,
+                script_reader=lambda root: None,
                 access_setup=access_setup, persist_activation=lambda *args: True,
                 contextual_command_setup=contextual,
-                authenticated_expose_setup=expose_setup)
+                authenticated_expose_setup=expose_setup,
+                authenticated_expose_control=(lambda name: name) if control else None)
     boot.start()
     return boot, result, sessions
 
@@ -145,6 +171,30 @@ def test_disabled_and_tls_selection():
         boot.close()
 
 
+def test_guarded_local_control():
+    boot, result, sessions = fixture(control=True)
+    try:
+        # Owner identity is exact and hidden rows are never returned.
+        rows = boot.execute("expose.status", "token-a").require_success().value
+        assert [row["identity"] for row in rows] == [">front"]
+        assert rows[0]["status"] == "STOPPED"
+        assert boot.execute("expose.start >front", "token-b").is_failure()
+        assert boot.execute("expose.start >hidden", "token-a").is_failure()
+        assert result["boundary"].execute_authenticated("expose.start >front", "token-a").is_failure()
+        boot.execute("expose.start >front", "token-a").require_success()
+        assert boot.execute("expose.status", "token-b").require_success().value[0]["status"] == "RUNNING"
+        assert boot.execute("ls >", "token-a").require_success().value[0][0] == ">front"
+        policy = result["ac"].snapshot()
+        policy["resources"][">front"].pop("stop")
+        result["ac"].replace_policy(policy)
+        assert boot.execute("expose.stop >front", "token-a").is_failure()
+        sessions.pop("token-a")
+        assert boot.execute("expose.status", "token-a").is_failure()
+    finally:
+        boot.close()
+
+
 AUTH_EXPOSE_CASES = (("EXPOSE.auth_admission", test_admission),
                      ("EXPOSE.auth_post", test_post),
-                     ("EXPOSE.auth_disabled_tls", test_disabled_and_tls_selection))
+                     ("EXPOSE.auth_disabled_tls", test_disabled_and_tls_selection),
+                     ("EXPOSE.guarded_local_control", test_guarded_local_control))

@@ -122,3 +122,41 @@ by this local non-AC profile. No cleartext credential or remote CS path
 has been introduced. The next step is explicit authenticated foundation
 selection and Coder composition through that boundary, not a second
 runtime or listener specific to Coder.
+
+## Normal console: protected Coder development profile
+
+Owner-test now uses the normal entry point with an explicit development
+composition, rather than a separate Coder HTTP process. Use a fresh separate
+installation directory; the normal existing installation is not migrated.
+
+```bash
+python3 AIGMos.py --profile coder --root /path/to/new-coder-test \
+  --initialize --model <installed-ollama-model> --digest <model-sha256> \
+  --cert /path/to/server-cert.pem --key /path/to/server-key.pem \
+  --port 8443
+```
+
+TLS is mandatory for the bearer token. Use a certificate trusted by your
+browser and matching its exact host. For LAN use choose `--bind` and
+`--host` explicitly at initialization, rather than embedding a machine IP
+in source. No need to run AIGMos as root. The default recommendation is 80;
+8443 is an example of a nonprivileged HTTPS port.
+
+Copy the ephemeral operator token shown locally; enter the normal console,
+type `/expose`, select `>webengine`, S. Open the reported HTTPS URL, enter
+the token and submit an architecture task with manually supplied evidence.
+Stop with X. Restart the same isolated installation without initialization:
+
+```bash
+python3 AIGMos.py --profile coder --root /path/to/new-coder-test
+```
+
+The operator selects a single routine at initialization via `--routine`.
+The development profile uses its existing one-user fixture admission and
+the pinned local Ollama adapter. Do not treat it as a production multiuser
+deployment. The existing public transport of the ordinary local profile is
+unchanged. The full Coder editors, generic DWH page provider, live MCP
+loop and sandbox are not yet integrated. Owner checks:
+`PYTHONPATH=. python3 tests/coderunner_expose.py`; native authenticated
+Expose cases include EXPOSE.guarded_local_control. No tests were run in
+the coding session.

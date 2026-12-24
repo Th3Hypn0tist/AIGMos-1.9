@@ -208,8 +208,11 @@ class AuthenticatedRESTBinding(LocalRESTBinding):
         server.timeout = 0
         self._server = server
 
+    def declared_endpoint(self):
+        return {"bind_ip": self._bind, "port": self._port,
+                "transport": "tcp", "scheme": "https",
+                "mode": self._mapping.mode, "authenticated": True}
+
     def endpoint(self):
         if self._server is not None:
-            return {"bind_ip": self._bind, "port": self._port,
-                    "transport": "tcp", "scheme": "https",
-                    "mode": self._mapping.mode, "authenticated": True}
+            return self.declared_endpoint()

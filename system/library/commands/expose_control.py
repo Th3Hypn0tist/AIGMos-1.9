@@ -1,7 +1,7 @@
 # deps: ["HC.CS"]
 # libs: ["ERROR"]
 # target: MP
-"""Selected non-authenticated local Expose CS composition."""
+"""Selected local Expose CS composition (raw local or AC-guarded facade)."""
 from system.library.commands.expose.start import bind as start
 from system.library.commands.expose.stop import bind as stop
 from system.library.commands.expose.status import bind as status

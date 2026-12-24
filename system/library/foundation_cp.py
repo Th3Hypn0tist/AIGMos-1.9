@@ -28,7 +28,7 @@ def build(root, standard, required, basic_mount, *, security, declare_state,
           authenticated_expose_setup=None, ter_context_setup=None,
           select_psql=False, adapter_extensions=None, owners=None,
           input_sources=None, reader=None, script_reader=None,
-          deferred_setup=None):
+          deferred_setup=None, authenticated_expose_control=None, expose_clock=None):
     """Build selected secured CP foundation; caller invokes start/close.
 
     security is the explicitly provisioned SecurityComposition instance.
@@ -77,6 +77,9 @@ def build(root, standard, required, basic_mount, *, security, declare_state,
         elif "exp" in config:
             errors.fail("BOOT_DEPENDENCY", "EXP configured but not selected", "BOOT")
         names = basic(registry, errors, state, ter, expose, expressions)
+        if authenticated_expose_control is not None:
+            from system.library.commands.expose_control import register as register_expose
+            register_expose(registry, errors, expose)
         security.register_management(registry, errors)
         return names
 
@@ -103,6 +106,8 @@ def build(root, standard, required, basic_mount, *, security, declare_state,
                 contextual_command_setup=commands, state_setup=state_setup,
                 ter_context_setup=ter_context_setup,
                 authenticated_expose_setup=authenticated_expose_setup,
+                authenticated_expose_control=authenticated_expose_control,
+                expose_clock=expose_clock,
                 mounted_command_setup=mounted if cw_mounts else None,
                 adapter_interfaces={"cw": CW_INTERFACE} if cw_mounts else None,
                 deferred_setup=deferred_setup)

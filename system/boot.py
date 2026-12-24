@@ -100,7 +100,7 @@ class Boot:
                  contextual_command_setup=None, expose_setup=None,
                  state_setup=None, adapter_interfaces=None,
                  authenticated_expose_setup=None, mounted_command_setup=None,
-                 deferred_setup=None, expose_clock=None):
+                 deferred_setup=None, expose_clock=None, authenticated_expose_control=None):
         self._errors = ErrorSystem()
         self._logging = LogSystem()
         self._errors.bind_failed_cs_sink(self._logging.record_failure)
@@ -130,6 +130,7 @@ class Boot:
         self._expose_setup = expose_setup
         self._expose_clock = expose_clock
         self._authenticated_expose_setup = authenticated_expose_setup
+        self._authenticated_expose_control = authenticated_expose_control
         self._access_setup = access_setup
         self._access_cleanup = None
         self._access_active = False
@@ -194,6 +195,10 @@ class Boot:
                 not selected_ac or not self._access_active
                 or not callable(self._authenticated_expose_setup)):
             self._fail("BOOT_AC_EXPOSE", "Authenticated Expose requires active AC at boot")
+        if self._authenticated_expose_control is not None and (
+                not self._access_active or self._authenticated_expose_setup is None
+                or not callable(self._authenticated_expose_control)):
+            self._fail("BOOT_AC_EXPOSE", "Guarded Expose control requires selected authenticated Expose")
         if self._deferred_setup is not None and (
                 not selected_ac or not self._access_active
                 or not callable(self._deferred_setup)):
@@ -291,6 +296,11 @@ class Boot:
 
         command_ter = None if selected_ac and ter_context is None else ter
         command_expose = None if selected_ac else self._expose
+        if self._authenticated_expose_control is not None:
+            guard = getattr(boundary, "guarded_expose", None)
+            if not callable(guard):
+                self._fail("BOOT_AC_EXPOSE", "Guarded Expose unavailable")
+            command_expose = guard(self._expose, self._authenticated_expose_control)
         if self._contextual_setup is None:
             names = self._setup(registry, command_state, command_ter, command_expose)
         else:

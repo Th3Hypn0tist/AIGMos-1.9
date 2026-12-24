@@ -482,7 +482,25 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="AIGMos 1.9 local CP runtime")
     parser.add_argument("--root", default=str(SOURCE_ROOT),
                         help="Installation root containing config/config.json, config/exposes.json and optional boot.cs")
+    parser.add_argument("--profile", choices=("local", "coder"), default="local",
+                        help="Trusted local build selection; coder is the isolated development vertical")
+    parser.add_argument("--initialize", action="store_true", help="Provision a fresh Coder development root")
+    parser.add_argument("--routine", choices=("architecture","review","plan","implementation","routine","role","tool"),
+                        default="architecture", help="Initial Coder fixture routine")
+    parser.add_argument("--model")
+    parser.add_argument("--digest")
+    parser.add_argument("--cert")
+    parser.add_argument("--key")
+    parser.add_argument("--bind", default="127.0.0.1")
+    parser.add_argument("--host")
+    parser.add_argument("--port", type=int, default=80)
+    parser.add_argument("--ollama-port", type=int, default=11434)
+    parser.add_argument("--num-ctx", type=int, default=24576)
+    parser.add_argument("--max-tokens", type=int, default=4096)
+    parser.add_argument("--timeout", type=int, default=900)
     args = parser.parse_args(argv)
+    if args.initialize and args.profile != "coder":
+        parser.error("--initialize is only for the selected Coder development profile")
     if os.name != "posix":
         print("ERROR: This local CP console currently requires POSIX stdin",
               file=sys.stderr)
@@ -491,22 +509,37 @@ def main(argv=None):
     status = 1
     try:
         root = Path(args.root).resolve()
-        if needs_onboarding(root):
-            if not (sys.stdin.isatty() and sys.stdout.isatty()):
-                print("ERROR CONFIG_READ: config/config.json missing; onboarding requires an interactive terminal.",
-                      file=sys.stderr)
-                return 1
-            if not onboard(root):
-                print("Onboarding cancelled; no configuration created.", file=sys.stderr)
-                return 1
         interactive = sys.stdin.isatty() and sys.stdout.isatty()
         view_info = {}
-        boot = build(root, interactive, view_info)
-        boot.start()
+        credential = None
+        if args.profile == "coder":
+            if not interactive or root == SOURCE_ROOT:
+                parser.error("Coder development selection needs an explicit separate --root and local terminal")
+            from development.coderunner.expose import prepare_console, RUNNER
+            boot, credential, browser_url = prepare_console(root, args)
+            view_info["name"] = "AIGMos Coder (development)"
+            boot.start()
+            boot.execute("run.start " + RUNNER, credential).require_success()
+            print("Local Coder test profile. Browser URL after Expose start: " + browser_url)
+            print("Copy the volatile HTTPS bearer token:")
+            print(credential, flush=True)
+            input("Press Enter after copying; then /expose -> >webengine -> S. ")
+        else:
+            if needs_onboarding(root):
+                if not interactive:
+                    print("ERROR CONFIG_READ: config/config.json missing; onboarding requires an interactive terminal.",
+                          file=sys.stderr)
+                    return 1
+                if not onboard(root):
+                    print("Onboarding cancelled; no configuration created.", file=sys.stderr)
+                    return 1
+            boot = build(root, interactive, view_info)
+            boot.start()
         if interactive:
             from system.view.engine import ViewEngine, PanelRegistry
             from system.view.cs_host import ConsoleSession, compose_console, run_console
-            session = ConsoleSession(boot.execute, boot.step,
+            session = ConsoleSession((boot.execute if credential is None else
+                                      lambda line: boot.execute(line, credential)), boot.step,
                                      view_info["name"] + " | AIGMos 1.9 | CS")
             template = (SOURCE_ROOT / "system/library/views/cs/view.tmpl").read_text(
                 encoding="utf-8")
@@ -522,7 +555,7 @@ def main(argv=None):
         # Source validation diagnostics describe the selected source graph,
         # not private runtime configuration. Preserve the precise failure.
         print("ERROR: Source validation failed: " + str(error), file=sys.stderr)
-    except (OSError, ValueError):
+    except (OSError, ValueError, EOFError):
         print("ERROR: Local runtime composition or console failed", file=sys.stderr)
     finally:
         if boot is not None:
