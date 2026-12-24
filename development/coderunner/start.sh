@@ -2,9 +2,26 @@
 # Explicit operator launcher. No git, test execution or source writes.
 set -eu
 cd "$(dirname "$0")/../.."
-IP=${1:?Usage: sh development/coderunner/start.sh LAN_IP [MODEL] [ROUTINE]}
-MODEL=${2:-gpt-oss:20b}
-ROUTINE=${3:-architecture}
+# Select the active default-route interface's IPv4 address from kernel network settings.
+# Explicit HOST override is useful on multi-interface or isolated installations.
+IP=${HOST:-}
+if [ -z "$IP" ]; then
+    IP=$(ip -j -4 route show default | python3 -c 'import json,sys,subprocess
+routes=json.load(sys.stdin)
+for route in sorted(routes,key=lambda r:r.get("metric",0)):
+    dev=route.get("dev")
+    if not dev: continue
+    rows=json.loads(subprocess.check_output(["ip","-j","-4","addr","show","dev",dev],text=True))
+    addresses=[a["local"] for row in rows for a in row.get("addr_info",[]) if a.get("scope")=="global"]
+    if addresses:
+        print(route.get("prefsrc") if route.get("prefsrc") in addresses else addresses[0])
+        break
+else:
+    sys.exit("No active default-route IPv4 address; set HOST explicitly.")')
+fi
+python3 -c 'import ipaddress,sys; ipaddress.IPv4Address(sys.argv[1])' "$IP"
+MODEL=${1:-gpt-oss:20b}
+ROUTINE=${2:-architecture}
 case "$ROUTINE" in architecture|review|plan|implementation|routine|role|tool) ;; *) echo "Unknown routine" >&2; exit 2;; esac
 DIGEST=$(curl -fsS http://127.0.0.1:11434/api/tags | python3 -c 'import json,sys; print(next(x["digest"] for x in json.load(sys.stdin)["models"] if x["name"]==sys.argv[1]))' "$MODEL")
 umask 077
