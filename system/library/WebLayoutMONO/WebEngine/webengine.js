@@ -126,7 +126,7 @@ import {
   preflightProjectorAccess,
 } from './core/access.js';
 
-const WEBENGINE_VERSION = '0.16.0';
+const WEBENGINE_VERSION = '0.17.0';
 
 export {
   WEBENGINE_VERSION,

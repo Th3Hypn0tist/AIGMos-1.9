@@ -132,6 +132,33 @@ def parse_layout(raw):
     return title, tuple(specs), root
 
 
+def project_web_layout(raw):
+    """Derive #WEB layout geometry from the shared, validated .tmpl.
+
+    The DWH provider must select the template and its authorized projector
+    placements separately. Panel IDs join those placements; panel types,
+    private attributes, bindings and commands are deliberately not exported.
+    """
+    _, _, tree = parse_layout(raw)
+
+    def project(node):
+        kind = node["type"]
+        result = {"type": kind}
+        if kind == "panel":
+            result["id"] = node["id"]
+        elif kind == "text":
+            result["value"] = node["value"]
+        else:
+            key = {"row": "h", "cell": "w"}.get(kind)
+            if key and key in node["attrs"]:
+                result[key] = int(node["attrs"][key])
+            children = "cells" if kind == "row" else "children"
+            result[children] = [project(child) for child in node[children]]
+        return result
+
+    return project(tree)
+
+
 def parse_template(raw):
     """Compatibility projection for callers that only need panel identities."""
     title, specs, _ = parse_layout(raw)

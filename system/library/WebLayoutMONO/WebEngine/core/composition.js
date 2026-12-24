@@ -29,6 +29,8 @@ import {
   resolveProjector,
 } from './projector-resolver.js';
 
+import { normalizePanelLayout, mountPanelLayout } from './panel-layout.js';
+
 const COMPOSITION_STATE = new WeakMap();
 const WEB_SYMBOL = '#WEB';
 
@@ -111,7 +113,7 @@ function validateWebPageProjection(value) {
     }
   }
   for (const key of keys) {
-    if (!['page', 'children', 'placements'].includes(key)) {
+    if (!['page', 'children', 'placements', 'layout'].includes(key)) {
       throw new Error(`unknown #WEB projection field: ${key}`);
     }
   }
@@ -203,6 +205,7 @@ function validateWebPageProjection(value) {
     }
   }
 
+  if (Object.hasOwn(value, 'layout')) normalizePanelLayout(value.layout, value.placements);
   return true;
 }
 
@@ -217,6 +220,7 @@ function freezeWebPageProjection(value) {
     page,
     children,
     placements,
+    ...(Object.hasOwn(value, 'layout') ? { layout: normalizePanelLayout(value.layout, placements) } : {}),
   });
 }
 
@@ -282,6 +286,9 @@ async function composeWebPage({
   });
 
   const placements = [];
+  const layout = pageProjection.data.layout;
+  const slots = layout ? mountPanelLayout(document, composition.page, layout) : null;
+  if (slots) requireComposition(composition).targets = new Set(slots.values());
 
   for (const placement of pageProjection.data.placements) {
     const projector = await resolveProjector(placement.ref, {
@@ -305,6 +312,7 @@ async function composeWebPage({
         title: placement.title,
         instanceRoot,
         ...(rendererOptions ?? {}),
+        target: slots?.get(placement.id) ?? composition.page,
       },
     );
 
@@ -453,6 +461,7 @@ function createWebEngineShell({
 
   COMPOSITION_STATE.set(composition, {
     slots: new Set(),
+    targets: new Set(),
     destroyed: false,
   });
 
@@ -486,10 +495,14 @@ function createProjectorSlot(
   resolvedProjector,
   {
     title = null,
+    target = composition.page,
   } = {},
 ) {
   const state = requireComposition(composition);
   assertResolvedProjector(resolvedProjector);
+  if (target !== composition.page && !state.targets.has(target)) {
+    throw new Error('projector target is outside composition');
+  }
 
   if (title != null && (typeof title !== 'string' || title !== title.trim())) {
     throw new TypeError('projector title must be a trimmed string or null');
@@ -507,7 +520,7 @@ function createProjectorSlot(
 
   const boundary = createElement(document, 'div', 'we-projector');
   section.append(boundary);
-  composition.page.append(section);
+  target.append(section);
 
   const slot = Object.freeze({
     projectorId: resolvedProjector.id,
@@ -557,13 +570,14 @@ async function composeProjector(
   context = Object.freeze({}),
   {
     title = null,
+    target = composition.page,
     ...rendererOptions
   } = {},
 ) {
   const slot = createProjectorSlot(
     composition,
     resolvedProjector,
-    { title },
+    { title, target },
   );
 
   try {
@@ -602,6 +616,7 @@ async function destroyWebEngineComposition(
   }
 
   state.slots.clear();
+  state.targets.clear();
   state.destroyed = true;
 
   if (typeof composition.root.replaceChildren === 'function') {

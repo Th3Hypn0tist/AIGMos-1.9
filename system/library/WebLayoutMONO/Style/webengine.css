@@ -81,3 +81,23 @@
 .we-content > :last-child {
   margin-bottom: 0;
 }
+
+/* Shared .tmpl layout projection. All geometry is presentation only. */
+.we-layout-layout, .we-layout-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.we-layout-row {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.we-layout-panel, .we-layout-text {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}

@@ -28,6 +28,7 @@ function createDocument() {
         ownerDocument: document,
         children: [],
         dataset: {},
+        style: {},
         className: '',
         textContent: '',
         href: '',
@@ -457,4 +458,49 @@ test('composes a DWH-declared #WEB Page end-to-end under a relocatable instance 
   assert.equal(calls[1].symbol, '#PROJECTOR:MMDemo:browser');
   assert.equal(calls[1].context.page, '/mmdemo/');
   assert.equal(calls[1].context.placement, 'mmdemo.browser');
+});
+
+test('shared panel layout nests the existing projector slot without granting authority', async () => {
+  const projection = mmdemoWebProjection();
+  projection.layout = { type: 'layout', children: [
+    { type: 'row', h: 70, cells: [
+      { type: 'cell', w: 60, children: [
+        { type: 'text', value: '<b>literal</b>' },
+        { type: 'panel', id: 'mmdemo.browser' },
+      ] },
+      { type: 'cell', children: [{ type: 'text', value: 'Notes' }] },
+    ] },
+  ] };
+  const dwh = createDwhAdapter({
+    project: async symbol => ({ symbol, data: symbol === '#WEB' ? projection : {
+      renderer: '/app/mmdemo/renderers/browser.js',
+      projection: { heading: 'Browser' },
+    } }),
+  });
+  const result = await composeWebPage({
+    document: createDocument(), dwh, siteTree: mmdemoTree(),
+    currentPath: '/mmdemo/',
+    rendererOptions: { importModule: async () => ({
+      mount(target, data) { target.textContent = data.heading; },
+    }) },
+  });
+  const layout = result.composition.page.children.at(-1);
+  const cell = layout.children[0].children[0];
+  assert.equal(cell.children[0].textContent, '<b>literal</b>');
+  assert.equal(cell.children[1].children[0], result.placements[0].result.slot.section);
+  assert.ok(Object.isFrozen(result.pageProjection.data.layout.children));
+  assert.equal(result.placements[0].result.result.state, 'ready');
+  await destroyWebEngineComposition(result.composition);
+});
+
+test('shared panel layout rejects unbound identities and additional fields', () => {
+  const value = mmdemoWebProjection();
+  const panel = { type: 'panel', id: 'unbound' };
+  value.layout = { type: 'layout', children: [
+    { type: 'row', cells: [{ type: 'cell', children: [panel] }] },
+  ] };
+  assert.throws(() => validateWebPageProjection(value), /match ordered projector placements/);
+  panel.id = 'mmdemo.browser';
+  panel.command = 'not a layout property';
+  assert.throws(() => validateWebPageProjection(value), /unknown #WEB panel layout field/);
 });

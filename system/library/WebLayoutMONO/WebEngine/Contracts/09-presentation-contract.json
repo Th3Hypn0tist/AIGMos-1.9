@@ -1,6 +1,6 @@
 {
   "name": "WebEngine Presentation",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "owner": "WebEngine",
   "namespace": ".we-*",
   "purpose": "define stable semantic hooks for WebEngine application and composition structure without owning visual styling",
@@ -15,7 +15,12 @@
     ".we-projector": "projector mount/composition boundary",
     ".we-projector-header": "optional projector heading/header region",
     ".we-projector-body": "projector rendered-content region",
-    ".we-content": "resolved canonical Content presentation boundary"
+    ".we-content": "resolved canonical Content presentation boundary",
+    ".we-layout-layout": "Shared .tmpl layout projection region",
+    ".we-layout-row": "Shared .tmpl row projection region",
+    ".we-layout-cell": "Shared .tmpl cell projection region",
+    ".we-layout-panel": "Shared .tmpl panel projection region",
+    ".we-layout-text": "Shared .tmpl text projection region"
   },
   "stateEncoding": {
     "preferred": [
