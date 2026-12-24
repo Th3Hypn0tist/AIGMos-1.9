@@ -10,7 +10,7 @@ from collections import deque
 from unicodedata import east_asian_width
 from system.lib.panel.model import ViewFrame
 from system.lib.contracts.errors import Error
-from system.lib.expose_ports import local_ipv4, endpoint_urls
+from system.lib.expose_ports import local_ipv4, endpoint_urls, port_lines
 
 GREETING = (
     "   #    ###  #####  #     #",
@@ -64,6 +64,8 @@ class ConsoleSession:
         self.expose_rows = []
         self.expose_index = 0
         self.expose_message = ""
+        self.expose_ports = None
+        self.expose_port_offset = 0
         self.append("Ready | /help  /expose  /clear  /greeting  /exit | PgUp/PgDn scroll")
 
     def append(self, text):
@@ -87,6 +89,7 @@ class ConsoleSession:
         if line.strip() == "/expose":
             self.expose_mode = True
             self.expose_message = ""
+            self.expose_ports = None
             self.refresh_expose()
             return
         if line.strip() == "/exit":
@@ -118,13 +121,17 @@ class ConsoleSession:
         self.expose_index = min(self.expose_index, max(0, len(self.expose_rows)-1))
 
     def expose_lines(self):
-        lines = ["Expose | Up/Down select | S Start | X Stop | R Restart | F Refresh | Esc Back", ""]
+        if self.expose_ports is not None:
+            return ("Ports | Up/Down/PgUp/PgDn scroll | F Refresh | P/Esc Back",
+                    "OS socket inventory; successful bind is authoritative.",
+                    *self.expose_ports[self.expose_port_offset:])
+        lines = ["Expose | Up/Down select | S Start | X Stop | R Restart | P Ports | F Refresh | Esc Back", ""]
         if not self.expose_rows:
             lines.append("No registered Expose instances.")
         for i, (row, urls) in enumerate(self.expose_rows):
             ep = row.get("endpoint") or {}
             lines.append(("> " if i == self.expose_index else "  ") +
-                         row["identity"] + "  " + row["status"] + "  " +
+                         row["identity"] + "  " + str(ep.get("service", "-")) + "  " + row["status"] + "  " +
                          str(ep.get("bind_ip", "-")) + ":" + str(ep.get("port", "-")))
             for url in urls:
                 lines.append("    " + url + ("  (stopped)" if row["status"] != "RUNNING" else ""))
@@ -133,7 +140,24 @@ class ConsoleSession:
         lines.extend(("", "Endpoint text: select/copy in your terminal."))
         return tuple(lines)
 
-    def expose_key(self, key):
+    def expose_key(self, key, page=10):
+        if self.expose_ports is not None:
+            if key in ("p", "P", "\x1b", "q", "Q"):
+                self.expose_ports = None
+                self.refresh_expose()
+            elif key in ("f", "F"):
+                self.expose_ports = tuple(port_lines())
+                self.expose_port_offset = 0
+            elif key in (curses.KEY_UP, curses.KEY_DOWN, curses.KEY_PPAGE, curses.KEY_NPAGE):
+                delta = {curses.KEY_UP: -1, curses.KEY_DOWN: 1,
+                         curses.KEY_PPAGE: -page, curses.KEY_NPAGE: page}[key]
+                self.expose_port_offset = max(0, min(len(self.expose_ports)-1,
+                                                    self.expose_port_offset+delta))
+            return
+        if key in ("p", "P"):
+            self.expose_ports = tuple(port_lines())
+            self.expose_port_offset = 0
+            return
         if key in ("\x1b", "q", "Q"):
             self.expose_mode = False
             return
@@ -162,7 +186,7 @@ class ConsoleSession:
 
     def key(self, key, page=10):
         if self.expose_mode:
-            self.expose_key(key)
+            self.expose_key(key, page)
             return
         if key in ("\n", "\r", curses.KEY_ENTER):
             self.submit()

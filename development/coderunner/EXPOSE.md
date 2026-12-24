@@ -79,3 +79,46 @@ that selection. All seven definitions are copied into each fresh instance; only
 the selected one is admitted by AC/TER. No FS-MCP calls or generated code execution.
 The script creates a fresh private installation and TLS certificate on each run;
 restart/resume is not implemented. PORT and NUM_CTX can be overridden in the environment.
+
+## Normal AIGMos public transport smoke check (UNLOCKED)
+
+The historical standalone development launcher is not the normal target.
+After updating the `coderunner` branch, stop the local instance and retain
+its existing owner configuration. For an existing installation, merge the
+`>webengine` entry into `config/exposes.json` using the catalog format shown
+in `development/config.exposes.json.example`. Preserve existing instances,
+their endpoints, and boot order; migrate a legacy single static entry to
+the catalog if needed. For example, an installation with no other selected
+Expose services can use:
+
+```json
+{
+  "instances": {
+    ">static": {"type": "static", "port": 80},
+    ">webengine": {"type": "webengine", "port": 80}
+  },
+  "boot_order": []
+}
+```
+
+With a mixed catalog, omitted bind_ip comes from config/config.json's ip
+(legacy missing ip: local loopback). Select 0.0.0.0 explicitly only when a
+wildcard LAN bind is desired. Both entries may remain stopped on port 80.
+Opening one takes the endpoint; opening the other on the same endpoint
+must fail until it is released or the operator selects a different port.
+If your OS denies an unprivileged bind to 80, select a permitted port.
+Do not start the entire AIGMos process as root.
+
+1. Run `python3 AIGMos.py` as normal.
+2. Enter `/expose`, select `>webengine`, press S.
+3. Open its displayed HTTP URL. The public front imports the actual
+   WebEngine library and displays its version.
+4. P shows local socket inventory; X stops the selected listener.
+5. The native `test build` group includes the new transport checks.
+
+This verifies the normal Expose lifecycle and public asset routing only.
+Coder's protected edits, Q, TER and DWH page projections are not enabled
+by this local non-AC profile. No cleartext credential or remote CS path
+has been introduced. The next step is explicit authenticated foundation
+selection and Coder composition through that boundary, not a second
+runtime or listener specific to Coder.

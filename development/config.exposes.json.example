@@ -1,7 +1,13 @@
 {
-  "static": {
-    "bind_ip": "0.0.0.0",
-    "port": 80
+  "instances": {
+    ">static": {
+      "type": "static",
+      "port": 80
+    },
+    ">webengine": {
+      "type": "webengine",
+      "port": 80
+    }
   },
-  "boot_order": [">static:80"]
+  "boot_order": []
 }

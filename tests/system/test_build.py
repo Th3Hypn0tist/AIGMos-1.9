@@ -521,7 +521,8 @@ def test_onboarding_provision():
             if kind == "preview":
                 bundle = json.loads("\n".join(data["preview"][1]))
                 candidate = bundle["config.json"]
-                check(bundle["exposes.json"] == {"boot_order": []}, "Expose preview missing")
+                from AIGMos import default_exposes
+                check(bundle["exposes.json"] == default_exposes(), "Expose preview missing")
                 check(candidate["instance_name"] == "Demo instance", "Preview identity")
                 check(candidate["state"]["bindings"]["#SETUPS"]["config"]["path"] ==
                       "custom-setups.sqlite", "Preview binding")
@@ -1629,6 +1630,90 @@ def test_manifest_real_test():
 
 
 
+def test_webengine_expose():
+    import os
+    import socket
+    import http.client
+    import json
+    from AIGMos import build, default_exposes, expose_options
+    from system.lib.build.local_profile import WEBENGINE_CP_ROOTS
+    from system.library.expose.webengine import public_assets
+    if os.name != "posix":
+        return
+    selected = expose_options(default_exposes(), "192.0.2.10")
+    check(selected[">webengine"] == ("webengine", "192.0.2.10", 80),
+          "WebEngine did not use configured network address")
+    check(selected[">static"] == ("static", "192.0.2.10", 80), "Static default endpoint")
+    rejects(lambda: expose_options(dict(default_exposes(), boot_order=[">static", ">webengine"]),
+                                   "127.0.0.1"), "Conflicting Expose boot endpoints")
+    snap = real_snapshot()
+    closure = selection(snap, "CP", LOCAL_CP_ROOTS + STATIC_CP_ROOTS + WEBENGINE_CP_ROOTS)
+    check("system/library/expose/webengine.py" in closure["selected"], "WebEngine closure")
+    from system.lib.web_public_assets import validate_public_assets
+    rejects(lambda: validate_public_assets({
+        "/rest/action": ("text/html; charset=utf-8", b"override")}),
+        "Invalid public asset")
+    source_root = Path(__file__).resolve().parents[2]
+    selected_assets = public_assets(source_root, {
+        "/one/": ("text/html; charset=utf-8", b"one"),
+        "/two/": ("text/html; charset=utf-8", b"two")})
+    check(selected_assets["/one/"][1] == b"one" and selected_assets["/two/"][1] == b"two",
+          "Multiple pages not selected")
+    rejects(lambda: public_assets(source_root, {
+        "/lib/webengine/webengine.js": ("text/javascript; charset=utf-8", b"override")}),
+        "Reserved WebEngine public route")
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        public = root / "library/statichtml"
+        public.mkdir(parents=True)
+        (public / "index.html").write_bytes(b"static")
+        with socket.socket() as reserve:
+            reserve.bind(("127.0.0.1", 0))
+            port = reserve.getsockname()[1]
+        local_config(root)
+        catalog = default_exposes()
+        for row in catalog["instances"].values():
+            row.update(port=port, bind_ip="127.0.0.1")
+        (root / "config/exposes.json").write_text(json.dumps(catalog), encoding="utf-8")
+        boot = build(root, test_enabled=False)
+
+        def request(path, method="GET", headers=None):
+            client = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+            try:
+                client.request(method, path, headers=headers or {})
+                response = client.getresponse()
+                return response.status, response.read()
+            finally:
+                client.close()
+
+        def status():
+            return {row["identity"]: row["status"]
+                    for row in boot.execute("expose.status").require_success().value}
+
+        try:
+            boot.start()
+            check(status() == {">static": "STOPPED", ">webengine": "STOPPED"}, "Implicit start")
+            boot.execute("expose.start >webengine").require_success()
+            check(status() == {">static": "STOPPED", ">webengine": "RUNNING"}, "WebEngine not running")
+            check(b"AIGMos WebEngine" in request("/")[1], "WebEngine front missing")
+            check(request("/lib/webengine/webengine.js")[0] == 200, "WebEngine JS not mounted")
+            check(request("/lib/webengine/core/panel-layout.js")[0] == 200, "Shared layout not mounted")
+            check(request("/style/themes/dark.css")[0] == 200, "Theme not mounted")
+            for path in ("/config/config.json", "/../config/config.json", "/%2e%2e/config/config.json",
+                         "/lib/webengine/Contracts/manifest.json", "/dwh"):
+                check(request(path)[0] == 404, "Nonpublic request accepted: " + path)
+            check(request("/", "POST")[0] == 405, "Public write accepted")
+            check(request("/", headers={"Authorization": "Bearer example"})[0] == 400,
+                  "Plaintext credential accepted")
+            check(boot.execute("expose.start >static").is_failure(), "Port taken twice")
+            check(status()[">webengine"] == "RUNNING", "First owner disturbed")
+            boot.execute("expose.stop >webengine").require_success()
+            boot.execute("expose.start >static").require_success()
+            check(request("/") == (200, b"static"), "Port not released")
+        finally:
+            boot.close()
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -1658,6 +1743,7 @@ BUILD_CASES = (
     ("BUILD.local_native_test_command", test_local_native_test_command),
     ("BUILD.expose_menu_ports", test_expose_menu_ports),
     ("BUILD.static_html", test_static_html),
+    ("BUILD.webengine_expose", test_webengine_expose),
     ("BUILD.protected_configuration_layout", test_protected_configuration_layout),
     ("BUILD.onboarding_missing_root", test_onboarding_missing_root),
     ("BUILD.manifest_schema_fixtures", test_manifest_schema_fixtures),

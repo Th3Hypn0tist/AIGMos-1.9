@@ -33,6 +33,8 @@ GROUPS = (
                       "system/library/commands/event/emit.py",
                       )),
     ("STATIC_HTML","system",("system/library/expose/static_html.py",)),
+    ("WEBENGINE","system",("system/library/expose/webengine.py",)),
+    ("WEB_PUBLIC_ASSETS","system_lib",("system/lib/web_public_assets.py",)),
     ("EXPOSE_CONTROL","system",("system/library/commands/expose_control.py",
         "system/library/commands/expose/start.py","system/library/commands/expose/stop.py",
         "system/library/commands/expose/status.py")),
@@ -74,7 +76,7 @@ GROUPS = (
 )
 OWNERSHIP = {p: owner for owner, category, paths in GROUPS for p in paths}
 CATEGORIES = {owner: category for owner, category, paths in GROUPS}
-INTERFACES = (("HC.CS","SYMBOL_SYNTAX"),("HC.STATE","SYMBOL_SYNTAX"),("HC.TER","SYMBOL_SYNTAX"),("VIEW_ENGINE","SYMBOL_SYNTAX"),("ERROR","DIAGNOSTIC_BUFFER"),("LOGGING","DIAGNOSTIC_BUFFER"),("HC.CS","LOGGING"),("HC.STATE","MOUNT_REGISTRY"),
+INTERFACES = (("WEBENGINE","WEB_PUBLIC_ASSETS"),("HC.CS","SYMBOL_SYNTAX"),("HC.STATE","SYMBOL_SYNTAX"),("HC.TER","SYMBOL_SYNTAX"),("VIEW_ENGINE","SYMBOL_SYNTAX"),("ERROR","DIAGNOSTIC_BUFFER"),("LOGGING","DIAGNOSTIC_BUFFER"),("HC.CS","LOGGING"),("HC.STATE","MOUNT_REGISTRY"),
               ("MOUNT_REGISTRY","ADAPTER_REGISTRY"),("HC.INPUT","HC.STATE"),
               ("HC.TER","HC.CS"),("BASIC","HC.CS"),("EXPOSE_CONTROL","HC.CS"),("IMPORT.CODE","HC.CS"),("MENUPANEL","PANEL_LIB"),("DIALOG","PANEL_LIB"),("DIALOG","HC.CS"),("VIEW_ENGINE","PANEL_LIB"),("VIEW_MENU_HOST","PANEL_LIB"),("SETUP","HC.CS"),("SETUP","ONBOARD_CONFIG"),("HELP","HC.CS"),("TEST","HC.CS"),("TEST","TEST_RUNNER"),("CS_VIEW","PANEL_LIB"),("CS_VIEW","EXPOSE_PORTS"))
 ROOTS = ("BOOT","BASIC","MEM")
@@ -82,6 +84,7 @@ PLATFORM = ("json","math","os","secrets","stat","sqlite3","pathlib","fnmatch",
             "__future__","dataclasses","collections","typing","threading","curses","re","tempfile","ipaddress","unicodedata","socket","sys","time","traceback","http","urllib","mimetypes")
 TEST_CP_ROOTS = ("TEST",)
 STATIC_CP_ROOTS = ("STATIC_HTML", "EXPOSE_CONTROL")
+WEBENGINE_CP_ROOTS = ("WEBENGINE",)
 LOCAL_CP_ROOTS = ROOTS + ("SQLITE", "IMPORT.CODE", "HELP")
 CS_VIEW_ROOTS = LOCAL_CP_ROOTS + ("VIEW_ENGINE", "CS_VIEW")
 PANEL_CP_ROOTS = LOCAL_CP_ROOTS + ("MENUPANEL", "DIALOG")

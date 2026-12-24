@@ -1,11 +1,11 @@
-# deps: ["TEST", "BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "HELP", "CS_VIEW", "STATIC_HTML", "EXPOSE_CONTROL"]
+# deps: ["TEST", "BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "HELP", "CS_VIEW", "STATIC_HTML", "WEBENGINE", "EXPOSE_CONTROL"]
 # libs: ["ERROR", "DEPENDENCY_VALIDATOR", "SOURCE_SNAPSHOT", "LOCAL_PROFILE", "PANEL_LIB", "ONBOARD_CONFIG"]
 # target: CP
 """AIGMos 1.9 selected local CP checkout entrypoint (POSIX console).
 
 BOOT owns the runtime; this host only selects capabilities, forwards local
 CS input and advances the cooperative scheduler. Native fixtures are selected
-for the CP development checkout, not HardCore. Explicit static HTTP only;
+for the CP development checkout, not HardCore. Public HTTP transports only;
 no remote CS, AC emulation or extra runtime engine.
 """
 import argparse
@@ -23,8 +23,9 @@ from system.boot import Boot, _root_valid, _boot_script
 from system.lib.contracts.errors import Error
 from system.lib.build.snapshot import Snapshot
 from system.lib.build.dependency_validator import ValidationError
-from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS, STATIC_CP_ROOTS, LOCAL_ADAPTER_INTERFACES
-from system.library.expose.static_html import instance_options as static_options, bindings as static_bindings
+from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS, STATIC_CP_ROOTS, WEBENGINE_CP_ROOTS, LOCAL_ADAPTER_INTERFACES
+from system.library.expose.static_html import instance_options as static_options, StaticHTMLBinding
+from system.library.expose.webengine import WebEngineBinding, DEFAULT_PORT as WEBENGINE_PORT
 from system.library.commands.expose_control import register as register_expose
 from system.library.commands.basic import register
 from system.library.adapters.mem import create_adapter as mem
@@ -34,6 +35,55 @@ from system.library.adapters.sqlite import RootBoundSQLiteFactory
 SOURCE_ROOT = Path(__file__).resolve().parent
 MAX_LINE_BYTES = 65536
 POLL_SECONDS = 0.01
+
+
+def default_exposes():
+    """Both installed public Expose types are available, neither autostarts."""
+    return {"instances": {">static": {"type": "static"},
+                          ">webengine": {"type": "webengine"}},
+            "boot_order": []}
+
+
+def expose_options(expose, network_ip=None):
+    """Host-owned transport selection, preserving the legacy static format."""
+    if type(expose) is not dict:
+        raise ValueError("Invalid local Expose configuration")
+    if "instances" not in expose:
+        return {name: ("static", *endpoint)
+                for name, endpoint in static_options(expose).items()}
+    instances = expose["instances"]
+    if type(instances) is not dict or set(expose) - {"instances", "boot_order"}:
+        raise ValueError("Invalid Expose catalog")
+    normalized, kinds = {}, {}
+    mixed = any(type(row) is dict and row.get("type") == "webengine"
+                for row in instances.values())
+    for name, row in instances.items():
+        if type(row) is not dict or row.get("type") not in ("static", "webengine"):
+            raise ValueError("Unselected Expose instance")
+        kinds[name] = row["type"]
+        copy = dict(row, type="static")
+        if mixed:
+            copy.setdefault("bind_ip", network_ip if network_ip is not None else "127.0.0.1")
+        if kinds[name] == "webengine":
+            copy.setdefault("port", WEBENGINE_PORT)
+        normalized[name] = copy
+    # Existing static-only catalogs retain their legacy behavior. A selected
+    # WebEngine requires an explicit order, including [] for manual startup.
+    if "webengine" in kinds.values() and "boot_order" not in expose:
+        raise ValueError("WebEngine requires explicit boot_order")
+    checked = dict(expose, instances=normalized)
+    endpoints = static_options(checked)
+    order = expose.get("boot_order", sorted(endpoints))
+    # Do not silently reassign ports or stop the service that owns one.
+    # A configured autostart collision is invalid; live bind is authoritative.
+    if network_ip is not None and "webengine" in kinds.values():
+        for i, name in enumerate(order):
+            bind, port = endpoints[name]
+            for previous in order[:i]:
+                other, other_port = endpoints[previous]
+                if port == other_port and (bind == other or "0.0.0.0" in (bind, other)):
+                    raise ValueError("Conflicting Expose boot endpoints")
+    return {name: (kinds[name], *endpoint) for name, endpoint in endpoints.items()}
 
 
 def _local_config(config, components):
@@ -70,7 +120,7 @@ def _local_config(config, components):
             or config.get("ac", {}) not in ({}, {"enabled": False})):
         return False
     try:
-        static_options(components["exposes"])
+        expose_options(components["exposes"], config.get("ip", "127.0.0.1"))
     except ValueError:
         return False
     for name, binding in bindings.items():
@@ -158,8 +208,8 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
     # Other owner documents and obsolete root files do not decide whether
     # this installation is provisioned. Existing Expose settings are retained.
     saved_exposes = existing_exposes(root)
-    selected_static = static_options(saved_exposes) if saved_exposes is not None else {}
-    available = sorted(selected_static)
+    selected = expose_options(saved_exposes if saved_exposes is not None else default_exposes())
+    available = sorted(selected)
     initial_order = [] if saved_exposes is None else saved_exposes.get("boot_order", available)
     defaults = dict(DRAFT_DEFAULTS, expose_order=list(initial_order))
     selection(Snapshot(SOURCE_ROOT), "CP", ONBOARD_CP_ROOTS + TEST_CP_ROOTS)
@@ -188,7 +238,7 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
                 raise ValueError("Existing Expose configuration is retained during onboarding")
             exposes = saved_exposes
         else:
-            exposes = {"boot_order": list(draft["expose_order"])}
+            exposes = dict(default_exposes(), boot_order=list(draft["expose_order"]))
         if not _local_dependencies(root, candidate, {"exposes": exposes}):
             raise ValueError("Invalid selected configuration")
         for mount in ("$SQLITE", "#SETUPS"):
@@ -292,7 +342,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
     root = Path(root).resolve()
     # Ordinary source closure gate before opening any selected adapter.
     # This is not a signature check or full installation/artifact validator.
-    roots = (CS_VIEW_ROOTS if interactive else LOCAL_CP_ROOTS) + STATIC_CP_ROOTS
+    roots = (CS_VIEW_ROOTS if interactive else LOCAL_CP_ROOTS) + STATIC_CP_ROOTS + WEBENGINE_CP_ROOTS
     if test_enabled:
         roots += TEST_CP_ROOTS
     report = selection(Snapshot(SOURCE_ROOT), "CP", roots)
@@ -348,11 +398,15 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
         return names
 
     def validate_exposes(value):
-        static_options(value)
+        expose_options(value)
         return True
 
     def expose_setup(config, components, errors, execute, restricted):
-        return static_bindings(str(root), components["exposes"], errors)
+        selected = expose_options(components["exposes"], config.get("ip", "127.0.0.1"))
+        return {name: (StaticHTMLBinding(str(root), bind, port, errors)
+                       if kind == "static" else
+                       WebEngineBinding(SOURCE_ROOT, bind, port, errors))
+                for name, (kind, bind, port) in selected.items()}
 
     # No selected durable TER definition source yet. An empty definition
     # set is explicit for this profile, not a recovery implementation.

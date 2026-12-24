@@ -1,5 +1,5 @@
 # deps: []
-# libs: ["REST"]
+# libs: ["REST", "WEB_PUBLIC_ASSETS"]
 # target: CP
 """Cooperative CP REST bindings: trusted local HTTP or authenticated TLS.
 
@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import ssl
 import ipaddress
 from system.library.expose.rest import AuthenticatedRest, _valid_credential
+from system.lib.web_public_assets import validate_public_assets
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -47,6 +48,9 @@ class _Handler(BaseHTTPRequestHandler):
         if (len(host) != 1 or host[0] not in hosts
                 or (origin and origin != [scheme + "://" + host[0]])):
             return self._reply(mapping.reject(403, "REST_ORIGIN"))
+        raw = self.requestline.split()
+        if len(raw) != 3 or raw[1] != self.path:
+            return self._reply(mapping.reject(400, "REST_PATH"))
         assets = getattr(self.server, "public_assets", {})
         if self.command == "GET" and self.path in assets:
             if self.headers.get_all("Transfer-Encoding") or self.headers.get_all("Content-Length"):
@@ -72,9 +76,6 @@ class _Handler(BaseHTTPRequestHandler):
             credential = authorization[0][7:]
         elif authorization:
             return self._reply(mapping.reject(400, "REST_AUTH_TRANSPORT"))
-        raw = self.requestline.split()
-        if len(raw) != 3 or raw[1] != self.path:
-            return self._reply(mapping.reject(400, "REST_PATH"))
         if self.headers.get_all("Transfer-Encoding"):
             return self._reply(mapping.reject(400, "REST_BODY"))
         lengths = self.headers.get_all("Content-Length") or []
@@ -189,9 +190,7 @@ class AuthenticatedRESTBinding(LocalRESTBinding):
         self._hosts = tuple(allowed_hosts)
         self._certfile = certfile
         self._keyfile = keyfile
-        self._assets = dict(public_assets or {})
-        if any(path not in ("/", "/app.js", "/style.css") or type(row) is not tuple or len(row)!=2 or row[0] not in ("text/html; charset=utf-8","text/javascript; charset=utf-8","text/css; charset=utf-8") or type(row[1]) is not bytes for path,row in self._assets.items()):
-            raise ValueError("Invalid selected public assets")
+        self._assets = validate_public_assets({} if public_assets is None else public_assets)
         self._server = None
 
     def start(self):
