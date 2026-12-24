@@ -32,6 +32,44 @@ ROUTINE = "&R.system:coderunner.architecture"
 ROLE = "#ROLES:system:coderunner_architect.role"
 EVENT = "coderunner:architecture"
 RUNNER = "coderunner:architecture"
+SELECTIONS = {
+  "architecture": [
+    "ARCHITECTURE",
+    "architect"
+  ],
+  "review": [
+    "REVIEW",
+    "review"
+  ],
+  "plan": [
+    "PLAN",
+    "plan"
+  ],
+  "implementation": [
+    "IMPLEMENTATION_DRAFT",
+    "implementation"
+  ],
+  "routine": [
+    "ROUTINE_DRAFT",
+    "routine"
+  ],
+  "role": [
+    "ROLE_DRAFT",
+    "role"
+  ],
+  "tool": [
+    "TOOL_DRAFT",
+    "tool"
+  ]
+}
+
+
+def selected(name):
+    output, alias = SELECTIONS[name]
+    return ("#CODERUNNER:" + output, alias, "&R.system:coderunner." + name,
+            "#ROLES:system:coderunner_" + alias + ".role")
+
+
 REST = {name: "get " + address for name, address in {
     "status": STATUS, "architecture": OUTPUT, "task": TASK, "evidence": EVIDENCE,
     "run": SUBMIT}.items()}
@@ -47,7 +85,8 @@ def resource(kind, value):
     raise ValueError("Undeclared Q resource")
 
 
-def initialize(root, profile):
+def initialize(root, profile, selection="architecture"):
+    output, alias, routine_ref, role_ref = selected(selection)
     # Explicit fresh development installation only. Refuse all overwrites.
     root.mkdir(mode=0o700, parents=True, exist_ok=False)
     (root / "config").mkdir()
@@ -57,9 +96,12 @@ def initialize(root, profile):
     (root / "roles").mkdir()
     fixture=json.loads((HERE / "vertical.json").read_text(encoding="utf-8"))
     (root / "MCP/filesystem/FS.json").write_text(json.dumps(fixture["mcp"]), encoding="utf-8")
-    (root / "roles/coderunner_architect.role").write_text(json.dumps(dict(fixture["role"]["definition"],system_prompt="Inspect only the supplied repository evidence. Return a JSON string containing a Markdown architecture description, not a file. Explicitly identify missing evidence and do not invent unread source material.")), encoding="utf-8")
-    routine_source=HERE.parents[1]/"system/library/routines/coderunner.json"
-    (root/"system/library/routines/coderunner.json").write_bytes(routine_source.read_bytes())
+    system_library = HERE.parents[1] / "system/library"
+    for name in SELECTIONS:
+        _, _, _, ref = selected(name)
+        filename = ref.rsplit(":", 1)[1]
+        (root / "roles" / filename).write_bytes((system_library / "roles" / filename).read_bytes())
+    (root/"system/library/routines/coderunner.json").write_bytes((system_library/"routines/coderunner.json").read_bytes())
     bindings={"$MEM":{"adapter":"mem","config":{}},
               "#REST":{"adapter":"sqlite","config":{"path":str(root/"requests.sqlite")}},
               "#CODERUNNER":{"adapter":"sqlite","config":{"path":str(root/"state.sqlite")}},
@@ -70,14 +112,14 @@ def initialize(root, profile):
             "event":{"capacity":4},"runner":{"capacity":4},"ac":{"enabled":True},
             "exp":{"source":"coderunner","path":"rest"}}
     (root/"config/config.json").write_text(json.dumps(config),encoding="utf-8")
-    (root/"config/q.json").write_text(json.dumps({"default":profile,"architect":profile}),encoding="utf-8")
+    (root/"config/q.json").write_text(json.dumps({"default":profile,alias:profile}),encoding="utf-8")
     actions={TASK:("read","write"),EVIDENCE:("read","write"),SUBMIT:("read","write"),
-             OUTPUT:("read","write"),STATUS:("read","write"),ROUTINE:("read","write"),
-             "#MCP:filesystem:FS":("read",),ROLE:("read",),model_id(profile):("infer",),
+             output:("read","write"),STATUS:("read","write"),routine_ref:("read","write"),
+             "#MCP:filesystem:FS":("read",),role_ref:("read",),model_id(profile):("infer",),
              "@"+EVENT:("write",),"%"+RUNNER:("write",)}
     actions.update({"?REST:"+name:("read",) for name in REST})
     policy={"commands":{name:{"execute":{"user":["operator"]}} for name in
-             ("get","set","state.eq","run.start","qc.architect")},
+             ("get","set","state.eq","run.start","qc."+alias)},
             "resources":{ref:{action:{"user":["operator"]} for action in allowed}
                          for ref,allowed in actions.items()}}
     private=sqlite(str(root/"security.sqlite"))
@@ -89,10 +131,12 @@ def initialize(root, profile):
     return policy
 
 
-def compose(root, profile, provider, policy, token, endpoint):
+def compose(root, profile, provider, policy, token, endpoint, selection="architecture"):
+    output, alias, routine_ref, role_ref = selected(selection)
+    rest = dict(REST, architecture="get " + output)
     roles=Roles.from_roots(root/"roles",None)
     q=SelectedQ({profile["provider"]:provider},{profile["provider"]:"local"},roles,
-                {"architect":{"role":ROLE,"role_digest":roles.pin(ROLE),"definition":EVIDENCE}},
+                {alias:{"role":role_ref,"role_digest":roles.pin(role_ref),"definition":EVIDENCE}},
                 resource,lambda plan,value:type(value) is str and bool(value.strip()))
     def canonical(mount,key):
         if mount in ("#REST","#CODERUNNER","#MCP","&R.system","&R") and key:
@@ -113,9 +157,9 @@ def compose(root, profile, provider, policy, token, endpoint):
         return None
     def restore(state,components):
         for address,value in ((TASK,"Inspect the supplied repository evidence and describe its architecture."),
-                              (EVIDENCE,""),(SUBMIT,False),(STATUS,"ready"),(OUTPUT,"")):
+                              (EVIDENCE,""),(SUBMIT,False),(STATUS,"ready"),(output,"")):
             if not state.get_entry(address)[0]: state.set(address,value)
-        found,routine=state.get_entry(ROUTINE)
+        found,routine=state.get_entry(routine_ref)
         if not found: raise ValueError("System routine missing")
         return {"coderunner:submit":("state.eq "+SUBMIT+" true",EVENT)}, {EVENT:RUNNER}, {RUNNER:routine}
     def ter_setup(boundary,config,components):
@@ -129,6 +173,10 @@ def compose(root, profile, provider, policy, token, endpoint):
                 (("/","text/html; charset=utf-8","index.html"),
                  ("/app.js","text/javascript; charset=utf-8","app.js"),
                  ("/style.css","text/css; charset=utf-8","style.css"))}
+        if selection != "architecture":
+            mime, page = assets["/"]
+            page = page.decode("utf-8").replace("Architecture task", selection.title()+" task").replace("Run architecture routine", "Run "+selection+" routine").replace(OUTPUT, output).replace("Inspect the supplied repository evidence and describe its architecture.", "Complete the selected task using supplied evidence.")
+            assets["/"] = (mime, page.encode("utf-8"))
         binding=AuthenticatedRESTBinding(mapping,endpoint["port"],endpoint["cert"],endpoint["key"],
             [endpoint["host"]+":"+str(endpoint["port"])],bind_ip=endpoint["bind"],public_assets=assets)
         return {">coderunner":binding}
@@ -136,7 +184,7 @@ def compose(root, profile, provider, policy, token, endpoint):
     return build(str(root),mounts,mounts,"$MEM",security=security,declare_state=declare,
         restore=restore,ter_context_setup=ter_setup,authenticated_expose_setup=expose_setup,
         adapter_extensions={"lib":(lib,("storage","navigation"))},
-        expression_sources={"coderunner":lambda path:lambda key:REST.get(key[5:]) if key.startswith("REST:") else None},
+        expression_sources={"coderunner":lambda path:lambda key:rest.get(key[5:]) if key.startswith("REST:") else None},
         expression_resource=lambda address:address,
         check_dependencies=lambda cfg,components:cfg["state"]["backend"]=="mem" and set(components)=={"q"},
         **q.boot_options())
@@ -145,6 +193,7 @@ def compose(root, profile, provider, policy, token, endpoint):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root",type=Path,required=True,help="New isolated development installation directory")
+    parser.add_argument("--routine",choices=tuple(SELECTIONS),default="architecture")
     parser.add_argument("--model",required=True)
     parser.add_argument("--digest",required=True)
     parser.add_argument("--cert",required=True)
@@ -167,14 +216,15 @@ def main():
         if not Path(path).is_file(): parser.error("TLS certificate and key are required")
     root=args.root.resolve()
     if root.exists(): parser.error("Choose a new --root; existing installations are not changed")
-    policy=initialize(root,profile)
+    policy=initialize(root,profile,args.routine)
     token=secrets.token_urlsafe(32)
     boot=compose(root,profile,provider,policy,token,{"bind":args.bind,"host":args.host,
-        "port":args.port,"cert":args.cert,"key":args.key})
+        "port":args.port,"cert":args.cert,"key":args.key},args.routine)
     try:
         boot.start()
         boot.execute("run.start "+RUNNER,token).require_success()
         print("CodeRunner Expose: https://"+args.host+":"+str(args.port),flush=True)
+        print("Selected routine: "+args.routine,flush=True)
         print("Operator bearer token: "+token,flush=True)
         print("Source evidence is supplied manually; FS-MCP model tools not yet selected.",flush=True)
         while True:

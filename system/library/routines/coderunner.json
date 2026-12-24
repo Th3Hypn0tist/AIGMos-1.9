@@ -4,5 +4,41 @@
     "set #REST:run false",
     "qc.architect #CODERUNNER:ARCHITECTURE #REST:task",
     "set #CODERUNNER:STATUS \"complete\""
+  ],
+  "review": [
+    "set #CODERUNNER:STATUS \"running\"",
+    "set #REST:run false",
+    "qc.review #CODERUNNER:REVIEW #REST:task",
+    "set #CODERUNNER:STATUS \"complete\""
+  ],
+  "plan": [
+    "set #CODERUNNER:STATUS \"running\"",
+    "set #REST:run false",
+    "qc.plan #CODERUNNER:PLAN #REST:task",
+    "set #CODERUNNER:STATUS \"complete\""
+  ],
+  "implementation": [
+    "set #CODERUNNER:STATUS \"running\"",
+    "set #REST:run false",
+    "qc.implementation #CODERUNNER:IMPLEMENTATION_DRAFT #REST:task",
+    "set #CODERUNNER:STATUS \"complete\""
+  ],
+  "routine": [
+    "set #CODERUNNER:STATUS \"running\"",
+    "set #REST:run false",
+    "qc.routine #CODERUNNER:ROUTINE_DRAFT #REST:task",
+    "set #CODERUNNER:STATUS \"complete\""
+  ],
+  "role": [
+    "set #CODERUNNER:STATUS \"running\"",
+    "set #REST:run false",
+    "qc.role #CODERUNNER:ROLE_DRAFT #REST:task",
+    "set #CODERUNNER:STATUS \"complete\""
+  ],
+  "tool": [
+    "set #CODERUNNER:STATUS \"running\"",
+    "set #REST:run false",
+    "qc.tool #CODERUNNER:TOOL_DRAFT #REST:task",
+    "set #CODERUNNER:STATUS \"complete\""
   ]
 }

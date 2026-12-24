@@ -65,3 +65,17 @@ test certificate, authenticates the real REST ingress, submits a task, checks
 STATE output, and demonstrates R/RW isolation. It uses a scripted provider; live
 Ollama, browser acceptance and FS-MCP model tools still require owner testing.
 The first web panel is a minimal same-origin HTML projection, not yet WebEngine.
+
+## Starter library and short launcher
+
+`sh development/coderunner/start.sh 192.168.0.18 gpt-oss:20b architecture`
+
+The third argument selects one locked routine for the development instance:
+architecture, review, plan, implementation, routine, role, tool. Each has a pinned
+System role and a distinct symbolic output. Implementation and definition outputs
+are text drafts only. The existing REST architecture projection key is retained
+for compatibility and resolves to the selected output. The browser labels reflect
+that selection. All seven definitions are copied into each fresh instance; only
+the selected one is admitted by AC/TER. No FS-MCP calls or generated code execution.
+The script creates a fresh private installation and TLS certificate on each run;
+restart/resume is not implemented. PORT and NUM_CTX can be overridden in the environment.
