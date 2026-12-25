@@ -115,6 +115,26 @@ def test_native_requests():
         assert len(calls) == 1
 
 
+def test_plain_chat():
+    calls=[]
+    def transport(route,payload,deadline):
+        calls.append((route,payload))
+        return {"model":"fixture","done":True,"done_reason":"stop",
+                "message":{"role":"assistant","content":"answer","thinking":"not stored"},
+                "prompt_eval_count":10,"eval_count":2}
+    adapter=Ollama(transport,clock=lambda:0)
+    chat_request={"request_id":7,"profile":profile(),"role":{"system":"Same editor"},
+                  "messages":[{"role":"user","content":"one"},
+                              {"role":"assistant","content":"first"},
+                              {"role":"user","content":"two"}]}
+    assert adapter.chat(chat_request,10)=={"request_id":7,"model":"fixture","digest":"a"*64,"text":"answer"}
+    route,payload=calls[0]
+    assert route=="/api/chat" and "tools" not in payload and "format" not in payload
+    assert payload["messages"]==[{"role":"system","content":"Same editor"}]+chat_request["messages"]
+    rejects(lambda: adapter.chat(dict(chat_request,messages=[{"role":"system","content":"override"}]),10))
+    assert len(calls)==1
+
+
 def test_failures():
     valid = {"model": "fixture", "done": True, "response": "false"}
     for response in (dict(valid, done=False), dict(valid, done_reason="length"),
@@ -169,5 +189,6 @@ def test_cs_integration():
 OLLAMA_CASES = (("OLLAMA.inventory", test_inventory),
                 ("OLLAMA.unknown_ambiguous", test_unknown_and_ambiguous),
                 ("OLLAMA.native_requests", test_native_requests),
+                ("OLLAMA.plain_chat", test_plain_chat),
                 ("OLLAMA.failures", test_failures),
                 ("OLLAMA.cs_integration", test_cs_integration))

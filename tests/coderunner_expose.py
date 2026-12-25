@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from development.coderunner.expose import initialize, compose, runner_names, SELECTIONS, flow, ROUTINE, DRAFT, EDITOR_ROUTINE
+from development.coderunner.expose import initialize, compose, runner_names, SELECTIONS, flow, ROUTINE, DRAFT, EDITOR_ROUTINE, PROMPT_DRAFT, PROMPT_ROUTINE, authoring_chats
 from system.library.adapters.lib import LibraryAdapter
 from system.lib.contracts.errors import Error
 
@@ -18,6 +18,22 @@ PROFILE={"provider":"local","model":"fixture","digest":"a"*64,"num_ctx":24576,
 
 class Provider:
     def check_pin(self,profile): return True
+    def chat(self,request,deadline):
+        messages=request["messages"]
+        message=messages[-1]["content"]
+        if message=="routine first":
+            assert messages==[{"role":"user","content":"routine first"}]
+        elif message=="prompt first":
+            assert messages==[{"role":"user","content":"prompt first"}]
+        elif message=="routine second":
+            assert messages==[{"role":"user","content":"routine first"},
+                              {"role":"assistant","content":"Answer to routine first"},
+                              {"role":"user","content":"routine second"}]
+        else:
+            raise AssertionError("Unexpected editor chat input")
+        assert request["role"]["role_id"]=="coderunner_editor"
+        return {"request_id":request["request_id"],"model":"fixture","digest":"a"*64,
+                "text":"Answer to "+message}
     def invoke(self,request,deadline):
         task=request["input"]["TEXT"]
         evidence=request["input"]["DEFINITION"]
@@ -107,6 +123,29 @@ def main():
                 save_draft(draft)
                 assert json.loads(call("/rest/editor/validate")[1])==2
                 assert json.loads(call("/rest/status")[1])=="complete"
+                assert b'id="editor-mode" hidden' not in page
+                assert b'id="authoring-chat" hidden' not in page
+                prompt="First line\nSecond line: ä"
+                assert call("/rest/prompt-editor/draft",prompt)[0]==204
+                assert call("/rest/prompt-editor/save","queued")[0]==204
+                deadline=time.monotonic()+10
+                while json.loads(call("/rest/prompt-editor/status")[1])!="saved":
+                    if time.monotonic()>deadline: raise TimeoutError("Prompt not saved")
+                    time.sleep(.02)
+                assert json.loads(call("/rest/prompt-editor/draft")[1])==prompt
+                assert json.loads(call("/rest/editor/draft")[1])==draft
+                for route,message,count in (("editor","routine first",1),
+                                            ("prompt-editor","prompt first",1),
+                                            ("editor","routine second",2)):
+                    assert call("/rest/"+route+"/chat/message",message)[0]==204
+                    assert call("/rest/"+route+"/chat/run","queued")[0]==204
+                    deadline=time.monotonic()+10
+                    while json.loads(call("/rest/"+route+"/chat/status")[1])!="complete":
+                        if time.monotonic()>deadline: raise TimeoutError("Chat turn incomplete")
+                        time.sleep(.02)
+                    history=json.loads(call("/rest/"+route+"/chat/history")[1])
+                    assert len(history)==count and history[str(count)]["response"]=="Answer to "+message
+                assert len(json.loads(call("/rest/prompt-editor/chat/history")[1]))==1
                 try: call("/rest/editor/system/architecture",[])
                 except urllib.error.HTTPError as error: assert error.code==403
                 else: raise AssertionError("System routine write route accepted")
@@ -117,7 +156,7 @@ def main():
             finally: finished.set()
         try:
             boot.start()
-            assert docs["coder"]["scope_version"]==4
+            assert docs["coder"]["scope_version"]==5
             rows=boot.execute("expose.status",token).require_success().value
             assert len(rows)==1 and rows[0]["identity"]==">webengine" and rows[0]["status"]=="STOPPED"
             assert boot.execute("expose.start >webengine","wrong-token").is_failure()
@@ -130,6 +169,11 @@ def main():
             assert boot.execute("get #REST:run",token).require_success().value=="queued"
             boot.execute('set #REST:run "ready"',token).require_success()
             assert boot.execute("run.validate "+EDITOR_ROUTINE,token).require_success().value==3
+            assert boot.execute("run.validate "+PROMPT_ROUTINE,token).require_success().value==3
+            for row in authoring_chats():
+                assert boot.execute("run.validate "+row["routine"],token).require_success().value==3
+            assert boot.execute("set "+PROMPT_DRAFT+" []",token).is_failure()
+            assert boot.execute("get "+PROMPT_DRAFT,token).require_success().value==""
             assert boot.execute("state.copy #REST:editor:draft &R:other.draft",token).is_failure()
             assert boot.execute("state.copy #REST:unknown &R:coder.draft",token).is_failure()
             assert boot.execute("state.copy #REST:editor:draft &R:coder.draft","wrong-token").is_failure()
@@ -151,7 +195,7 @@ def main():
             assert boot.execute("run.validate "+DRAFT,token).is_failure()
             worker=threading.Thread(target=client)
             worker.start()
-            deadline=time.monotonic()+60
+            deadline=time.monotonic()+100
             while not finished.is_set():
                 if time.monotonic()>deadline: raise TimeoutError("HTTP client timed out")
                 result=boot.step()
@@ -172,6 +216,9 @@ def main():
             assert boot.execute("get #REST:review:run",token).require_success().value=="interrupted"
             assert boot.execute("get #CODERUNNER:REVIEW",token).require_success().value=="Draft for review"
             assert boot.execute("run.validate "+DRAFT,token).require_success().value==2
+            assert boot.execute("get "+PROMPT_DRAFT,token).require_success().value=="First line\nSecond line: ä"
+            assert len(boot.execute("get $Q:coder:routine:ch",token).require_success().value)==2
+            assert len(boot.execute("get $Q:coder:prompt:ch",token).require_success().value)==1
         finally: boot.close()
         lib=LibraryAdapter(str(root/"library/routines"),"RW")
         try:

@@ -11,6 +11,7 @@ import secrets
 import time
 from pathlib import Path
 from system.cm.q.composition import SelectedQ
+from system.cm.q.chat import Chat
 from system.cm.q.roles import Roles
 from system.cm.q.profiles import Profiles
 from system.library.foundation_cp import build
@@ -38,6 +39,24 @@ EDITOR_STATUS = "#CODERUNNER:editor:STATUS"
 EDITOR_ROUTINE = "&R.system:coderunner.editor.save"
 EDITOR_RUNNER = "coderunner:editor:save"
 EDITOR_TRIGGER = "coderunner:submit:editor"
+CHAT_ROLE = "#ROLES:system:coderunner_editor.role"
+PROMPT_DRAFT = "#P:coder.draft"
+PROMPT_SAVE = "coderunner:prompt:save"
+PROMPT_ROUTINE = "&R.system:coderunner.prompt_editor.save"
+
+
+def authoring_chats():
+    # One Q Chat implementation and one pinned role; only the STATE roots
+    # and explicitly selected event routes differ.
+    return tuple({"alias":"editor_"+kind,"root":"$Q:coder:"+kind,
+                  "history":"$Q:coder:"+kind+":ch",
+                  "route":route+":chat:",
+                  "message":"#REST:"+route+":chat:message",
+                  "status":"#REST:"+route+":chat:run",
+                  "runner":"coderunner:"+kind+":chat",
+                  "routine":"&R.system:coderunner."+definition+".chat"}
+                 for kind,route,definition in (("routine","editor","editor"),
+                                                ("prompt","prompt-editor","prompt_editor")))
 ROLE = "#ROLES:system:coderunner_architect.role"
 EVENT = "coderunner:architecture"
 RUNNER = "coderunner:architecture"
@@ -105,12 +124,15 @@ def flow(name, legacy=False, direct=True):
             "trigger": "coderunner:submit" if legacy else "coderunner:submit:" + name}
 
 
-def runner_names(selection, legacy=False, editor=True):
+def runner_names(selection, legacy=False, editor=True, authoring=True):
     names = tuple(flow(name, legacy)["runner"] for name in selected_names(selection))
-    return names + ((EDITOR_RUNNER,) if editor and not legacy else ())
+    names += ((EDITOR_RUNNER,) if editor and not legacy else ())
+    if authoring and editor and not legacy:
+        names += (PROMPT_SAVE,) + tuple(row["runner"] for row in authoring_chats())
+    return names
 
 
-def rest_routes(rows, editor=False, direct=True):
+def rest_routes(rows, editor=False, direct=True, authoring=False):
     routes = {}
     for row in rows:
         for route, field in (("task", "task"), ("evidence", "evidence"), ("run", "submit"),
@@ -124,6 +146,12 @@ def rest_routes(rows, editor=False, direct=True):
                        "editor:validate": "run.validate " + DRAFT})
         for row in rows:
             routes["editor:system:" + row["name"]] = "get " + row["routine"]
+    if authoring:
+        routes.update({"prompt-editor:draft":"get "+PROMPT_DRAFT,
+                       "prompt-editor:status":"get #REST:prompt-editor:save"})
+        for row in authoring_chats():
+            routes[row["route"]+"history"]="get "+row["history"]
+            routes[row["route"]+"status"]="get "+row["status"]
     return routes
 
 
@@ -145,6 +173,7 @@ def initialize(root, profile, selection="all", console_config=None):
     (root / "MCP/filesystem").mkdir(parents=True)
     (root / "system/library/routines").mkdir(parents=True)
     (root / "library/routines").mkdir(parents=True)
+    (root / "library/prompts").mkdir(parents=True)
     (root / "roles").mkdir()
     fixture=json.loads((HERE / "vertical.json").read_text(encoding="utf-8"))
     (root / "MCP/filesystem/FS.json").write_text(json.dumps(fixture["mcp"]), encoding="utf-8")
@@ -153,18 +182,23 @@ def initialize(root, profile, selection="all", console_config=None):
         _, _, _, ref = selected(name)
         filename = ref.rsplit(":", 1)[1]
         (root / "roles" / filename).write_bytes((system_library / "roles" / filename).read_bytes())
+    (root/"roles/coderunner_editor.role").write_bytes((system_library/"roles/coderunner_editor.role").read_bytes())
     (root/"system/library/routines/coderunner.json").write_bytes((system_library/"routines/coderunner.json").read_bytes())
     bindings={"$MEM":{"adapter":"mem","config":{}},
               "#REST":{"adapter":"sqlite","config":{"path":str(root/"requests.sqlite")}},
               "#CODERUNNER":{"adapter":"sqlite","config":{"path":str(root/"state.sqlite")}},
               "&R.system":{"adapter":"lib","config":{"directory":str(root/"system/library/routines"),"mode":"R"}},
               "&R":{"adapter":"lib","config":{"directory":str(root/"library/routines"),"mode":"RW"}},
-              "#MCP":{"adapter":"lib","config":{"directory":str(root/"MCP"),"mode":"R"}}}
+              "#MCP":{"adapter":"lib","config":{"directory":str(root/"MCP"),"mode":"R"}},
+              "#P":{"adapter":"lib","config":{"directory":str(root/"library/prompts"),"mode":"RW","value_type":"text"}},
+              "$Q":{"adapter":"sqlite","config":{"path":str(root/"chat.sqlite")}}}
     config={"state":{"backend":"mem","structured":True,"bindings":bindings},
-            "event":{"capacity":max(4,len(rows)+1)},"runner":{"capacity":4},"ac":{"enabled":True},
+            "event":{"capacity":max(4,len(rows)+4)},"runner":{"capacity":4},"ac":{"enabled":True},
             "exp":{"source":"coderunner","path":"rest"}}
     (root/"config/config.json").write_text(json.dumps(config),encoding="utf-8")
-    (root/"config/q.json").write_text(json.dumps(dict(default=profile, **{row["alias"]:profile for row in rows})),encoding="utf-8")
+    qprofiles = dict(default=profile, **{row["alias"]:profile for row in rows})
+    qprofiles.update({row["alias"]:profile for row in authoring_chats()})
+    (root/"config/q.json").write_text(json.dumps(qprofiles),encoding="utf-8")
     if console_config is not None:
         config["instance_name"] = "AIGMos Coder (development)"
         config["ip"] = console_config["bind"]
@@ -175,7 +209,7 @@ def initialize(root, profile, selection="all", console_config=None):
                   "boot_order": []}
         (root/"config/exposes.json").write_text(json.dumps(expose, indent=2), encoding="utf-8")
         (root/"config/coder.json").write_text(json.dumps({
-            "selection": selection, "ollama_port": console_config["ollama_port"], "scope_version": 4
+            "selection": selection, "ollama_port": console_config["ollama_port"], "scope_version": 5
         }, indent=2), encoding="utf-8")
     policy = declared_policy(profile, selection, console_config is not None)
     private=sqlite(str(root/"security.sqlite"))
@@ -187,7 +221,7 @@ def initialize(root, profile, selection="all", console_config=None):
     return policy
 
 
-def declared_policy(profile, selection, console=False, legacy=False, editor=True, direct=True):
+def declared_policy(profile, selection, console=False, legacy=False, editor=True, direct=True, authoring=True):
     """Fixture declaration/initial grants; actual grants load from private AC."""
     direct = direct and not legacy
     rows = tuple(flow(name, legacy, direct) for name in selected_names(selection))
@@ -208,7 +242,20 @@ def declared_policy(profile, selection, console=False, legacy=False, editor=True
         actions.update({EDITOR_SOURCE:("read","write"), EDITOR_SUBMIT:("read","write"),
                         (EDITOR_SUBMIT if direct else EDITOR_STATUS):("read","write"), EDITOR_ROUTINE:("read",),
                         "@"+EDITOR_RUNNER:("write",), "%"+EDITOR_RUNNER:("write",)})
-    actions.update({"?REST:"+name:("read",) for name in rest_routes(rows, editor, direct)})
+    authoring = authoring and direct and editor
+    if authoring:
+        actions.update({PROMPT_DRAFT:("read","write"),"#REST:prompt-editor:draft":("read","write"),
+                        "#REST:prompt-editor:save":("read","write"),PROMPT_ROUTINE:("read",),
+                        "@"+PROMPT_SAVE:("write",),"%"+PROMPT_SAVE:("write",),
+                        CHAT_ROLE:("read",)})
+        for row in authoring_chats():
+            commands.append("q."+row["alias"])
+            for field in ("history","message","status"):
+                actions[row[field]]=("read","write")
+            actions[row["routine"]]=("read",)
+            actions["@"+row["runner"]]=("write",)
+            actions["%"+row["runner"]]=("write",)
+    actions.update({"?REST:"+name:("read",) for name in rest_routes(rows, editor, direct, authoring)})
     if console:
         actions[">webengine"] = ("read", "start", "stop")
         commands.extend(("ls", "expose.status", "expose.start", "expose.stop"))
@@ -220,21 +267,24 @@ def declared_policy(profile, selection, console=False, legacy=False, editor=True
 
 
 def compose(root, profile, provider, policy, token, endpoint, selection="all",
-            console_docs=None, legacy=False, editor=True, direct=True):
+            console_docs=None, legacy=False, editor=True, direct=True, authoring=True):
     if legacy and selection == "all":
         raise ValueError("Legacy Coder installation selects one routine")
     direct = direct and not legacy
     rows = tuple(flow(name, legacy, direct) for name in selected_names(selection))
     editor = editor and not legacy
-    rest = rest_routes(rows, editor, direct)
+    authoring = authoring and direct and editor
+    rest = rest_routes(rows, editor, direct, authoring)
     editor_status = EDITOR_SUBMIT if direct else EDITOR_STATUS
     roles=Roles.from_roots(root/"roles",None)
     q=SelectedQ({profile["provider"]:provider},{profile["provider"]:"local"},roles,
                 {row["alias"]:{"role":row["role"],"role_digest":roles.pin(row["role"]),
                                "definition":row["evidence"]} for row in rows},
-                resource,lambda plan,value:type(value) is str and bool(value.strip()))
+                resource,lambda plan,value:type(value) is str and bool(value.strip()),
+                chats={row["alias"]:Chat(row["root"],CHAT_ROLE,roles.pin(CHAT_ROLE))
+                       for row in authoring_chats()} if authoring else None)
     def canonical(mount,key):
-        if mount in ("#REST","#CODERUNNER","#MCP","&R.system","&R") and key:
+        if mount in ("#REST","#CODERUNNER","#MCP","&R.system","&R") + (("#P","$Q") if authoring else ()) and key:
             return mount+":"+key
         raise ValueError("Undeclared resource")
     def actions(target,action):
@@ -294,6 +344,27 @@ def compose(root, profile, provider, policy, token, endpoint, selection="all",
                 triggers[EDITOR_TRIGGER] = ("state.eq "+EDITOR_SUBMIT+" true",EDITOR_RUNNER)
             events[EDITOR_RUNNER] = EDITOR_RUNNER
             runners[EDITOR_RUNNER] = routine
+        if authoring:
+            for address,value in ((PROMPT_DRAFT,""),("#REST:prompt-editor:draft",""),
+                                  ("#REST:prompt-editor:save","ready")):
+                if not state.get_entry(address)[0]:
+                    state.set(address,value)
+            if state.get_entry("#REST:prompt-editor:save")[1] in ("queued","saving"):
+                state.set("#REST:prompt-editor:save","interrupted")
+            found,routine=state.get_entry(PROMPT_ROUTINE)
+            if not found: raise ValueError("Prompt editor save routine missing")
+            events[PROMPT_SAVE]=PROMPT_SAVE
+            runners[PROMPT_SAVE]=routine
+            for row in authoring_chats():
+                for address,value in ((row["history"],{}),(row["message"],""),(row["status"],"ready")):
+                    if not state.get_entry(address)[0]:
+                        state.set(address,value)
+                if state.get_entry(row["status"])[1] in ("queued","running"):
+                    state.set(row["status"],"interrupted")
+                found,routine=state.get_entry(row["routine"])
+                if not found: raise ValueError("Editor chat routine missing")
+                events[row["runner"]]=row["runner"]
+                runners[row["runner"]]=routine
         return triggers, events, runners
     def ter_setup(boundary,config,components):
         controls={(kind,row["runner"]):prefix+row["runner"] for row in rows
@@ -304,6 +375,10 @@ def compose(root, profile, provider, policy, token, endpoint, selection="all",
             controls[("runner",EDITOR_RUNNER)] = "%"+EDITOR_RUNNER
             if not direct:
                 triggers.add(EDITOR_TRIGGER)
+        if authoring:
+            for runner in (PROMPT_SAVE,)+tuple(row["runner"] for row in authoring_chats()):
+                controls[("event",runner)]="@"+runner
+                controls[("runner",runner)]="%"+runner
         return boundary.ter_context(lambda name:token if name in triggers else None,
                                     lambda kind,name:controls[(kind,name)])
     def expose_setup(config,components,errors,ingress,restricted,authenticated):
@@ -312,6 +387,10 @@ def compose(root, profile, provider, policy, token, endpoint, selection="all",
             post_events = {"/rest/"+row["route"].replace(":","/")+"run":row["runner"] for row in rows}
             if editor:
                 post_events["/rest/editor/save"] = EDITOR_RUNNER
+            if authoring:
+                post_events["/rest/prompt-editor/save"]=PROMPT_SAVE
+                for row in authoring_chats():
+                    post_events["/rest/"+row["route"].replace(":","/")+"run"]=row["runner"]
         mapping=AuthenticatedRest("#",restricted,errors,authenticated,ingress,
                                   lambda address:False,max_body_bytes=262144,
                                   post_events=post_events)
@@ -333,6 +412,8 @@ def compose(root, profile, provider, policy, token, endpoint, selection="all",
             page = page.replace('id="editor" hidden', 'id="editor"')
         if direct:
             page = page.replace("<body>", '<body data-direct="true">')
+        if authoring:
+            page = page.replace('id="editor-mode" hidden', 'id="editor-mode"').replace('id="authoring-chat" hidden', 'id="authoring-chat"')
         assets["/"] = (mime,page.encode("utf-8"))
         if console_docs is not None:
             assets = public_assets(HERE.parents[1], assets)
@@ -340,7 +421,7 @@ def compose(root, profile, provider, policy, token, endpoint, selection="all",
         binding=AuthenticatedRESTBinding(mapping,endpoint["port"],endpoint["cert"],endpoint["key"],
             [host],bind_ip=endpoint["bind"],public_assets=assets)
         return {(">webengine" if console_docs is not None else ">coderunner"):binding}
-    mounts=("$MEM","#REST","#CODERUNNER","&R.system","&R","#MCP")
+    mounts=("$MEM","#REST","#CODERUNNER","&R.system","&R","#MCP") + (("#P","$Q") if authoring else ())
     owners = None
     if console_docs is not None:
         owners = {name: (lambda value, expected=doc: value == expected)
@@ -396,7 +477,7 @@ def prepare_console(root, args):
             or set(coder) not in ({"selection", "ollama_port"},
                                   {"selection", "ollama_port", "scope_version"})
             or type(coder.get("scope_version", 1)) is not int
-            or coder.get("scope_version", 1) not in (1, 2, 3, 4)
+            or coder.get("scope_version", 1) not in (1, 2, 3, 4, 5)
             or coder["selection"] not in ("all", *SELECTIONS)
             or type(coder["ollama_port"]) is not int
             or not 1 <= coder["ollama_port"] <= 65535):
@@ -404,6 +485,7 @@ def prepare_console(root, args):
     legacy = coder.get("scope_version", 1) == 1
     editor = coder.get("scope_version", 1) >= 3
     direct = coder.get("scope_version", 1) >= 4
+    authoring = coder.get("scope_version", 1) >= 5
     if legacy and coder["selection"] == "all":
         raise ValueError("Legacy installation cannot select all routines")
     if (type(expose) is not dict or set(expose) != {"instances", "boot_order"}
@@ -423,6 +505,8 @@ def prepare_console(root, args):
     selection = coder["selection"]
     profiles = Profiles(qcfg, {"ollama": "local"})
     aliases = [selected(name)[1] for name in selected_names(selection)]
+    if authoring:
+        aliases.extend(row["alias"] for row in authoring_chats())
     profile = profiles.resolve(aliases[0])
     if any(profiles.resolve(alias) != profile for alias in aliases):
         raise ValueError("This Coder composition requires one shared pinned model profile")
@@ -431,10 +515,10 @@ def prepare_console(root, args):
         raise ValueError("Selected installed model pin unavailable")
     token = secrets.token_urlsafe(32)
     endpoint = dict(row, bind=bind)
-    boot = compose(root, profile, provider, declared_policy(profile, selection, True, legacy, editor, direct),
-                   token, endpoint, selection, {"exposes": expose, "coder": coder}, legacy, editor, direct)
+    boot = compose(root, profile, provider, declared_policy(profile, selection, True, legacy, editor, direct, authoring),
+                   token, endpoint, selection, {"exposes": expose, "coder": coder}, legacy, editor, direct, authoring)
     url = "https://" + row["host"] + ("" if row["port"] == 443 else ":" + str(row["port"]))
-    return boot, token, url, runner_names(selection, legacy, editor)
+    return boot, token, url, runner_names(selection, legacy, editor, authoring)
 
 
 def main():

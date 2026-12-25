@@ -39,6 +39,23 @@
       "set #REST:editor:save \"saving\"",
       "state.copy #REST:editor:draft &R:coder.draft",
       "set #REST:editor:save \"saved\""
+    ],
+    "chat": [
+      "set #REST:editor:chat:run \"running\"",
+      "q.editor_routine $Q:coder:routine #REST:editor:chat:message",
+      "set #REST:editor:chat:run \"complete\""
+    ]
+  },
+  "prompt_editor": {
+    "save": [
+      "set #REST:prompt-editor:save \"saving\"",
+      "state.copy #REST:prompt-editor:draft #P:coder.draft",
+      "set #REST:prompt-editor:save \"saved\""
+    ],
+    "chat": [
+      "set #REST:prompt-editor:chat:run \"running\"",
+      "q.editor_prompt $Q:coder:prompt #REST:prompt-editor:chat:message",
+      "set #REST:prompt-editor:chat:run \"complete\""
     ]
   }
 }

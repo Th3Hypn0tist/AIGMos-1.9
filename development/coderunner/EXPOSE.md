@@ -222,3 +222,18 @@ a stale status after verifying no job is active. There is no implicit
 rollback, deduplication or replay. Same-workflow multi-client admission
 remains outside this single-operator fixture. Run the existing native REST
 and authenticated Expose test groups and tests/coderunner_expose.py locally.
+
+## Shared authoring editor (scope version 5)
+
+A new root has Routine and Prompt modes in one panel. The routine draft remains
+the existing `&R:coder.draft` array; prompt draft is a string at
+`#P:coder.draft` in the selected User text LIB. Switch mode to see the
+corresponding persistent chat history: `$Q:coder:routine:ch` or
+`$Q:coder:prompt:ch`. Both chat aliases use the same pinned role/profile;
+each turn is admitted through the existing direct REST event, TER and Q.
+The shared chat does not execute generated code or alter the editor draft
+unless the operator chooses Use generated result. The current tool selection
+is empty for both; real FS-MCP tools, installation approval and generic
+multi-document authoring remain separate increments. Existing roots are
+not silently upgraded. Owner fixture: tests/coderunner_expose.py and native
+Ollama tests; not executed in this session.

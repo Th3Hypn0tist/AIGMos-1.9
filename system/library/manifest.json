@@ -254,6 +254,7 @@
     "manifest.json",
     "panels/menupanel.py",
     "roles/coderunner_architect.role",
+    "roles/coderunner_editor.role",
     "roles/coderunner_implementation.role",
     "roles/coderunner_plan.role",
     "roles/coderunner_review.role",

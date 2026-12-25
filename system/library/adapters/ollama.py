@@ -236,3 +236,45 @@ class Ollama:
         # Reasoning/metadata never enter the canonical result.
         return {"request_id": number, "model": response["model"],
                 "digest": profile["digest"], "json": raw}
+
+    def chat(self, request, deadline):
+        """Plain Q chat over the same pinned local transport; no tool calls."""
+        profile, role = request["profile"], request["role"]
+        number, messages = request["request_id"], request["messages"]
+        if (type(number) is not int or number < 1
+                or profile.get("provider") != "ollama"
+                or _normalized(profile.get("digest")) != profile.get("digest")
+                or profile.get("digest") is None
+                or profile.get("stream") is not False
+                or type(profile.get("think")) is not bool
+                or type(profile.get("view_thinking")) is not bool
+                or type(role.get("system")) is not str
+                or type(messages) is not list or not 1 <= len(messages) <= 257
+                or len(messages) % 2 != 1):
+            raise ValueError("Invalid Ollama chat request")
+        for index, message in enumerate(messages):
+            if (type(message) is not dict or set(message) != {"role", "content"}
+                    or message["role"] != ("user" if index % 2 == 0 else "assistant")
+                    or type(message["content"]) is not str):
+                raise ValueError("Invalid chat message")
+        payload = {"model":profile["model"],"stream":False,"think":profile["think"],
+                   "messages":[{"role":"system","content":role["system"]}]+messages,
+                   "options":{"num_ctx":profile["num_ctx"],"num_predict":profile["max_tokens"]}}
+        response = self._call("/api/chat",payload,deadline)
+        message = response.get("message")
+        if (response.get("model") != profile["model"] or response.get("done") is not True
+                or response.get("done_reason") not in (None,"stop")
+                or type(message) is not dict or message.get("role") != "assistant"
+                or message.get("tool_calls") or type(message.get("content")) is not str
+                or len(message["content"].encode("utf-8")) > 262144):
+            raise ValueError("Invalid Ollama chat response")
+        # If native telemetry is supplied, reject incompatible budgets.
+        for key in ("prompt_eval_count", "eval_count"):
+            if key in response and (type(response[key]) is not int or response[key] < 0):
+                raise ValueError("Invalid Ollama chat telemetry")
+        if ("eval_count" in response and response["eval_count"] > profile["max_tokens"]
+                or "eval_count" in response and "prompt_eval_count" in response
+                and response["eval_count"] + response["prompt_eval_count"] > profile["num_ctx"]):
+            raise ValueError("Ollama chat budget exceeded")
+        return {"request_id":number,"model":response["model"],"digest":profile["digest"],
+                "text":message["content"]}

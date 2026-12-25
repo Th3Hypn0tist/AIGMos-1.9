@@ -276,3 +276,26 @@ Track each routine with its exact symbol, step index, command identity, provider
   write preservation after failed emission. Coder fixture verifies ordinary
   STATE writes do not launch routines and interruption/restart remains safe.
   Tests not executed by coding bot.
+
+## Two editor variants / separate chat histories (owner clarification)
+
+- One reusable authoring panel and one existing Q Chat implementation. Routine
+  content is an ordered CS array in the existing User routine mount; prompt
+  content is exact text in the new explicit text-only #P LIB mount.
+- One shared editor role and pinned local Ollama profile, two explicit Q aliases
+  (editor_routine, editor_prompt) and independent persistent STATE histories
+  $Q:coder:routine:ch and $Q:coder:prompt:ch. The same browser chat component
+  switches history by selected editor. No transcript copy, implicit clearing,
+  cross-editor context injection or second chat engine.
+- Direct REST binds the prompt save and both chat turns to real System routines.
+  Both save paths use state.copy and their existing typed STATE boundaries.
+  Prompt text is a draft, not an installed role or automatic system instruction.
+- New development roots select scope_version 5; previous roots keep their
+  already provisioned resources and UI capabilities. Shared tools are still
+  unselected in the Coder composition: both chats use the same empty tool scope.
+  Real common FS-MCP selection remains pending. No new tool grants.
+- Native Ollama adapter now exposes plain nonstreaming Q chat through the same
+  local adapter. Existing QC invocation stays unchanged. Tests cover prompt
+  type/restart, chat separation and continuation, shared role and transport;
+  owner execution pending. The .tmpl-driven generic projection and actual
+  prompt/routine admission still open.

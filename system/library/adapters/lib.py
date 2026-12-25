@@ -41,9 +41,12 @@ def _parts(key):
 
 
 class LibraryAdapter:
-    def __init__(self, directory, mode):
+    def __init__(self, directory, mode, value_type=None):
         if mode not in ("R", "RW"):
             raise ValueError("Invalid library mode")
+        if value_type not in (None, "text"):
+            raise ValueError("Invalid selected library value type")
+        self._value_type = value_type
         self._mode = mode
         self._fd = os.open(directory, _DIR)
 
@@ -117,7 +120,10 @@ class LibraryAdapter:
             return False, None
         try:
             found, value = self._load(fd, doc + ".json")
-            return self._member(value, members) if found else (False, None)
+            present, result = self._member(value, members) if found else (False, None)
+            if present and self._value_type == "text" and type(result) is not str:
+                raise ValueError("Text library requires a string")
+            return present, result
         finally:
             os.close(fd)
 
@@ -156,6 +162,8 @@ class LibraryAdapter:
 
     def set(self, key, value):
         self._mutable()
+        if self._value_type == "text" and type(value) is not str:
+            raise ValueError("Text library requires a string")
         dirs, doc, members = _parts(key)
         fd = self._directory(dirs, create=True)
         try:
@@ -251,5 +259,5 @@ class LibraryAdapter:
             os.close(fd)
 
 
-def create_adapter(directory, mode):
-    return LibraryAdapter(directory, mode)
+def create_adapter(directory, mode, value_type=None):
+    return LibraryAdapter(directory, mode, value_type)

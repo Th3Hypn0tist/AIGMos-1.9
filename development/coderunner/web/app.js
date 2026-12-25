@@ -67,24 +67,41 @@ $("run").onclick=async()=>{
 $("output").textContent=flow().output;
 setInterval(refresh,1000);
 
+
 const editorEnabled=!$("editor").hidden;
-let steps=[], editorBusy=false, editorReady=false, editorDirty=false;
+const authoringEnabled=!$("editor-mode").hidden;
+let editorKind="routine",steps=[],textDraft="",editorBusy=false,editorReady=false,editorDirty=false;
+let chatGeneration=0,chatLoading=false,chatSending=false,chatHistory={};
 const editorControls=["editor-load","editor-system","editor-import","editor-add","editor-save","editor-validate"];
+function editorRoute(){return editorKind==="prompt"?"prompt-editor":"editor"}
 function editorMessage(message){$("editor-message").textContent=message}
 function editorButtons(){
   for(const id of editorControls)$(id).disabled=editorBusy||!editorReady;
   $("editor-load").disabled=editorBusy||!token;
-  $("connect").disabled=editorBusy||submitting;
+  $("connect").disabled=editorBusy||submitting||chatSending;
+  $("editor-kind").disabled=editorBusy||chatSending;
   $("editor-validate").disabled=editorBusy||!editorReady||editorDirty;
+  $("editor-system").hidden=editorKind==="prompt";
+  $("editor-add").hidden=editorKind==="prompt";
+  $("editor-validate").hidden=editorKind==="prompt";
 }
-function editSteps(value,dirty){
-  if(!Array.isArray(value)||!value.every(v=>typeof v==="string"))throw Error("Expected an ordered JSON array of CS strings");
-  steps=value.slice();editorDirty=dirty;renderSteps();
+function editValue(value,dirty){
+  if(editorKind==="prompt"){
+    if(typeof value!=="string")throw Error("Expected text");
+    textDraft=value;
+  }else{
+    if(!Array.isArray(value)||!value.every(v=>typeof v==="string"))throw Error("Expected an ordered JSON array of CS strings");
+    steps=value.slice();
+  }
+  editorDirty=dirty;renderEditor();
 }
-function renderSteps(){
-  const list=$("editor-steps");
+function renderEditor(){
+  const list=$("editor-steps"), isPrompt=editorKind==="prompt";
+  list.hidden=isPrompt;$("editor-text").hidden=!isPrompt;
+  $("editor-symbol").textContent=isPrompt?"#P:coder.draft":"&R:coder.draft";
+  $("editor-text").value=textDraft;$("editor-text").disabled=editorBusy;
   list.replaceChildren();
-  steps.forEach((value,i)=>{
+  if(!isPrompt)steps.forEach((value,i)=>{
     const row=document.createElement("li"), input=document.createElement("input");
     input.value=value;input.placeholder="CS command";input.disabled=editorBusy;
     input.setAttribute("aria-label","Step "+(i+1));
@@ -98,7 +115,7 @@ function renderSteps(){
       const button=document.createElement("button");
       button.type="button";button.textContent=label;button.disabled=editorBusy||disabled;
       button.setAttribute("aria-label",label==="↑"?"Move step up":label==="↓"?"Move step down":"Remove step");
-      button.onclick=()=>{action();editorDirty=true;renderSteps()};
+      button.onclick=()=>{action();editorDirty=true;renderEditor()};
       row.append(button);
     }
     list.append(row);
@@ -107,48 +124,87 @@ function renderSteps(){
 }
 async function editorLoad(){
   if(!editorEnabled||editorBusy||!token)return;
-  if(editorDirty&&!confirm("Discard unsaved routine changes?"))return;
-  editorBusy=true;editorReady=false;renderSteps();
+  if(editorDirty&&!confirm("Discard unsaved changes?"))return;
+  editorBusy=true;editorReady=false;renderEditor();
   try{
-    editSteps(await api("editor/draft"),false);
+    editValue(await api(editorRoute()+"/draft"),false);
     editorReady=true;editorMessage("Saved draft loaded.");
   }catch(e){editorMessage(e.message)}
-  finally{editorBusy=false;renderSteps()}
+  finally{editorBusy=false;renderEditor();await chatRefresh()}
+}
+function historyRows(){
+  return Object.keys(chatHistory).sort((a,b)=>Number(a)-Number(b)).map(key=>chatHistory[key]);
+}
+function renderChat(){
+  const container=$("chat-history");
+  container.replaceChildren();
+  for(const row of historyRows()){
+    for(const [label,value] of [["You",row.prompt],["Coder",row.response]]){
+      const entry=document.createElement("div"), heading=document.createElement("strong"), body=document.createElement("pre");
+      heading.textContent=label;body.textContent=value;
+      entry.append(heading,body);container.append(entry);
+    }
+  }
+}
+async function chatRefresh(){
+  if(!authoringEnabled||!token||chatLoading||chatSending)return;
+  const g=chatGeneration, route=editorRoute()+"/chat/";
+  chatLoading=true;
+  try{
+    const status=await api(route+"status");
+    const history=await api(route+"history");
+    if(g!==chatGeneration)return;
+    chatHistory=history;renderChat();
+    $("chat-status").textContent=status;
+    $("chat-send").disabled=status==="queued"||status==="running";
+  }catch(e){if(g===chatGeneration){$("chat-status").textContent=e.message;$("chat-send").disabled=true}}
+  finally{chatLoading=false}
 }
 if(editorEnabled){
   $("editor-load").onclick=editorLoad;
-  $("editor-add").onclick=()=>{steps.push("");editorDirty=true;renderSteps();$("editor-steps").lastElementChild?.firstElementChild?.focus()};
+  $("editor-text").oninput=()=>{textDraft=$("editor-text").value;editorDirty=true;editorButtons()};
+  $("editor-add").onclick=()=>{steps.push("");editorDirty=true;renderEditor();$("editor-steps").lastElementChild?.firstElementChild?.focus()};
+  $("editor-kind").onchange=async()=>{
+    if(editorBusy||chatSending||editorDirty&&!confirm("Discard unsaved changes?")){
+      $("editor-kind").value=editorKind;return
+    }
+    editorKind=$("editor-kind").value;editorDirty=false;editorReady=false;
+    steps=[];textDraft="";chatHistory={};++chatGeneration;renderEditor();renderChat();
+    $("chat-symbol").textContent="$Q:coder:"+editorKind+":ch";
+    $("chat-message").value="";$("chat-send").disabled=true;
+    await editorLoad();await chatRefresh();
+  };
   $("editor-system").onclick=async()=>{
-    if(editorBusy)return;
-    if(editorDirty&&!confirm("Replace unsaved routine changes?"))return;
+    if(editorBusy||editorKind==="prompt")return;
+    if(editorDirty&&!confirm("Replace unsaved changes?"))return;
     const name=flow().name;
-    editorBusy=true;renderSteps();
-    try{editSteps(await api("editor/system/"+name),true);editorMessage("System routine copied to the editor. Save to persist a User draft.")}
+    editorBusy=true;renderEditor();
+    try{editValue(await api("editor/system/"+name),true);editorMessage("System routine copied to the editor. Save to persist a User draft.")}
     catch(e){editorMessage(e.message)}
-    finally{editorBusy=false;renderSteps()}
+    finally{editorBusy=false;renderEditor()}
   };
   $("editor-import").onclick=()=>{
-    if(editorDirty&&!confirm("Replace unsaved routine changes?"))return;
-    try{editSteps(JSON.parse($("result").textContent),true);editorMessage("Generated JSON loaded as a draft.")}
-    catch(e){editorMessage("The selected result must be a JSON array of CS strings.")}
+    if(editorDirty&&!confirm("Replace unsaved changes?"))return;
+    const rows=historyRows(), result=rows.length?rows[rows.length-1].response:$("result").textContent;
+    try{editValue(editorKind==="prompt"?result:JSON.parse(result),true);editorMessage("Result loaded as a draft.")}
+    catch(e){editorMessage("Routine result must be a JSON array of CS strings.")}
   };
   $("editor-save").onclick=async()=>{
     if(editorBusy)return;
-    const value=steps.slice();
-    if(value.some(v=>!v.trim()||/[\r\n\x00]/.test(v))){editorMessage("Each step must be one nonempty CS line.");return}
-    editorBusy=true;renderSteps();editorMessage("Saving through TER…");
+    const route=editorRoute(), value=editorKind==="prompt"?textDraft:steps.slice();
+    if(Array.isArray(value)&&value.some(v=>!v.trim()||/[\r\n\x00]/.test(v))){editorMessage("Each step must be one nonempty CS line.");return}
+    editorBusy=true;renderEditor();editorMessage("Saving through TER…");
     try{
-      const state=await api("editor/status");
-      if(state==="saving"||state==="queued"||(!directEvents&&await api("editor/save")===true))throw Error("A save is already pending.");
-      await api("editor/draft",value);
-      await api("editor/save",directEvents?"queued":true);
+      const state=await api(route+"/status");
+      if(state==="saving"||state==="queued"||(!directEvents&&await api(route+"/save")===true))throw Error("A save is already pending.");
+      await api(route+"/draft",value);
+      await api(route+"/save",directEvents?"queued":true);
       const deadline=Date.now()+15000;
       let saved=false;
       while(Date.now()<deadline){
-        const status=await api("editor/status");
-        const pending=directEvents?status==="queued":await api("editor/save");
+        const status=await api(route+"/status"), pending=directEvents?status==="queued":await api(route+"/save");
         if(status==="saved"&&pending===false){
-          const stored=await api("editor/draft");
+          const stored=await api(route+"/draft");
           if(JSON.stringify(stored)===JSON.stringify(value)){saved=true;break}
         }
         await new Promise(resolve=>setTimeout(resolve,200));
@@ -156,14 +212,31 @@ if(editorEnabled){
       if(!saved)throw Error("Save not confirmed. Inspect STATE and reload before retrying.");
       editorDirty=false;editorMessage("Draft saved in User LIB. Not admitted for execution.");
     }catch(e){editorMessage(e.message)}
-    finally{editorBusy=false;renderSteps()}
+    finally{editorBusy=false;renderEditor()}
   };
   $("editor-validate").onclick=async()=>{
-    if(editorBusy||editorDirty)return;
-    editorBusy=true;renderSteps();
+    if(editorBusy||editorDirty||editorKind!=="routine")return;
+    editorBusy=true;renderEditor();
     try{const count=await api("editor/validate");editorMessage(count+" registered CS steps validated. No execution or permission granted.")}
     catch(e){editorMessage("Validation rejected: "+e.message)}
-    finally{editorBusy=false;renderSteps()}
+    finally{editorBusy=false;renderEditor()}
   };
-  editorButtons();
+  if(authoringEnabled){
+    $("chat-symbol").textContent="$Q:coder:routine:ch";
+    $("chat-send").onclick=async()=>{
+      if(chatSending||!token)return;
+      const message=$("chat-message").value,route=editorRoute()+"/chat/";
+      if(!message.trim())return;
+      chatSending=true;$("chat-send").disabled=true;editorButtons();
+      try{
+        const status=await api(route+"status");
+        if(status==="queued"||status==="running")throw Error("Chat turn already active");
+        await api(route+"message",message);await api(route+"run","queued");
+        $("chat-message").value="";$("chat-status").textContent="queued";
+      }catch(e){$("chat-status").textContent=e.message}
+      finally{chatSending=false;editorButtons();await chatRefresh()}
+    };
+    setInterval(chatRefresh,1000);
+  }
+  renderEditor();
 }
