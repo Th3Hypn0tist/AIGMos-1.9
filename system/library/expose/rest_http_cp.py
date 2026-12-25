@@ -10,7 +10,6 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import ssl
 import ipaddress
 import secrets
-import hmac
 import time
 from urllib.parse import parse_qs
 from system.library.expose.rest import AuthenticatedRest, _valid_credential
@@ -196,7 +195,7 @@ class ShareSession:
                 or self.attempts >= 8):
             return None
         self.attempts += 1
-        if type(value) is not str or not value.isascii() or not hmac.compare_digest(self.password, value):
+        if type(value) is not str or not value.isascii() or not secrets.compare_digest(self.password, value):
             return None
         self.password = None
         self.session = secrets.token_urlsafe(32)
@@ -210,7 +209,7 @@ class ShareSession:
                    for header in cookies for piece in header.split(";")
                    if piece.strip().startswith(self.cookie + "=")]
         return (len(matches) == 1 and matches[0].isascii()
-                and hmac.compare_digest(self.session, matches[0]))
+                and secrets.compare_digest(self.session, matches[0]))
 
     def close(self):
         self.password = self.session = None
