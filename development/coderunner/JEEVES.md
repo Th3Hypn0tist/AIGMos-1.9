@@ -17,7 +17,10 @@ The first command is an explicit owner configuration operation, not a second
 runtime. It preserves unrelated existing configuration and history, selects
 the model digest from local Ollama, adds the #SITE SQLite binding if needed,
 and registers the stopped WebEngine instance `>jeeves_chat` in the same
-config/exposes.json catalog. It refuses to overwrite a differing selected
+config/exposes.json catalog. This explicit owner action also migrates a valid
+legacy single-static catalog to named instances, retaining its identity,
+effective endpoint and boot order (including implicit autostart). Invalid
+legacy configuration is rejected before publication. It refuses to overwrite a differing selected
 Q profile or Expose. Use --chat-context, --chat-max-tokens or --chat-port
 on the initial setup if necessary. Default loopback port 8886, context 8192.
 No external dependencies or model download.

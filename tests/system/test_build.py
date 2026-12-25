@@ -1666,6 +1666,31 @@ def test_webengine_expose():
     from system.library.expose.webengine import public_assets
     if os.name != "posix":
         return
+    from AIGMos import chat_expose_catalog
+    # Owner setup accepts every valid legacy catalog without changing its
+    # identity, effective bind, port or implicit/explicit boot selection.
+    for original in ({}, {"static": {}},
+                     {"static": {"port": 8081, "bind_ip": "0.0.0.0"}},
+                     {"static": {"port": 8081}, "boot_order": []},
+                     {"static": {"port": 8081}, "boot_order": [">static:8081"]},
+                     {"instances": {">custom": {"type": "static"}}},
+                     default_exposes()):
+        old = expose_options(original, "192.0.2.10")
+        migrated = chat_expose_catalog(original, "192.0.2.10")
+        check(migrated["boot_order"] == original.get("boot_order", sorted(old)),
+              "Owner migration changed the boot selection")
+        migrated["instances"][">jeeves_chat"] = {
+            "type": "webengine", "site": "#SITE:jeeves_chat", "interactive": True,
+            "bind_ip": "127.0.0.1", "port": 8886}
+        new = expose_options(migrated, "192.0.2.10")
+        check({name: new[name] for name in old} == old,
+              "Owner migration changed existing endpoints")
+        check(">jeeves_chat" not in migrated["boot_order"],
+              "New chat started implicitly")
+        check(chat_expose_catalog(migrated, "192.0.2.10") == migrated,
+              "Owner migration is not idempotent")
+    rejects(lambda: chat_expose_catalog({"static": {"port": 0}}, "127.0.0.1"),
+            "Invalid static endpoint")
     selected = expose_options(default_exposes(), "192.0.2.10")
     check(selected[">webengine"] == ("webengine", "192.0.2.10", 80),
           "WebEngine did not use configured network address")

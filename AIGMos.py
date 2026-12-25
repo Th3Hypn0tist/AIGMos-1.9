@@ -727,6 +727,24 @@ def console(boot, fd, interactive=False):
     return int(failed)
 
 
+def chat_expose_catalog(expose, network_ip):
+    """Prepare an explicit owner migration without changing existing endpoints."""
+    endpoints = expose_options(expose, network_ip)
+    order = list(expose.get("boot_order", sorted(endpoints)))
+    if "instances" not in expose:
+        instances = {name: {"type": kind, "bind_ip": bind, "port": port}
+                     for name, (kind, bind, port) in endpoints.items()}
+    else:
+        instances = {name: dict(row) for name, row in expose["instances"].items()}
+        # Static-only catalogs resolve their default bind differently from a
+        # mixed catalog. Pin the existing effective endpoint before adding Q.
+        if all(kind == "static" for kind, _, _ in endpoints.values()):
+            for name, (_, bind, port) in endpoints.items():
+                instances[name].setdefault("bind_ip", bind)
+                instances[name].setdefault("port", port)
+    return {"instances": instances, "boot_order": order}
+
+
 def setup_local_chat(root, module, model, *, port=8886, context=8192, max_tokens=4096):
     """Explicit owner action, never a CS operation or an implicit BOOT write."""
     from system.library.commands.install import read_plan
@@ -756,15 +774,13 @@ def setup_local_chat(root, module, model, *, port=8886, context=8192, max_tokens
         raise ValueError("Install the System Library through onboarding first")
     config["state"]["bindings"].setdefault("#SITE", {"adapter": "sqlite", "config": {"path": "site.sqlite"}})
     config["state"]["structured"] = True
-    if "instances" not in expose:
-        raise ValueError("Migrate the existing legacy Expose catalog explicitly")
+    expose = chat_expose_catalog(expose, config.get("ip", "127.0.0.1"))
     entry = {"type": "webengine", "site": "#SITE:" + module, "interactive": True,
              "bind_ip": "127.0.0.1", "port": port}
     name = ">" + module
     if name in expose["instances"] and expose["instances"][name] != entry:
         raise ValueError("Existing Expose differs; use the owner config explicitly")
     expose["instances"][name] = entry
-    expose.setdefault("boot_order", [])
     if not _local_dependencies(root, config, {"exposes": expose}):
         raise ValueError("Invalid selected owner configuration")
     if paths["q"].exists():
