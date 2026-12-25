@@ -202,12 +202,14 @@ Track each routine with its exact symbol, step index, command identity, provider
   empty sequences and ambiguous legacy indexed objects fail; validation neither
   runs nor queues steps. This is command-head closure, not argument-schema,
   authorization, transitive event closure or provider availability proof.
-- Fresh isolated Coder installations grant the operator get/set/delete on the
+- Fresh isolated Coder installations grant the operator get/set on the
   exact persistent User LIB draft `&R:coder.draft` via existing CS; no wildcard
-  or automatic grant migration. The existing System LIB remains adapter-enforced R.
+  or automatic grant migration. Active AC delete is deliberately denied by the
+  current boundary; clearing the draft uses set with an empty list. No delete bypass.
+  The existing System LIB remains adapter-enforced R.
   The historical `&R` addresses are intentionally unchanged pending #R migration.
 - Manual CS exercise: `set &R:coder.draft ["get &R.system:coderunner.architecture"]`,
-  `run.validate &R:coder.draft`, `get &R:coder.draft`, `delete &R:coder.draft`.
+  `run.validate &R:coder.draft`, `get &R:coder.draft`, `set &R:coder.draft []`.
   This does not admit a routine. Native BOOT and protected Coder fixtures extended.
   Owner runs `test boot` and `PYTHONPATH=. python3 tests/coderunner_expose.py`.
   The selected profile still binds one QC alias, not all seven concurrently;

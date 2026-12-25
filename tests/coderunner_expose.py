@@ -84,8 +84,10 @@ def main():
             assert boot.execute("run.validate "+DRAFT,token).require_success().value==1
             boot.execute("set "+DRAFT+' ["missing.provider"]',token).require_success()
             assert boot.execute("run.validate "+DRAFT,token).is_failure()
-            boot.execute("delete "+DRAFT,token).require_success()
-            assert boot.execute("get "+DRAFT,token).is_failure()
+            assert boot.execute("delete "+DRAFT,token).is_failure()
+            boot.execute("set "+DRAFT+" []",token).require_success()
+            assert boot.execute("get "+DRAFT,token).require_success().value==[]
+            assert boot.execute("run.validate "+DRAFT,token).is_failure()
             worker=threading.Thread(target=client)
             worker.start()
             deadline=time.monotonic()+20
