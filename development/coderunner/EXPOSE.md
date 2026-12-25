@@ -151,7 +151,10 @@ Stop with X. Restart the same isolated installation without initialization:
 python3 AIGMos.py --profile coder --root /path/to/new-coder-test
 ```
 
-The operator selects a single routine at initialization via `--routine`.
+New installations select all seven routines by default. Choose a narrower set with
+`--routine architecture` (or any individual routine) at initialization. The browser
+selects a workflow without restarting BOOT. Older single-routine roots retain their
+original paths, roles and grants; no automatic upgrade of private policy.
 The development profile uses its existing one-user fixture admission and
 the pinned local Ollama adapter. Do not treat it as a production multiuser
 deployment. The existing public transport of the ordinary local profile is
@@ -160,3 +163,21 @@ loop and sandbox are not yet integrated. Owner checks:
 `PYTHONPATH=. python3 tests/coderunner_expose.py`; native authenticated
 Expose cases include EXPOSE.guarded_local_control. No tests were run in
 the coding session.
+
+## Seven-workflow increment (owner execution pending)
+
+- Fresh normal Coder development roots default to `--routine all` and provision
+  exact pinned QC aliases, System routines, event/runner identities and AC grants.
+  All workflows run through one BOOT and selected HTTPS WebEngine instance.
+- Architecture preserves the original symbolic addresses. Other workflows have
+  separate task/evidence/submit/status keys and distinct STATE outputs. Results
+  remain text drafts; no generated source is installed or executed. The browser
+  selects a fixed route; it cannot send arbitrary commands.
+- Reboot retains prior results but marks interrupted submissions instead of replaying
+  volatile TER work. Same-workflow simultaneous submissions by multiple clients are
+  not transactional; the fixture remains a single operator workflow. Model failure
+  recovery in the browser, model profiles per workflow, FS-MCP and Studio authoring
+  editors are future increments. An existing root is not silently granted new roles.
+- Owner check: `PYTHONPATH=. python3 tests/coderunner_expose.py` now exercises all
+  seven workflows, isolated input/output, command validation, unknown route denial,
+  restart and prior LIB/Expose checks. Tests were not executed by the coding bot.

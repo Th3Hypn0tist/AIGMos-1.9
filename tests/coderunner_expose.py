@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from development.coderunner.expose import initialize, compose, RUNNER, ROUTINE, DRAFT
+from development.coderunner.expose import initialize, compose, runner_names, SELECTIONS, flow, ROUTINE, DRAFT
 from system.library.adapters.lib import LibraryAdapter
 from system.lib.contracts.errors import Error
 
@@ -19,9 +19,16 @@ PROFILE={"provider":"local","model":"fixture","digest":"a"*64,"num_ctx":24576,
 class Provider:
     def check_pin(self,profile): return True
     def invoke(self,request,deadline):
-        assert request["input"]=={"TEXT":"Architecture task","DEFINITION":"app.py: entry"}
+        task=request["input"]["TEXT"]
+        evidence=request["input"]["DEFINITION"]
+        if task=="Architecture task":
+            assert evidence=="app.py: entry"
+            value="# Architecture\nEntry: app.py"
+        else:
+            assert task in SELECTIONS and evidence=="Evidence for "+task
+            value="Draft for "+task
         return {"request_id":request["request_id"],"model":"fixture","digest":"a"*64,
-                "json":json.dumps("# Architecture\nEntry: app.py")}
+                "json":json.dumps(value)}
 
 def main():
     with TemporaryDirectory() as tmp:
@@ -51,7 +58,8 @@ def main():
                     req=urllib.request.Request("https://127.0.0.1:"+str(port)+path, data, headers)
                     with urllib.request.urlopen(req,context=context,timeout=5) as response:
                         return response.status,response.read()
-                assert b"Architecture task" in call("/",auth=False)[1]
+                page=call("/",auth=False)[1]
+                assert all(('value="'+name+'"').encode() in page for name in SELECTIONS)
                 assert call("/lib/webengine/webengine.js",auth=False)[0]==200
                 try: call("/rest/status",auth=False)
                 except urllib.error.HTTPError as error: assert error.code==401
@@ -64,6 +72,23 @@ def main():
                     if time.monotonic()>deadline: raise TimeoutError("REST vertical did not complete")
                     time.sleep(.02)
                 assert json.loads(call("/rest/architecture")[1])=="# Architecture\nEntry: app.py"
+                # Submit every other workflow with distinct inputs before waiting.
+                for name in SELECTIONS:
+                    if name=="architecture": continue
+                    assert call("/rest/"+name+"/task",name)[0]==204
+                    assert call("/rest/"+name+"/evidence","Evidence for "+name)[0]==204
+                    assert call("/rest/"+name+"/run",True)[0]==204
+                deadline=time.monotonic()+15
+                for name in SELECTIONS:
+                    if name=="architecture": continue
+                    while json.loads(call("/rest/"+name+"/status")[1])!="complete":
+                        if time.monotonic()>deadline: raise TimeoutError("Workflow did not complete: "+name)
+                        time.sleep(.02)
+                    assert json.loads(call("/rest/"+name+"/result")[1])=="Draft for "+name
+                assert json.loads(call("/rest/architecture")[1])=="# Architecture\nEntry: app.py"
+                try: call("/rest/unknown/task","unselected")
+                except urllib.error.HTTPError as error: assert error.code==403
+                else: raise AssertionError("Unselected workflow write accepted")
             except BaseException as exc: failure.append(exc)
             finally: finished.set()
         try:
@@ -72,10 +97,12 @@ def main():
             assert len(rows)==1 and rows[0]["identity"]==">webengine" and rows[0]["status"]=="STOPPED"
             assert boot.execute("expose.start >webengine","wrong-token").is_failure()
             boot.execute("expose.start >webengine",token).require_success()
-            boot.execute("run.start "+RUNNER,token).require_success()
+            for runner in runner_names("all"):
+                boot.execute("run.start "+runner,token).require_success()
             # Deliberately granted in the test installation: LIB R must still deny.
             assert boot.execute("set "+ROUTINE+" []",token).is_failure()
-            assert boot.execute("run.validate "+ROUTINE,token).require_success().value==4
+            for name in SELECTIONS:
+                assert boot.execute("run.validate "+flow(name)["routine"],token).require_success().value==4
             draft=["get "+ROUTINE]
             boot.execute("set "+DRAFT+" "+json.dumps(draft),token).require_success()
             assert boot.execute("get "+DRAFT,token).require_success().value==draft
@@ -90,7 +117,7 @@ def main():
             assert boot.execute("run.validate "+DRAFT,token).is_failure()
             worker=threading.Thread(target=client)
             worker.start()
-            deadline=time.monotonic()+20
+            deadline=time.monotonic()+40
             while not finished.is_set():
                 if time.monotonic()>deadline: raise TimeoutError("HTTP client timed out")
                 result=boot.step()
@@ -100,6 +127,15 @@ def main():
             if failure: raise failure[0]
             boot.execute("expose.stop >webengine",token).require_success()
             assert boot.execute("expose.status",token).require_success().value[0]["status"]=="STOPPED"
+            boot.execute('set #CODERUNNER:review:STATUS "running"',token).require_success()
+        finally: boot.close()
+        # The next BOOT must preserve results but not silently replay old work.
+        boot=compose(root,PROFILE,Provider(),policy,token,endpoint,console_docs=docs)
+        try:
+            boot.start()
+            assert boot.execute("get #CODERUNNER:review:STATUS",token).require_success().value=="interrupted"
+            assert boot.execute("get #CODERUNNER:REVIEW",token).require_success().value=="Draft for review"
+            assert boot.execute("get #REST:review:run",token).require_success().value is False
         finally: boot.close()
         lib=LibraryAdapter(str(root/"library/routines"),"RW")
         try:

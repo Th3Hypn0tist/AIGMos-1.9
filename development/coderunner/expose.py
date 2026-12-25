@@ -73,9 +73,43 @@ def selected(name):
             "#ROLES:system:coderunner_" + alias + ".role")
 
 
-REST = {name: "get " + address for name, address in {
-    "status": STATUS, "architecture": OUTPUT, "task": TASK, "evidence": EVIDENCE,
-    "run": SUBMIT}.items()}
+def selected_names(selection):
+    if selection == "all":
+        return tuple(SELECTIONS)
+    if selection not in SELECTIONS:
+        raise ValueError("Unknown Coder routine")
+    return (selection,)
+
+
+def flow(name, legacy=False):
+    output, alias, routine_ref, role_ref = selected(name)
+    # Architecture keeps the original addresses; additional flows use
+    # their own explicit STATE namespace. Existing roots keep their grants.
+    shared = legacy or name == "architecture"
+    prefix = "" if shared else name + ":"
+    return {"name": name, "output": output, "alias": alias,
+            "routine": routine_ref, "role": role_ref,
+            "task": "#REST:" + prefix + "task",
+            "evidence": "#REST:" + prefix + "evidence",
+            "submit": "#REST:" + prefix + "run",
+            "status": STATUS if shared else "#CODERUNNER:" + name + ":STATUS",
+            "route": prefix, "result_route": "architecture" if shared else prefix + "result",
+            "runner": RUNNER if legacy else "coderunner:" + name,
+            "trigger": "coderunner:submit" if legacy else "coderunner:submit:" + name}
+
+
+def runner_names(selection, legacy=False):
+    return tuple(flow(name, legacy)["runner"] for name in selected_names(selection))
+
+
+def rest_routes(rows):
+    routes = {}
+    for row in rows:
+        for route, field in (("task", "task"), ("evidence", "evidence"), ("run", "submit"),
+                             ("status", "status")):
+            routes[row["route"] + route] = "get " + row[field]
+        routes[row["result_route"]] = "get " + row["output"]
+    return routes
 
 
 def model_id(profile):
@@ -88,8 +122,8 @@ def resource(kind, value):
     raise ValueError("Undeclared Q resource")
 
 
-def initialize(root, profile, selection="architecture", console_config=None):
-    output, alias, routine_ref, role_ref = selected(selection)
+def initialize(root, profile, selection="all", console_config=None):
+    rows = tuple(flow(name) for name in selected_names(selection))
     # Explicit fresh development installation only. Refuse all overwrites.
     root.mkdir(mode=0o700, parents=True, exist_ok=False)
     (root / "config").mkdir()
@@ -112,10 +146,10 @@ def initialize(root, profile, selection="architecture", console_config=None):
               "&R":{"adapter":"lib","config":{"directory":str(root/"library/routines"),"mode":"RW"}},
               "#MCP":{"adapter":"lib","config":{"directory":str(root/"MCP"),"mode":"R"}}}
     config={"state":{"backend":"mem","structured":True,"bindings":bindings},
-            "event":{"capacity":4},"runner":{"capacity":4},"ac":{"enabled":True},
+            "event":{"capacity":max(4,len(rows))},"runner":{"capacity":4},"ac":{"enabled":True},
             "exp":{"source":"coderunner","path":"rest"}}
     (root/"config/config.json").write_text(json.dumps(config),encoding="utf-8")
-    (root/"config/q.json").write_text(json.dumps({"default":profile,alias:profile}),encoding="utf-8")
+    (root/"config/q.json").write_text(json.dumps(dict(default=profile, **{row["alias"]:profile for row in rows})),encoding="utf-8")
     if console_config is not None:
         config["instance_name"] = "AIGMos Coder (development)"
         config["ip"] = console_config["bind"]
@@ -126,7 +160,7 @@ def initialize(root, profile, selection="architecture", console_config=None):
                   "boot_order": []}
         (root/"config/exposes.json").write_text(json.dumps(expose, indent=2), encoding="utf-8")
         (root/"config/coder.json").write_text(json.dumps({
-            "selection": selection, "ollama_port": console_config["ollama_port"]
+            "selection": selection, "ollama_port": console_config["ollama_port"], "scope_version": 2
         }, indent=2), encoding="utf-8")
     policy = declared_policy(profile, selection, console_config is not None)
     private=sqlite(str(root/"security.sqlite"))
@@ -138,16 +172,20 @@ def initialize(root, profile, selection="architecture", console_config=None):
     return policy
 
 
-def declared_policy(profile, selection, console=False):
+def declared_policy(profile, selection, console=False, legacy=False):
     """Fixture declaration/initial grants; actual grants load from private AC."""
-    output, alias, routine_ref, role_ref = selected(selection)
-    actions={TASK:("read","write"),EVIDENCE:("read","write"),SUBMIT:("read","write"),
-             output:("read","write"),STATUS:("read","write"),routine_ref:("read","write"),
-             DRAFT:("read","write"),
-             "#MCP:filesystem:FS":("read",),role_ref:("read",),model_id(profile):("infer",),
-             "@"+EVENT:("write",),"%"+RUNNER:("write",)}
-    actions.update({"?REST:"+name:("read",) for name in REST})
-    commands = ["get", "set", "state.eq", "run.start", "run.validate", "qc."+alias]
+    rows = tuple(flow(name, legacy) for name in selected_names(selection))
+    actions={DRAFT:("read","write"), "#MCP:filesystem:FS":("read",),
+             model_id(profile):("infer",)}
+    commands = ["get", "set", "state.eq", "run.start", "run.validate"]
+    for row in rows:
+        for field in ("task", "evidence", "submit", "output", "status", "routine"):
+            actions[row[field]] = ("read", "write")
+        actions[row["role"]] = ("read",)
+        actions["@" + row["runner"]] = ("write",)
+        actions["%" + row["runner"]] = ("write",)
+        commands.append("qc." + row["alias"])
+    actions.update({"?REST:"+name:("read",) for name in rest_routes(rows)})
     if console:
         actions[">webengine"] = ("read", "start", "stop")
         commands.extend(("ls", "expose.status", "expose.start", "expose.stop"))
@@ -158,13 +196,16 @@ def declared_policy(profile, selection, console=False):
     return policy
 
 
-def compose(root, profile, provider, policy, token, endpoint, selection="architecture",
-            console_docs=None):
-    output, alias, routine_ref, role_ref = selected(selection)
-    rest = dict(REST, architecture="get " + output)
+def compose(root, profile, provider, policy, token, endpoint, selection="all",
+            console_docs=None, legacy=False):
+    if legacy and selection == "all":
+        raise ValueError("Legacy Coder installation selects one routine")
+    rows = tuple(flow(name, legacy) for name in selected_names(selection))
+    rest = rest_routes(rows)
     roles=Roles.from_roots(root/"roles",None)
     q=SelectedQ({profile["provider"]:provider},{profile["provider"]:"local"},roles,
-                {alias:{"role":role_ref,"role_digest":roles.pin(role_ref),"definition":EVIDENCE}},
+                {row["alias"]:{"role":row["role"],"role_digest":roles.pin(row["role"]),
+                               "definition":row["evidence"]} for row in rows},
                 resource,lambda plan,value:type(value) is str and bool(value.strip()))
     def canonical(mount,key):
         if mount in ("#REST","#CODERUNNER","#MCP","&R.system","&R") and key:
@@ -184,15 +225,32 @@ def compose(root, profile, provider, policy, token, endpoint, selection="archite
         if row: return target,("storage",),tuple(a for a in row if a in ("read","write"))
         return None
     def restore(state,components):
-        for address,value in ((TASK,"Inspect the supplied repository evidence and describe its architecture."),
-                              (EVIDENCE,""),(SUBMIT,False),(STATUS,"ready"),(output,"")):
-            if not state.get_entry(address)[0]: state.set(address,value)
-        found,routine=state.get_entry(routine_ref)
-        if not found: raise ValueError("System routine missing")
-        return {"coderunner:submit":("state.eq "+SUBMIT+" true",EVENT)}, {EVENT:RUNNER}, {RUNNER:routine}
+        triggers, events, runners = {}, {}, {}
+        for row in rows:
+            for field,value in (("task",""),("evidence",""),("submit",False),
+                                ("status","ready"),("output","")):
+                address = row[field]
+                if not state.get_entry(address)[0]:
+                    state.set(address,value)
+            # TER snapshots are volatile. Never replay a previous incomplete
+            # submission on startup; leave its evidence/output for inspection.
+            if (state.get_entry(row["submit"])[1] is True
+                    or state.get_entry(row["status"])[1] == "running"):
+                state.set(row["submit"],False)
+                state.set(row["status"],"interrupted")
+            found,routine=state.get_entry(row["routine"])
+            if not found:
+                raise ValueError("System routine missing: " + row["name"])
+            runner = row["runner"]
+            triggers[row["trigger"]] = ("state.eq "+row["submit"]+" true",runner)
+            events[runner] = runner
+            runners[runner] = routine
+        return triggers, events, runners
     def ter_setup(boundary,config,components):
-        controls={("event",EVENT):"@"+EVENT,("runner",RUNNER):"%"+RUNNER}
-        return boundary.ter_context(lambda name:token if name=="coderunner:submit" else None,
+        controls={(kind,row["runner"]):prefix+row["runner"] for row in rows
+                  for kind,prefix in (("event","@"),("runner","%"))}
+        triggers={row["trigger"] for row in rows}
+        return boundary.ter_context(lambda name:token if name in triggers else None,
                                     lambda kind,name:controls[(kind,name)])
     def expose_setup(config,components,errors,ingress,restricted,authenticated):
         mapping=AuthenticatedRest("#",restricted,errors,authenticated,ingress,
@@ -201,10 +259,16 @@ def compose(root, profile, provider, policy, token, endpoint, selection="archite
                 (("/","text/html; charset=utf-8","index.html"),
                  ("/app.js","text/javascript; charset=utf-8","app.js"),
                  ("/style.css","text/css; charset=utf-8","style.css"))}
-        if selection != "architecture":
-            mime, page = assets["/"]
-            page = page.decode("utf-8").replace("Architecture task", selection.title()+" task").replace("Run architecture routine", "Run "+selection+" routine").replace(OUTPUT, output).replace("Inspect the supplied repository evidence and describe its architecture.", "Complete the selected task using supplied evidence.")
-            assets["/"] = (mime, page.encode("utf-8"))
+        # Only trusted enumerated workflow names and symbolic addresses are
+        # projected here; the browser selects a fixed route, never a CS line.
+        options = "".join(
+            '<option value="{name}" data-prefix="{prefix}" data-result="{result}" '
+            'data-output="{output}">{label}</option>'.format(
+                name=row["name"], prefix=row["route"].replace(":","/"),
+                result=row["result_route"].replace(":","/"), output=row["output"],
+                label=row["name"].title()) for row in rows)
+        mime, page = assets["/"]
+        assets["/"] = (mime, page.decode("utf-8").replace("<!-- CODER_ROUTINES -->",options).encode("utf-8"))
         if console_docs is not None:
             assets = public_assets(HERE.parents[1], assets)
         host = endpoint["host"] + ("" if endpoint["port"] == 443 else ":"+str(endpoint["port"]))
@@ -263,10 +327,18 @@ def prepare_console(root, args):
     cfg, expose, coder, qcfg = (read(name) for name in ("config", "exposes", "coder", "q"))
     if type(cfg) is not dict or type(qcfg) is not dict:
         raise ValueError("Invalid selected instance configuration")
-    if (type(coder) is not dict or set(coder) != {"selection", "ollama_port"}
-            or coder["selection"] not in SELECTIONS or type(coder["ollama_port"]) is not int
+    if (type(coder) is not dict
+            or set(coder) not in ({"selection", "ollama_port"},
+                                  {"selection", "ollama_port", "scope_version"})
+            or type(coder.get("scope_version", 1)) is not int
+            or coder.get("scope_version", 1) not in (1, 2)
+            or coder["selection"] not in ("all", *SELECTIONS)
+            or type(coder["ollama_port"]) is not int
             or not 1 <= coder["ollama_port"] <= 65535):
         raise ValueError("Invalid selected Coder profile")
+    legacy = coder.get("scope_version", 1) == 1
+    if legacy and coder["selection"] == "all":
+        raise ValueError("Legacy installation cannot select all routines")
     if (type(expose) is not dict or set(expose) != {"instances", "boot_order"}
             or type(expose["instances"]) is not dict or set(expose["instances"]) != {">webengine"}
             or expose["boot_order"] not in ([], [">webengine"])):
@@ -282,23 +354,26 @@ def prepare_console(root, args):
     if type(bind) is not str or ipaddress.ip_address(bind).version != 4:
         raise ValueError("Invalid installation network address")
     selection = coder["selection"]
-    _, alias, _, _ = selected(selection)
-    profile = Profiles(qcfg, {"ollama": "local"}).resolve(alias)
+    profiles = Profiles(qcfg, {"ollama": "local"})
+    aliases = [selected(name)[1] for name in selected_names(selection)]
+    profile = profiles.resolve(aliases[0])
+    if any(profiles.resolve(alias) != profile for alias in aliases):
+        raise ValueError("This Coder composition requires one shared pinned model profile")
     provider = Ollama(port=coder["ollama_port"], mode="generate")
     if not provider.check_pin(profile):
         raise ValueError("Selected installed model pin unavailable")
     token = secrets.token_urlsafe(32)
     endpoint = dict(row, bind=bind)
-    boot = compose(root, profile, provider, declared_policy(profile, selection, True),
-                   token, endpoint, selection, {"exposes": expose, "coder": coder})
+    boot = compose(root, profile, provider, declared_policy(profile, selection, True, legacy),
+                   token, endpoint, selection, {"exposes": expose, "coder": coder}, legacy)
     url = "https://" + row["host"] + ("" if row["port"] == 443 else ":" + str(row["port"]))
-    return boot, token, url
+    return boot, token, url, runner_names(selection, legacy)
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root",type=Path,required=True,help="New isolated development installation directory")
-    parser.add_argument("--routine",choices=tuple(SELECTIONS),default="architecture")
+    parser.add_argument("--routine",choices=("all", *SELECTIONS),default="all")
     parser.add_argument("--model",required=True)
     parser.add_argument("--digest",required=True)
     parser.add_argument("--cert",required=True)
@@ -327,7 +402,8 @@ def main():
         "port":args.port,"cert":args.cert,"key":args.key},args.routine)
     try:
         boot.start()
-        boot.execute("run.start "+RUNNER,token).require_success()
+        for runner in runner_names(args.routine):
+            boot.execute("run.start "+runner,token).require_success()
         print("CodeRunner Expose: https://"+args.host+":"+str(args.port),flush=True)
         print("Selected routine: "+args.routine,flush=True)
         print("Operator bearer token: "+token,flush=True)
@@ -335,7 +411,7 @@ def main():
         while True:
             result=boot.step()
             if isinstance(result,Error):
-                boot.execute("set "+STATUS+' "error"',token).require_success()
+                print(result, flush=True)
             time.sleep(.005)
     except KeyboardInterrupt:
         pass

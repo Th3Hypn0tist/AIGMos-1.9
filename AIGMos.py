@@ -487,8 +487,8 @@ def main(argv=None):
     parser.add_argument("--profile", choices=("local", "coder"), default="local",
                         help="Trusted local build selection; coder is the isolated development vertical")
     parser.add_argument("--initialize", action="store_true", help="Provision a fresh Coder development root")
-    parser.add_argument("--routine", choices=("architecture","review","plan","implementation","routine","role","tool"),
-                        default="architecture", help="Initial Coder fixture routine")
+    parser.add_argument("--routine", choices=("all","architecture","review","plan","implementation","routine","role","tool"),
+                        default="all", help="Selected Coder workflow set")
     parser.add_argument("--model")
     parser.add_argument("--digest")
     parser.add_argument("--cert")
@@ -517,11 +517,12 @@ def main(argv=None):
         if args.profile == "coder":
             if not interactive or root == SOURCE_ROOT:
                 parser.error("Coder development selection needs an explicit separate --root and local terminal")
-            from development.coderunner.expose import prepare_console, RUNNER
-            boot, credential, browser_url = prepare_console(root, args)
+            from development.coderunner.expose import prepare_console
+            boot, credential, browser_url, runners = prepare_console(root, args)
             view_info["name"] = "AIGMos Coder (development)"
             boot.start()
-            boot.execute("run.start " + RUNNER, credential).require_success()
+            for runner in runners:
+                boot.execute("run.start " + runner, credential).require_success()
             print("Local Coder test profile. Browser URL after Expose start: " + browser_url)
             print("Copy the volatile HTTPS bearer token:")
             print(credential, flush=True)

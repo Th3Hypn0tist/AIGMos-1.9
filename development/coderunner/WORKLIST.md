@@ -214,3 +214,17 @@ Track each routine with its exact symbol, step index, command identity, provider
   Owner runs `test boot` and `PYTHONPATH=. python3 tests/coderunner_expose.py`.
   The selected profile still binds one QC alias, not all seven concurrently;
   general editor admission, namespace migration and WebEngine controls remain open.
+
+## Coder multi-workflow composition (owner execution pending)
+
+- Fresh normal Coder development initialization selects all seven existing System
+  routines by default; each has its exact QC binding, pinned role, trigger/event/
+  runner and separate input/status/output scope. One selected BOOT, no second runner.
+- Existing selection flag may restrict the new installation to one workflow. Old
+  single-workflow roots retain their copied definitions and private policy unchanged.
+- HTML development projection selects a fixed workflow route; no arbitrary CS ingress.
+  All results are drafts. No implicit grant migration, file execution or tool admission.
+- Native protected integration fixture extended for all seven commands, result isolation
+  and interrupted restart. Owner execution pending. The generic .tmpl-driven editor
+  projection, MCP tool loop, actual Studio authoring, prompts/bot/tool editors and
+  explicit admission remain open. Same-workflow multi-client submission is not atomic.

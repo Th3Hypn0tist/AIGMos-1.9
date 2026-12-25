@@ -6,39 +6,39 @@
     "set #CODERUNNER:STATUS \"complete\""
   ],
   "review": [
-    "set #CODERUNNER:STATUS \"running\"",
-    "set #REST:run false",
-    "qc.review #CODERUNNER:REVIEW #REST:task",
-    "set #CODERUNNER:STATUS \"complete\""
+    "set #CODERUNNER:review:STATUS \"running\"",
+    "set #REST:review:run false",
+    "qc.review #CODERUNNER:REVIEW #REST:review:task",
+    "set #CODERUNNER:review:STATUS \"complete\""
   ],
   "plan": [
-    "set #CODERUNNER:STATUS \"running\"",
-    "set #REST:run false",
-    "qc.plan #CODERUNNER:PLAN #REST:task",
-    "set #CODERUNNER:STATUS \"complete\""
+    "set #CODERUNNER:plan:STATUS \"running\"",
+    "set #REST:plan:run false",
+    "qc.plan #CODERUNNER:PLAN #REST:plan:task",
+    "set #CODERUNNER:plan:STATUS \"complete\""
   ],
   "implementation": [
-    "set #CODERUNNER:STATUS \"running\"",
-    "set #REST:run false",
-    "qc.implementation #CODERUNNER:IMPLEMENTATION_DRAFT #REST:task",
-    "set #CODERUNNER:STATUS \"complete\""
+    "set #CODERUNNER:implementation:STATUS \"running\"",
+    "set #REST:implementation:run false",
+    "qc.implementation #CODERUNNER:IMPLEMENTATION_DRAFT #REST:implementation:task",
+    "set #CODERUNNER:implementation:STATUS \"complete\""
   ],
   "routine": [
-    "set #CODERUNNER:STATUS \"running\"",
-    "set #REST:run false",
-    "qc.routine #CODERUNNER:ROUTINE_DRAFT #REST:task",
-    "set #CODERUNNER:STATUS \"complete\""
+    "set #CODERUNNER:routine:STATUS \"running\"",
+    "set #REST:routine:run false",
+    "qc.routine #CODERUNNER:ROUTINE_DRAFT #REST:routine:task",
+    "set #CODERUNNER:routine:STATUS \"complete\""
   ],
   "role": [
-    "set #CODERUNNER:STATUS \"running\"",
-    "set #REST:run false",
-    "qc.role #CODERUNNER:ROLE_DRAFT #REST:task",
-    "set #CODERUNNER:STATUS \"complete\""
+    "set #CODERUNNER:role:STATUS \"running\"",
+    "set #REST:role:run false",
+    "qc.role #CODERUNNER:ROLE_DRAFT #REST:role:task",
+    "set #CODERUNNER:role:STATUS \"complete\""
   ],
   "tool": [
-    "set #CODERUNNER:STATUS \"running\"",
-    "set #REST:run false",
-    "qc.tool #CODERUNNER:TOOL_DRAFT #REST:task",
-    "set #CODERUNNER:STATUS \"complete\""
+    "set #CODERUNNER:tool:STATUS \"running\"",
+    "set #REST:tool:run false",
+    "qc.tool #CODERUNNER:TOOL_DRAFT #REST:tool:task",
+    "set #CODERUNNER:tool:STATUS \"complete\""
   ]
 }
