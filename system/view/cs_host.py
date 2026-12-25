@@ -66,7 +66,9 @@ class ConsoleSession:
         self.expose_message = ""
         self.expose_ports = None
         self.expose_port_offset = 0
-        self.append("Ready | /help  /expose  /clear  /greeting  /exit | PgUp/PgDn scroll")
+        self.site_request = None
+        self.site_title = None
+        self.append("Ready | /help  /expose  /site  /cs  /clear  /greeting  /exit | PgUp/PgDn scroll")
 
     def append(self, text):
         for line in str(text).split("\n"):
@@ -91,6 +93,16 @@ class ConsoleSession:
             self.expose_message = ""
             self.expose_ports = None
             self.refresh_expose()
+            return
+        if line.strip() == "/site" or line.strip().startswith("/site "):
+            args = line.strip().split()[1:] or ["index.tmpl"]
+            if len(args) not in (1, 2) or (len(args) == 2 and args[1] != "draft"):
+                self.append("Usage: /site [path.tmpl [draft]]")
+            else:
+                self.site_request = (args[0], len(args) == 2)
+            return
+        if line.strip() == "/cs":
+            self.site_request = ()
             return
         if line.strip() == "/exit":
             self.closed = True
@@ -256,7 +268,8 @@ class ConsolePanel:
         if self.kind == "monitor":
             lines = session.expose_lines() if session.expose_mode else tuple(session.lines)
         elif self.kind == "label":
-            lines = ("Expose | " + session.title if session.expose_mode else session.title,)
+            lines = ("Expose | " + session.title if session.expose_mode else
+                     (session.site_title or session.title),)
         else:
             lines = (session.text,)
         return ViewFrame(self.kind, "", lines)
@@ -330,8 +343,11 @@ def splash(screen, tick):
     screen.refresh()
 
 
-def run_console(view, session):
+def run_console(view, session, load_site=None):
+    active = view
+
     def run(screen):
+        nonlocal active
         screen.keypad(True)
         screen.timeout(10)
         splash(screen, session.tick)
@@ -347,8 +363,27 @@ def run_console(view, session):
 
         while not session.closed:
             session.tick()
+            if session.site_request is not None:
+                request, session.site_request = session.site_request, None
+                try:
+                    if not request:
+                        replacement = view
+                    elif load_site is None:
+                        raise ValueError("Site not selected")
+                    else:
+                        replacement = load_site(*request)
+                except Error as error:
+                    session.append(diagnostic(error))
+                except ValueError:
+                    session.append("[error] Site View unavailable or unsupported panel binding")
+                else:
+                    if active is not view:
+                        active.close()
+                    active = replacement
+                    session.site_title = None if active is view else active.title
+                    previous = None
             height, width = screen.getmaxyx()
-            frames = view.frames()
+            frames = active.frames()
             snapshot = (height, width, frames, session.cursor, session.scroll)
             if snapshot != previous:
                 previous = snapshot
@@ -356,7 +391,7 @@ def run_console(view, session):
                 cursor_position = None
                 if height >= 2 and width >= 2:
                     by_id = dict(frames)
-                    for identity, attrs, rect in view.layout(width, height):
+                    for identity, attrs, rect in active.layout(width, height):
                         x, y, w, h = rect
                         border = attrs.get("border", "").lower() in ("1", "true", "yes", "on")
                         if border:
@@ -368,7 +403,7 @@ def run_console(view, session):
                                 draw(y+dy, x, "|", 1)
                                 draw(y+dy, x+w-1, "|", 1)
                             x, y, w, h = x+1, y+1, w-2, h-2
-                        kind = view.panel(identity).kind if identity is not None else "text"
+                        kind = active.panel(identity).kind if identity is not None else "text"
                         if kind == "cs":
                             if session.expose_mode:
                                 draw(y+h-1, x, "Esc: return to CS", w)
@@ -422,4 +457,8 @@ def run_console(view, session):
     try:
         return curses.wrapper(run)
     finally:
-        view.close()
+        try:
+            if active is not view:
+                active.close()
+        finally:
+            view.close()

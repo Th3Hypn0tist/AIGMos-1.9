@@ -1,4 +1,4 @@
-# deps: ["TEST", "BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "HELP", "CS_VIEW", "STATIC_HTML", "WEBENGINE", "EXPOSE_CONTROL", "LIB", "INSTALL"]
+# deps: ["TEST", "BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "HELP", "CS_VIEW", "STATIC_HTML", "WEBENGINE", "EXPOSE_CONTROL", "LIB", "INSTALL", "SITE"]
 # libs: ["ERROR", "DEPENDENCY_VALIDATOR", "SOURCE_SNAPSHOT", "LOCAL_PROFILE", "PANEL_LIB", "ONBOARD_CONFIG"]
 # target: CP
 """AIGMos 1.9 selected local CP checkout entrypoint (POSIX console).
@@ -23,7 +23,7 @@ from system.boot import Boot, _root_valid, _boot_script
 from system.lib.contracts.errors import Error
 from system.lib.build.snapshot import Snapshot
 from system.lib.build.dependency_validator import ValidationError
-from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS, STATIC_CP_ROOTS, WEBENGINE_CP_ROOTS, LIB_CP_ROOTS, INSTALL_CP_ROOTS, LOCAL_ADAPTER_INTERFACES
+from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS, STATIC_CP_ROOTS, WEBENGINE_CP_ROOTS, LIB_CP_ROOTS, INSTALL_CP_ROOTS, SITE_CP_ROOTS, LOCAL_ADAPTER_INTERFACES
 from system.library.expose.static_html import instance_options as static_options, StaticHTMLBinding
 from system.library.expose.webengine import WebEngineBinding, DEFAULT_PORT as WEBENGINE_PORT
 from system.library.commands.expose_control import register as register_expose
@@ -113,9 +113,9 @@ def _local_config(config, components):
     selected_libraries = set(bindings).intersection(libraries)
     if (set(state) - {"backend", "structured", "bindings", "custom"}
             or state.get("backend", "sqlite") != "sqlite"
-            or state.get("structured", False) != ("#SETUPS" in bindings or bool(selected_libraries))
+            or state.get("structured", False) != (bool({"#SETUPS", "#SITE"}.intersection(bindings)) or bool(selected_libraries))
             or state.get("custom", [])
-            or set(bindings) - ({"$SQLITE", "$MEM", "#SETUPS"} | set(libraries))
+            or set(bindings) - ({"$SQLITE", "$MEM", "#SETUPS", "#SITE"} | set(libraries))
             or (selected_libraries and selected_libraries != set(libraries))
             or "$SQLITE" not in bindings
             or set(config["event"]) != {"capacity"}
@@ -162,7 +162,8 @@ def _local_dependencies(root, config, components):
     protected = (root / "config").resolve()
     definition_dirs = tuple((root / spec["config"]["directory"]).resolve()
                             for name, spec in library_bindings().items() if name in bindings)
-    for mount in ("$SQLITE", "#SETUPS"):
+    sqlite_paths = []
+    for mount in ("$SQLITE", "#SETUPS", "#SITE"):
         if mount not in bindings:
             continue
         path = (root / bindings[mount]["config"]["path"]).resolve()
@@ -170,12 +171,11 @@ def _local_dependencies(root, config, components):
                 or path == protected or protected in path.parents
                 or path in ((root / "config.json").resolve(), (root / "boot.cs").resolve())):
             return False
-    if "#SETUPS" in bindings:
-        basic = (root / bindings["$SQLITE"]["config"]["path"]).resolve()
-        setups = (root / bindings["#SETUPS"]["config"]["path"]).resolve()
-        if basic == setups or (basic.exists() and setups.exists()
-                               and os.path.samefile(basic, setups)):
+        if any(path == previous or (path.exists() and previous.exists()
+                                     and os.path.samefile(path, previous))
+               for previous in sqlite_paths):
             return False
+        sqlite_paths.append(path)
     return True
 
 
@@ -361,7 +361,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
     root = Path(root).resolve()
     # Ordinary source closure gate before opening any selected adapter.
     # This is not a signature check or full installation/artifact validator.
-    roots = (CS_VIEW_ROOTS if interactive else LOCAL_CP_ROOTS) + STATIC_CP_ROOTS + WEBENGINE_CP_ROOTS + LIB_CP_ROOTS + INSTALL_CP_ROOTS
+    roots = (CS_VIEW_ROOTS if interactive else LOCAL_CP_ROOTS) + STATIC_CP_ROOTS + WEBENGINE_CP_ROOTS + LIB_CP_ROOTS + INSTALL_CP_ROOTS + SITE_CP_ROOTS
     if test_enabled:
         roots += TEST_CP_ROOTS
     report = selection(Snapshot(SOURCE_ROOT), "CP", roots)
@@ -415,11 +415,23 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
         if install_enabled:
             registry.register_source("/system/library/commands/install.py",
                                      bind_install(errors, state, ter, root), effect="control")
-        if setup_enabled:
+        if setup_enabled or "#SITE" in config["state"]["bindings"]:
             registry.register_source("/system/library/commands/import/code.py",
                                      import_code.bind(errors, state, root,
                                          {bundled: (SOURCE_ROOT, "library/setups")}),
                                      effect="write")
+        if "#SITE" in config["state"]["bindings"]:
+            from system.view.engine import declared_site, project_site_layout
+            from system.library.commands.site.tree import bind as bind_tree
+            from system.library.commands.site.preview import bind as bind_preview
+            from system.library.commands.site.publish import bind as bind_publish
+            registry.register_source("/system/library/commands/site/tree.py",
+                                     bind_tree(errors, state, declared_site), effect="read")
+            registry.register_source("/system/library/commands/site/preview.py",
+                                     bind_preview(errors, state, declared_site,
+                                                  project_site_layout), effect="read")
+            registry.register_source("/system/library/commands/site/publish.py",
+                                     bind_publish(errors, state, declared_site), effect="write")
         return names
 
     def validate_exposes(value):
@@ -440,7 +452,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
     def open_library(directory, mode, value_type=None):
         return lib(str(library_directory(root, directory)), mode, value_type)
 
-    return Boot("CP", str(root), ("$SQLITE", "$MEM", "#SETUPS", *library_bindings()), (), "$SQLITE",
+    return Boot("CP", str(root), ("$SQLITE", "$MEM", "#SETUPS", "#SITE", *library_bindings()), (), "$SQLITE",
                 {"mem": (mem, ("storage", "navigation", "atomic_tree")),
                  "sqlite": (RootBoundSQLiteFactory(root).open, ("storage", "navigation", "atomic_tree")),
                  "lib": (open_library, ("storage", "navigation"))},
@@ -535,14 +547,27 @@ def main(argv=None):
         boot = build(root, interactive, view_info)
         boot.start()
         if interactive:
-            from system.view.engine import ViewEngine, PanelRegistry
+            from system.view.engine import ViewEngine, PanelRegistry, resolve_template
             from system.view.cs_host import ConsoleSession, compose_console, run_console
             session = ConsoleSession(boot.execute, boot.step,
                                      view_info["name"] + " | AIGMos 1.9 | CS")
             template = (SOURCE_ROOT / "system/library/views/cs/view.tmpl").read_text(
                 encoding="utf-8")
+            def load_site(path, draft):
+                from system.library.commands.site.support import symbol
+                symbol(path)
+                suffix = " draft" if draft else ""
+                boot.execute("site.preview " + path + suffix).require_success()
+                inventory = boot.execute("site.tree").require_success().value["templates"]
+                selected = {name: boot.execute("get " + symbol(name)).require_success().value
+                            for name in inventory}
+                if draft:
+                    selected[path] = boot.execute("get $studio:draft").require_success().value
+                return compose_console(ViewEngine, PanelRegistry,
+                                       resolve_template(selected, path), session)
+
             status = run_console(compose_console(ViewEngine, PanelRegistry, template, session),
-                                 session)
+                                 session, load_site)
         else:
             status = console(boot, sys.stdin.fileno())
     except KeyboardInterrupt:

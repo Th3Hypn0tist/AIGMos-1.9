@@ -356,3 +356,18 @@ Read [GUI_ARCHITECTURE.md](GUI_ARCHITECTURE.md) and [HANDOVER.md](HANDOVER.md) f
   panel parameter inventory, Studio seed and authorized edit/save/publish.
 - BUILD.real_closure remains owner verification pending; request precise local
   failure output if still failing. Do not mask the error.
+
+## Local #SITE / console preview increment (owner execution pending)
+
+- Owner reported previous shared resolver fixture passing.
+- Selected `#SITE` SQLite mount via ordinary config, explicit Page IDs in
+  layout root, derived tree and geometry, actual local CS tree/preview/publish
+  commands with source manifests. One draft slot, no direct filesystem write.
+- Hand-authored Studio console seed and normal /site preview /cs navigation.
+  No authenticated browser write or interactive graphical editing yet.
+- Corrected INSTALL misplaced HC.STATE dependency declaration, without
+  changing private HC.STATE or build rules. Owner tests: BUILD.real_closure,
+  BUILD.site_local and BUILD.module_install, normal `test build` / `test boot`.
+- Next: actual reusable Studio panel inventory and graphical placement/
+  reorder/resize/binding authoring, authenticated DWH/WebEngine composition
+  on the same #SITE data. Preserve existing domain services.

@@ -1,0 +1,86 @@
+{
+  "kind": "AIGMOS_MODULE",
+  "protocol": "AIGMOS_MODULE_V2",
+  "version": 1,
+  "type": "command",
+  "module_id": "SITE",
+  "summary": "Selected local CP #SITE template projection and explicit draft publication.",
+  "entrypoints": {
+    "commands": {
+      "site.tree": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/site/tree.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/site.tree"
+      },
+      "site.preview": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/site/preview.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/site.preview"
+      },
+      "site.publish": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/site/publish.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/site.publish"
+      }
+    }
+  },
+  "capabilities": [
+    {
+      "command": "site.tree",
+      "effect": "read"
+    },
+    {
+      "command": "site.preview",
+      "effect": "read"
+    },
+    {
+      "command": "site.publish",
+      "effect": "write"
+    }
+  ],
+  "roots": [],
+  "policies": {
+    "authority": "Selected ordinary local CP operator; no AC or remote registration; no permission inferred from layout.",
+    "registration": "AIGMos.py#build registers only for explicit #SITE mount.",
+    "owned_state": "No separate store. Published .tmpl text is selected #SITE; a single draft is $studio:draft. Actual STATE facade and shared View projection are injected."
+  },
+  "tests": [
+    "BUILD.site_local"
+  ],
+  "dependency_class": "system",
+  "external_communication": [],
+  "requires": [
+    {
+      "kind": "core_api",
+      "ref": "HC.CS",
+      "origin": "source_header"
+    },
+    {
+      "kind": "library",
+      "ref": "ERROR",
+      "origin": "source_header"
+    }
+  ],
+  "optional_requires": [],
+  "provides": [
+    "site.tree",
+    "site.preview",
+    "site.publish"
+  ],
+  "target_requirements": [
+    "CP local operator and selected #SITE structured STATE mount"
+  ],
+  "resources": [
+    "bindings.json"
+  ],
+  "lifecycle": {
+    "cleanup_plan_ref": "bindings.json#/cleanup",
+    "runtime_resources": []
+  }
+}

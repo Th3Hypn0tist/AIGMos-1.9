@@ -89,3 +89,15 @@ with explicit operator-authorized draft save and publication. Do not claim a
 working Studio yet. Run locally `PYTHONPATH=. python3 tests/test_web_layout_projection.py`,
 then normal `test build` and `test boot`; report exact failures. No autonomous
 execution was performed.
+
+## Local selected SITE continuation
+
+Owner reported the shared resolver tests passing. New candidate implementation
+selects ordinary CP #SITE via explicit config mount and derives navigation /
+geometry from its .tmpl text. Actual local commands: site.tree, site.preview,
+site.publish. Draft remains $studio:draft; the ordinary terminal can open
+published or draft source via /site, with /cs return. See
+library/metamodules/studio/README.md and GUI_ARCHITECTURE.md. No browser
+write endpoint or full DWH producer, visual Studio editor or Coder panel
+registration yet. Fix for INSTALL's forbidden HC.STATE declaration included;
+no autonomous tests. Owner test build/boot and exact output required.

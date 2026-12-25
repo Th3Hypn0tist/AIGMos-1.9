@@ -114,3 +114,43 @@ Normal WebEngine remains public read-only transport; authenticated Studio
 projection, panel inventory/parameter schema, layout editing, draft save and
 publish are not implemented in this increment. Existing BUILD.real_closure
 failure still needs the actual local owner error; no speculative build change.
+
+## Normal local CP #SITE selection (owner execution pending)
+
+The previous resolver fixture was owner-reported passing. A new optional
+normal CP selection supports #SITE on an existing SQLite adapter bound by
+the owner's config, not an additional hierarchy store or process. The
+published entries are exactly UTF-8 .tmpl text at addresses such as
+`#SITE:index.tmpl` and `#SITE:coder:routine.tmpl`. The transient selected
+mapping is reconstructed through the existing STATE facade. A draft is
+the existing single operator value `$studio:draft`; neither draft nor
+preview changes the published tree. `site.publish <path.tmpl>` validates the
+whole candidate before one STATE write. It publishes only layout data,
+not execution, admission or access. General local owner CS can still
+write STATE directly, so this is not structural/AC enforcement over all
+possible writes. The active-AC composition does not select these commands.
+
+A provisional explicit `id` on a .tmpl root layout supplies a Page identity
+to the existing SiteTree compatibility helper (no path-derived canonical
+ID). No id denotes a reusable fragment. Directory `index.tmpl`, title,
+ordering and include conventions remain UNLOCKED. No separate #WEB store;
+`site.preview` returns the derived navigation and existing shared geometry.
+Normal local CP uses structured STATE without selecting full DWH; DWH
+canonical Page/placement admission and actual WebEngine authenticated
+composition are still open. Do not expose these new commands through the
+public HTTP transport.
+
+The normal terminal View host can open the same selected source using
+`/site [path.tmpl [draft]]`, and `/cs` returns to the ordinary console.
+Only existing ConsolePanel types and declared bindings are available in
+that host at this point. The hand-authored Studio console seed is
+`library/metamodules/studio/site/index.tmpl`; this is an operational
+layout preview shell, not yet a graphical panel-placement editor.
+See that package's README for explicit mount selection and bootstrap.
+No owner config is modified automatically.
+
+The install build dependency declaration is corrected: the existing
+injected STATE facade is not a forbidden direct HC.STATE dependency.
+INSTALL header, module manifest and provisional interface inventory agree.
+No HardCore rule is weakened. Owner still must run `test build` and
+`test boot`, including BUILD.real_closure and BUILD.site_local.

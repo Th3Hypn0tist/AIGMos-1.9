@@ -248,6 +248,27 @@ def project_site_tree(templates, page_ids):
     return nodes["/"][0]
 
 
+
+def declared_site(templates):
+    """Derive navigation from explicit Page IDs in selected layout roots.
+
+    A root layout's id is supplied by its declaration, never generated from
+    its path. No id denotes a reusable template, not a navigation entry.
+    The local CP host uses this candidate projection; full protected DWH
+    admission remains separate.
+    """
+    if type(templates) is not dict or len(templates) > MAX_SITE_PAGES:
+        raise ValueError("Invalid selected template inventory")
+    page_ids = {}
+    for path in sorted(templates):
+        _, _, tree = parse_layout(resolve_template(templates, path))
+        if "id" in tree["attrs"]:
+            page_ids[path] = tree["attrs"]["id"]
+    if not templates:
+        return None
+    return project_site_tree(templates, page_ids)
+
+
 def project_site_layout(templates, path):
     """Derive web geometry from the same resolver used by ViewEngine."""
     return project_web_layout(resolve_template(templates, path))

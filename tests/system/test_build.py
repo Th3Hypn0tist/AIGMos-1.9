@@ -1880,6 +1880,93 @@ def test_module_install():
             boot.close()
 
 
+
+def test_site_local():
+    import os
+    import json
+    from AIGMos import build, SOURCE_ROOT, default_exposes
+    from system.lib.onboarding import configuration
+    from system.lib.contracts.errors import Error
+    from system.view.engine import ViewEngine, PanelRegistry
+    from system.view.cs_host import ConsoleSession, compose_console
+    from system.lib.build.local_profile import SITE_CP_ROOTS
+    if os.name != "posix":
+        return
+    rejects(lambda: selection(real_snapshot(), "MP", ROOTS + SITE_CP_ROOTS), "Incompatible target")
+    seed = (SOURCE_ROOT / "library/metamodules/studio/site/index.tmpl").read_text(
+        encoding="utf-8")
+    page = '<layout id="routine" title="Routine"><row><monitor id=status target="$private:status"></row></layout>'
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        cfg = configuration(32, 32)
+        cfg["state"]["bindings"]["#SITE"] = {"adapter": "sqlite", "config": {"path": "site.sqlite"}}
+        (root / "config").mkdir()
+        (root / "config/config.json").write_text(json.dumps(cfg))
+        (root / "config/exposes.json").write_text(json.dumps(default_exposes()))
+        boot = build(root)
+        try:
+            boot.start()
+            call = boot.execute
+            check(call("site.tree").require_success().value == {"templates": [], "tree": None},
+                  "Implicit site seed")
+            call("set $studio:draft " + json.dumps(seed)).require_success()
+            preview = call("site.preview index.tmpl draft").require_success().value
+            check(preview["tree"]["id"] == "studio", "Page identity lost")
+            check(call("get #SITE:index.tmpl").is_failure(), "Preview published draft")
+            call("site.publish index.tmpl").require_success()
+            session = ConsoleSession(call, boot.step, "Test")
+            view = compose_console(ViewEngine, PanelRegistry,
+                                   call("get #SITE:index.tmpl").require_success().value,
+                                   session)
+            try:
+                check(view.title == "Studio" and view.panel().kind == "cs",
+                      "Studio seed incompatible with ordinary View")
+                session.text = "/site index.tmpl draft"
+                session.submit()
+                check(session.site_request == ("index.tmpl", True), "Draft View request")
+                session.text = "/cs"
+                session.submit()
+                check(session.site_request == (), "Return to ordinary CS")
+            finally:
+                view.close()
+            call("set $studio:draft " + json.dumps(page)).require_success()
+            call("site.publish routine.tmpl").require_success()
+            view = call("site.preview routine.tmpl").require_success().value
+            check(view["layout"]["children"][0]["cells"][0]["children"] ==
+                  [{"type": "panel", "id": "status"}], "Private panel binding exported")
+            check(view["tree"]["children"][0]["id"] == "routine", "Missing child")
+            call("set $studio:draft " + json.dumps(page.replace('id="routine"', 'id="studio"'))).require_success()
+            check(call("site.publish routine.tmpl").is_failure(), "Duplicate Page ID published")
+            check(call("get #SITE:routine.tmpl").require_success().value == page,
+                  "Rejected draft changed source")
+            check(call("site.publish ../other.tmpl").is_failure(), "Unsafe path admitted")
+            call('set $studio:draft "<layout><row></layout>"').require_success()
+            check(call("site.publish routine.tmpl").is_failure(), "Malformed layout published")
+            check(call("get #SITE:routine.tmpl").require_success().value == page,
+                  "Malformed draft changed source")
+        finally:
+            boot.close()
+        boot = build(root)
+        try:
+            boot.start()
+            check(boot.execute("site.tree").require_success().value["templates"] ==
+                  ["index.tmpl", "routine.tmpl"], "Site persistence")
+        finally:
+            boot.close()
+        cfg["state"]["bindings"]["#SITE"]["config"]["path"] = "setups.sqlite"
+        (root / "config/config.json").write_text(json.dumps(cfg))
+        boot = build(root)
+        try:
+            try:
+                boot.start()
+            except Error as error:
+                check(error.record["code"] == "BOOT_DEPENDENCY", "Wrong alias rejection")
+            else:
+                raise AssertionError("Aliased site storage accepted")
+        finally:
+            boot.close()
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -1903,6 +1990,7 @@ BUILD_CASES = (
     ("BUILD.onboarding_provision", test_onboarding_provision),
     ("BUILD.onboarding_system_library", test_onboarding_system_library),
     ("BUILD.module_install", test_module_install),
+    ("BUILD.site_local", test_site_local),
     ("BUILD.onboarding_cancel_existing", test_onboarding_cancel_existing),
     ("BUILD.onboarding_publication", test_onboarding_publication),
     ("BUILD.onboarding_full_config_validation", test_onboarding_full_config_validation),

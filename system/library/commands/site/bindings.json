@@ -1,0 +1,65 @@
+{
+  "interfaces": {
+    "site.tree": {
+      "module_id": "SITE",
+      "type": "command",
+      "operation_id": "site.tree",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "projection",
+          "type_ref": "selected template paths and derived SiteTree"
+        }
+      ],
+      "result_contract": "CS internal Outcome / CSo",
+      "effect": "read"
+    },
+    "site.preview": {
+      "module_id": "SITE",
+      "type": "command",
+      "operation_id": "site.preview",
+      "inputs": [
+        {
+          "name": "path",
+          "type_ref": "selected relative .tmpl path"
+        },
+        {
+          "name": "mode",
+          "type_ref": "optional literal draft"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "projection",
+          "type_ref": "site navigation and shared panel geometry"
+        }
+      ],
+      "result_contract": "CS internal Outcome / CSo",
+      "effect": "read"
+    },
+    "site.publish": {
+      "module_id": "SITE",
+      "type": "command",
+      "operation_id": "site.publish",
+      "inputs": [
+        {
+          "name": "path",
+          "type_ref": "selected relative .tmpl path"
+        }
+      ],
+      "outputs": [],
+      "result_contract": "CS internal Outcome / CSo",
+      "effect": "write"
+    }
+  },
+  "cleanup": {
+    "module_id": "SITE",
+    "actions": [
+      "Close command admission. Do not delete drafts or published templates. No module-owned live resource."
+    ]
+  },
+  "source_evidence": {
+    "composition": "AIGMos.py#build",
+    "direct_external_communication": "No direct external channel; existing STATE and View facades are injected."
+  }
+}

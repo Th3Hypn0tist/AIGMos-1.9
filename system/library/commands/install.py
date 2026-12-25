@@ -1,4 +1,4 @@
-# deps: ["HC.CS", "HC.STATE", "HC.TER"]
+# deps: ["HC.CS", "HC.TER"]
 # libs: ["ERROR"]
 # target: CP
 """Explicit module-owned definition installation; no discovery or execution.
