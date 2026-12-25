@@ -186,3 +186,8 @@ Read [ROUTINE_COMPOSITION.md](ROUTINE_COMPOSITION.md) for the authoritative curr
 ## Latest owner decisions — Studio composition
 
 Read [STUDIO_COMPOSITION.md](STUDIO_COMPOSITION.md) first for the updated MetaModule hierarchy, bootstrap, TOOL clarification and unified delivery. It supersedes conflicting earlier Studio/Coder naming and delivery order.
+
+
+## Shared all-editor structure audit — 2026-12-25
+
+Read [STUDIO_STRUCTURE_AUDIT.md](STUDIO_STRUCTURE_AUDIT.md) before the next implementation. Audited branch HEAD `85aac00b0a756e042be3f5ee6c2569ff10f136e4` without executing code or tests. The audit classifies implemented code, UNLOCKED design, contract gaps and duplicate mechanisms for every independent editor, project/chat memory, MetaModule composition, System Library bootstrap, #SITE/#WEB, and authentication. Critical blockers: existing install.json handles only routine/prompt/event/runner definitions, not a complete MetaModule assembly; current #SITE is static/unbound and its DWH #WEB authority needs reconciliation; #T/#ROLES naming conflicts with owner targets; nested routine and QC+lint retries lack proved registered command closure; Tool/MCP normal integration and project memory not selected; protected normal Expose not wired. No locked contract modification. Preserve latest STUDIO_COMPOSITION.md precedence. Owner's 320/320 result is historical and was not rerun.

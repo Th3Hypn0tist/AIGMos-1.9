@@ -13,3 +13,6 @@ Read [ROUTINE_COMPOSITION.md](ROUTINE_COMPOSITION.md) for the authoritative curr
 ## Latest owner decisions — Studio composition
 
 Read [STUDIO_COMPOSITION.md](STUDIO_COMPOSITION.md) first for the updated MetaModule hierarchy, bootstrap, TOOL clarification and unified delivery. It supersedes conflicting earlier Studio/Coder naming and delivery order.
+
+
+Next step: use STUDIO_STRUCTURE_AUDIT.md to close the explicit existing-CS-provider / MetaModule assembly / System library / SITE-WEB / protected Expose contract matrix BEFORE implementing editors. This is one integrated suite delivery, with owner local test only. Do not invent missing nested-routine, retry, Tool/MCP or memory implementations.
