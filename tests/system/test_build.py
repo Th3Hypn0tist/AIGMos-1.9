@@ -2449,6 +2449,122 @@ def test_metamodule_views():
             boot.close()
 
 
+def test_local_jeeves_expose():
+    """Ordinary BOOT, actual local WebEngine/REST and Q; scripted provider only."""
+    import os
+    import json
+    import shutil
+    import socket
+    import threading
+    import time
+    import http.client
+    from AIGMos import build, SOURCE_ROOT, default_exposes, expose_options
+    from system.lib.onboarding import configuration, import_system_library, provision_user_libraries, library_bindings
+    from system.lib.build.local_profile import Q_CP_ROOTS
+    if os.name != "posix":
+        return
+    selected = selection(real_snapshot(), "CP", ROOTS + Q_CP_ROOTS)
+    check("system/cm/q/worker.py" in selected["selected"], "Selected Q closure")
+    check("system/cm/accesscore/engine.py" not in selected["selected"], "Local Q selected AC")
+    digest = "a" * 64
+    class Provider:
+        def check_pin(self, profile):
+            return profile["digest"] == digest
+        def invoke(self, request, deadline):
+            raise AssertionError("Unexpected structured inference")
+        def chat(self, request, deadline):
+            assert request["role"]["role_id"] == "jeeves"
+            return {"request_id": request["request_id"], "model": "fixture",
+                    "digest": digest, "text": "Hello " + request["messages"][-1]["content"]}
+
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        import_system_library(root, SOURCE_ROOT)
+        provision_user_libraries(root)
+        package = root / "library/metamodules/jeeves_chat"
+        shutil.copytree(SOURCE_ROOT / "library/metamodules/jeeves_chat", package)
+        cfg = configuration(32, 32)
+        cfg["state"]["bindings"].update(library_bindings())
+        cfg["state"]["bindings"]["#SITE"] = {"adapter": "sqlite", "config": {"path": "site.sqlite"}}
+        (root / "config").mkdir()
+        (root / "config/config.json").write_text(json.dumps(cfg))
+        with socket.socket() as reserve:
+            reserve.bind(("127.0.0.1", 0))
+            port = reserve.getsockname()[1]
+        catalog = default_exposes()
+        catalog["instances"][">jeeves_chat"] = {"type": "webengine", "bind_ip": "127.0.0.1",
+            "port": port, "site": "#SITE:jeeves_chat", "interactive": True}
+        invalid = json.loads(json.dumps(catalog))
+        invalid["instances"][">jeeves_chat"]["bind_ip"] = "0.0.0.0"
+        rejects(lambda: expose_options(invalid), "Interactive SITE requires loopback")
+        (root / "config/exposes.json").write_text(json.dumps(catalog))
+        (root / "config/q.json").write_text(json.dumps({"default": {"provider": "ollama",
+            "model": "fixture", "digest": digest, "num_ctx": 4096, "max_tokens": 1024,
+            "timeout_seconds": 10, "stream": False, "think": False, "view_thinking": False}}))
+        boot = build(root, q_provider=Provider())
+        errors = []
+        finished = threading.Event()
+        def request(path, value=None):
+            client = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+            try:
+                client.request("GET" if value is None else "POST", path,
+                    body=None if value is None else json.dumps(value),
+                    headers={} if value is None else {"Content-Type": "application/json"})
+                result = client.getresponse()
+                return result.status, result.read()
+            finally:
+                client.close()
+        def browser():
+            try:
+                status, data = request("/lib/webengine/site-data.js")
+                check(status == 200 and b"Jeeves" in data and b"$Q:" not in data,
+                      "SITE projector leaked symbolic bindings")
+                check(request("/rest/panel/999/send", "bad")[0] == 404, "Unknown panel admitted")
+                check(request("/rest/panel/0/send", "world")[0] == 204, "Q turn not admitted")
+                deadline = time.monotonic() + 8
+                while time.monotonic() < deadline:
+                    status, payload = request("/rest/panel/0/status")
+                    if status == 200 and json.loads(payload) == "complete":
+                        break
+                    time.sleep(.02)
+                else:
+                    raise AssertionError("Local Q turn not completed")
+                status, payload = request("/rest/panel/0/history")
+                check(status == 200 and json.loads(payload)["1"]["response"] == "Hello world",
+                      "Q history projection")
+            except BaseException as error:
+                errors.append(error)
+            finally:
+                finished.set()
+        try:
+            boot.start()
+            call = boot.execute
+            call("install jeeves_chat").require_success()
+            check(call("get #SITE:jeeves_chat:index.tmpl").require_success().value ==
+                  (package / "views/index.tmpl").read_text(), "Owned SITE not published")
+            call("expose.start >jeeves_chat").require_success()
+            worker = threading.Thread(target=browser, daemon=True)
+            worker.start()
+            deadline = time.monotonic() + 12
+            while not finished.is_set() and time.monotonic() < deadline:
+                boot.step()
+                time.sleep(.002)
+            check(finished.is_set(), "Local chat browser timed out")
+            if errors:
+                raise errors[0]
+            check(call("get $Q:jeeves_chat:ch").require_success().value["1"]["response"] ==
+                  "Hello world", "Chat not written to normal STATE")
+        finally:
+            boot.close()
+        boot = build(root, q_provider=Provider())
+        try:
+            boot.start()
+            check(boot.execute("get $Q:jeeves_chat:ch").require_success().value["1"]["response"] ==
+                  "Hello world", "Chat not persistent across normal BOOT")
+        finally:
+            boot.close()
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -2473,6 +2589,7 @@ BUILD_CASES = (
     ("BUILD.onboarding_system_library", test_onboarding_system_library),
     ("BUILD.module_install", test_module_install),
     ("BUILD.metamodule_views", test_metamodule_views),
+    ("BUILD.local_jeeves_expose", test_local_jeeves_expose),
     ("BUILD.site_local", test_site_local),
     ("BUILD.studio_layout", test_studio_layout),
     ("BUILD.definition_editor", test_definition_editor),

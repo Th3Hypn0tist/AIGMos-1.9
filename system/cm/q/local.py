@@ -1,0 +1,54 @@
+# deps: []
+# libs: []
+# target: CP
+"""Explicit single-operator Q context for AC-free local BOOT.
+
+No IAM identity, policy, credentials or AC emulation. The host chooses
+the only chat bindings and model resources. Never selected with AC.
+"""
+class LocalQContext:
+    def __init__(self, execute, restricted, commands, resources, inputs, outputs):
+        self._execute, self._restricted = execute, restricted
+        self._commands = frozenset(commands)
+        self._resources = frozenset(resources)
+        self._inputs, self._outputs = frozenset(inputs), frozenset(outputs)
+
+    def capture_deferred(self, name):
+        if name not in self._commands:
+            raise ValueError("Unselected local Q command")
+        return _LocalJob(self)
+
+    def current_identity(self):
+        return "local-operator"
+
+    def authorize_resource(self, action, resource):
+        return (action, resource) in self._resources
+
+
+class _LocalJob:
+    user = "local-operator"
+
+    def __init__(self, context):
+        self._context = context
+        self._active = True
+
+    def valid(self):
+        return self._active
+
+    def command(self, name):
+        return self._active and name in ("get", "set")
+
+    def authorize(self, action, resource):
+        return self._active and self._context.authorize_resource(action, resource)
+
+    def execute(self, line, restricted=False):
+        head, _, rest = line.partition(" ")
+        target, _, value = rest.partition(" ")
+        if self._active and head == "get" and not value and target in self._context._inputs:
+            return self._context._restricted(line)
+        if self._active and not restricted and head == "set" and target in self._context._outputs and value:
+            return self._context._execute(line)
+        raise ValueError("Unselected local Q operation")
+
+    def close(self):
+        self._active = False

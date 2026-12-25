@@ -1,4 +1,4 @@
-# deps: ["Q"]
+# deps: []
 # libs: []
 # target: CP
 """Bounded transient stream mailbox; no actor, CS, STATE or persistence."""

@@ -100,7 +100,8 @@ class Boot:
                  contextual_command_setup=None, expose_setup=None,
                  state_setup=None, adapter_interfaces=None,
                  authenticated_expose_setup=None, mounted_command_setup=None,
-                 deferred_setup=None, expose_clock=None, authenticated_expose_control=None):
+                 deferred_setup=None, expose_clock=None, authenticated_expose_control=None,
+                 local_deferred_setup=None):
         self._errors = ErrorSystem()
         self._logging = LogSystem()
         self._errors.bind_failed_cs_sink(self._logging.record_failure)
@@ -119,6 +120,7 @@ class Boot:
         self._contextual_setup = contextual_command_setup
         self._mounted_command_setup = mounted_command_setup
         self._deferred_setup = deferred_setup
+        self._local_deferred_setup = local_deferred_setup
         self._deferred = None
         self._restore = restore
         self._check_dependencies = check_dependencies
@@ -203,6 +205,9 @@ class Boot:
                 not selected_ac or not self._access_active
                 or not callable(self._deferred_setup)):
             self._fail("BOOT_AC_REQUIRED", "Deferred service requires active AC")
+        if self._local_deferred_setup is not None and (selected_ac or self._access_active
+                or self._deferred_setup is not None or not callable(self._local_deferred_setup)):
+            self._fail("BOOT_AC_REQUIRED", "Local deferred service cannot coexist with AC")
         # Mode ac cannot silently degrade when AC is absent or disabled.
         try:
             self._logging.configure(log_mode, log_limit, self._access_active)
@@ -333,6 +338,11 @@ class Boot:
             if not all(callable(getattr(self._deferred, name, None))
                        for name in ("step", "close")):
                 self._fail("BOOT_DEPENDENCY", "Invalid deferred service lifecycle")
+        if self._local_deferred_setup is not None:
+            self._deferred = self._local_deferred_setup(registry, self._cs.execute,
+                self._cs.execute_restricted, components, self._errors)
+            if not all(callable(getattr(self._deferred, name, None)) for name in ("step", "close")):
+                self._fail("BOOT_DEPENDENCY", "Invalid local deferred lifecycle")
         registry.seal()
         if selected_ac:
             self._cs.bind(registry, self._logging)

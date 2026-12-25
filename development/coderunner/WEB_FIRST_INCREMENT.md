@@ -56,3 +56,12 @@ automatic publication of MetaModule-owned templates to #SITE, scoped draft
 publication and protected generic projector bindings remain to be integrated.
 Use the [local chat launcher](JEEVES.md) for immediate owner testing of Q/Chat
 on a separate port while that integration is completed. No tests run here.
+
+## Normal interactive SITE increment
+
+The `jeeves_chat` package is a named ordinary WebEngine target, not a separate
+instance. Its explicit install plan publishes the owned SITE templates; the
+existing Q runtime is selected in normal BOOT by the interactive Expose owner.
+Generic local chat projector bindings are selected from .tmpl; see [owner
+setup](JEEVES.md). Only this first projector is functional; the legacy six
+editor authoring projection and protected AC integration are not migrated yet.

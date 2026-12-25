@@ -1,5 +1,5 @@
-# deps: []
-# libs: []
+# deps: ["Q"]
+# libs: ["STRUCTURED"]
 # target: CP
 """Explicit local Ollama adapter, Q-04/08/09. UNLOCKED.
 

@@ -1,0 +1,6 @@
+{
+  "alias": "default",
+  "root": "$Q:jeeves_chat",
+  "input": "$jeeves_chat:input",
+  "role": "#ROLES:system:jeeves.role"
+}

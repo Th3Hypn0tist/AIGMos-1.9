@@ -1,4 +1,4 @@
-# deps: ["Q"]
+# deps: []
 # libs: ["ERROR"]
 # target: CP
 """Q-owned exact backend profiles; CLEAN-006, Q-02/04/08/09.

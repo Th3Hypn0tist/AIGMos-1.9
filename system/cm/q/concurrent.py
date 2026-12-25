@@ -1,4 +1,4 @@
-# deps: ["Q"]
+# deps: []
 # libs: []
 # target: CP
 """Bounded provider-only execution on the existing scheduler.

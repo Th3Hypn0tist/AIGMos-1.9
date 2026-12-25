@@ -1,4 +1,4 @@
-# deps: ["Q"]
+# deps: []
 # libs: []
 # target: CP
 """Read-only local model catalog projection (Q-08), UNLOCKED.

@@ -94,6 +94,9 @@ def expose_options(expose, network_ip=None):
                     not re.fullmatch(r"#SITE:[A-Za-z0-9][A-Za-z0-9_-]*", site)):
                 raise ValueError("Invalid WebEngine site selection")
             copy.pop("site", None)
+            interactive = copy.pop("interactive", False)
+            if type(interactive) is not bool or (interactive and (type(site) is not str or row.get("authoring"))):
+                raise ValueError("Interactive WebEngine requires a named SITE")
             copy.setdefault("port", WEBENGINE_PORT)
         normalized[name] = copy
     # Existing static-only catalogs retain their legacy behavior. A selected
@@ -105,6 +108,8 @@ def expose_options(expose, network_ip=None):
     for name, row in instances.items():
         if row.get("authoring") is True and (kinds[name] != "webengine" or endpoints[name][0] != "127.0.0.1"):
             raise ValueError("Authoring requires explicit loopback WebEngine")
+        if row.get("interactive") is True and (kinds[name] != "webengine" or row.get("bind_ip") != "127.0.0.1" or endpoints[name][0] != "127.0.0.1"):
+            raise ValueError("Interactive SITE requires loopback WebEngine")
         if row.get("site"):
             address = ipaddress.ip_address(endpoints[name][0])
             if address.is_unspecified or not address.is_private:
@@ -398,12 +403,118 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
             boot.close()
 
 
-def build(root, interactive=False, view_info=None, test_enabled=True):
+def selected_chat_modules(root):
+    """Explicit local package selection from the existing Expose owner."""
+    try:
+        catalog = json.loads((root / "config/exposes.json").read_text(encoding="utf-8"))
+        expose_options(catalog)
+    except (OSError, ValueError, TypeError, KeyError):
+        return ()
+    return tuple(sorted({row["site"][len("#SITE:"):] for row in catalog.get("instances", {}).values()
+                         if row.get("interactive") is True}))
+
+
+def local_chat_selection(root, modules, provider=None):
+    """The package owns role, chat, input and Q alias references."""
+    from system.cm.q.composition import SelectedQ
+    from system.cm.q.chat import Chat
+    from system.cm.q.roles import Roles
+    from system.cm.q.queue import alias_name
+    from system.library.adapters.ollama import Ollama
+    from system.cm.q.service import address
+
+    roles = Roles.from_roots(SOURCE_ROOT / "system/library/roles", None)
+    bindings, chats = {}, {}
+    for module in modules:
+        directory = root / "library/metamodules" / module
+        for path in (root / "library", root / "library/metamodules", directory, directory / "chat.json"):
+            if path.is_symlink():
+                raise ValueError("Linked chat package not selected")
+        raw = (directory / "chat.json").read_bytes()
+        if len(raw) > 16384:
+            raise ValueError("Chat declaration too large")
+        row = json.loads(raw.decode("utf-8"))
+        if (type(row) is not dict or set(row) != {"alias", "root", "input", "role"}
+                or not alias_name(row["alias"]) or row["alias"] in chats
+                or not address(row["input"]) or row["input"] != "$" + module + ":input"
+                or row["root"] != "$Q:" + module):
+            raise ValueError("Invalid selected chat declaration")
+        alias = row["alias"]
+        pin = roles.pin(row["role"])
+        binding = Chat(row["root"], row["role"], pin)
+        bindings[alias] = binding
+        chats[alias] = dict(row, history=binding.target,
+            command="q" if alias == "default" else "q." + alias,
+            label=roles.resolve(row["role"], pin)["role_id"].title())
+    def resource(kind, value):
+        if kind == "model":
+            return "model:" + ":".join(value[k] for k in ("provider", "model", "digest"))
+        if kind in ("role", "target"):
+            return value
+        raise ValueError("Unselected local Q resource")
+    q = SelectedQ({"ollama": Ollama() if provider is None else provider}, {"ollama": "local"}, roles, {}, resource,
+                  lambda plan, value: True, chats=bindings, parallelism=1)
+    return q, chats
+
+
+def attach_local_q(q, chats, registry, execute, restricted, components, errors):
+    from system.cm.q.local import LocalQContext
+    from system.cm.q.profiles import Profiles
+    profiles = Profiles(components["q"], q.locality)
+    commands, resources, inputs, outputs = set(), set(), set(), set()
+    for alias, row in chats.items():
+        commands.add(row["command"])
+        if alias == "default":
+            commands.add("q.default")
+        profile = profiles.resolve(alias)
+        resources.update({("infer", q.resource("model", profile)),
+                          ("write", row["history"]), ("read", row["history"]), ("read", row["role"])})
+        inputs.update((row["input"], row["history"]))
+        outputs.add(row["history"])
+    context = LocalQContext(execute, restricted, commands, resources, inputs, outputs)
+    q(registry, context, components, errors)
+    return q
+
+
+def make_site_projection(source, port, errors, execute, restricted, target, chats, jobs):
+    from system.library.expose.site_projection import SiteProjection
+    from system.library.expose.webengine import public_assets
+    from system.view.engine import resolve_template, parse_layout
+    from system.library.commands.site.support import symbol
+
+    def select():
+        inventory = restricted("site.tree " + target).require_success().value["templates"]
+        templates = {path: restricted("get " + target + symbol(path)[len("#SITE"):]).require_success().value
+                     for path in inventory}
+        site = restricted("site.tree published " + target).require_success().value
+        specs = {}
+        for page in site["layouts"]:
+            candidates = [path for path in inventory
+                if "/" + (path[:-len("index.tmpl")].rstrip("/") if path.endswith("/index.tmpl") or path == "index.tmpl"
+                           else path[:-5]) == page]
+            # Root index wins; each published route has precisely one declared page.
+            if len(candidates) != 1:
+                raise ValueError("Invalid selected SITE page")
+            _, specs[page], _ = parse_layout(resolve_template(templates, candidates[0]))
+        return site, specs
+    return SiteProjection(port, errors, execute, restricted, select,
+                          lambda site, projectors: public_assets(source, site=site, projectors=projectors),
+                          {alias: row for alias, row in chats.items()
+                           if row["root"] == "$Q:" + target[len("#SITE:"):]}, jobs)
+
+
+def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provider=None):
     """Bind the existing runtime to an explicitly validated local selection."""
     root = Path(root).resolve()
     # Ordinary source closure gate before opening any selected adapter.
     # This is not a signature check or full installation/artifact validator.
     roots = (CS_VIEW_ROOTS if interactive else LOCAL_CP_ROOTS) + STATIC_CP_ROOTS + WEBENGINE_CP_ROOTS + WEB_AUTHORING_CP_ROOTS + LIB_CP_ROOTS + INSTALL_CP_ROOTS + SITE_CP_ROOTS + EDITOR_CP_ROOTS
+    # The explicit owner catalog selects local interactive packages; malformed
+    # owners still fail in the ordinary BOOT configuration loader.
+    chat_modules = selected_chat_modules(root)
+    if chat_modules:
+        from system.lib.build.local_profile import Q_CP_ROOTS
+        roots += Q_CP_ROOTS
     if test_enabled:
         roots += TEST_CP_ROOTS
     report = selection(Snapshot(SOURCE_ROOT), "CP", roots)
@@ -419,10 +530,12 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
     setup_enabled = False
     install_enabled = False
     initial_script = []
+    q, chats = local_chat_selection(root, chat_modules, q_provider) if chat_modules else (None, {})
+    jobs = {}
     from system.library.commands.install import bind as bind_install, installed_definitions, installed_views
 
     def dependencies(config, components):
-        return _local_dependencies(root, config, components)
+        return _local_dependencies(root, config, {"exposes": components["exposes"]})
 
     def restore(state, components):
         if setup_enabled:
@@ -434,6 +547,9 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
                 if not state.list_entries("#SETUPS"):
                     initial_script.append("import.code " + shlex.quote(bundled) + " #SETUPS")
                 initial_script.append("set $system.setup:initialized true")
+        for chat in chats.values():
+            if not state.get_entry(chat["history"])[0]:
+                state.set(chat["history"], {})
         return installed_definitions(state) if install_enabled else ({}, {}, {})
 
     def scripts(path):
@@ -457,7 +573,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
         if install_enabled:
             from system.view.engine import resolve_template
             registry.register_source("/system/library/commands/install.py",
-                                     bind_install(errors, state, ter, root, resolve_template), effect="control")
+                                     bind_install(errors, state, ter, root, resolve_template, "#SITE" in config["state"]["bindings"]), effect="control")
         if set(library_bindings()).issubset(config["state"]["bindings"]):
             from system.library.commands.tool.save import bind as bind_tool_save
             from system.library.commands.mcp.save import bind as bind_mcp_save
@@ -518,6 +634,9 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
         for name, (kind, bind, port) in selected.items():
             if kind == "static":
                 result[name] = StaticHTMLBinding(str(root), bind, port, errors)
+            elif rows[name].get("interactive") is True:
+                result[name] = make_site_projection(SOURCE_ROOT, port, errors, execute, restricted,
+                    rows[name]["site"], chats, jobs).binding
             elif rows[name].get("authoring") is True:
                 result[name] = make_definition_projection(root, SOURCE_ROOT, port, errors, execute, restricted).binding
             else:
@@ -533,13 +652,19 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
     def open_library(directory, mode, value_type=None):
         return lib(str(library_directory(root, directory)), mode, value_type)
 
+    owners = {"exposes": validate_exposes}
+    if q is not None:
+        owners["q"] = q.validator()
+
     return Boot("CP", str(root), ("$SQLITE", "$MEM", "#SETUPS", "#SITE", *library_bindings()), (), "$SQLITE",
                 {"mem": (mem, ("storage", "navigation", "atomic_tree")),
                  "sqlite": (RootBoundSQLiteFactory(root).open, ("storage", "navigation", "atomic_tree")),
                  "lib": (open_library, ("storage", "navigation"))},
                 None, restore, dependencies, contextual_command_setup=commands,
                 script_reader=scripts, expose_setup=expose_setup,
-                owners={"exposes": validate_exposes},
+                owners=owners,
+                local_deferred_setup=(lambda registry, execute, restricted, components, errors:
+                    attach_local_q(q, chats, registry, execute, restricted, components, errors)) if q else None,
                 expose_clock=lambda: time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()),
                 adapter_interfaces=LOCAL_ADAPTER_INTERFACES)
 
@@ -602,8 +727,81 @@ def console(boot, fd, interactive=False):
     return int(failed)
 
 
+def setup_local_chat(root, module, model, *, port=8886, context=8192, max_tokens=4096):
+    """Explicit owner action, never a CS operation or an implicit BOOT write."""
+    from system.library.commands.install import read_plan
+    from system.library.adapters.ollama import Ollama
+    from system.cm.q.profiles import Profiles
+    import tempfile
+    if read_plan(root, module).get("site") != module:
+        raise ValueError("Selected package has no owned SITE")
+    # Validate selected package and role before changing any owner config.
+    _, chats = local_chat_selection(root, (module,))
+    if set(chats) != {"default"}:
+        raise ValueError("Setup expects one default chat profile")
+    matches = [digest for name, digest in Ollama().installed() if name == model]
+    if len(matches) != 1:
+        raise ValueError("Select an exact installed local Ollama model")
+    qdoc = {"default": {"provider": "ollama", "model": model, "digest": matches[0],
+             "timeout_seconds": 900, "max_tokens": max_tokens, "num_ctx": context,
+             "stream": False, "think": False, "view_thinking": False}}
+    Profiles(qdoc, {"ollama": "local"})
+    paths = {name: root / "config" / (name + ".json") for name in ("config", "exposes", "q")}
+    if (root / "config").is_symlink() or any(path.is_symlink() for path in paths.values()):
+        raise ValueError("Linked owner configuration rejected")
+    config, expose = (json.loads(paths[name].read_text(encoding="utf-8")) for name in ("config", "exposes"))
+    if config.get("ac", {}).get("enabled", False):
+        raise ValueError("Local chat setup does not change active AccessCore")
+    if not set(base_library_bindings()).issubset(config["state"]["bindings"]):
+        raise ValueError("Install the System Library through onboarding first")
+    config["state"]["bindings"].setdefault("#SITE", {"adapter": "sqlite", "config": {"path": "site.sqlite"}})
+    config["state"]["structured"] = True
+    if "instances" not in expose:
+        raise ValueError("Migrate the existing legacy Expose catalog explicitly")
+    entry = {"type": "webengine", "site": "#SITE:" + module, "interactive": True,
+             "bind_ip": "127.0.0.1", "port": port}
+    name = ">" + module
+    if name in expose["instances"] and expose["instances"][name] != entry:
+        raise ValueError("Existing Expose differs; use the owner config explicitly")
+    expose["instances"][name] = entry
+    expose.setdefault("boot_order", [])
+    if not _local_dependencies(root, config, {"exposes": expose}):
+        raise ValueError("Invalid selected owner configuration")
+    if paths["q"].exists():
+        existing = json.loads(paths["q"].read_text(encoding="utf-8"))
+        if Profiles(existing, {"ollama": "local"}).resolve("default") != Profiles(qdoc, {"ollama": "local"}).resolve("default"):
+            raise ValueError("Existing Q model/profile differs; edit the Q owner explicitly")
+        qdoc = existing
+    # Stage all documents before publication. Expose is the final selection;
+    # if interrupted before that point a later identical setup is idempotent.
+    staged = {}
+    try:
+        for key, doc in (("config", config), ("q", qdoc), ("exposes", expose)):
+            path = paths[key]
+            if path.exists() and json.loads(path.read_text(encoding="utf-8")) == doc:
+                continue
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as out:
+                staged[key] = Path(out.name)
+                json.dump(doc, out, ensure_ascii=True, indent=2)
+                out.write("\n")
+                out.flush()
+                os.fsync(out.fileno())
+        for key in ("config", "q", "exposes"):
+            if key in staged:
+                os.replace(staged.pop(key), paths[key])
+    finally:
+        for path in staged.values():
+            path.unlink(missing_ok=True)
+    print("Selected " + name + " → " + entry["site"] + " at http://127.0.0.1:" + str(port))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="AIGMos 1.9 local CP runtime")
+    parser.add_argument("--setup-chat", nargs=2, metavar=("PACKAGE", "MODEL"),
+                        help="Explicit owner setup of a local chat package and WebEngine endpoint")
+    parser.add_argument("--chat-port", type=int, default=8886)
+    parser.add_argument("--chat-context", type=int, default=8192)
+    parser.add_argument("--chat-max-tokens", type=int, default=4096)
     parser.add_argument("--root", default=str(SOURCE_ROOT),
                         help="Installation root containing config/config.json, config/exposes.json and optional boot.cs")
     args = parser.parse_args(argv)
@@ -615,6 +813,15 @@ def main(argv=None):
     status = 1
     try:
         root = Path(args.root).resolve()
+        if args.setup_chat is not None:
+            try:
+                setup_local_chat(root, *args.setup_chat, port=args.chat_port,
+                                 context=args.chat_context, max_tokens=args.chat_max_tokens)
+            except (OSError, ValueError, TypeError, KeyError) as error:
+                print("ERROR: Chat setup: " + str(error), file=sys.stderr)
+                return 1
+            print("Local chat configured. Start ordinary AIGMos, install the package, then open /expose.")
+            return 0
         interactive = sys.stdin.isatty() and sys.stdout.isatty()
         view_info = {}
         if needs_onboarding(root):

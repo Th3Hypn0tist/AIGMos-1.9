@@ -50,7 +50,7 @@ document.getElementById('engine-status').textContent =
 
 
 
-def public_assets(source_root, selected_pages=None, site=None):
+def public_assets(source_root, selected_pages=None, site=None, *, projectors=None):
     """Compose the public library and explicitly selected MetaModule assets.
 
     selected_pages and site are trusted build/host input, not a dynamic
@@ -75,7 +75,7 @@ def public_assets(source_root, selected_pages=None, site=None):
                 raise ValueError("Reserved WebEngine public route")
             assets[path] = row
     if site is not None:
-        for path, row in site_assets(site).items():
+        for path, row in site_assets(site, projectors=projectors).items():
             if path != "/" and path in assets:
                 raise ValueError("Conflicting selected SITE route")
             assets[path] = row
@@ -94,6 +94,7 @@ _SITE_FRONT = b"""import { createSiteTreeIndex, resolveSiteNodeByPath } from './
 import { createWebEngineShell } from './core/composition.js';
 import { mountPanelLayout, normalizePanelLayout } from './core/panel-layout.js';
 import snapshot from './site-data.js';
+import { mountSiteProjector } from './site-projectors.js';
 
 const host = document.getElementById('site');
 try {
@@ -115,9 +116,12 @@ try {
     normalizePanelLayout(layout, placements));
   for (const [id, slot] of slots) {
     // No selected projector binding yet; never execute or infer one from ID.
-    slot.textContent = id;
-    slot.dataset.state = 'unbound';
-    slot.classList.add('we-layout-unbound');
+    const projector = snapshot.projectors?.[path]?.[id];
+    if (!projector || !mountSiteProjector(slot, projector)) {
+      slot.textContent = id;
+      slot.dataset.state = 'unbound';
+      slot.classList.add('we-layout-unbound');
+    }
   }
   document.title = node.label;
   host.replaceWith(composition.root);
@@ -127,7 +131,56 @@ try {
 """
 
 
-def site_assets(site):
+_SITE_PROJECTORS = b"""export function mountSiteProjector(slot, spec) {
+  if (spec.kind !== 'chat') return false;
+  const heading=document.createElement('h2'), history=document.createElement('div'), label=document.createElement('label');
+  const input=document.createElement('textarea'), send=document.createElement('button'), status=document.createElement('p');
+  heading.textContent=spec.role; label.textContent='Message'; label.append(input);
+  history.setAttribute('role','log'); status.setAttribute('role','status');
+  input.rows=4; send.textContent='Send'; send.disabled=true;
+  slot.append(heading,history,label,send,status);
+  let busy=false, loading=false, last='';
+  async function request(operation, value){
+    const options=value===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)};
+    const reply=await fetch('/rest/panel/'+spec.route+'/'+operation, options);
+    if(!reply.ok)throw Error('Request rejected ('+reply.status+')');
+    return reply.status===204?null:reply.json();
+  }
+  async function refresh(){
+    if(loading||busy)return;
+    loading=true;
+    try{
+      const state=await request('status'), rows=await request('history');
+      const serial=JSON.stringify(rows);
+      if(serial!==last){
+        history.replaceChildren();
+        for(const key of Object.keys(rows).sort((a,b)=>Number(a)-Number(b))){
+          for(const [name,value] of [['You',rows[key].prompt],[spec.role,rows[key].response]]){
+            const entry=document.createElement('div'), title=document.createElement('strong'), body=document.createElement('p');
+            title.textContent=name; body.textContent=value; entry.append(title,body); history.append(entry);
+          }
+        }
+        last=serial;
+      }
+      status.textContent=state;
+      send.disabled=state==='pending';
+    }catch(error){status.textContent=error.message; send.disabled=true;}
+    finally{loading=false;}
+  }
+  send.onclick=async()=>{
+    if(busy||loading||!input.value.trim())return;
+    busy=true; send.disabled=true; status.textContent='Sending...';
+    try{await request('send',input.value); input.value='';}
+    catch(error){status.textContent=error.message;}
+    finally{busy=false;await refresh();}
+  };
+  input.onkeydown=event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();if(!send.disabled)send.click();}};
+  refresh();setInterval(refresh,1000);return true;
+}
+"""
+
+
+def site_assets(site, *, projectors=None):
     """Serialize a trusted public projection; not raw templates or STATE."""
     if type(site) is not dict or set(site) != {"tree", "layouts"}:
         raise ValueError("Invalid public SITE projection")
@@ -150,11 +203,12 @@ def site_assets(site):
         raise ValueError("Incomplete public SITE projection")
     # JSON string literal passed to JSON.parse avoids JS object-literal
     # semantics. It is an external module, never interpolated into HTML.
-    payload = json.dumps(site, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
+    payload = json.dumps(dict(site, projectors=projectors or {}), ensure_ascii=True, allow_nan=False, separators=(",", ":"))
     data = ("export default JSON.parse(" + json.dumps(payload) + ");\n").encode("ascii")
     assets = {path: (_HTML, _SITE_INDEX) for path in paths}
     assets["/lib/webengine/site-data.js"] = (_JS, data)
     assets["/lib/webengine/site-front.js"] = (_JS, _SITE_FRONT)
+    assets["/lib/webengine/site-projectors.js"] = (_JS, _SITE_PROJECTORS)
     return validate_public_assets(assets)
 
 

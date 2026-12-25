@@ -1,5 +1,5 @@
-# deps: ["Q", "HC.CS", "AC"]
-# libs: ["ERROR"]
+# deps: ["HC.CS"]
+# libs: ["ERROR","STRUCTURED"]
 # target: CP
 """Selected QC service on the existing BOOT / CS / AC lifecycle.
 

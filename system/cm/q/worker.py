@@ -1,5 +1,5 @@
-# deps: ["Q", "HC.CS"]
-# libs: ["ERROR"]
+# deps: ["HC.CS"]
+# libs: ["ERROR","STRUCTURED","PROVIDER_FLOW"]
 # target: CP
 """Shared queue consumer, initial stateless QC execution path.
 

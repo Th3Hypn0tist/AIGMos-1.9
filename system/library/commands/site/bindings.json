@@ -5,7 +5,7 @@
       "type": "command",
       "operation_id": "site.tree",
       "inputs": [
-        {"name": "selection", "type_ref": "optional published [#SITE:<target>]"}
+        {"name": "selection", "type_ref": "optional #SITE:<target> or published [#SITE:<target>]"}
       ],
       "outputs": [
         {

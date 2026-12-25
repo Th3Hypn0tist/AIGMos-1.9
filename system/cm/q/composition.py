@@ -1,4 +1,4 @@
-# deps: ["Q", "HC.CS", "AC"]
+# deps: ["HC.CS"]
 # libs: ["STRUCTURED"]
 # target: CP
 """Explicit standalone Q composition on the existing Boot and QCService.

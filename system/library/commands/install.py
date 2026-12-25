@@ -49,10 +49,14 @@ def _plan(module, value):
     version = value["version"]
     if version == 2:
         fields |= {"views", "components"}
+        if "site" in value:
+            fields.add("site")
     if version not in (1, 2) or set(value) != fields:
         raise ValueError("Invalid module installation definition")
     if version == 2:
         views, components = value["views"], value["components"]
+        if "site" in value and (value["site"] != module or "index.tmpl" not in views):
+            raise ValueError("Invalid owned SITE target")
         if (type(views) is not list or not 1 <= len(views) <= _MAX_VIEWS
                 or any(type(name) is not str or not _VIEW_NAME.fullmatch(name) for name in views)
                 or len(set(views)) != len(views)
@@ -217,7 +221,7 @@ def installed_definitions(state):
     return _definitions(state, _records(state))
 
 
-def bind(errors, state, ter, root, resolve_view=None):
+def bind(errors, state, ter, root, resolve_view=None, site_enabled=False):
     def handle(raw, context):
         created = []
         record_written = False
@@ -266,8 +270,25 @@ def bind(errors, state, ter, root, resolve_view=None):
             # installations. TER.reload publishes only a validated candidate.
             for routine in definitions[2].values():
                 ter.validate_routine(routine)
-            if module in previous and not missing:
+            site_missing = {}
+            if "site" in plan:
+                if not site_enabled:
+                    raise ValueError("Selected SITE mount required")
+                # Preserve the selected installed includes under the owning SITE root.
+                selected = {path[len(module)+1:] if path.startswith(module + "/") else path: raw
+                            for path, raw in templates.items()}
+                for path, raw in selected.items():
+                    target = "#SITE:" + module + ":" + path.replace("/", ":")
+                    found, existing = state.get_entry(target)
+                    if not found:
+                        site_missing[target] = raw
+                    elif module not in previous and existing != raw:
+                        raise ValueError("Existing SITE source requires explicit migration")
+            if module in previous and not missing and not site_missing:
                 return success({"module": module, "routines": len(staged), "installed": True})
+            for target, raw in site_missing.items():
+                state.set(target, raw)
+                created.append(target)
             for target in missing:
                 state.set(target, staged[target])
                 created.append(target)

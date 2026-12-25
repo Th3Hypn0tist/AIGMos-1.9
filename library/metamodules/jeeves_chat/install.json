@@ -1,0 +1,13 @@
+{
+  "module": "jeeves_chat",
+  "version": 2,
+  "routines": {},
+  "prompts": [],
+  "events": {},
+  "runners": {},
+  "views": [
+    "index.tmpl"
+  ],
+  "components": [],
+  "site": "jeeves_chat"
+}

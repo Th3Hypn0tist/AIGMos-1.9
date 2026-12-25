@@ -128,7 +128,7 @@ class _Server(HTTPServer):
 
 
 class LocalRESTBinding:
-    def __init__(self, mapping, port, public_assets=None):
+    def __init__(self, mapping, port, public_assets=None, service=None):
         if isinstance(mapping, AuthenticatedRest):
             raise ValueError("Authenticated REST requires TLS")
         if type(port) is not int or not 1 <= port <= 65535:
@@ -138,6 +138,7 @@ class LocalRESTBinding:
         if public_assets is not None and not callable(public_assets):
             raise ValueError("Invalid local public asset provider")
         self._asset_provider = public_assets
+        self._service = service
         self._server = None
 
     def start(self):
@@ -154,9 +155,14 @@ class LocalRESTBinding:
         server.timeout = 0
         self._server = server
 
+    def declared_endpoint(self):
+        if getattr(self, "_service", None) == "webengine":
+            return {"bind_ip": "127.0.0.1", "port": self._port, "transport": "tcp",
+                    "scheme": "http", "service": "webengine", "authenticated": False}
+
     def endpoint(self):
         if self._server is not None:
-            return {"bind_ip": "127.0.0.1", "port": self._port,
+            return self.declared_endpoint() or {"bind_ip": "127.0.0.1", "port": self._port,
                     "transport": "tcp", "mode": self._mapping.mode}
 
     def step(self):

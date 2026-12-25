@@ -1,5 +1,5 @@
-# deps: ["Q"]
-# libs: ["STRUCTURED"]
+# deps: []
+# libs: ["STRUCTURED","PROVIDER_FLOW"]
 # target: CP
 """Shared bounded Q/QC/QT tool loop. Model output is inert.
 

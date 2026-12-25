@@ -149,3 +149,13 @@ selection. The probe creates only a temporary isolated foundation,
 uses synthetic inputs, and checks actual CS/AC admission, completion
 and STATE. It does not validate production deployment or real data.
 One native scripted regression brings expected test all to 206.
+
+## Owner clarification: normal AC-free local Q
+
+Q and AC are independent build selections. The standard local BOOT can select
+Q for explicitly configured loopback interactive SITE packages with AC off.
+The existing deferred Q service and worker remain shared. Its local context
+admits only selected chat commands, exact input/history and pinned model/role
+resources; it does not pretend to be IAM/AC. The protected deferred hook
+continues to require active AC. The initial local projector selects no tools.
+See development/coderunner/JEEVES.md. Owner tests pending.

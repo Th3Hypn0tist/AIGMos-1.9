@@ -1,4 +1,4 @@
-# deps: ["Q"]
+# deps: []
 # libs: ["STRUCTURED"]
 # target: CP
 """Explicit q target and completed chat history, UNLOCKED.
