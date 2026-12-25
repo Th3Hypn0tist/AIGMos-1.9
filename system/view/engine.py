@@ -15,6 +15,8 @@ MAX_TEMPLATE_BYTES = 65536
 MAX_PANELS = 128
 MAX_NODES = 512
 MAX_DEPTH = 32
+MAX_SITE_PAGES = 512
+_TEMPLATE_PART = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*\Z")
 _TAG = re.compile(r'<(/?)([A-Za-z_][A-Za-z0-9_-]*)([^<>]*)>')
 _ATTR = re.compile(r"""\s+([A-Za-z_][A-Za-z0-9_.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+))""")
 _ID = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]*\Z")
@@ -73,6 +75,8 @@ def parse_layout(raw):
             stack.pop()
             continue
         attrs = _attrs(tail)
+        if tag == "include":
+            raise ValueError("Unresolved template include")
         if tag in ("layout", "row", "cell"):
             node = {"type": tag, "attrs": attrs, "children": []}
             parent = stack[-1]["type"] if stack else None
@@ -130,6 +134,123 @@ def parse_layout(raw):
     if not title.strip():
         raise ValueError("Invalid layout title")
     return title, tuple(specs), root
+
+
+def _template_path(path):
+    if (type(path) is not str or len(path) > 1024
+            or not path.endswith(".tmpl")):
+        raise ValueError("Invalid selected template path")
+    parts = path[:-5].split("/")
+    if len(parts) > MAX_DEPTH or not all(_TEMPLATE_PART.fullmatch(p) for p in parts):
+        raise ValueError("Invalid selected template path")
+    return parts
+
+
+def resolve_template(templates, path):
+    """Expand selected .tmpl references, then use the existing layout parser.
+
+    The trusted host supplies already-selected text, never filesystem access.
+    Include src is relative to that selection's root, not to the current
+    template or machine. Each included layout contributes its rows.
+    """
+    if type(templates) is not dict:
+        raise ValueError("Selected template mapping required")
+    remaining = MAX_TEMPLATE_BYTES
+    visits = 0
+
+    def expand(name, stack):
+        nonlocal remaining, visits
+        _template_path(name)
+        if name in stack:
+            raise ValueError("Template include cycle")
+        visits += 1
+        if len(stack) >= MAX_DEPTH or visits > MAX_NODES:
+            raise ValueError("Template include limit exceeded")
+        raw = templates.get(name)
+        if type(raw) is not str:
+            raise ValueError("Missing selected template")
+        remaining -= len(raw.encode("utf-8"))
+        if remaining < 0:
+            raise ValueError("Template expansion too large")
+        raw = raw.strip()
+        first = _TAG.match(raw)
+        if first is None or first[1] or first[2] not in ("layout", "row"):
+            raise ValueError("Invalid included layout root")
+        if first[2] == "row":
+            raw = "<layout>" + raw + "</layout>"
+        pieces = []
+        pos = 0
+        for match in _TAG.finditer(raw):
+            closing, tag, tail = match.groups()
+            if tag != "include":
+                continue
+            if closing:
+                raise ValueError("Invalid template include")
+            attrs = _attrs(tail)
+            if set(attrs) != {"src"}:
+                raise ValueError("Template include requires src")
+            fragment = expand(attrs["src"], stack + (name,))
+            # Each fragment has already been validated as a complete layout.
+            # Only its inner rows are composed into the parent.
+            tags = tuple(_TAG.finditer(fragment))
+            pieces.extend((raw[pos:match.start()],
+                           fragment[tags[0].end():tags[-1].start()]))
+            pos = match.end()
+        pieces.append(raw[pos:])
+        result = "".join(pieces)
+        parse_layout(result)
+        # A reused pane must keep its identity when neighbouring panes move.
+        # Existing standalone templates may still use positional default IDs.
+        if stack or pos:
+            for match in _TAG.finditer(result):
+                if (not match[1] and match[2] not in ("layout", "row", "cell")
+                        and "id" not in _attrs(match[3])):
+                    raise ValueError("Composed panels require explicit IDs")
+        return result
+
+    return expand(path, ())
+
+
+def project_site_tree(templates, page_ids):
+    """Derive the existing SiteTree shape from selected .tmpl page identities.
+
+    DWH supplies Page IDs; this projection does not invent canonical IDs.
+    Templates with no Page identity are reusable fragments, not menu entries.
+    The provisional index.tmpl convention provides each directory's main page.
+    No stored navigation tree, implicit grant or public route is created here.
+    """
+    if (type(templates) is not dict or type(page_ids) is not dict
+            or not 1 <= len(page_ids) <= MAX_SITE_PAGES):
+        raise ValueError("Invalid selected site pages")
+    nodes = {}
+    identities = set()
+    for template, identity in page_ids.items():
+        parts = _template_path(template)
+        if (type(identity) is not str
+                or not _TEMPLATE_PART.fullmatch(identity) or identity in identities):
+            raise ValueError("Invalid or duplicate Page identity")
+        identities.add(identity)
+        logical = "/" + "/".join(parts[:-1] if parts[-1] == "index" else parts)
+        if logical in nodes:
+            raise ValueError("Ambiguous site page path")
+        title, _, _ = parse_layout(resolve_template(templates, template))
+        nodes[logical] = ({"id": identity, "label": title.strip(), "path": logical,
+                           "children": []}, parts[-1] == "index")
+    if "/" not in nodes:
+        raise ValueError("Missing site index")
+    for logical in sorted(nodes):
+        if logical == "/":
+            continue
+        parent = logical.rsplit("/", 1)[0] or "/"
+        if parent not in nodes or not nodes[parent][1]:
+            raise ValueError("Missing directory index")
+        nodes[parent][0]["children"].append(nodes[logical][0])
+    return nodes["/"][0]
+
+
+def project_site_layout(templates, path):
+    """Derive web geometry from the same resolver used by ViewEngine."""
+    return project_web_layout(resolve_template(templates, path))
 
 
 def project_web_layout(raw):
@@ -306,7 +427,7 @@ class PanelRegistry:
 
     def register(self, name, factory):
         if (self._sealed or type(name) is not str or not _ID.fullmatch(name)
-                or name in ("layout", "row", "cell") or name in self._factories
+                or name in ("layout", "row", "cell", "include") or name in self._factories
                 or not callable(factory)):
             raise ValueError("Invalid panel registration")
         self._factories[name] = factory
@@ -395,6 +516,9 @@ class ViewEngine:
         if not isinstance(registry, PanelRegistry):
             raise ValueError("Selected panel registry required")
         self._registry = registry
+
+    def compose_site(self, templates, path):
+        return self.compose(resolve_template(templates, path))
 
     def compose(self, template):
         title, specs, tree = parse_layout(template)

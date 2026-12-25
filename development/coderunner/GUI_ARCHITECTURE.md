@@ -70,3 +70,47 @@ The code already parses recursive row/cell topology inside a single .tmpl and de
 5. Studio can compose Routine and Prompt views and later the Chat view against their existing services. Editing layout never admits a routine, grants access or exposes credentials.
 6. WebEngine is started via normal /expose, reads selected network configuration, and uses authorized operator/session boundaries for mutations. StaticHTML can still start and serve different content independently.
 7. HardCore and MP build closure stays unchanged; selected CP-only functionality is optional. All tests are local owner-run; no claim of passing tests until results received.
+
+## Shared resolver increment — owner verification pending
+
+The existing `system/view/engine.py` is extended, not replaced. The selected
+host/DWH supplies an in-memory mapping of approved root-relative .tmpl paths to
+text. No filesystem walk, implicit source admission, HTTP endpoint or grant is
+performed by the resolver. A composition may contain `<include src="parts/chat.tmpl">`
+(the same leaf-tag notation as existing panels). The referenced complete layout
+(or existing bare row form) contributes its rows at that position. References are
+root-relative within the selected mapping; no absolute paths, dot segments,
+backslashes, URLs or implicit fallback. Every expanded layout uses the existing
+parser and node/size/depth constraints; recursion also has cumulative bytes,
+visits and active-path cycle bounds. Composed panels need explicit unique IDs;
+standalone legacy templates keep positional defaults. A fragment's title is not
+a second page title. Repeating explicit IDs in one composed page fails closed;
+instance namespacing and binding rewrite are not introduced.
+
+`ViewEngine.compose_site(templates, path)` and
+`project_site_layout(templates, path)` both use that resolver, then the existing
+View / #WEB geometry projections. The latter strips panel types and private
+attributes exactly as before.
+
+Candidate DWH-side compatibility helper `project_site_tree(templates, page_ids)`
+returns the existing SiteTree node shape (id, label, path, children). DWH supplies
+explicit existing Page IDs; no identity is inferred from paths and no additional
+hierarchy is stored. The provisional convention: directory `index.tmpl` is its
+main page, other Page-bound .tmpl files are leaf pages; selected fragments with
+no Page ID are not navigation entries. Logical paths derive from the directory
+tree, labels from layout titles, siblings ordered by logical path. Duplicate IDs
+or paths and missing directory indexes fail. The same Page identities must be
+used in #WEB. This is an UNLOCKED candidate producer helper, not a second #SITE
+store nor an override of imported nanoCMS contracts. It still needs explicit
+DWH/template admission and normal TUI/WebEngine host wiring; the imported
+contracts are unchanged. Path/ordering and include conventions are provisional
+and subject to owner review.
+
+Owner-run: `PYTHONPATH=. python3 tests/test_web_layout_projection.py` from the
+repository root. Fixtures exercise common resolution and panel bindings, geometry,
+derived hierarchy, missing/unsafe paths, duplicate identities/paths, cycles,
+malformed fragments, depth and expansion budget. No code or tests run by bot.
+Normal WebEngine remains public read-only transport; authenticated Studio
+projection, panel inventory/parameter schema, layout editing, draft save and
+publish are not implemented in this increment. Existing BUILD.real_closure
+failure still needs the actual local owner error; no speculative build change.

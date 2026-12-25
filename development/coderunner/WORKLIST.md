@@ -342,3 +342,17 @@ MP/HardCore minimal build closure remains unchanged. LIB is an explicit CP build
 ## Latest owner clarification — 2026-12-25 shared GUI / Studio first
 
 Read [GUI_ARCHITECTURE.md](GUI_ARCHITECTURE.md) and [HANDOVER.md](HANDOVER.md) for the current plan; they supersede the older ordering and provisional startup instructions. #SITE consists of .tmpl data; directories give main-page/submenu hierarchy, nested .tmpl gives reusable panel composition and basic layout. TUI and WebEngine derive the same structure; WebGUI renders the panels and Style can freely arrange them. StaticHTML/custom WebGL remains independent. Studio is a simple layout editor for placing panels across the page, including its own .tmpl; it is the first UI to build. Use Studio for Routine/Prompt views and then Chat Editor with shared chat/tools and separate histories. No new runtime or duplicate layout schema. Existing WebEngine #SITE/#WEB DWH contracts require explicit reconciliation; exact inter-template references and main-page convention are still open. Normal install/save implementation is in 3c9064c; owner tests pending. Next actual coding: shared resolver + #SITE hierarchy -> Studio layout editor -> actual normal WebEngine/TUI projections; do not advance to Chat Editor before usable Studio.
+
+## Shared template resolver increment (owner execution pending)
+
+- Added selected-map recursive .tmpl include resolution in existing ViewEngine
+  and a derived SiteTree compatibility helper with explicit DWH Page IDs.
+- Both ViewEngine.compose_site and project_site_layout share the resolver and
+  preserve existing panel binding/geometry semantics. See GUI_ARCHITECTURE.md
+  for the provisional include and index conventions and the exact boundary.
+- Added owner-run fixtures: `PYTHONPATH=. python3 tests/test_web_layout_projection.py`.
+  No autonomous execution. No new selected dependency, locked contract or
+  public mutation endpoint. Still open: real #SITE/#WEB producer/host selection,
+  panel parameter inventory, Studio seed and authorized edit/save/publish.
+- BUILD.real_closure remains owner verification pending; request precise local
+  failure output if still failing. Do not mask the error.

@@ -76,3 +76,16 @@ AIGMos `system/library/` is SSOT. Backup flows AIGMos -> https://github.com/Th3H
 - Use GitHub repo tools for changes on coderunner with head-aware commits, no force push, no main merge; maintain handover/worklist. No local/cloud code execution or autonomous tests by bot; owner runs on Debian. Do not claim tests pass or UI works without evidence. Do not conflate historic fixture success and current ordinary runtime.
 - Keep KISS; no autonomous shell, git or source execution by **Coder bots**. Development commits here are explicitly authorized collaboration, separate from bot capabilities. No source writes/exec by unapproved generated code.
 - Deliver actual coherent implementation slices and the exact local verification steps, not progress-only replies. Be clear about missing capabilities and decisions not owner-approved.
+
+## Resolver continuation (owner verification pending)
+
+Branch continuation beyond the documented code baseline: shared selected-map
+resolver and candidate DWH SiteTree projection now live in `system/view/engine.py`.
+Read the appended increment in GUI_ARCHITECTURE.md and WORKLIST.md. The next
+implementation must wire this to the actual selected #SITE/#WEB producer and
+normal View/WebEngine composition; no separate GUI store or standalone server.
+Build Studio's seed and actual existing panel bindings on this shared path,
+with explicit operator-authorized draft save and publication. Do not claim a
+working Studio yet. Run locally `PYTHONPATH=. python3 tests/test_web_layout_projection.py`,
+then normal `test build` and `test boot`; report exact failures. No autonomous
+execution was performed.
