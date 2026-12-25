@@ -277,3 +277,13 @@ See `development/coderunner/WEB_FIRST_INCREMENT.md` for opt-in single-machine br
 ## Jeeves offline role
 
 See `development/coderunner/JEEVES.md`. The opt-in `--jeeves` authenticated local Coder fixture has a separate role, chat history and TER event/runner. `--resume` reopens a matching standalone root. No tools; no normal Studio Q/Chat admission yet. Owner tests pending.
+
+## Current handover — 2026-12-25 (supersedes conflicting historical notes)
+
+Branch coderunner. Last known implementation commit 75d19f72cdab5e91aae1669c3f38363fc8203aa2; new owner decision c1583f64e7e94199ba1a51f2bec80c20b44ad2bb. Verify actual HEAD. MetaModule backup main af4537450dfb1ff711a1245310855c6f4054bc14 is the prior implementation snapshot, not this documentation revision.
+
+Owner demonstrated normal browser Jeeves chat working before the latest implementation. Latest code adds scoped prompt CRUD and one active prompt, #P:system:development, native post-inference context telemetry and offline owner alias repin. Latest changes have not been runtime-tested here. Model selection currently requires restart; this is historical behavior, not the new target. Current prompt scope is limited; standalone provider Alias Editor and general multi-prompt composition remain open.
+
+New owner decision: q.alias identifies provider, model is independent. Same provider can serve multiple chats with distinct models. Model switch must preserve chat identity/history and not require provider repin or runtime restart. Study Unsloth for workflows only, no copied code. See JEEVES_NEXT_WORK_PACKAGE.md and latest WORKLIST.md section for ordered acceptance.
+
+Normal AIGMos.py and existing Expose/WebEngine, selected #SITE, complete declarative MetaModule packages; every new feature also available in Jeeves. System Library RO, explicit user ownership, no expanded authority. Local Q without AC allowed; when AC active normal authorization applies. No autonomous tests or cloud code execution; owner tests locally. No new dependencies, duplicate runtime, or locked contract changes without authorization. Preserve historical notes but follow newest owner decisions. Inspect current source before claiming any implementation status.
