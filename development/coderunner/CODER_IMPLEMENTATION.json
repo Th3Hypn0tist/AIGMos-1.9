@@ -1,0 +1,216 @@
+{
+  "status": "UNLOCKED implementation guidance; not canonical contract",
+  "date": "2026-12-25",
+  "baseline": "c0088c463ee6ca5803b3b17ae9860ccb3f383d25",
+  "objective": "Native Coder MetaModule usable for KE development",
+  "order": [
+    "WebEngine",
+    "Studio",
+    "Routine Editor",
+    "Prompt Editor",
+    "Tool Editor",
+    "MCP Editor",
+    "Project and Symbolic Memory",
+    "Chat Editor",
+    "Owner verification",
+    "Knowledge Engine"
+  ],
+  "rules": [
+    "Thorough planning, minimal implementation",
+    "Normal AIGMos instance; reuse existing CS/STATE/TER/Q/QC and panel mechanisms",
+    "No parallel runtime, storage, layout engine or editor-specific backend",
+    "No autonomous tests, shell or git by Coder bots",
+    "Existing locked contracts take precedence; reconcile names explicitly"
+  ],
+  "web": {
+    "scope": "LAN only",
+    "lifecycle": "normal Expose",
+    "authentication": "reuse existing one-time password and session mechanism",
+    "tls": true,
+    "public_exposure": false,
+    "arbitrary_cs_endpoint": false,
+    "AC_enabled": false,
+    "IAM_required": false,
+    "operations": "explicit selected CS actions",
+    "password": "invalidate after successful login; regenerate locally; invalidate sessions on stop"
+  },
+  "studio": {
+    "source": "#SITE",
+    "format": ".tmpl",
+    "layout": "recursive tables: ordered rows and cells containing panels or nested tables",
+    "shared_projection": [
+      "TUI",
+      "WebEngine"
+    ],
+    "actions": [
+      "select panels",
+      "insert",
+      "move",
+      "reorder",
+      "size",
+      "configure parameters and bindings",
+      "preview",
+      "save draft",
+      "explicit publish"
+    ],
+    "style": "existing Style"
+  },
+  "editors": {
+    "routine": {
+      "libraries": [
+        "#R:system (RO)",
+        "#R (user)"
+      ],
+      "actions": [
+        "list",
+        "create",
+        "edit registered CS commands and arguments",
+        "order",
+        "bind",
+        "validate",
+        "save",
+        "manual execute"
+      ],
+      "installation": "explicit only; & is installed state"
+    },
+    "prompt": {
+      "libraries": [
+        "#P:system (RO)",
+        "#P (user)"
+      ],
+      "actions": [
+        "list",
+        "create",
+        "edit text and parameters",
+        "validate",
+        "save"
+      ]
+    },
+    "tool": {
+      "symbol": "#TOOL (reconcile existing contracts)",
+      "actions": [
+        "list",
+        "create",
+        "edit description, typed arguments and required fields",
+        "edit Python reference implementation",
+        "validate",
+        "generate model schema",
+        "save",
+        "manual test"
+      ],
+      "execution": "existing sandbox policy; fail closed; no unrestricted shell"
+    },
+    "mcp": {
+      "symbol": "#MCP",
+      "actions": [
+        "list",
+        "create",
+        "edit endpoint and transport",
+        "manual connect/disconnect",
+        "discover tools",
+        "inspect schemas and status",
+        "select tools",
+        "save"
+      ],
+      "implicit_enablement": false
+    },
+    "chat": {
+      "actions": [
+        "create",
+        "select project, model, role, prompts, tools and MCP",
+        "configure model",
+        "send",
+        "stream responses and tool calls",
+        "inspect results",
+        "inspect/reset/summarize own History Context",
+        "save"
+      ],
+      "model": {
+        "interface": "Q/QC",
+        "backend": "local Ollama",
+        "presence_penalty": 0,
+        "long_timeout": true,
+        "configurable_context": true,
+        "configurable_sampling": true,
+        "pinned_identity": true
+      },
+      "role": "#ROLE",
+      "depends_on": [
+        "Tool",
+        "MCP",
+        "Prompt",
+        "Role",
+        "Q/QC",
+        "Project"
+      ]
+    }
+  },
+  "project": {
+    "owns": [
+      "Symbolic Memory",
+      "Chat instances",
+      "resource bindings"
+    ],
+    "references": [
+      "routines",
+      "prompts",
+      "roles",
+      "tools",
+      "MCP"
+    ],
+    "duplicate_resources": false
+  },
+  "symbolic_memory": {
+    "scope": "project",
+    "persistent": true,
+    "shared_within_project": true,
+    "shared_across_projects": false,
+    "reuse_existing": true,
+    "explicit_symbolic_operations": true,
+    "full_context_injection": false,
+    "KE_dependency": false
+  },
+  "chat_history": {
+    "scope": "individual chat",
+    "persistent": true,
+    "shared": false,
+    "inherit_other_histories": false,
+    "independent_reset_and_summary": true,
+    "reset_or_summary_changes_project_memory": false
+  },
+  "AC": {
+    "final_integration": "deferred until dedicated IAM infrastructure ready",
+    "retain_boundaries": true,
+    "discover_requirements_per_operation": [
+      "CS command",
+      "target resource",
+      "ownership",
+      "operation",
+      "context",
+      "authority",
+      "read/write boundary",
+      "side effects",
+      "project/chat isolation"
+    ],
+    "no_implicit_grants": true
+  },
+  "open_contracts": [
+    "project/chat symbolic addresses",
+    "Symbolic Memory storage and operation contracts",
+    "resource binding representation",
+    "context assembly/truncation",
+    "final IAM/AC mappings"
+  ],
+  "acceptance": [
+    "normal startup",
+    "LAN WebEngine with OTP and TLS",
+    "Studio draft/publish",
+    "five functional editors",
+    "project memory and isolated chat histories",
+    "native tools and MCP usable before chat",
+    "manual owner verification",
+    "AC requirements recorded",
+    "no KE dependency"
+  ],
+  "verification": "owner runs locally; no runtime tests by coding bot"
+}

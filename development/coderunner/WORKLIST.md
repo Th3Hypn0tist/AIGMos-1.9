@@ -417,3 +417,11 @@ Read [GUI_ARCHITECTURE.md](GUI_ARCHITECTURE.md) and [HANDOVER.md](HANDOVER.md) f
   HTTPS WebEngine and browser transport on that foundation. No listener,
   routes or credential bootstrap introduced in this increment. Existing
   normal public WebEngine is unchanged. Owner runs test all.
+
+## 2026-12-25 owner decisions — superseding earlier work order and security gating
+
+Read CODER_IMPLEMENTATION.json as the current implementation plan. Normal WebEngine must be usable on the LAN using the existing one-time-password/session mechanism and TLS. Final IAM/AC integration is deferred; the dedicated IAM machine is not ready. Keep existing boundaries and document AC requirements per operation; no arbitrary public CS/state write endpoint, no alternate runtime or IAM. OTP is development ingress authentication, not operation-level authorization. Reuse existing mechanisms and expose only selected actions. No public exposure.
+
+Studio is infrastructure: recursively nested tables, shared .tmpl definitions in #SITE. Build Routine, Prompt, Tool and MCP editors before Chat Editor. Tool and MCP preceding Chat is explicitly owner-confirmed. Project owns shared Symbolic Memory; each chat owns its independent History Context. No cross-chat history inheritance, no project-memory mutation by history reset/summary, no KE dependency. Chat consumes existing resources. All five editors plus project memory must work before KE development begins. Plan thoroughly; implement minimally. Preserve prior sandbox and library constraints. Exact new symbols and bindings remain unresolved; do not invent them or change locked contracts.
+
+Baseline c0088c463ee6ca5803b3b17ae9860ccb3f383d25: site.open/edit/save/publish and terminal Studio exist; normal browser integration is not yet complete. Owner previously reported 318/318 tests on an earlier increment only. No tests run for this documentation update. Next: inspect actual normal Expose and historical OTP implementation, wire minimal selected Studio actions into ordinary LAN WebEngine, then follow dependency order in the JSON. Owner runs local verification.
