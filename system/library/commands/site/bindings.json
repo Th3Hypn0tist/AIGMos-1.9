@@ -50,6 +50,25 @@
       "outputs": [],
       "result_contract": "CS internal Outcome / CSo",
       "effect": "write"
+    },
+    "site.edit": {
+      "module_id": "SITE",
+      "type": "command",
+      "operation_id": "site.edit",
+      "inputs": [
+        {
+          "name": "request",
+          "type_ref": "JSON object: raw .tmpl text and optional typed action"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "projection",
+          "type_ref": "private editor draft, nodes, selection, selected palette and shared layout geometry"
+        }
+      ],
+      "result_contract": "CS internal Outcome / CSo",
+      "effect": "read"
     }
   },
   "cleanup": {

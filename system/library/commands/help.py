@@ -19,6 +19,7 @@ HELP = {
     "import.code": ("import.code <source> <#target>", "Atomically import local UTF-8 files into STATE."),
     "site.tree": ("site.tree", "List selected templates and derived site navigation."),
     "site.preview": ("site.preview <path.tmpl> [draft]", "Validate and derive layout geometry without publishing."),
+    "site.edit": ("site.edit <JSON>", "Return a private draft projection; optionally apply one typed edit. No write."),
     "site.publish": ("site.publish <path.tmpl>", "Publish the validated $studio:draft to #SITE."),
     "test": ("test <all|group>", "Run selected native test fixtures; e.g. cs, state, input, ter, expose."),
     "help": ("help [command]", "List selected commands or show usage."),

@@ -6,11 +6,8 @@ import curses
 import json
 from system.lib.panel.model import ViewFrame
 from system.lib.contracts.errors import Error
-from system.view.cs_host import CONSOLE_BINDINGS, PANEL_STYLE, register_console_panels
-
-
-PARTS = ("tree", "preview", "inspector", "status", "help")
-DEFAULTS = {**CONSOLE_BINDINGS, "studio": {"part": "tree"}}
+from system.view.cs_host import register_console_panels
+from system.lib.panel.catalog import DEFAULTS, PANEL_STYLE, PARTS, allowed
 MEASURES = {"label": (1, False), "cs": (1, False), "monitor": (1, True),
             "studio": (1, True)}
 
@@ -68,29 +65,15 @@ class StudioSession:
         self.status = "Draft changed"
 
     def _allowed(self, name):
-        if name not in DEFAULTS:
-            return {}
-        fields = {key: (value,) for key, value in DEFAULTS[name].items()}
-        if name == "studio":
-            fields["part"] = PARTS
-        return {**fields, **PANEL_STYLE}
+        return allowed(name)
 
     def _set_attr(self, text):
         key, sep, value = text.partition("=")
         if not sep or not key.strip():
             raise ValueError("Use parameter=value; empty value removes optional parameter")
         key = key.strip()
-        name, attrs = self.draft.details(self.selection)
-        # Distinguish a panel called row/cell from reserved container names.
-        item = self.draft.items()[self._index(self.draft.items())]
-        allowed = self._allowed(name) if item[1] == "panel" else {}
-        if allowed:
-            if key not in allowed or (value and value not in allowed[key]):
-                raise ValueError("Parameter/value not selected")
-            if not value and key in DEFAULTS[name]:
-                raise ValueError("Required binding cannot be removed")
-        self._edit(self.draft.attribute, self.selection, key, value or None,
-                   {name: tuple(allowed)})
+        self._edit(self.draft.apply, {"op": "attribute", "path": list(self.selection),
+                                      "key": key, "value": value or None})
 
     def _resize(self, delta):
         name, attrs = self.draft.details(self.selection)
@@ -103,8 +86,8 @@ class StudioSession:
     def _save(self):
         raw = self.draft.raw
         self.execute("set $studio:draft " + json.dumps(raw, ensure_ascii=True)).require_success()
-        self.saved = raw
         self.call("site.preview " + self.path + " draft")
+        self.saved = raw
         self.status = "Draft saved and validated; not published"
 
     def _publish(self):
@@ -140,9 +123,8 @@ class StudioSession:
         mode, value = self.prompt, self.input.strip()
         self.prompt, self.input = None, ""
         if mode in ("row", "cell", "panel"):
-            if value not in DEFAULTS:
-                raise ValueError("Choose a selected panel type")
-            self._edit(self.draft.insert, self.selection, mode, value, DEFAULTS[value])
+            self._edit(self.draft.apply, {"op": "insert", "path": list(self.selection),
+                                          "mode": mode, "kind": value})
         elif mode == "attr":
             self._set_attr(value)
         elif mode == "open":

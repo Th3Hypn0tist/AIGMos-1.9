@@ -2015,6 +2015,26 @@ def test_studio_layout():
         try:
             boot.start()
             call = boot.execute
+            def edit(raw, action=None):
+                request = {"raw": raw}
+                if action is not None:
+                    request["action"] = action
+                return call("site.edit " + json.dumps(request))
+
+            initial = edit(seed).require_success().value
+            check(initial["selection"] == [] and len(initial["placements"]) == 3,
+                  "Private editor projection")
+            nested = edit(seed, {"op": "insert", "path": [1, 0],
+                                 "mode": "row", "kind": "label"}).require_success().value
+            check(len(nested["placements"]) == 4 and len(nested["selection"]) == 5,
+                  "Shared nested table edit")
+            check(edit(nested["raw"], {"op": "attribute", "path": nested["selection"],
+                                      "key": "input", "value": "$private"}).is_failure(),
+                  "Unselected panel binding admitted")
+            check(edit(seed, {"op": "reorder", "path": [0], "delta": True}).is_failure(),
+                  "Boolean direction admitted")
+            check(call("get $studio:draft").is_failure(), "Pure edit saved draft")
+            check(call("get #SITE:index.tmpl").is_failure(), "Pure edit published draft")
             console = ConsoleSession(call, boot.step, "Test")
             console.text = "/studio index.tmpl"
             console.submit()

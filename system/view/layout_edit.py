@@ -1,8 +1,9 @@
 # deps: []
-# libs: []
+# libs: ["PANEL_LIB"]
 # target: CP
 """Editable projection of the existing .tmpl parser tree; no extra layout format."""
-from system.view.engine import parse_layout, plan_layout, _ID
+from system.view.engine import parse_layout, plan_layout, project_web_layout, _ID
+from system.lib.panel.catalog import DEFAULTS, allowed
 
 
 def _children(node):
@@ -218,6 +219,69 @@ class LayoutDraft:
             attrs[key] = value
         self._commit(root, specs)
         return path
+
+    def apply(self, action):
+        """One typed, selected edit. No evaluation, execution or storage."""
+        fields = {
+            "insert": {"mode", "kind"},
+            "attribute": {"key", "value"},
+            "remove": set(),
+            "reorder": {"delta"},
+            "move": {"target"},
+        }
+        if type(action) is not dict or type(action.get("op")) is not str:
+            raise ValueError("Invalid layout action")
+        op = action["op"]
+        if op not in fields or set(action) != {"op", "path"} | fields[op]:
+            raise ValueError("Invalid layout action fields")
+
+        def path(value):
+            if type(value) is not list or any(type(i) is not int or i < 0 for i in value):
+                raise ValueError("Invalid layout selection")
+            return tuple(value)
+
+        selected = path(action["path"])
+        root, _ = self._parse()
+        node = _node(root, selected)
+        if op == "insert":
+            kind, mode = action["kind"], action["mode"]
+            if type(kind) is not str or kind not in DEFAULTS or type(mode) is not str:
+                raise ValueError("Choose a selected panel type")
+            return self.insert(selected, mode, kind, DEFAULTS[kind])
+        if op == "attribute":
+            key, value = action["key"], action["value"]
+            if type(key) is not str or (value is not None and type(value) is not str):
+                raise ValueError("Invalid parameter")
+            name, _ = self.details(selected)
+            params = allowed(name) if node["type"] == "panel" else {}
+            if node["type"] == "panel":
+                if key not in params or (value is not None and value not in params[key]):
+                    raise ValueError("Parameter/value not selected")
+                if value is None and key in DEFAULTS[name]:
+                    raise ValueError("Required binding cannot be removed")
+            return self.attribute(selected, key, value, {name: tuple(params)})
+        if op == "remove":
+            return self.remove(selected)
+        if op == "reorder":
+            if type(action["delta"]) is not int:
+                raise ValueError("Invalid reorder direction")
+            return self.reorder(selected, action["delta"])
+        return self.move_panel(selected, path(action["target"]))
+
+    def projection(self, selection=()):
+        """Private editor projection; public #WEB only receives geometry."""
+        nodes = []
+        placements = []
+        for path, kind, label in self.items():
+            name, attrs = self.details(path)
+            if kind == "panel":
+                placements.append({"id": attrs["id"]})
+            nodes.append({"path": list(path), "kind": kind, "label": label,
+                          "name": name, "attrs": attrs,
+                          "allowed": allowed(name) if kind == "panel" else {}})
+        return {"raw": self.raw, "selection": list(selection), "nodes": nodes,
+                "layout": project_web_layout(self.raw), "placements": placements,
+                "palette": {name: dict(attrs) for name, attrs in DEFAULTS.items()}}
 
     def geometry(self, width, height, measures):
         _, specs, tree = parse_layout(self.raw)

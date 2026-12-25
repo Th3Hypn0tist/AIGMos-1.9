@@ -245,6 +245,7 @@
     "commands/setup/expose/ports.py",
     "commands/setup/test.py",
     "commands/site/bindings.json",
+    "commands/site/edit.py",
     "commands/site/module.json",
     "commands/site/preview.py",
     "commands/site/publish.py",

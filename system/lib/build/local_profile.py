@@ -45,7 +45,8 @@ GROUPS = (
     ("SITE","system",("system/library/commands/site/support.py",
                        "system/library/commands/site/tree.py",
                        "system/library/commands/site/preview.py",
-                       "system/library/commands/site/publish.py")),
+                       "system/library/commands/site/publish.py",
+                       "system/library/commands/site/edit.py")),
     ("LIB","system",("system/library/adapters/lib.py",)),
     ("FILE","system",("system/library/adapters/file.py",)),
     ("SQLITE","system",("system/library/adapters/sqlite.py",)),
@@ -56,6 +57,7 @@ GROUPS = (
     ("CS_VIEW","system",("system/view/cs_host.py","system/view/studio_host.py")),
     ("PANEL_LIB","system_lib",(
         "system/lib/panel/model.py",
+        "system/lib/panel/catalog.py",
         "system/lib/panel/layout.py",
         "system/lib/panel/tab_registry.py",
         "system/lib/panel/shortcut_registry.py",

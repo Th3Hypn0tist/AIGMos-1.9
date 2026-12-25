@@ -189,3 +189,31 @@ opens /studio on the selected #SITE mount. This is a working candidate
 terminal editor pending owner runtime verification, not the browser editor.
 Actual protected WebEngine composition and the general pane inventory/binder
 remain next; public HTTP transport is unchanged.
+
+## Shared editor operation projection
+
+The selected local command `site.edit <JSON>` is a pure projection over
+explicit source text. The request has exactly raw and optional action.
+Action forms (path and target are arrays of zero-based child indices):
+- insert: op, path, mode (row/cell/panel), kind (selected palette)
+- attribute: op, path, key, value (string or null)
+- remove: op, path
+- reorder: op, path, delta (-1/+1)
+- move: op, path (panel), target (cell)
+
+The result contains raw, selection, nodes (path/kind/label/name/attrs/
+allowed), palette, layout and placements. This is transient private
+authoring data, not public #WEB or a new persistent layout format.
+The candidate browser renderer mounts the same geometry for both the
+Studio shell and the draft preview. Its selected host supplies projector
+projection {path, editor, draft}, where editor is the Studio seed's
+site.edit projection; draft is the selected target's site.edit projection.
+Host context.studio must provide edit(request), save(path, raw),
+publish(path, raw). These are narrowly selected capabilities, not a
+generic CS transport: edit delegates to site.edit; save validates the
+selected candidate and writes only $studio:draft; publish explicitly
+validates/saves the exact candidate and calls site.publish. The host
+must enforce IAM/AC/selection, sequencing, and the single draft slot.
+This candidate renderer does not register routes, credentials, or
+authority; protected host composition is still required. Public
+WebEngine remains static.

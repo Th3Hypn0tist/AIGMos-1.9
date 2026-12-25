@@ -386,3 +386,16 @@ Read [GUI_ARCHITECTURE.md](GUI_ARCHITECTURE.md) and [HANDOVER.md](HANDOVER.md) f
   local CS publication. Manual /studio keyboard/editor acceptance pending.
 - No authenticated WebEngine editor yet; selected Coder editor/Q/chat
   providers and general symbolic bindings remain unimplemented.
+
+## Shared Studio authoring surface (owner execution pending)
+
+- Shared selected panel catalog; local `site.edit` pure typed CS editing
+  and private inspector/preview projection. Existing STATE save/publish
+  unchanged. BUILD.studio_layout covers pure nested creation, invalid
+  binding/direction rejection and no implicit STATE write.
+- Candidate Studio projector renderer composes the existing seed and
+  draft geometry, edits only through selected injected capabilities.
+  Not exposed or mounted yet. No duplicate layout engine.
+- Next: normal protected WebEngine composition and selected action
+  adapter for Studio; then owner browser acceptance, template inventory/
+  creation workflow and additional actual editor pane providers.

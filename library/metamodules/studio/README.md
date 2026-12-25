@@ -112,3 +112,17 @@ WebEngine public HTTP remains read-only transport.
 From normal CS: `test build` (includes BUILD.studio_layout, BUILD.site_local and BUILD.real_closure),
 then `test boot`. The coding bot did not run these. This is the first terminal graphical layout editor. Browser rendering and
 authenticated editing over WebEngine remain open.
+
+## Shared authoring projection
+
+Normal local CS: `site.edit {"raw":"<layout><row><monitor id=main target=\"|\"></row></layout>"}`
+returns a private editor projection without saving anything. The optional
+action object modifies the supplied draft, not #SITE. See the latest
+GUI_ARCHITECTURE.md for exact operation fields. Save/publish still use
+the existing $studio:draft and site.publish.
+
+The selected browser renderer candidate is web/renderers/layout.js, at
+the normal WebEngine module URL /app/studio/renderers/layout.js when
+explicitly selected by a protected host. It is not yet a live browser
+route. It uses the same seed and draft projections and shared WebEngine
+layout mounting. There is intentionally no anonymous write endpoint.

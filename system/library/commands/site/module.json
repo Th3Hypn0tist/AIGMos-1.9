@@ -4,7 +4,7 @@
   "version": 1,
   "type": "command",
   "module_id": "SITE",
-  "summary": "Selected local CP #SITE template projection and explicit draft publication.",
+  "summary": "Selected local CP #SITE template projection, pure draft editing and explicit publication.",
   "entrypoints": {
     "commands": {
       "site.tree": {
@@ -27,6 +27,13 @@
           "export": "bind"
         },
         "interface_ref": "bindings.json#/interfaces/site.publish"
+      },
+      "site.edit": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/site/edit.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/site.edit"
       }
     }
   },
@@ -42,6 +49,10 @@
     {
       "command": "site.publish",
       "effect": "write"
+    },
+    {
+      "command": "site.edit",
+      "effect": "read"
     }
   ],
   "roots": [],
@@ -51,7 +62,8 @@
     "owned_state": "No separate store. Published .tmpl text is selected #SITE; a single draft is $studio:draft. Actual STATE facade and shared View projection are injected."
   },
   "tests": [
-    "BUILD.site_local"
+    "BUILD.site_local",
+    "BUILD.studio_layout"
   ],
   "dependency_class": "system",
   "external_communication": [],
@@ -71,7 +83,8 @@
   "provides": [
     "site.tree",
     "site.preview",
-    "site.publish"
+    "site.publish",
+    "site.edit"
   ],
   "target_requirements": [
     "CP local operator and selected #SITE structured STATE mount"

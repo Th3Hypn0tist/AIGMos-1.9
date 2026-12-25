@@ -425,11 +425,15 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
             from system.library.commands.site.tree import bind as bind_tree
             from system.library.commands.site.preview import bind as bind_preview
             from system.library.commands.site.publish import bind as bind_publish
+            from system.library.commands.site.edit import bind as bind_edit
+            from system.view.layout_edit import LayoutDraft
             registry.register_source("/system/library/commands/site/tree.py",
                                      bind_tree(errors, state, declared_site), effect="read")
             registry.register_source("/system/library/commands/site/preview.py",
                                      bind_preview(errors, state, declared_site,
                                                   project_site_layout), effect="read")
+            registry.register_source("/system/library/commands/site/edit.py",
+                                     bind_edit(errors, LayoutDraft), effect="read")
             registry.register_source("/system/library/commands/site/publish.py",
                                      bind_publish(errors, state, declared_site), effect="write")
         return names

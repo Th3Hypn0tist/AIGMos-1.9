@@ -114,3 +114,20 @@ BUILD.studio_layout and manual local editor acceptance are pending; no
 autonomous tests by coding bot. Include-containing source not yet directly
 editable (open fragment separately), actual pane selection limited to
 known console/Studio factories, authenticated web projection still open.
+
+## Shared authoring projection and selected browser renderer
+
+`site.edit <JSON>` is an ordinary local SITE CS command with read effect:
+`{"raw":"<layout ...>..."}` inspects an explicit draft; optional `action`
+applies one of insert/attribute/remove/reorder/move. The result contains
+the raw draft, selected node path, inspector nodes, palette, and existing
+#WEB geometry/ordered placement IDs. No STATE side effect. TUI and this
+command share LayoutDraft and the selected catalog. Rejected edits do not
+publish or persist. Browser renderer candidate:
+`library/metamodules/studio/web/renderers/layout.js` uses the existing
+mountPanelLayout for editor and preview; no browser-side .tmpl parser.
+It requires selected authenticated capabilities and is NOT yet mounted in
+the ordinary WebEngine, whose public transport remains static. Next wire
+the protected projection/action ingress (IAM/AC selection; do not extend
+public HTTP to arbitrary CS). Owner: `test build` then `test all`.
+No autonomous tests performed.

@@ -9,6 +9,7 @@ import curses
 from collections import deque
 from unicodedata import east_asian_width
 from system.lib.panel.model import ViewFrame
+from system.lib.panel.catalog import CONSOLE_BINDINGS, PANEL_STYLE
 from system.lib.contracts.errors import Error
 from system.lib.expose_ports import local_ipv4, endpoint_urls, port_lines
 
@@ -283,11 +284,6 @@ class ConsolePanel:
         return ViewFrame(self.kind, "", lines)
 
 
-CONSOLE_BINDINGS = {"monitor": {"target": "|"},
-                    "label": {"input": "|:title"},
-                    "cs": {"target": "|"}}
-PANEL_STYLE = {"border": ("0", "1"), "align": ("left", "center", "right"),
-               "flow": ("top", "middle", "bottom")}
 
 
 def register_console_panels(registry, session):
