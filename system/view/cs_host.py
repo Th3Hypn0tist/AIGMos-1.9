@@ -169,13 +169,24 @@ class ConsoleSession:
             lines.append("No registered Expose instances.")
         for i, (row, urls) in enumerate(self.expose_rows):
             ep = row.get("endpoint") or {}
+            selected = ep
+            mode = self.expose_visibility.get(row["identity"], ep.get("visibility", "local"))
+            if row["status"] != "RUNNING" and "sharing_modes" in ep and mode != "local":
+                selected = ep.get("sharing_endpoints", {}).get(mode)
+                if selected is None:
+                    selected = {"bind_ip": "0.0.0.0" if mode == "public" else "-",
+                                "service": ep.get("service"), "port": ep.get("port")}
+                    urls = ()
+                else:
+                    urls = endpoint_urls(selected, ())
             lines.append(("> " if i == self.expose_index else "  ") +
-                         row["identity"] + "  " + str(ep.get("service", "-")) + "  " + row["status"] + "  " +
-                         str(ep.get("bind_ip", "-")) + ":" + str(ep.get("port", "-")))
+                         row["identity"] + "  " + str(selected.get("service", "-")) + "  " + row["status"] + "  " +
+                         str(selected.get("bind_ip", "-")) + ":" + str(selected.get("port", "-")))
             if "sharing_modes" in ep:
-                mode = self.expose_visibility.get(row["identity"], ep.get("visibility", "local"))
                 available = mode == "local" or mode in ep["sharing_modes"]
                 lines.append("    Visibility: " + mode.upper() + (" (TLS owner setup required)" if not available else ""))
+                if mode == "public":
+                    lines.append("    Public IPv4: " + selected.get("public_ip", "not configured"))
                 if row["status"] == "RUNNING":
                     lines.append("    Active: " + ep.get("visibility", "local").upper())
             for url in urls:

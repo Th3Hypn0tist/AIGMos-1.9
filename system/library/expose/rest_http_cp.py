@@ -289,7 +289,9 @@ class ShareableRESTBinding(LocalRESTBinding):
     """Explicit local SITE sharing; no arbitrary REST/CS or AC identity grants."""
     def __init__(self, mapping, port, public_assets, sharing):
         super().__init__(mapping, port, public_assets, service="webengine")
-        self._sharing = dict(sharing)
+        self._sharing = {mode: dict(row) for mode, row in sharing.items()}
+        if "public" in self._sharing:
+            self._sharing["public"]["bind_ip"] = "0.0.0.0"
         self._visibility = "local"
         self._share = None
         self._invitation = None
@@ -327,11 +329,17 @@ class ShareableRESTBinding(LocalRESTBinding):
 
     def declared_endpoint(self):
         endpoint = super().declared_endpoint()
-        endpoint.update(visibility=self._visibility, sharing_modes=sorted(self._sharing))
+        choices = {}
+        for mode, row in self._sharing.items():
+            choice = {"bind_ip": row["bind_ip"], "host": row["host"], "port": self._port,
+                      "scheme": "https", "authenticated": True, "service": "webengine"}
+            if mode == "public" and "public_ip" in row:
+                choice["public_ip"] = row["public_ip"]
+            choices[mode] = choice
+        endpoint.update(visibility=self._visibility, sharing_modes=sorted(self._sharing),
+                        sharing_endpoints=choices)
         if self._visibility != "local":
-            row = self._sharing[self._visibility]
-            endpoint.update(bind_ip=row["bind_ip"], host=row["host"],
-                            scheme="https", authenticated=True)
+            endpoint.update(choices[self._visibility])
         return endpoint
 
     def close(self):

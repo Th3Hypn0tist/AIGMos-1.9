@@ -22,7 +22,8 @@ legacy single-static catalog to named instances, retaining its identity,
 effective endpoint and boot order (including implicit autostart). Invalid
 legacy configuration is rejected before publication. It refuses to overwrite a differing selected
 Q profile or Expose. Use --chat-context, --chat-max-tokens or --chat-port
-on the initial setup if necessary. Default loopback port 8886, context 8192.
+if necessary. Default loopback port 80, context 8192. An existing named
+Expose keeps its port unless --chat-port is explicitly provided.
 No external dependencies or model download.
 
 In the ordinary AIGMos console:
@@ -33,7 +34,7 @@ install jeeves_chat
 ```
 
 Select `>jeeves_chat` and start it (S). Alternatively enter
-`expose.start >jeeves_chat`. Open **http://127.0.0.1:8886** on that machine.
+`expose.start >jeeves_chat`. Open **http://127.0.0.1** (or the configured port) on that machine.
 The package installer writes its selected template to
 `#SITE:jeeves_chat:index.tmpl`. Q is selected at BOOT by the explicitly
 configured interactive package, not by opening a browser or untrusted input.

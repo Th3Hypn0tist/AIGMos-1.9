@@ -70,7 +70,7 @@ def expose_sharing(value):
     result = {}
     lan = tuple(ipaddress.ip_network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
     for mode, row in value.items():
-        if (type(row) is not dict or set(row) != {"bind_ip", "host", "certfile", "keyfile"}
+        if (type(row) is not dict or (set(row) - ({"public_ip"} if mode == "public" else set())) != {"bind_ip", "host", "certfile", "keyfile"}
                 or any(type(v) is not str or not v or len(v) > 1024 or
                        any(ord(c) < 32 or ord(c) == 127 for c in v) for v in row.values())
                 or not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?", row["host"])
@@ -78,10 +78,25 @@ def expose_sharing(value):
             raise ValueError("Invalid Expose TLS owner configuration")
         ip = ipaddress.ip_address(row["bind_ip"])
         if (ip.version != 4 or ip.is_loopback or ip.is_multicast or ip.is_link_local
-                or (mode == "lan" and not any(ip in net for net in lan))
-                or (mode == "public" and ip.is_unspecified)):
+                or (mode == "lan" and not any(ip in net for net in lan))):
             raise ValueError("Selected sharing requires an explicit external IPv4 bind")
-        result[mode] = dict(row)
+        selected = dict(row)
+        if mode == "public":
+            # PUBLIC is an explicit operator choice to listen on every IPv4
+            # interface. The advertised address is a separate owner value.
+            selected["bind_ip"] = "0.0.0.0"
+            if "public_ip" in row:
+                address = ipaddress.ip_address(row["public_ip"])
+                if address.version != 4 or not address.is_global or address.is_multicast:
+                    raise ValueError("Invalid advertised public IPv4")
+            else:
+                try:
+                    address = ipaddress.ip_address(row["host"])
+                except ValueError:
+                    address = None
+                if address is not None and address.version == 4 and address.is_global and not address.is_multicast:
+                    selected["public_ip"] = str(address)
+        result[mode] = selected
     return result
 
 
@@ -771,7 +786,18 @@ def chat_expose_catalog(expose, network_ip):
     return {"instances": instances, "boot_order": order}
 
 
-def setup_local_chat(root, module, model, *, port=8886, context=8192, max_tokens=4096):
+def chat_expose_entry(module, existing, port=None):
+    entry = {"type": "webengine", "site": "#SITE:" + module, "interactive": True,
+             "bind_ip": "127.0.0.1"}
+    if existing is not None:
+        if {k: v for k, v in existing.items() if k not in ("sharing", "port")} != entry:
+            raise ValueError("Existing Expose differs; use the owner config explicitly")
+        entry = dict(existing)
+    entry["port"] = port if port is not None else entry.get("port", WEBENGINE_PORT)
+    return entry
+
+
+def setup_local_chat(root, module, model, *, port=None, context=8192, max_tokens=4096):
     """Explicit owner action, never a CS operation or an implicit BOOT write."""
     from system.library.commands.install import read_plan
     from system.library.adapters.ollama import Ollama
@@ -801,14 +827,8 @@ def setup_local_chat(root, module, model, *, port=8886, context=8192, max_tokens
     config["state"]["bindings"].setdefault("#SITE", {"adapter": "sqlite", "config": {"path": "site.sqlite"}})
     config["state"]["structured"] = True
     expose = chat_expose_catalog(expose, config.get("ip", "127.0.0.1"))
-    entry = {"type": "webengine", "site": "#SITE:" + module, "interactive": True,
-             "bind_ip": "127.0.0.1", "port": port}
     name = ">" + module
-    if name in expose["instances"]:
-        existing_entry = expose["instances"][name]
-        if {k: v for k, v in existing_entry.items() if k != "sharing"} != entry:
-            raise ValueError("Existing Expose differs; use the owner config explicitly")
-        entry = existing_entry
+    entry = chat_expose_entry(module, expose["instances"].get(name), port)
     expose["instances"][name] = entry
     if not _local_dependencies(root, config, {"exposes": expose}):
         raise ValueError("Invalid selected owner configuration")
@@ -837,14 +857,15 @@ def setup_local_chat(root, module, model, *, port=8886, context=8192, max_tokens
     finally:
         for path in staged.values():
             path.unlink(missing_ok=True)
-    print("Selected " + name + " → " + entry["site"] + " at http://127.0.0.1:" + str(port))
+    print("Selected " + name + " → " + entry["site"] + " at http://127.0.0.1:" + str(entry["port"]))
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="AIGMos 1.9 local CP runtime")
     parser.add_argument("--setup-chat", nargs=2, metavar=("PACKAGE", "MODEL"),
                         help="Explicit owner setup of a local chat package and WebEngine endpoint")
-    parser.add_argument("--chat-port", type=int, default=8886)
+    parser.add_argument("--chat-port", type=int, default=None,
+                        help="Set WebEngine port explicitly (new instance default: 80; existing port retained)")
     parser.add_argument("--chat-context", type=int, default=8192)
     parser.add_argument("--chat-max-tokens", type=int, default=4096)
     parser.add_argument("--root", default=str(SOURCE_ROOT),

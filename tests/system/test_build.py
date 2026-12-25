@@ -738,7 +738,7 @@ def test_local_cs_view_help():
 
 
 def test_expose_share_session():
-    from AIGMos import default_exposes, expose_options
+    from AIGMos import default_exposes, expose_options, expose_sharing, chat_expose_entry
     from system.library.expose.rest_http_cp import ShareSession, ShareableRESTBinding
     clock = [0]
     invite = ShareSession(lambda: clock[0])
@@ -776,7 +776,34 @@ def test_expose_share_session():
     check(expose_options(catalog)[">chat"] == ("webengine", "127.0.0.1", 8886),
           "Owner sharing configuration changed default local bind")
     row = catalog["instances"][">chat"]["sharing"]
-    binding = ShareableRESTBinding(object(), 8886, lambda: {}, row)
+    row["public"]["public_ip"] = "1.2.3.4"
+    selected = expose_sharing(row)
+    check(selected["public"]["bind_ip"] == "0.0.0.0",
+          "PUBLIC did not select all IPv4 interfaces")
+    check(selected["public"]["public_ip"] == "1.2.3.4", "Advertised public IP lost")
+    row["public"]["bind_ip"] = "0.0.0.0"
+    check(expose_options(catalog)[">chat"][1] == "127.0.0.1",
+          "PUBLIC setting changed the default local bind")
+    check(chat_expose_entry("chat", None)["port"] == 80, "Chat default differs from WebEngine")
+    existing = dict(catalog["instances"][">chat"])
+    check(chat_expose_entry("chat", existing)["port"] == 8886, "Existing port changed implicitly")
+    changed = chat_expose_entry("chat", existing, 80)
+    check(changed["port"] == 80 and changed["sharing"] == existing["sharing"],
+          "Explicit port change lost sharing settings")
+    binding = ShareableRESTBinding(object(), 8886, lambda: {}, selected)
+    from system.view.cs_host import ConsoleSession
+    panel = ConsoleSession(lambda _: None, lambda: None, "fixture")
+    panel.expose_rows = [({"identity": ">chat", "status": "STOPPED",
+                          "endpoint": binding.declared_endpoint()}, ("http://127.0.0.1:8886",))]
+    panel.expose_key("V")
+    panel.expose_key("V")
+    lines = "\n".join(panel.expose_lines())
+    check("0.0.0.0:8886" in lines and "Public IPv4: 1.2.3.4" in lines
+          and "https://chat.example.test:8886" in lines and "http://127.0.0.1" not in lines,
+          "Stopped PUBLIC preview did not project selected endpoint")
+    binding.prepare_share("public")
+    check(binding.declared_endpoint()["bind_ip"] == "0.0.0.0", "PUBLIC active bind selection")
+    binding.close()
     binding.prepare_share("lan")
     try:
         try:
