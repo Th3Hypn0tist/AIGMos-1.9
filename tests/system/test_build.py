@@ -1895,7 +1895,7 @@ def test_site_local():
     if os.name != "posix":
         return
     rejects(lambda: selection(real_snapshot(), "MP", ROOTS + SITE_CP_ROOTS), "Incompatible target")
-    seed = (SOURCE_ROOT / "library/metamodules/studio/site/index.tmpl").read_text(
+    seed = (SOURCE_ROOT / "system/library/views/studio/index.tmpl").read_text(
         encoding="utf-8")
     page = '<layout id="routine" title="Routine"><row><monitor id=status target="$private:status"></row></layout>'
     with tempfile.TemporaryDirectory() as directory:
@@ -1926,7 +1926,7 @@ def test_site_local():
             call = boot.execute
             check(call("site.tree").require_success().value == {"templates": [], "tree": None},
                   "Implicit site seed")
-            call("set $studio:draft " + json.dumps(seed)).require_success()
+            call("set $studio:drafts:index.tmpl " + json.dumps(seed)).require_success()
             preview = call("site.preview index.tmpl draft").require_success().value
             check(preview["tree"]["id"] == "studio", "Page identity lost")
             check(call("get #SITE:index.tmpl").is_failure(), "Preview published draft")
@@ -1946,7 +1946,7 @@ def test_site_local():
                 check(session.site_request == (), "Return to ordinary CS")
             finally:
                 view.close()
-            call("set $studio:draft " + json.dumps(page)).require_success()
+            call("set $studio:drafts:routine.tmpl " + json.dumps(page)).require_success()
             call("site.publish routine.tmpl").require_success()
             view = call("site.preview routine.tmpl").require_success().value
             check(view["layout"]["children"][0]["cells"][0]["children"] ==
@@ -1963,12 +1963,12 @@ def test_site_local():
             check(request("/routine.tmpl")[0] == 404, "Raw template served")
             check(request("/routine", "POST")[0] == 405, "Static SITE write accepted")
             call("expose.stop >webengine").require_success()
-            call("set $studio:draft " + json.dumps(page.replace('id="routine"', 'id="studio"'))).require_success()
+            call("set $studio:drafts:routine.tmpl " + json.dumps(page.replace('id="routine"', 'id="studio"'))).require_success()
             check(call("site.publish routine.tmpl").is_failure(), "Duplicate Page ID published")
             check(call("get #SITE:routine.tmpl").require_success().value == page,
                   "Rejected draft changed source")
             check(call("site.publish ../other.tmpl").is_failure(), "Unsafe path admitted")
-            call('set $studio:draft "<layout><row></layout>"').require_success()
+            call('set $studio:drafts:routine.tmpl "<layout><row></layout>"').require_success()
             check(call("site.publish routine.tmpl").is_failure(), "Malformed layout published")
             check(call("get #SITE:routine.tmpl").require_success().value == page,
                   "Malformed draft changed source")
@@ -2008,9 +2008,9 @@ def test_studio_layout():
     from system.library.commands.site.support import symbol
     if os.name != "posix":
         return
-    seed = (SOURCE_ROOT / "library/metamodules/studio/site/index.tmpl").read_text(
+    seed = (SOURCE_ROOT / "system/library/views/studio/index.tmpl").read_text(
         encoding="utf-8")
-    editor = (SOURCE_ROOT / "library/metamodules/studio/site/studio.tmpl").read_text(
+    editor = (SOURCE_ROOT / "system/library/views/layout_editor/view.tmpl").read_text(
         encoding="utf-8")
     # Pure recursive table editing round-trips the existing parser.
     model = LayoutDraft('<layout id=page title=Page><row><cell w=40><label id=left input="|:title">'
@@ -2061,7 +2061,7 @@ def test_studio_layout():
                   "Unselected panel binding admitted")
             check(edit(seed, {"op": "reorder", "path": [0], "delta": True}).is_failure(),
                   "Boolean direction admitted")
-            check(call("get $studio:draft").is_failure(), "Pure edit saved draft")
+            check(call("get $studio:drafts:index.tmpl").is_failure(), "Pure edit saved draft")
             check(call("get #SITE:index.tmpl").is_failure(), "Pure edit published draft")
             opened = call("site.open index.tmpl").require_success().value
             check(not opened["saved"] and opened["templates"] == [] and
@@ -2072,15 +2072,15 @@ def test_studio_layout():
 
             check(source_command("site.save", "index.tmpl", "<layout>").is_failure(),
                   "Invalid draft save accepted")
-            check(call("get $studio:draft").is_failure(), "Invalid draft mutated slot")
+            check(call("get $studio:drafts:index.tmpl").is_failure(), "Invalid draft mutated slot")
             console = ConsoleSession(call, boot.step, "Test")
-            console.text = "/studio index.tmpl"
+            console.text = "/layout index.tmpl"
             console.submit()
             check(console.studio_request == ("index.tmpl", False), "Studio host request")
             studio = StudioSession(call, LayoutDraft, symbol, "index.tmpl", False)
             view = compose_studio(ViewEngine, PanelRegistry, editor, studio, console)
             try:
-                check(len(view.frames()) == 5 and view.title == "Studio", "Studio seed composition")
+                check(len(view.frames()) == 5 and view.title == "Layout Editor", "Layout Editor seed composition")
                 check(len(view.layout(100, 30)) == 5, "Studio pane geometry")
                 studio.selection = (1, 0)
                 studio.key("r")
@@ -2091,7 +2091,7 @@ def test_studio_layout():
                       "Studio keyboard nested row")
                 studio.key("s")
                 check(call("get #SITE:index.tmpl").is_failure(), "Draft save published")
-                check(call("get $studio:draft").require_success().value == studio.draft.raw,
+                check(call("get $studio:drafts:index.tmpl").require_success().value == studio.draft.raw,
                       "Draft save did not use STATE")
                 studio.key("p")
                 check(call("get #SITE:index.tmpl").is_failure(), "Implicit publish")
@@ -2101,11 +2101,17 @@ def test_studio_layout():
                 check(not studio.key("\x1b"), "Studio did not return to console")
                 exact = studio.draft.raw
                 source_command("site.save", "index.tmpl", seed).require_success()
+                other = '<layout id="other"><row><monitor id="main" target="|"></row></layout>'
+                check(call("site.open other.tmpl draft").is_failure(), "Cross-template draft read")
+                check(call("site.publish other.tmpl").is_failure(), "Cross-template draft publish")
+                source_command("site.save", "other.tmpl", other).require_success()
+                check(call("site.open other.tmpl draft").require_success().value["draft"]["raw"] == other,
+                      "Independent saved draft")
                 check(call("site.open index.tmpl draft").require_success().value["draft"]["raw"] == seed,
                       "Saved draft projection")
                 source_command("site.publish", "index.tmpl", exact).require_success()
                 check(call("get #SITE:index.tmpl").require_success().value == exact and
-                      call("get $studio:draft").require_success().value == seed,
+                      call("get $studio:drafts:index.tmpl").require_success().value == seed,
                       "Exact publication used or changed another saved draft")
                 check(source_command("site.publish", "index.tmpl", "<layout>").is_failure(),
                       "Invalid exact publication accepted")

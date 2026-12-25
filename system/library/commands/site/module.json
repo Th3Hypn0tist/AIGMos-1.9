@@ -81,7 +81,7 @@
   "policies": {
     "authority": "Selected ordinary local CP operator, or explicit trusted authenticated composition with guarded STATE. No permission inferred from layout.",
     "registration": "Explicit SITE registrar; AIGMos.py#build selects local commands only for explicit #SITE mount. Authenticated host selection is separate.",
-    "owned_state": "No separate store. Published .tmpl text is selected #SITE; a single draft is $studio:draft. Actual STATE facade and shared View projection are injected."
+    "owned_state": "No separate store. Published .tmpl text is selected #SITE; a path-scoped draft is $studio:drafts:<template path segments>. Actual STATE facade and shared View projection are injected."
   },
   "tests": [
     "BUILD.site_local",

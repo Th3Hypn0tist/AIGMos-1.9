@@ -16,3 +16,21 @@ Read [STUDIO_COMPOSITION.md](STUDIO_COMPOSITION.md) first for the updated MetaMo
 
 
 Next step: use STUDIO_STRUCTURE_AUDIT.md to close the explicit existing-CS-provider / MetaModule assembly / System library / SITE-WEB / protected Expose contract matrix BEFORE implementing editors. This is one integrated suite delivery, with owner local test only. Do not invent missing nested-routine, retry, Tool/MCP or memory implementations.
+
+
+## Implementation increment — protected templates and draft isolation
+
+Latest code supersedes earlier single-slot and user-package seed examples.
+Trusted original Studio index and independent Layout Editor view now reside
+in system/library/views and the selected System Library manifest. Existing
+`import.code system/library/views/studio #SITE` provisions an empty selected
+tree only; no automatic replacement or migration. The /layout entry point opens Layout Editor; /studio remains a compatibility name. Draft save,
+open, preview and path-only publication resolve the same exact path-scoped
+`$studio:drafts:<relative .tmpl path segments>` STATE symbol. Existing
+`$studio:draft` content is never guessed or automatically migrated.
+Exact JSON publication remains separate. Updated owner test cases cover
+path isolation and the guarded fixture. No runtime tests executed here.
+This is a base increment, not a complete all-editor delivery. Outstanding:
+independent editor install/binding closure, named routine nesting and
+bounded QC retries, role/tool/MCP/Bot/Q normal selection, project/chat
+memory and protected OTP/TLS actions. No KE or locked contract changes.

@@ -247,12 +247,12 @@
     "commands/site/authoring.py",
     "commands/site/bindings.json",
     "commands/site/edit.py",
-    "commands/site/open.py",
-    "commands/site/save.py",
-    "commands/site/register.py",
     "commands/site/module.json",
+    "commands/site/open.py",
     "commands/site/preview.py",
     "commands/site/publish.py",
+    "commands/site/register.py",
+    "commands/site/save.py",
     "commands/site/support.py",
     "commands/site/tree.py",
     "commands/state/copy.py",
@@ -284,6 +284,8 @@
     "tool_dispatch.py",
     "views/cs/view.tmpl",
     "views/expose/view.tmpl",
-    "views/onboarding/view.tmpl"
+    "views/layout_editor/view.tmpl",
+    "views/onboarding/view.tmpl",
+    "views/studio/index.tmpl"
   ]
 }

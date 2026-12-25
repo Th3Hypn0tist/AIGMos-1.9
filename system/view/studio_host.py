@@ -13,7 +13,7 @@ MEASURES = {"label": (1, False), "cs": (1, False), "monitor": (1, True),
 
 
 class StudioSession:
-    """One selected template, one draft, one explicit operator publish."""
+    """One selected template, its own draft, one explicit operator publish."""
     def __init__(self, execute, draft_type, symbol, path, use_draft):
         self.execute, self.draft_type, self.symbol = execute, draft_type, symbol
         self.path = ""

@@ -44,7 +44,7 @@
       "inputs": [
         {
           "name": "request",
-          "type_ref": "relative .tmpl path (saved draft) or JSON object with path and exact raw .tmpl source"
+          "type_ref": "relative .tmpl path (its saved draft) or JSON object with path and exact raw .tmpl source"
         }
       ],
       "outputs": [],
@@ -100,7 +100,7 @@
       "inputs": [
         {
           "name": "request",
-          "type_ref": "JSON object with path and raw .tmpl source"
+          "type_ref": "JSON object with relative .tmpl path and exact raw .tmpl source; save only the corresponding STATE draft"
         }
       ],
       "outputs": [],

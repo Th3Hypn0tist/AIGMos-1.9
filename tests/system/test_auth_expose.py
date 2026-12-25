@@ -69,7 +69,7 @@ def fixture(enabled=True, control=False, event=False, studio=False):
             policy = ac.snapshot()
             for command in ("site.open", "site.edit", "site.save", "site.publish"):
                 policy["commands"][command] = {"execute": {"user": ["a"]}}
-            for resource in ("#SITE", "#SITE:index.tmpl", "$studio:draft"):
+            for resource in ("#SITE", "#SITE:index.tmpl", "$studio:drafts:index.tmpl"):
                 policy["resources"][resource] = {"read": {"user": ["a"]},
                                                   "write": {"user": ["a"]}}
             ac.replace_policy(policy)

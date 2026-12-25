@@ -453,3 +453,20 @@ Read [STUDIO_COMPOSITION.md](STUDIO_COMPOSITION.md) first for the updated MetaMo
 ## Shared all-editor structure audit — 2026-12-25
 
 Read [STUDIO_STRUCTURE_AUDIT.md](STUDIO_STRUCTURE_AUDIT.md) before the next implementation. Audited branch HEAD `85aac00b0a756e042be3f5ee6c2569ff10f136e4` without executing code or tests. The audit classifies implemented code, UNLOCKED design, contract gaps and duplicate mechanisms for every independent editor, project/chat memory, MetaModule composition, System Library bootstrap, #SITE/#WEB, and authentication. Critical blockers: existing install.json handles only routine/prompt/event/runner definitions, not a complete MetaModule assembly; current #SITE is static/unbound and its DWH #WEB authority needs reconciliation; #T/#ROLES naming conflicts with owner targets; nested routine and QC+lint retries lack proved registered command closure; Tool/MCP normal integration and project memory not selected; protected normal Expose not wired. No locked contract modification. Preserve latest STUDIO_COMPOSITION.md precedence. Owner's 320/320 result is historical and was not rerun.
+
+## Implementation increment — protected templates and draft isolation
+
+Latest code supersedes earlier single-slot and user-package seed examples.
+Trusted original Studio index and independent Layout Editor view now reside
+in system/library/views and the selected System Library manifest. Existing
+`import.code system/library/views/studio #SITE` provisions an empty selected
+tree only; no automatic replacement or migration. The /layout entry point opens Layout Editor; /studio remains a compatibility name. Draft save,
+open, preview and path-only publication resolve the same exact path-scoped
+`$studio:drafts:<relative .tmpl path segments>` STATE symbol. Existing
+`$studio:draft` content is never guessed or automatically migrated.
+Exact JSON publication remains separate. Updated owner test cases cover
+path isolation and the guarded fixture. No runtime tests executed here.
+This is a base increment, not a complete all-editor delivery. Outstanding:
+independent editor install/binding closure, named routine nesting and
+bounded QC retries, role/tool/MCP/Bot/Q normal selection, project/chat
+memory and protected OTP/TLS actions. No KE or locked contract changes.

@@ -70,7 +70,7 @@ class ConsoleSession:
         self.site_request = None
         self.studio_request = None
         self.site_title = None
-        self.append("Ready | /help  /expose  /site  /studio  /cs  /clear  /greeting  /exit | PgUp/PgDn scroll")
+        self.append("Ready | /help  /expose  /site  /layout  /studio  /cs  /clear  /greeting  /exit | PgUp/PgDn scroll")
 
     def append(self, text):
         for line in str(text).split("\n"):
@@ -96,10 +96,10 @@ class ConsoleSession:
             self.expose_ports = None
             self.refresh_expose()
             return
-        if line.strip() == "/studio" or line.strip().startswith("/studio "):
+        if line.strip().split()[0] in ("/layout", "/studio"):
             args = line.strip().split()[1:] or ["index.tmpl"]
             if len(args) not in (1, 2) or (len(args) == 2 and args[1] != "draft"):
-                self.append("Usage: /studio [path.tmpl [draft]]")
+                self.append("Usage: /layout [path.tmpl [draft]]")
             else:
                 self.studio_request = (args[0], len(args) == 2)
             return

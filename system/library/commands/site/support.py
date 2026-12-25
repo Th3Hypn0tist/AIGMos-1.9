@@ -67,9 +67,13 @@ def selected(state):
     return templates
 
 
+def draft_symbol(path):
+    """One persistent draft per selected template, never a shared fallback."""
+    return "$studio:drafts:" + symbol(path)[len("#SITE:"):]
+
+
 def candidate(state, path):
-    symbol(path)
-    present, raw = state.get_entry("$studio:draft")
+    present, raw = state.get_entry(draft_symbol(path))
     if not present:
         raise ValueError("Missing Studio draft")
     return candidate_text(state, path, raw)

@@ -437,11 +437,11 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
                                             resolve_template, project_published_site)
             from system.library.commands.site.register import register as register_site
             from system.view.layout_edit import LayoutDraft
-            package = SOURCE_ROOT / "library/metamodules/studio/site"
+            views = SOURCE_ROOT / "system/library/views"
             register_site(registry, errors, state, declared_site, project_site_layout,
                           LayoutDraft, resolve_template,
-                          (package / "index.tmpl").read_text(encoding="utf-8"),
-                          (package / "studio.tmpl").read_text(encoding="utf-8"),
+                          (views / "studio/index.tmpl").read_text(encoding="utf-8"),
+                          (views / "layout_editor/view.tmpl").read_text(encoding="utf-8"),
                           published=project_published_site)
         return names
 
@@ -578,7 +578,7 @@ def main(argv=None):
             template = (SOURCE_ROOT / "system/library/views/cs/view.tmpl").read_text(
                 encoding="utf-8")
             def load_site(path, draft):
-                from system.library.commands.site.support import symbol
+                from system.library.commands.site.support import draft_symbol, symbol
                 symbol(path)
                 suffix = " draft" if draft else ""
                 boot.execute("site.preview " + path + suffix).require_success()
@@ -586,7 +586,7 @@ def main(argv=None):
                 selected = {name: boot.execute("get " + symbol(name)).require_success().value
                             for name in inventory}
                 if draft:
-                    selected[path] = boot.execute("get $studio:draft").require_success().value
+                    selected[path] = boot.execute("get " + draft_symbol(path)).require_success().value
                 return compose_console(ViewEngine, PanelRegistry,
                                        resolve_template(selected, path), session)
 

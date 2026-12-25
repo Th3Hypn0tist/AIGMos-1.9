@@ -4,7 +4,7 @@
 """Private selected Studio authoring projection, never a public asset."""
 from system.hc.cs.parser import parse_arguments
 from system.hc.cs.outcome import success
-from system.library.commands.site.support import selected, symbol
+from system.library.commands.site.support import draft_symbol, selected, symbol
 
 
 def bind(errors, state, draft_type, resolve_template, root_seed, editor_seed):
@@ -17,7 +17,7 @@ def bind(errors, state, draft_type, resolve_template, root_seed, editor_seed):
             if len(args) == 2:
                 if args[1] != "draft":
                     raise ValueError("Invalid Studio source mode")
-                present, source = state.get_entry("$studio:draft")
+                present, source = state.get_entry(draft_symbol(path))
                 if not present:
                     raise ValueError("Missing Studio draft")
                 saved = True

@@ -12,7 +12,7 @@ def bind(errors, state, project):
         try:
             if raw.lstrip().startswith("{"):
                 # The exact confirmed source travels with the publication.
-                # Never read another operator's mutable draft slot here.
+                # Never read another template's mutable draft here.
                 path, source = request(raw)
                 templates = candidate_text(state, path, source)
             else:
