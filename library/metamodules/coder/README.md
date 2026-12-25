@@ -39,3 +39,11 @@ standalone runtime. These .tmpl declarations are not claims of a working UI.
 
 `routines/`, `prompts/`, `roles/` and `views/` are part of this package.
 The existing v1 install plan admits only its two named save routines and checks the named prompts through the provisioned System Library symbols. The other CodeRunner definitions are retained but are not automatically installed or selected. The matching System Library copies remain required by the existing symbol-based provisioning; keep them byte-identical. No implicit import or grant.
+
+## Declarative composition review
+
+WebEngine is the primary projection. Coder owns its definitions and symbolic memory; Chat binds the selected routine, prompt, role, bot, tools, MCP and memory. Shared operations are existing CS/TER primitives, not editor-specific runtime. See `composition-draft.json` for the machine-readable inventory and unresolved bindings. This is review documentation, not an installer input. The two existing save bindings remain unchanged; legacy routines are not admitted automatically. Shared save orchestration must be consolidated only where validation and authority are equivalent.
+
+## Native routine source candidates
+
+`routines/routine.save.cs` and `routines/prompt.save.cs` express the owner-approved native format, one command per line with `cp`. They are not selected by the legacy install plan. Current BASIC still selects state.copy; native cp and .cs admission require migration. Do not execute these candidates before that migration.

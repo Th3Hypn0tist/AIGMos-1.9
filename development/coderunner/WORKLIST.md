@@ -530,3 +530,8 @@ bot-callable MCP tools are still pending. Owner tests only.
 ## MetaModule package ownership correction (2026-12-25)
 
 Each package is the complete `library/metamodules/<module>/` directory, not the install.json or .tmpl alone. v2 install reads the package's `views/` sources; matching System Library views are retained for provisioning/bootstrap compatibility. Coder owns its existing `routines/`, `prompts/`, `roles/` and `views/` originals; existing v1 symbol-based selection remains unchanged, so provision matching System Library originals. Copy the full directory when restoring. No new runtime or admission semantics; owner tests pending.
+
+
+## Web-first authoring increment
+
+See `development/coderunner/WEB_FIRST_INCREMENT.md` for opt-in single-machine browser setup, six selected component document bindings, test plan and native `.cs`/`cp` migration limitations. No owner tests executed. Protected remote authoring/Chat and native routine migration remain open.

@@ -1,0 +1,6 @@
+{
+  "title": "Layout Editor",
+  "mode": "layout",
+  "target": "index.tmpl",
+  "body": "preview"
+}

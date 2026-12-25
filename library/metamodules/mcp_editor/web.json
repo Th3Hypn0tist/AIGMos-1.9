@@ -1,0 +1,6 @@
+{
+  "title": "MCP Editor",
+  "mode": "mcp",
+  "target": "#MCP:filesystem:FS",
+  "body": "mcp_body"
+}

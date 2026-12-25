@@ -128,22 +128,29 @@ class _Server(HTTPServer):
 
 
 class LocalRESTBinding:
-    def __init__(self, mapping, port):
+    def __init__(self, mapping, port, public_assets=None):
         if isinstance(mapping, AuthenticatedRest):
             raise ValueError("Authenticated REST requires TLS")
         if type(port) is not int or not 1 <= port <= 65535:
             raise ValueError("Invalid REST port")
         self._mapping = mapping
         self._port = port
+        if public_assets is not None and not callable(public_assets):
+            raise ValueError("Invalid local public asset provider")
+        self._asset_provider = public_assets
         self._server = None
 
     def start(self):
         if self._server is not None:
             raise ValueError("REST already active")
+        assets = validate_public_assets(self._asset_provider() if self._asset_provider else {})
         server = _Server(("127.0.0.1", self._port), _Handler)
+        server.public_assets = assets
         server.mapping = self._mapping
         server.scheme = "http"
         server.allowed_hosts = ("127.0.0.1:" + str(self._port), "localhost:" + str(self._port))
+        if self._port == 80:
+            server.allowed_hosts += ("127.0.0.1", "localhost")
         server.timeout = 0
         self._server = server
 

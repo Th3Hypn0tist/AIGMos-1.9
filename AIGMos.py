@@ -1,4 +1,4 @@
-# deps: ["TEST", "BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "HELP", "CS_VIEW", "STATIC_HTML", "WEBENGINE", "EXPOSE_CONTROL", "LIB", "INSTALL", "SITE", "EDITOR_DEFINITIONS"]
+# deps: ["TEST", "BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "HELP", "CS_VIEW", "STATIC_HTML", "WEBENGINE", "WEB_AUTHORING", "EXPOSE_CONTROL", "LIB", "INSTALL", "SITE", "EDITOR_DEFINITIONS"]
 # libs: ["ERROR", "DEPENDENCY_VALIDATOR", "SOURCE_SNAPSHOT", "LOCAL_PROFILE", "PANEL_LIB", "ONBOARD_CONFIG"]
 # target: CP
 """AIGMos 1.9 selected local CP checkout entrypoint (POSIX console).
@@ -23,7 +23,7 @@ from system.boot import Boot, _root_valid, _boot_script
 from system.lib.contracts.errors import Error
 from system.lib.build.snapshot import Snapshot
 from system.lib.build.dependency_validator import ValidationError
-from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS, STATIC_CP_ROOTS, WEBENGINE_CP_ROOTS, LIB_CP_ROOTS, INSTALL_CP_ROOTS, SITE_CP_ROOTS, EDITOR_CP_ROOTS, LOCAL_ADAPTER_INTERFACES
+from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS, STATIC_CP_ROOTS, WEBENGINE_CP_ROOTS, WEB_AUTHORING_CP_ROOTS, LIB_CP_ROOTS, INSTALL_CP_ROOTS, SITE_CP_ROOTS, EDITOR_CP_ROOTS, LOCAL_ADAPTER_INTERFACES
 from system.library.expose.static_html import instance_options as static_options, StaticHTMLBinding
 from system.library.expose.webengine import WebEngineBinding, DEFAULT_PORT as WEBENGINE_PORT
 from system.library.commands.expose_control import register as register_expose
@@ -66,6 +66,11 @@ def expose_options(expose, network_ip=None):
         if mixed:
             copy.setdefault("bind_ip", network_ip if network_ip is not None else "127.0.0.1")
         if kinds[name] == "webengine":
+            if "authoring" in copy and type(copy["authoring"]) is not bool:
+                raise ValueError("Invalid WebEngine authoring selection")
+            if copy.get("authoring") and copy.get("site"):
+                raise ValueError("Select public SITE or local authoring, not both")
+            copy.pop("authoring", None)
             if "site" in copy and type(copy["site"]) is not bool:
                 raise ValueError("Invalid WebEngine site selection")
             copy.pop("site", None)
@@ -78,6 +83,8 @@ def expose_options(expose, network_ip=None):
     checked = dict(expose, instances=normalized)
     endpoints = static_options(checked)
     for name, row in instances.items():
+        if row.get("authoring") is True and (kinds[name] != "webengine" or endpoints[name][0] != "127.0.0.1"):
+            raise ValueError("Authoring requires explicit loopback WebEngine")
         if row.get("site") is True:
             address = ipaddress.ip_address(endpoints[name][0])
             if address.is_unspecified or not address.is_private:
@@ -139,6 +146,9 @@ def _local_config(config, components):
             row.get("site") is True
             for row in components["exposes"].get("instances", {}).values()):
         return False
+    if any(row.get("authoring") is True for row in components["exposes"].get("instances", {}).values()):
+        if "#SITE" not in bindings or not set(libraries).issubset(bindings):
+            return False
     for name, binding in bindings.items():
         if type(binding) is not dict or set(binding) != {"adapter", "config"}:
             return False
@@ -373,7 +383,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
     root = Path(root).resolve()
     # Ordinary source closure gate before opening any selected adapter.
     # This is not a signature check or full installation/artifact validator.
-    roots = (CS_VIEW_ROOTS if interactive else LOCAL_CP_ROOTS) + STATIC_CP_ROOTS + WEBENGINE_CP_ROOTS + LIB_CP_ROOTS + INSTALL_CP_ROOTS + SITE_CP_ROOTS + EDITOR_CP_ROOTS
+    roots = (CS_VIEW_ROOTS if interactive else LOCAL_CP_ROOTS) + STATIC_CP_ROOTS + WEBENGINE_CP_ROOTS + WEB_AUTHORING_CP_ROOTS + LIB_CP_ROOTS + INSTALL_CP_ROOTS + SITE_CP_ROOTS + EDITOR_CP_ROOTS
     if test_enabled:
         roots += TEST_CP_ROOTS
     report = selection(Snapshot(SOURCE_ROOT), "CP", roots)
@@ -484,12 +494,17 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
             return result.value
 
         rows = components["exposes"].get("instances", {})
-        return {name: (StaticHTMLBinding(str(root), bind, port, errors)
-                       if kind == "static" else
-                       WebEngineBinding(SOURCE_ROOT, bind, port, errors,
-                                        site_provider=published_site
-                                        if rows[name].get("site") is True else None))
-                for name, (kind, bind, port) in selected.items()}
+        result = {}
+        for name, (kind, bind, port) in selected.items():
+            if kind == "static":
+                result[name] = StaticHTMLBinding(str(root), bind, port, errors)
+            elif rows[name].get("authoring") is True:
+                from system.library.expose.definition_projection import DefinitionProjection
+                result[name] = DefinitionProjection(root, SOURCE_ROOT, port, errors, execute, restricted).binding
+            else:
+                result[name] = WebEngineBinding(SOURCE_ROOT, bind, port, errors,
+                    site_provider=published_site if rows[name].get("site") is True else None)
+        return result
 
     # The optional CP installer restores explicit installed definitions only.
     # Library data and pending TER work are never replayed on startup.

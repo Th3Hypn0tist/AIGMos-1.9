@@ -1,0 +1,6 @@
+{
+  "title": "Routine Editor",
+  "mode": "routine",
+  "target": "#R:studio.example",
+  "body": "routine_body"
+}

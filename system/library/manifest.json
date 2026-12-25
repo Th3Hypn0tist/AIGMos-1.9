@@ -263,6 +263,7 @@
     "commands/test/bindings.json",
     "commands/test/module.json",
     "commands/tool/save.py",
+    "expose/definition_projection.py",
     "expose/rest.py",
     "expose/rest_http_cp.py",
     "expose/static_html.py",
@@ -297,6 +298,8 @@
     "views/studio/index.tmpl",
     "views/studio/workbench.tmpl",
     "views/symbolic_memory/view.tmpl",
-    "views/tool_editor/view.tmpl"
+    "views/tool_editor/view.tmpl",
+    "web/authoring.css",
+    "web/authoring.js"
   ]
 }

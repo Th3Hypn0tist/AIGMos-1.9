@@ -129,3 +129,7 @@ protected browser integration remain pending. No owner tests run here.
 ## Package boundary
 
 Copy the complete `studio/` directory, not just install.json. Its selected `views/` files are package-owned; `site/` and `web/` retain the existing migration/projector assets. The six other editor packages must be installed individually. System Library view copies remain provisioned bootstrap/compatibility originals, not the source read by `install`. No new package runtime or implicit imports.
+
+## Web-first local authoring
+
+See [setup and limits](../../../development/coderunner/WEB_FIRST_INCREMENT.md) in AIGMos-1.9. Explicit loopback-only authoring uses existing local REST, selected package web.json documents, installed .tmpl snapshots and shared CS/TER. Public SITE remains read-only. This is a fixed-document local authoring increment; no remote authentication or bot chat selected.

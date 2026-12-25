@@ -2360,6 +2360,41 @@ def test_metamodule_views():
                 check(len(view.layout(160, 60)) == 15, "Extended shared geometry")
             finally:
                 view.close()
+            # Explicit selected local authoring projection uses existing
+            # REST/CS in the cooperative scheduler, not a second runtime.
+            from system.library.expose.definition_projection import DefinitionProjection
+            from system.lib.contracts.errors import ErrorSystem
+            from AIGMos import expose_options
+            rejects(lambda: expose_options({"instances":{">webengine":{
+                "type":"webengine","bind_ip":"0.0.0.0","port":8885,"authoring":True}},
+                "boot_order":[]}), "Remote authoring selected")
+            projection = DefinitionProjection(root, SOURCE_ROOT, 8885, ErrorSystem(),
+                                              call, call)
+            assets = projection.assets()
+            check(b"AIGMos Studio" in assets["/"][1], "Local authoring shell")
+            check(len(projection.docs) == 6, "Missing authoring selections")
+            mapping = projection.binding._mapping
+            status, body = mapping.handle("GET", "/rest/document/routine_editor")
+            check(status == 200 and json.loads(body) == "", "New routine draft projection")
+            status, _ = mapping.handle("POST", "/rest/document/routine_editor",
+                json.dumps("get $example\n").encode(), "application/json")
+            check(status == 204 and call("get #R:studio.example").require_success().value ==
+                  ["get $example"], "Routine line save")
+            status, _ = mapping.handle("POST", "/rest/document/prompt_editor",
+                json.dumps("Draft prompt").encode(), "application/json")
+            check(status == 204 and call("get #P:studio.example").require_success().value ==
+                  "Draft prompt", "Prompt projection save")
+            status, _ = mapping.handle("POST", "/rest/document/symbolic_memory",
+                b'{"value":7}', "application/json")
+            check(status == 204 and call("get $studio:memory:architecture").require_success().value ==
+                  {"value":7}, "Module-owned memory")
+            status, _ = mapping.handle("POST", "/rest/document/unknown",
+                b'{"anything":1}', "application/json")
+            check(status != 204, "Unselected route admitted")
+            status, _ = mapping.handle("POST", "/rest/document/routine_editor",
+                json.dumps("unselected.command").encode(), "application/json")
+            check(status != 204 and call("get #R:studio.example").require_success().value ==
+                  ["get $example"], "Invalid routine replaced saved value")
             (root / "library/metamodules/combined/views/view.tmpl").write_text("<layout>")
             check(call("install combined").is_failure(), "Modified original replaced snapshot")
             check(call("get $system.install:modules").require_success().value == records,

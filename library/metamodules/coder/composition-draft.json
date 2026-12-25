@@ -1,0 +1,70 @@
+{
+  "module": "coder",
+  "status": "draft",
+  "projection": "WebEngine",
+  "ownership": {
+    "routines": [
+      "routines/coder.json",
+      "routines/coderunner.json"
+    ],
+    "prompts": [
+      "prompts/coder_prompt.json",
+      "prompts/coder_routine.json"
+    ],
+    "roles": "roles/",
+    "views": [
+      "views/routine.tmpl",
+      "views/prompt.tmpl"
+    ],
+    "symbolic_memory": {
+      "owner": "coder",
+      "address": null,
+      "status": "binding_pending"
+    }
+  },
+  "bindings": [
+    {
+      "view": "views/routine.tmpl",
+      "event": "coder:routine.save",
+      "runner": "coder:routine.save",
+      "routine": "&coder:routine.save",
+      "source": "#R:system:coder.routine.save",
+      "draft": "$coder:routine:draft",
+      "destination": "#R:coder.draft"
+    },
+    {
+      "view": "views/prompt.tmpl",
+      "event": "coder:prompt.save",
+      "runner": "coder:prompt.save",
+      "routine": "&coder:prompt.save",
+      "source": "#R:system:coder.prompt.save",
+      "draft": "$coder:prompt:draft",
+      "destination": "#P:coder.draft"
+    }
+  ],
+  "shared": {
+    "execution": "existing CS and TER",
+    "save_primitive": "state.copy",
+    "projection": "existing WebEngine",
+    "policy": "Reuse existing primitives; do not introduce editor-specific runtime or duplicate shared definitions."
+  },
+  "chat": {
+    "status": "binding_pending",
+    "resources": [
+      "routine",
+      "prompt",
+      "role",
+      "bot",
+      "tool",
+      "mcp",
+      "symbolic_memory"
+    ],
+    "authority": "No implicit grants or publication."
+  },
+  "pending": [
+    "Resolve legacy coderunner.json #REST, #CODERUNNER and &R references against current CS inventory before admission.",
+    "Resolve package-owned symbolic memory and chat bindings.",
+    "Consolidate save routines with other editors only after verifying equivalent validation and authority boundaries.",
+    "Resolve package-owned installation versus System Library bootstrap copies."
+  ]
+}
