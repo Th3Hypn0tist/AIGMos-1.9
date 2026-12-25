@@ -17,6 +17,7 @@ from system.library.commands.state.eq import bind as bind_state_eq
 from system.library.commands.run.start import bind as bind_run_start
 from system.library.commands.run.stop import bind as bind_run_stop
 from system.library.commands.run.flush import bind as bind_run_flush
+from system.library.commands.run.validate import bind as bind_run_validate
 from system.library.commands.event.emit import bind as bind_event_emit
 
 
@@ -52,6 +53,8 @@ def register(registry, errors, state, ter, expose, expressions=None):
                                  bind_run_stop(ter, one), effect="control")
         registry.register_source("/system/library/commands/run/flush.py",
                                  bind_run_flush(ter, one), effect="control")
+        registry.register_source("/system/library/commands/run/validate.py",
+                                 bind_run_validate(errors, state, ter, one), effect="compute")
         registry.register_source("/system/library/commands/event/emit.py",
                                  bind_event_emit(ter, one), effect="control")
     return ("get", "ls", "state.eq")

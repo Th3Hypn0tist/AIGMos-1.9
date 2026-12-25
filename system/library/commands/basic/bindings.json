@@ -126,6 +126,25 @@
       "result_contract": "CS internal Outcome / CSo; no new result envelope",
       "effect": "control"
     },
+    "run.validate": {
+      "module_id": "BASIC",
+      "type": "command",
+      "operation_id": "run.validate",
+      "inputs": [
+        {
+          "name": "address",
+          "type_ref": "CS routine symbol reference"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "steps",
+          "type_ref": "integer count of validated CS steps"
+        }
+      ],
+      "result_contract": "CS internal Outcome / CSo; no new result envelope",
+      "effect": "compute"
+    },
     "set": {
       "module_id": "BASIC",
       "type": "command",

@@ -232,6 +232,7 @@
     "commands/run/flush.py",
     "commands/run/start.py",
     "commands/run/stop.py",
+    "commands/run/validate.py",
     "commands/security.py",
     "commands/set.py",
     "commands/setup/commit.py",

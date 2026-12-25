@@ -30,6 +30,7 @@ GROUPS = (
                       "system/library/commands/run/start.py",
                       "system/library/commands/run/stop.py",
                       "system/library/commands/run/flush.py",
+                      "system/library/commands/run/validate.py",
                       "system/library/commands/event/emit.py",
                       )),
     ("STATIC_HTML","system",("system/library/expose/static_html.py",)),

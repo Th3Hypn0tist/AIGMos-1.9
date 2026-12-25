@@ -192,3 +192,23 @@ Mandatory: every executable command in every routine resolves to an actual CS co
 - [ ] Acceptance: fresh normal instance with selected Coder composition and imported System Library supports all editors and routines; Coder can author Studio without adding a separate runtime. No routine is marked complete while any required command/provider or binding is missing.
 
 Track each routine with its exact symbol, step index, command identity, provider module/source, selected profile, interface/effect, validation and owner-test status. Mark unresolved entries UNLOCKED; do not treat this worklist as canonical admission. Command identities beyond the existing routine inventory are deliberately not invented here.
+
+## Routine draft validation increment (owner execution pending)
+
+- BASIC now registers `run.validate <routine-symbol>` whenever TER is selected.
+  It reads through the existing guarded STATE facade and calls the exact TER
+  snapshot validator also used by reload/admission. CSo is the validated step count.
+  Unknown/unselected command identities, forbidden activation, malformed CSi,
+  empty sequences and ambiguous legacy indexed objects fail; validation neither
+  runs nor queues steps. This is command-head closure, not argument-schema,
+  authorization, transitive event closure or provider availability proof.
+- Fresh isolated Coder installations grant the operator get/set/delete on the
+  exact persistent User LIB draft `&R:coder.draft` via existing CS; no wildcard
+  or automatic grant migration. The existing System LIB remains adapter-enforced R.
+  The historical `&R` addresses are intentionally unchanged pending #R migration.
+- Manual CS exercise: `set &R:coder.draft ["get &R.system:coderunner.architecture"]`,
+  `run.validate &R:coder.draft`, `get &R:coder.draft`, `delete &R:coder.draft`.
+  This does not admit a routine. Native BOOT and protected Coder fixtures extended.
+  Owner runs `test boot` and `PYTHONPATH=. python3 tests/coderunner_expose.py`.
+  The selected profile still binds one QC alias, not all seven concurrently;
+  general editor admission, namespace migration and WebEngine controls remain open.

@@ -97,6 +97,10 @@ class TER:
                 self.fail("TER_COMMAND")
         return commands
 
+    def validate_routine(self, commands):
+        """Check the same routine representation as admission without executing it."""
+        return len(self._snapshot_routine(commands))
+
     def reload(self, triggers, events, runners):
         # Candidate definitions: trigger -> (read-only predicate CS, event);
         # event -> runner; runner -> ordered CS routine.

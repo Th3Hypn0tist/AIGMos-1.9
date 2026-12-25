@@ -31,6 +31,7 @@ SUBMIT = "#REST:run"
 OUTPUT = "#CODERUNNER:ARCHITECTURE"
 STATUS = "#CODERUNNER:STATUS"
 ROUTINE = "&R.system:coderunner.architecture"
+DRAFT = "&R:coder.draft"
 ROLE = "#ROLES:system:coderunner_architect.role"
 EVENT = "coderunner:architecture"
 RUNNER = "coderunner:architecture"
@@ -142,10 +143,11 @@ def declared_policy(profile, selection, console=False):
     output, alias, routine_ref, role_ref = selected(selection)
     actions={TASK:("read","write"),EVIDENCE:("read","write"),SUBMIT:("read","write"),
              output:("read","write"),STATUS:("read","write"),routine_ref:("read","write"),
+             DRAFT:("read","write"),
              "#MCP:filesystem:FS":("read",),role_ref:("read",),model_id(profile):("infer",),
              "@"+EVENT:("write",),"%"+RUNNER:("write",)}
     actions.update({"?REST:"+name:("read",) for name in REST})
-    commands = ["get", "set", "state.eq", "run.start", "qc."+alias]
+    commands = ["get", "set", "delete", "state.eq", "run.start", "run.validate", "qc."+alias]
     if console:
         actions[">webengine"] = ("read", "start", "stop")
         commands.extend(("ls", "expose.status", "expose.start", "expose.stop"))

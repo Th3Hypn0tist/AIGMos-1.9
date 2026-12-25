@@ -63,6 +63,13 @@
         },
         "interface_ref": "bindings.json#/interfaces/run.stop"
       },
+      "run.validate": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/run/validate.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/run.validate"
+      },
       "set": {
         "implementation": {
           "artifact_ref": "system/library/commands/set.py",
@@ -113,6 +120,10 @@
       "effect": "control"
     },
     {
+      "command": "run.validate",
+      "effect": "compute"
+    },
+    {
       "command": "set",
       "effect": "write"
     },
@@ -125,11 +136,12 @@
   "policies": {
     "authority": "existing CS and selected STATE/TER/EXPOSE facades; no independent resource grant",
     "owned_state": "none",
-    "conditional_registration": "run.start/run.stop/run.flush/event.emit require selected TER; minimal BOOT composition supplies TER"
+    "conditional_registration": "run.start/run.stop/run.flush/run.validate/event.emit require selected TER; minimal BOOT composition supplies TER"
   },
   "tests": [
     "BOOT.basic_commands",
     "BOOT.basic_source_bindings",
+    "BOOT.routine_validate",
     "BUILD.manifest_real_minimal"
   ],
   "dependency_class": "system",
@@ -156,6 +168,7 @@
     "run.flush",
     "run.start",
     "run.stop",
+    "run.validate",
     "set",
     "state.eq"
   ],

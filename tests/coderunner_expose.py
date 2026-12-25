@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from development.coderunner.expose import initialize, compose, RUNNER, ROUTINE
+from development.coderunner.expose import initialize, compose, RUNNER, ROUTINE, DRAFT
 from system.library.adapters.lib import LibraryAdapter
 from system.lib.contracts.errors import Error
 
@@ -75,6 +75,17 @@ def main():
             boot.execute("run.start "+RUNNER,token).require_success()
             # Deliberately granted in the test installation: LIB R must still deny.
             assert boot.execute("set "+ROUTINE+" []",token).is_failure()
+            assert boot.execute("run.validate "+ROUTINE,token).require_success().value==4
+            draft=["get "+ROUTINE]
+            boot.execute("set "+DRAFT+" "+json.dumps(draft),token).require_success()
+            assert boot.execute("get "+DRAFT,token).require_success().value==draft
+            assert boot.execute("run.validate "+DRAFT,"wrong-token").is_failure()
+            assert boot.execute("run.validate &R:other.draft",token).is_failure()
+            assert boot.execute("run.validate "+DRAFT,token).require_success().value==1
+            boot.execute("set "+DRAFT+' ["missing.provider"]',token).require_success()
+            assert boot.execute("run.validate "+DRAFT,token).is_failure()
+            boot.execute("delete "+DRAFT,token).require_success()
+            assert boot.execute("get "+DRAFT,token).is_failure()
             worker=threading.Thread(target=client)
             worker.start()
             deadline=time.monotonic()+20

@@ -247,7 +247,7 @@ def test_basic_source_bindings():
     names = register(registry, ErrorSystem(), object(), object(), None)
     registry.seal()
     expected = ("add", "delete", "event.emit", "get", "ls", "run.flush",
-                "run.start", "run.stop", "set", "state.eq")
+                "run.start", "run.stop", "run.validate", "set", "state.eq")
     check(registry.names() == expected, "Basic command surface changed")
     for name in expected:
         check(registry.source_path(name) ==
@@ -264,6 +264,33 @@ def test_basic_source_bindings():
     minimal.seal()
     check(minimal.names() == ("add", "delete", "get", "ls", "set", "state.eq"),
           "Pruned TER command registered")
+
+
+def test_routine_validate():
+    with tempfile.TemporaryDirectory() as root:
+        boot = fixture(root, backend="mem", explicit=True)
+        try:
+            boot.start()
+            for routine in (["set $changed true", "get $changed"],
+                            {"10": "get $changed", "2": "set $changed true"}):
+                boot.execute("set &draft " + json.dumps(routine)).require_success()
+                result = boot.execute("run.validate &draft").require_success()
+                check(result.value == 2, "Wrong routine step count")
+                check(boot.execute("get $changed").is_failure(), "Validation executed a step")
+                check(boot.execute("get &draft").value == routine, "Validation mutated draft")
+            for routine, code in (([], "TER_ROUTINE"),
+                                  (["unselected.command"], "TER_COMMAND"),
+                                  (["ac.activate"], "TER_COMMAND"),
+                                  (["get $x\nset $x true"], "TER_COMMAND"),
+                                  ({"1": "get $x", "01": "get $y"}, "TER_ROUTINE")):
+                boot.execute("set &draft " + json.dumps(routine)).require_success()
+                result = boot.execute("run.validate &draft")
+                check(result.is_failure() and result.error.record["code"] == code,
+                      "Invalid routine accepted")
+            check(boot.execute("run.validate &missing").is_failure(), "Missing draft accepted")
+            check(boot.execute("run.validate &draft extra").is_failure(), "Extra operand accepted")
+        finally:
+            boot.close()
 
 
 def test_boot_diagnostic_config():
@@ -404,6 +431,7 @@ BOOT_CASES = (
     ("BOOT.basic_assignment", test_basic_assignment),
     ("BOOT.basic_source_bindings", test_basic_source_bindings),
     ("BOOT.ter", test_boot_ter),
+    ("BOOT.routine_validate", test_routine_validate),
     ("BOOT.ordered_list_storage", test_ordered_list_storage),
     ("BOOT.literal_append", test_literal_append),
     ("BOOT.diagnostic_config", test_boot_diagnostic_config),
