@@ -58,7 +58,7 @@ GROUPS = (
     ("HELP","system",("system/library/commands/help.py",)),
     ("TEST","system",("system/library/commands/test.py",)),
     ("TEST_RUNNER","system_lib",("system/lib/test_runner.py",)),
-    ("CS_VIEW","system",("system/view/cs_host.py","system/view/studio_host.py")),
+    ("CS_VIEW","system",("system/view/cs_host.py","system/view/studio_host.py","system/view/definition_host.py")),
     ("PANEL_LIB","system_lib",(
         "system/lib/panel/model.py",
         "system/lib/panel/catalog.py",

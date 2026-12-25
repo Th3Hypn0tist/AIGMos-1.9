@@ -2123,6 +2123,66 @@ def test_studio_layout():
             boot.close()
 
 
+def test_definition_editor():
+    import os
+    import json
+    from AIGMos import build, SOURCE_ROOT, default_exposes
+    from system.lib.onboarding import (configuration, import_system_library,
+        provision_user_libraries, library_bindings)
+    from system.view.engine import ViewEngine, PanelRegistry
+    from system.view.cs_host import ConsoleSession
+    from system.view.definition_host import DefinitionSession, compose_definition
+    if os.name != "posix":
+        return
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        import_system_library(root, SOURCE_ROOT)
+        provision_user_libraries(root)
+        cfg = configuration(32, 32)
+        cfg["state"]["bindings"].update(library_bindings())
+        (root / "config").mkdir()
+        (root / "config/config.json").write_text(json.dumps(cfg))
+        (root / "config/exposes.json").write_text(json.dumps(default_exposes()))
+        boot = build(root)
+        try:
+            boot.start()
+            call = boot.execute
+            console = ConsoleSession(call, boot.step, "Test")
+            console.text = "/routine example"
+            console.submit()
+            check(console.definition_request == ("routine", "example"), "Definition request")
+            routine = DefinitionSession(call, "routine", "example")
+            routine.text = '["missing.command"]'
+            routine.key("\x13")
+            check(call("get #R:example").is_failure(), "Invalid routine saved")
+            routine.text = '["get $example"]'
+            routine.save()
+            check(call("get #R:example").require_success().value == ["get $example"],
+                  "Routine definition not saved")
+            check(call("get &example").is_failure(), "Routine implicitly installed")
+            routine.text = '["missing.command"]'
+            routine.key("\x13")
+            check(call("get #R:example").require_success().value == ["get $example"],
+                  "Invalid routine overwrote previous source")
+            prompt = DefinitionSession(call, "prompt", "example")
+            prompt.text = "Prompt text"
+            prompt.save()
+            check(call("get #P:example").require_success().value == "Prompt text",
+                  "Prompt definition not saved")
+            original = DefinitionSession(call, "routine", "system:coder.routine.save")
+            rejects(original.save, "read only")
+            for session in (routine, prompt):
+                template = (SOURCE_ROOT / "system/library/views" /
+                            (session.mode + "_editor") / "view.tmpl").read_text()
+                view = compose_definition(ViewEngine, PanelRegistry, template, session)
+                try:
+                    check(len(view.frames()) == 2, "Definition editor pane composition")
+                finally:
+                    view.close()
+        finally:
+            boot.close()
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -2148,6 +2208,7 @@ BUILD_CASES = (
     ("BUILD.module_install", test_module_install),
     ("BUILD.site_local", test_site_local),
     ("BUILD.studio_layout", test_studio_layout),
+    ("BUILD.definition_editor", test_definition_editor),
     ("BUILD.onboarding_cancel_existing", test_onboarding_cancel_existing),
     ("BUILD.onboarding_publication", test_onboarding_publication),
     ("BUILD.onboarding_full_config_validation", test_onboarding_full_config_validation),

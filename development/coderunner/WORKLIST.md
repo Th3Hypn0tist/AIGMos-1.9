@@ -470,3 +470,19 @@ This is a base increment, not a complete all-editor delivery. Outstanding:
 independent editor install/binding closure, named routine nesting and
 bounded QC retries, role/tool/MCP/Bot/Q normal selection, project/chat
 memory and protected OTP/TLS actions. No KE or locked contract changes.
+
+
+## Routine and Prompt local definition editor increment
+
+Shared DefinitionSession and selected ViewEngine editor factory, with
+independent System Library .tmpl views. Normal local /routine <name> and
+/prompt <name> use get/set through CS; System definitions are RO. Routine
+save validates a detached temporary STATE value via existing run.validate
+before writing user #R; prompt uses #P text. Ctrl-S saves definitions
+only, no install/start/event/inference. Listing is the ordinary ls command.
+New BUILD.definition_editor covers invalid routine rejection, preservation,
+RO originals and independent panel projection. No tests run here.
+This local editor uses one selected definition per interactive view;
+it does not yet implement routine binders, role bindings, browser actions
+or MetaModule install metadata. Continue directly with these closures and
+Tool/MCP before Chat. Do not equate this slice with the integrated suite.

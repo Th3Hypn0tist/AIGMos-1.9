@@ -596,8 +596,18 @@ def main(argv=None):
                 return compose_studio(ViewEngine, PanelRegistry, controller.editor_raw,
                                       controller, session), controller
 
+            def load_definition(mode, name):
+                from system.view.definition_host import DefinitionSession, compose_definition
+                templates = {"routine": "routine_editor", "prompt": "prompt_editor"}
+                if mode not in templates:
+                    raise ValueError("Definition editor not selected")
+                controller = DefinitionSession(boot.execute, mode, name)
+                raw = (SOURCE_ROOT / "system/library/views" / templates[mode] / "view.tmpl").read_text(
+                    encoding="utf-8")
+                return compose_definition(ViewEngine, PanelRegistry, raw, controller), controller
+
             status = run_console(compose_console(ViewEngine, PanelRegistry, template, session),
-                                 session, load_site, load_studio)
+                                 session, load_site, load_studio, load_definition)
         else:
             status = console(boot, sys.stdin.fileno())
     except KeyboardInterrupt:

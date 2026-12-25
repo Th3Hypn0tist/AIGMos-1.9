@@ -286,6 +286,8 @@
     "views/expose/view.tmpl",
     "views/layout_editor/view.tmpl",
     "views/onboarding/view.tmpl",
+    "views/prompt_editor/view.tmpl",
+    "views/routine_editor/view.tmpl",
     "views/studio/index.tmpl"
   ]
 }
