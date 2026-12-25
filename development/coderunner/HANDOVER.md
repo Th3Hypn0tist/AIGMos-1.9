@@ -273,3 +273,7 @@ Each package is the complete `library/metamodules/<module>/` directory, not the 
 ## Web-first authoring increment
 
 See `development/coderunner/WEB_FIRST_INCREMENT.md` for opt-in single-machine browser setup, six selected component document bindings, test plan and native `.cs`/`cp` migration limitations. No owner tests executed. Protected remote authoring/Chat and native routine migration remain open.
+
+## Jeeves offline role
+
+See `development/coderunner/JEEVES.md`. The opt-in `--jeeves` authenticated local Coder fixture has a separate role, chat history and TER event/runner. `--resume` reopens a matching standalone root. No tools; no normal Studio Q/Chat admission yet. Owner tests pending.

@@ -1823,6 +1823,9 @@ def test_module_install():
         shutil.copytree(source, package)
         for folder in ("routines", "prompts", "roles"):
             for definition in (package / folder).iterdir():
+                if definition.suffix == ".cs":
+                    # Native package source candidates are not legacy System Library mirrors.
+                    continue
                 check(definition.read_bytes() == (root / "system/library" / folder / definition.name).read_bytes(),
                       "Coder package and provisioned definition differ")
         for editor, mode in (("routine", "array"), ("prompt", "text")):

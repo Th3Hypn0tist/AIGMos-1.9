@@ -66,5 +66,17 @@
     "Resolve package-owned symbolic memory and chat bindings.",
     "Consolidate save routines with other editors only after verifying equivalent validation and authority boundaries.",
     "Resolve package-owned installation versus System Library bootstrap copies."
-  ]
+  ],
+  "jeeves": {
+    "role": "roles/jeeves.role",
+    "runtime_role": "#ROLES:system:jeeves.role",
+    "chat_alias": "jeeves",
+    "history": "$Q:coder:jeeves:ch",
+    "routine_source": "routines/jeeves.chat.cs",
+    "current_adapter_source": "routines/jeeves.json",
+    "event": "coderunner:jeeves:chat",
+    "runner": "coderunner:jeeves:chat",
+    "tools": [],
+    "status": "opt-in authenticated Coder development composition; normal Studio pending"
+  }
 }

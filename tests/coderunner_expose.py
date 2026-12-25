@@ -29,9 +29,11 @@ class Provider:
             assert messages==[{"role":"user","content":"routine first"},
                               {"role":"assistant","content":"Answer to routine first"},
                               {"role":"user","content":"routine second"}]
+        elif message=="jeeves first":
+            assert messages==[{"role":"user","content":"jeeves first"}]
         else:
             raise AssertionError("Unexpected editor chat input")
-        assert request["role"]["role_id"]=="coderunner_editor"
+        assert request["role"]["role_id"]==("jeeves" if message=="jeeves first" else "coderunner_editor")
         return {"request_id":request["request_id"],"model":"fixture","digest":"a"*64,
                 "text":"Answer to "+message}
     def invoke(self,request,deadline):
@@ -56,11 +58,11 @@ def main():
             sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
         endpoint={"bind":"127.0.0.1","host":"127.0.0.1",
                   "port":port,"cert":str(cert),"key":str(key),"ollama_port":11434}
-        policy=initialize(root,PROFILE,console_config=endpoint)
+        policy=initialize(root,PROFILE,console_config=endpoint,jeeves=True)
         docs={name:json.loads((root/"config"/(name+".json")).read_text())
               for name in ("exposes","coder")}
         token="fixture-token"
-        boot=compose(root,PROFILE,Provider(),policy,token,endpoint,console_docs=docs)
+        boot=compose(root,PROFILE,Provider(),policy,token,endpoint,console_docs=docs,jeeves=True)
         failure=[]
         finished=threading.Event()
         def client():
@@ -125,6 +127,7 @@ def main():
                 assert json.loads(call("/rest/status")[1])=="complete"
                 assert b'id="editor-mode" hidden' not in page
                 assert b'id="authoring-chat" hidden' not in page
+                assert b'id="jeeves-chat" hidden' not in page
                 prompt="First line\nSecond line: ä"
                 assert call("/rest/prompt-editor/draft",prompt)[0]==204
                 assert call("/rest/prompt-editor/save","queued")[0]==204
@@ -136,7 +139,8 @@ def main():
                 assert json.loads(call("/rest/editor/draft")[1])==draft
                 for route,message,count in (("editor","routine first",1),
                                             ("prompt-editor","prompt first",1),
-                                            ("editor","routine second",2)):
+                                            ("editor","routine second",2),
+                                            ("jeeves","jeeves first",1)):
                     assert call("/rest/"+route+"/chat/message",message)[0]==204
                     assert call("/rest/"+route+"/chat/run","queued")[0]==204
                     deadline=time.monotonic()+10
@@ -156,12 +160,12 @@ def main():
             finally: finished.set()
         try:
             boot.start()
-            assert docs["coder"]["scope_version"]==5
+            assert docs["coder"]["scope_version"]==6
             rows=boot.execute("expose.status",token).require_success().value
             assert len(rows)==1 and rows[0]["identity"]==">webengine" and rows[0]["status"]=="STOPPED"
             assert boot.execute("expose.start >webengine","wrong-token").is_failure()
             boot.execute("expose.start >webengine",token).require_success()
-            for runner in runner_names("all"):
+            for runner in runner_names("all",jeeves=True):
                 boot.execute("run.start "+runner,token).require_success()
             # A plain STATE write is not an event in the direct composition.
             boot.execute('set #REST:run "queued"',token).require_success()
@@ -170,7 +174,7 @@ def main():
             boot.execute('set #REST:run "ready"',token).require_success()
             assert boot.execute("run.validate "+EDITOR_ROUTINE,token).require_success().value==3
             assert boot.execute("run.validate "+PROMPT_ROUTINE,token).require_success().value==3
-            for row in authoring_chats():
+            for row in authoring_chats(jeeves=True):
                 assert boot.execute("run.validate "+row["routine"],token).require_success().value==3
             assert boot.execute("set "+PROMPT_DRAFT+" []",token).is_failure()
             assert boot.execute("get "+PROMPT_DRAFT,token).require_success().value==""
@@ -210,7 +214,7 @@ def main():
             boot.execute('set #REST:review:run "running"',token).require_success()
         finally: boot.close()
         # The next BOOT must preserve results but not silently replay old work.
-        boot=compose(root,PROFILE,Provider(),policy,token,endpoint,console_docs=docs)
+        boot=compose(root,PROFILE,Provider(),policy,token,endpoint,console_docs=docs,jeeves=True)
         try:
             boot.start()
             assert boot.execute("get #REST:review:run",token).require_success().value=="interrupted"
@@ -219,6 +223,7 @@ def main():
             assert boot.execute("get "+PROMPT_DRAFT,token).require_success().value=="First line\nSecond line: ä"
             assert len(boot.execute("get $Q:coder:routine:ch",token).require_success().value)==2
             assert len(boot.execute("get $Q:coder:prompt:ch",token).require_success().value)==1
+            assert len(boot.execute("get $Q:coder:jeeves:ch",token).require_success().value)==1
         finally: boot.close()
         lib=LibraryAdapter(str(root/"library/routines"),"RW")
         try:

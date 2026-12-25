@@ -47,3 +47,7 @@ WebEngine is the primary projection. Coder owns its definitions and symbolic mem
 ## Native routine source candidates
 
 `routines/routine.save.cs` and `routines/prompt.save.cs` express the owner-approved native format, one command per line with `cp`. They are not selected by the legacy install plan. Current BASIC still selects state.copy; native cp and .cs admission require migration. Do not execute these candidates before that migration.
+
+## Jeeves offline role
+
+`roles/jeeves.role` is a portable plain-chat role; the existing Q loader pins its exact content. `routines/jeeves.chat.cs` is the native source, `routines/jeeves.json` is the current adapter representation. The optional existing authenticated Coder development composition selects the local Jeeves chat with `--jeeves`. No tools or automatic model actions; history is separate at `$Q:coder:jeeves:ch`. See [Jeeves setup](../../../development/coderunner/JEEVES.md). Normal non-AC Studio chat integration is still pending.

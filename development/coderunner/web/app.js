@@ -240,3 +240,42 @@ if(editorEnabled){
   }
   renderEditor();
 }
+
+if(!$("jeeves-chat").hidden){
+  const route="jeeves/chat/";
+  let loading=false,sending=false;
+  async function jeevesRefresh(){
+    if(!token||loading||sending)return;
+    const credential=token;
+    loading=true;
+    try{
+      const status=await api(route+"status"), history=await api(route+"history");
+      if(token!==credential)return;
+      const container=$("jeeves-history");container.replaceChildren();
+      for(const key of Object.keys(history).sort((a,b)=>Number(a)-Number(b))){
+        const row=history[key];
+        for(const [label,value] of [["You",row.prompt],["Jeeves",row.response]]){
+          const entry=document.createElement("div"), heading=document.createElement("strong"), body=document.createElement("pre");
+          heading.textContent=label;body.textContent=value;entry.append(heading,body);container.append(entry);
+        }
+      }
+      $("jeeves-status").textContent=status;
+      $("jeeves-send").disabled=status==="queued"||status==="running";
+    }catch(e){$("jeeves-status").textContent=e.message;$("jeeves-send").disabled=true}
+    finally{loading=false}
+  }
+  $("jeeves-send").onclick=async()=>{
+    if(sending||loading||!token)return;
+    const message=$("jeeves-message").value;
+    if(!message.trim())return;
+    sending=true;$("jeeves-send").disabled=true;$("connect").disabled=true;
+    try{
+      const status=await api(route+"status");
+      if(status==="queued"||status==="running")throw Error("Jeeves turn already active");
+      await api(route+"message",message);await api(route+"run","queued");
+      $("jeeves-message").value="";$("jeeves-status").textContent="queued";
+    }catch(e){$("jeeves-status").textContent=e.message}
+    finally{sending=false;$("connect").disabled=false;await jeevesRefresh()}
+  };
+  setInterval(jeevesRefresh,1000);
+}
