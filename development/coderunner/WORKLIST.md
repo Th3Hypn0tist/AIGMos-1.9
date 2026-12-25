@@ -299,3 +299,16 @@ Track each routine with its exact symbol, step index, command identity, provider
   type/restart, chat separation and continuation, shared role and transport;
   owner execution pending. The .tmpl-driven generic projection and actual
   prompt/routine admission still open.
+
+## Normal startup (owner clarification)
+
+- `python3 AIGMos.py` is the normal command. An unprovisioned checkout offers
+  Local or protected Coder selection before the local onboarding/BOOT.
+- Coder setup selects a private existing or fresh root, local installed model
+  and digest, owner network address and existing TLS identity. On successful BOOT
+  the ignored launch marker remembers only the path, not credentials or policy.
+- Existing local configurations and private Coder roots are never overwritten.
+  Existing configured local checkouts can explicitly choose Coder once using
+  `--profile coder`. Expose is still controlled through the console.
+- Owner checks: `PYTHONPATH=. python3 tests/coderunner_launch.py` and the existing
+  Coder HTTPS fixture. Neither was executed by the coding bot.

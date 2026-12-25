@@ -4,7 +4,37 @@ UNLOCKED development installation. This launcher selects the existing AIGMos BOO
 HC.EXPOSE, HTTPS REST, CS, TER, Q/QC, IAM/AC, STATE, DWH and SQLite. No standalone
 runtime, no production policy changes, no arbitrary CS endpoint.
 
-## Run on homebrain
+## Normal launch (recommended)
+
+```bash
+python3 AIGMos.py
+```
+
+On an unprovisioned checkout, select **2: AIGMos Coder**. Select a new
+private installation directory outside the source checkout or enter the path of
+an already provisioned Coder root. For a new installation, select an installed
+local Ollama model (the exact digest is selected automatically), the installation
+network address, exact browser host, port (80 by default) and existing TLS
+certificate/key. The launcher does not download models or generate certificates.
+If a local AIGMos installation is already configured in this checkout, it is
+preserved; use `python3 AIGMos.py --profile coder` once to choose the separate
+Coder installation.
+
+After successful BOOT, the checkout-local, ignored `.aigmos-instance` file
+remembers only the selected directory. Subsequent **`python3 AIGMos.py`**
+launches that instance without repeating configuration or passing CLI options.
+The actual model, IP and TLS/Expose settings are read from the selected root's
+owner configuration. Expose is still started manually from `/expose` →
+`>webengine` → S. Copy the volatile HTTPS bearer token from the local console.
+To run the ordinary local installation without changing the saved selection,
+use `--profile local`. To forget the selection, remove only the local
+`.aigmos-instance` file; the private installation and its grants remain intact.
+
+The selected profile is still the protected development composition, not a
+migration into an existing non-AC local runtime. Older Coder roots retain their
+scope and grants; select a fresh root to get both current editors.
+
+## Historical explicit development launch
 
 From the repository root on the coderunner branch, choose the actual LAN address
 and installed Ollama tag. The exact model digest is read from the local inventory.

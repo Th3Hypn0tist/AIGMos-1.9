@@ -480,11 +480,85 @@ def console(boot, fd, interactive=False):
     return int(failed)
 
 
+def selected_coder_root(source):
+    """Owner-selected private Coder root; the file contains only its path."""
+    marker = Path(source) / ".aigmos-instance"
+    if not os.path.lexists(marker):
+        return None
+    if marker.is_symlink() or not marker.is_file():
+        raise ValueError("Invalid local installation selection")
+    path = Path(marker.read_text(encoding="utf-8").strip())
+    if not path.is_absolute():
+        raise ValueError("Invalid local installation path")
+    path = path.resolve()
+    if (path == Path(source).resolve() or
+            not (path / "config/config.json").is_file() or
+            not (path / "config/coder.json").is_file()):
+        raise ValueError("Selected Coder installation is incomplete")
+    return path
+
+
+def remember_coder_root(source, root):
+    """Publish a local launch selection, never replace owner configuration."""
+    marker = Path(source) / ".aigmos-instance"
+    root = Path(root).resolve()
+    if selected_coder_root(source) == root:
+        return
+    if (root == Path(source).resolve() or
+            not (root / "config/config.json").is_file() or
+            not (root / "config/coder.json").is_file()):
+        raise ValueError("Cannot select an unprovisioned Coder root")
+    # Publish only a complete file; never follow or replace a marker.
+    from tempfile import NamedTemporaryFile
+    temporary = None
+    try:
+        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=marker.parent,
+                                prefix=".aigmos-instance.", delete=False) as stream:
+            temporary = stream.name
+            stream.write(str(root) + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.link(temporary, marker)
+    finally:
+        if temporary is not None:
+            os.unlink(temporary)
+
+
+def select_launch(args, interactive, source=SOURCE_ROOT, ask=input):
+    """Resolve the default invocation without granting or changing authority."""
+    source = Path(source).resolve()
+    if args.root is not None:
+        root = Path(args.root).expanduser().resolve()
+        profile = args.profile or ("coder" if (root / "config/coder.json").is_file() else "local")
+        return root, profile, False
+    if args.profile != "local":
+        remembered = selected_coder_root(source)
+        if remembered is not None:
+            return remembered, "coder", False
+    profile = args.profile
+    if profile is None and needs_onboarding(source) and interactive:
+        while True:
+            choice = ask("Installation [1: AIGMos / 2: AIGMos Coder] (1): ").strip()
+            if choice in ("", "1", "2"):
+                profile = "coder" if choice == "2" else "local"
+                break
+    if profile != "coder":
+        return source, "local", False
+    if not interactive or args.initialize:
+        raise ValueError("Choose a private Coder root in a local terminal")
+    default = Path.home() / ".local/share/aigmos/coder"
+    value = ask("Coder installation directory [" + str(default) + "]: ").strip()
+    root = Path(value).expanduser().resolve() if value else default.resolve()
+    if root == source or source in root.parents:
+        raise ValueError("Choose a private Coder directory outside the source checkout")
+    return root, "coder", True
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="AIGMos 1.9 local CP runtime")
-    parser.add_argument("--root", default=str(SOURCE_ROOT),
+    parser.add_argument("--root",
                         help="Installation root containing config/config.json, config/exposes.json and optional boot.cs")
-    parser.add_argument("--profile", choices=("local", "coder"), default="local",
+    parser.add_argument("--profile", choices=("local", "coder"),
                         help="Trusted local build selection; coder is the isolated development vertical")
     parser.add_argument("--initialize", action="store_true", help="Provision a fresh Coder development root")
     parser.add_argument("--routine", choices=("all","architecture","review","plan","implementation","routine","role","tool"),
@@ -501,8 +575,8 @@ def main(argv=None):
     parser.add_argument("--max-tokens", type=int, default=4096)
     parser.add_argument("--timeout", type=int, default=900)
     args = parser.parse_args(argv)
-    if args.initialize and args.profile != "coder":
-        parser.error("--initialize is only for the selected Coder development profile")
+    if args.initialize and (args.profile != "coder" or args.root is None):
+        parser.error("--initialize is only for an explicitly selected new Coder root")
     if os.name != "posix":
         print("ERROR: This local CP console currently requires POSIX stdin",
               file=sys.stderr)
@@ -510,20 +584,26 @@ def main(argv=None):
     boot = None
     status = 1
     try:
-        root = Path(args.root).resolve()
         interactive = sys.stdin.isatty() and sys.stdout.isatty()
+        root, profile, remember = select_launch(args, interactive)
         view_info = {}
         credential = None
-        if args.profile == "coder":
+        if profile == "coder":
             if not interactive or root == SOURCE_ROOT:
-                parser.error("Coder development selection needs an explicit separate --root and local terminal")
-            from development.coderunner.expose import prepare_console
+                parser.error("Coder requires a separate private installation and local terminal")
+            from development.coderunner.expose import prepare_console, configure_console
+            if remember and not root.exists():
+                configure_console(args)
+            elif remember and not (root / "config/coder.json").is_file():
+                raise ValueError("Existing directory is not a Coder installation")
             boot, credential, browser_url, runners = prepare_console(root, args)
             view_info["name"] = "AIGMos Coder (development)"
             boot.start()
             for runner in runners:
                 boot.execute("run.start " + runner, credential).require_success()
-            print("Local Coder test profile. Browser URL after Expose start: " + browser_url)
+            if remember:
+                remember_coder_root(SOURCE_ROOT, root)
+            print("Browser URL after Expose start: " + browser_url)
             print("Copy the volatile HTTPS bearer token:")
             print(credential, flush=True)
             input("Press Enter after copying; then /expose -> >webengine -> S. ")
@@ -559,7 +639,7 @@ def main(argv=None):
         # not private runtime configuration. Preserve the precise failure.
         print("ERROR: Source validation failed: " + str(error), file=sys.stderr)
     except (OSError, ValueError, EOFError):
-        print("ERROR: Local runtime composition or console failed", file=sys.stderr)
+        print("ERROR: Local runtime composition or console failed. Check installation, network, model and TLS configuration.", file=sys.stderr)
     finally:
         if boot is not None:
             try:
