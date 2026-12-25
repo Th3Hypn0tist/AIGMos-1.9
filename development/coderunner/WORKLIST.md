@@ -338,3 +338,7 @@ MP/HardCore minimal build closure remains unchanged. LIB is an explicit CP build
   separate. The protected multiuser install binding and upgrade/removal
   lifecycle still require implementation. Ordinary local CP only.
 - Owner checks: BUILD.module_install and BUILD.real_closure. Not run by bot.
+
+## Latest owner clarification — 2026-12-25 shared GUI / Studio first
+
+Read [GUI_ARCHITECTURE.md](GUI_ARCHITECTURE.md) and [HANDOVER.md](HANDOVER.md) for the current plan; they supersede the older ordering and provisional startup instructions. #SITE consists of .tmpl data; directories give main-page/submenu hierarchy, nested .tmpl gives reusable panel composition and basic layout. TUI and WebEngine derive the same structure; WebGUI renders the panels and Style can freely arrange them. StaticHTML/custom WebGL remains independent. Studio is a simple layout editor for placing panels across the page, including its own .tmpl; it is the first UI to build. Use Studio for Routine/Prompt views and then Chat Editor with shared chat/tools and separate histories. No new runtime or duplicate layout schema. Existing WebEngine #SITE/#WEB DWH contracts require explicit reconciliation; exact inter-template references and main-page convention are still open. Normal install/save implementation is in 3c9064c; owner tests pending. Next actual coding: shared resolver + #SITE hierarchy -> Studio layout editor -> actual normal WebEngine/TUI projections; do not advance to Chat Editor before usable Studio.

@@ -1,0 +1,72 @@
+# AIGMos 1.9 — owner decisions: shared GUI structure
+Date: 2026-12-25. Status: UNLOCKED development decisions; not a claim of a locked CW/CCF contract.
+Supersedes earlier Coder-specific HTML, separate site/layout schemas, and "Coder before Studio UI" plans.
+
+## Invariants
+
+- AIGMos is one runtime; a GUI is optional, not part of HardCore or MP's required closure.
+- `#SITE` is the declarative GUI definition: what is included and its basic layout/presentation. It is not a MetaModule registry, execution engine, authorization owner, or service routing inventory.
+- `#SITE` consists of .tmpl data. Directories express main pages/submenus and hierarchy; templates express page/view/panel composition. Derive navigation from that same tree. Do not define a second navigation or site layout document alongside it.
+- A .tmpl may compose reusable .tmpl fragments recursively. Each editor is defined by a .tmpl. The existing actual file format in the repo is .tmpl (the owner has also used ".tmbl" in conversation); no second format is implied.
+- The basic pane hierarchy and relative layout are declarative; input/output, symbols and events remain shared bindings. Style may freely arrange/present the elements visually without changing their identity, bindings, authority or execution semantics.
+- TUI and WebEngine consume the same declaration and resolve the same hierarchy. TUI serves as the practical minimum for basic panel primitives. WebGUI supplies the web rendering equivalents. Do not create a duplicate panel behavior implementation or Coder-specific HTML/JS pages.
+- A static HTML/WebGL/JS application may use a completely independent frontend or consume the shared declarations: WebEngine is optional. StaticHTML remains an independent Expose type. GUI visibility, layout and routing do not grant any access.
+- Reuse existing CS, TER, STATE/DWH, IAM/AC, View/Panel, WebEngine, WebGUI and Style. A familiar panel keeps the same CS operation, event and symbol semantics on each presentation target.
+
+## Conceptual example (illustrative, not a new schema)
+
+```text
+#SITE
+├── index.tmpl
+├── studio/
+│   └── index.tmpl
+├── coder/
+│   ├── index.tmpl
+│   ├── routine.tmpl
+│   └── prompt.tmpl
+└── settings/
+    └── index.tmpl
+```
+
+The example index.tmpl naming is an illustrative main-page convention, not a separately ratified mandatory filename. Reconcile exact main-page resolution with the existing View and SiteTree contracts. The directory/tree structure is the source of hierarchy, not an independently maintained menu. A physical source/import tree does not imply exposing arbitrary files over HTTP.
+
+```text
+#SITE (basic layout + hierarchy; .tmpl data)
+  -> shared recursive .tmpl resolution
+      -> panel definitions / bindings / placements
+          -> TUI render
+          -> WebEngine composition -> WebGUI render -> Style
+  -> existing authorized CS / TER / STATE / DWH
+```
+
+WebEngine should assemble the nested templates into its WebLayout, not introduce its own authoring representation as source of truth. References must resolve in the selected declaration scope; detect cycles, missing references, duplicate/ambiguous identities, unsafe paths and bounded expansion. The exact include/reference syntax, scope rules and data representation remain to be derived from the existing format/contracts. No inline executable code or template-driven authority/imports.
+
+## Studio first (latest owner decision)
+
+Studio is a simple visual **layout editor** for placing existing panels in the whole page layout. It is NOT the panel implementation editor, a new runtime or a full IDE.
+
+- Select available panel types or reusable panel templates from actual selected inventory.
+- Place/reorder panels in the existing row/cell tree, adjust relative dimensions, configure only declared panel parameters and symbol/event bindings.
+- Preview derived TUI/WebEngine geometry using the existing parser and renderers.
+- Save the .tmpl composition and manage its place in #SITE; keep draft vs installation/admission explicit.
+- Start with one manually authored Studio .tmpl. Studio is itself a composition in the same format, and can edit its own structure later under ordinary authority.
+- Every editor has its own .tmpl: Routine Editor, Prompt Editor, Studio, later Chat Editor, Tool Editor etc. A shared chat panel can be placed in any editor layout without redefining its behavior. Reuse shared tools and chat behavior, but distinct histories for the routine and prompt editor.
+- Existing routine/prompt save services are backend building blocks, not reasons to build their UI before Studio. Bootstrap Studio first on the UI side, use it to create the Routine/Prompt views, then create Chat Editor composition and later Tool Editor.
+
+## Existing contracts to reconcile before coding
+
+Read `system/view/engine.py` (parse_layout, project_web_layout, ViewEngine/PanelRegistry), current `system/library/views/*/view.tmpl`, View/Panel implementation and 1.8 fixtures.
+
+The imported WebEngine contract `system/library/WebLayoutMONO/WebEngine/Contracts/08-site-tree-contract.json` already defines #SITE as a DWH SiteTree consumer projection. `10-composition-contract.json` derives #SITE/#WEB via nanoCMSStructure and existing Page identity. These imported contracts predate the current owner's clarification. Reconcile one structure authority and the new .tmpl-tree semantics explicitly; **do not create a second canonical hierarchy, duplicate #WEB store, or silently overwrite any locked contract**. Use derived compatibility projections where required; confirm exact schema against the current CW/CCF/NodeTypes/Dependency Rules.
+
+The code already parses recursive row/cell topology inside a single .tmpl and derives web geometry. Recursive *inter-template* resolution, #SITE-backed navigation, shared panel projections, Studio layout editor and actual authenticated WebEngine editor binding remain implementation work. The .tmpl files currently in the Coder user package have not been composed into a registered live editor panel.
+
+## Acceptance gates
+
+1. Normal AIGMos starts by `python3 AIGMos.py`, no Coder profile, no separate install root or extra HTTP process.
+2. #SITE tree produces the same navigation and logical pane hierarchy for TUI and WebEngine; nested templates resolve consistently, with deterministic validation/rejection.
+3. Studio loads, edits, previews and saves a layout using declared pane inventory; a hand-written seed template is the only bootstrap UI required. No editor-specific layout engine.
+4. Saved .tmpl changes can be rendered by both presentation targets without altering CS/TER/domain functions or adding a new Python/JS page per editor.
+5. Studio can compose Routine and Prompt views and later the Chat view against their existing services. Editing layout never admits a routine, grants access or exposes credentials.
+6. WebEngine is started via normal /expose, reads selected network configuration, and uses authorized operator/session boundaries for mutations. StaticHTML can still start and serve different content independently.
+7. HardCore and MP build closure stays unchanged; selected CP-only functionality is optional. All tests are local owner-run; no claim of passing tests until results received.
