@@ -30,7 +30,8 @@ def bind(errors, state, draft_type, resolve_template, root_seed, editor_seed):
             else:
                 raise ValueError("Template not selected")
             editor = (resolve_template(templates, "studio.tmpl")
-                      if "studio.tmpl" in templates else editor_seed)
+                      if "studio.tmpl" in templates else
+                      (editor_seed() if callable(editor_seed) else editor_seed))
             projection = {"path": path, "templates": sorted(templates),
                           "saved": saved, "editor": draft_type(editor).projection(),
                           "draft": draft_type(source).projection()}

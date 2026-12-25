@@ -4,7 +4,7 @@
   "version": 1,
   "type": "command",
   "module_id": "INSTALL",
-  "summary": "Explicit local CP module definition installation; no module code loading or automatic activation.",
+  "summary": "Explicit local CP module definition and view snapshot installation; no module code loading or automatic activation.",
   "entrypoints": {
     "commands": {
       "install": {
@@ -26,10 +26,11 @@
   "policies": {
     "authority": "Selected ordinary local CP operator; no AC or remote registration; no permission inferred from module data.",
     "registration": "AIGMos.py#build registers only with selected definition-library mounts.",
-    "owned_state": "Uses existing STATE for installed & arrays and persistent module install record, and existing TER for definition publication; no separate store."
+    "owned_state": "Uses existing STATE for installed & arrays and persistent module install record, including selected .tmpl snapshots; existing TER for definition publication; no separate store."
   },
   "tests": [
-    "BUILD.module_install"
+    "BUILD.module_install",
+    "BUILD.metamodule_views"
   ],
   "dependency_class": "system",
   "external_communication": [
@@ -49,6 +50,25 @@
       ],
       "data_in": [
         "bounded JSON installation plan or error"
+      ],
+      "managed_by": "install invocation"
+    },
+    {
+      "id": "module_view_seed_read",
+      "direction": "outbound",
+      "transport": "local_filesystem",
+      "protocol": "POSIX UTF-8 .tmpl",
+      "method": "bounded regular file open/read",
+      "destination": {
+        "binding_ref": "trusted install binder root",
+        "scope": "system/library/views/<selected module>/<declared view>.tmpl"
+      },
+      "purpose": "Read exact protected view originals for explicit installation",
+      "data_out": [
+        "selected module identity and view filename"
+      ],
+      "data_in": [
+        "bounded template source or error"
       ],
       "managed_by": "install invocation"
     }

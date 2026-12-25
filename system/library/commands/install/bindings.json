@@ -27,6 +27,6 @@
   },
   "source_evidence": {
     "composition": "AIGMos.py#build",
-    "communication_scope": "Regular bounded module installation plan file; no network or dynamic Python loading."
+    "communication_scope": "Regular bounded local install.json and declared System Library view files; no network or dynamic Python loading."
   }
 }

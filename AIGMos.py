@@ -389,7 +389,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
     setup_enabled = False
     install_enabled = False
     initial_script = []
-    from system.library.commands.install import bind as bind_install, installed_definitions
+    from system.library.commands.install import bind as bind_install, installed_definitions, installed_views
 
     def dependencies(config, components):
         return _local_dependencies(root, config, components)
@@ -425,8 +425,9 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
         setup_enabled = "#SETUPS" in config["state"]["bindings"]
         install_enabled = set(library_bindings()).issubset(config["state"]["bindings"])
         if install_enabled:
+            from system.view.engine import resolve_template
             registry.register_source("/system/library/commands/install.py",
-                                     bind_install(errors, state, ter, root), effect="control")
+                                     bind_install(errors, state, ter, root, resolve_template), effect="control")
         if setup_enabled or "#SITE" in config["state"]["bindings"]:
             registry.register_source("/system/library/commands/import/code.py",
                                      import_code.bind(errors, state, root,
@@ -438,10 +439,23 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
             from system.library.commands.site.register import register as register_site
             from system.view.layout_edit import LayoutDraft
             views = SOURCE_ROOT / "system/library/views"
+            original_layout = (views / "layout_editor/view.tmpl").read_text(encoding="utf-8")
+
+            def selected_layout():
+                if install_enabled:
+                    present, records = state.get_entry("$system.install:modules")
+                    if present:
+                        if type(records) is not dict:
+                            raise ValueError("Invalid installed module records")
+                        if "layout_editor" in records:
+                            return resolve_template(installed_views(records, "layout_editor"),
+                                                    "layout_editor/view.tmpl")
+                return original_layout
+
             register_site(registry, errors, state, declared_site, project_site_layout,
                           LayoutDraft, resolve_template,
                           (views / "studio/index.tmpl").read_text(encoding="utf-8"),
-                          (views / "layout_editor/view.tmpl").read_text(encoding="utf-8"),
+                          selected_layout,
                           published=project_published_site)
         return names
 
@@ -602,8 +616,10 @@ def main(argv=None):
                 if mode not in templates:
                     raise ValueError("Definition editor not selected")
                 controller = DefinitionSession(boot.execute, mode, name)
-                raw = (SOURCE_ROOT / "system/library/views" / templates[mode] / "view.tmpl").read_text(
-                    encoding="utf-8")
+                from system.library.commands.install import installed_views
+                module = templates[mode]
+                records = boot.execute("get $system.install:modules").require_success().value
+                raw = resolve_template(installed_views(records, module), module + "/view.tmpl")
                 return compose_definition(ViewEngine, PanelRegistry, raw, controller), controller
 
             status = run_console(compose_console(ViewEngine, PanelRegistry, template, session),

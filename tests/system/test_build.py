@@ -2183,6 +2183,87 @@ def test_definition_editor():
             boot.close()
 
 
+def test_metamodule_views():
+    import os
+    import json
+    from AIGMos import build, SOURCE_ROOT, default_exposes
+    from system.lib.onboarding import (configuration, import_system_library,
+        provision_user_libraries, library_bindings)
+    from system.library.commands.install import installed_views
+    from system.view.engine import resolve_template, parse_layout
+    if os.name != "posix":
+        return
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        import_system_library(root, SOURCE_ROOT)
+        provision_user_libraries(root)
+        for module in ("routine_editor", "prompt_editor", "layout_editor"):
+            package = root / "library/metamodules" / module
+            package.mkdir(parents=True)
+            source = SOURCE_ROOT / "library/metamodules" / module / "install.json"
+            (package / "install.json").write_bytes(source.read_bytes())
+
+        def package(module, children, raw):
+            plan = {"module": module, "version": 2, "routines": {}, "prompts": [],
+                    "events": {}, "runners": {}, "views": ["view.tmpl"], "components": children}
+            path = root / "library/metamodules" / module
+            path.mkdir()
+            (path / "install.json").write_text(json.dumps(plan))
+            view = root / "system/library/views" / module
+            view.mkdir()
+            (view / "view.tmpl").write_text(raw)
+
+        combined = ('<layout title="Combined"><include src="routine_editor/view.tmpl">'
+                    '<include src="prompt_editor/view.tmpl"></layout>')
+        package("combined", ["routine_editor", "prompt_editor"], combined)
+        package("undeclared", [], combined)
+        package("bad_cycle", ["bad_cycle"], combined)
+        cfg = configuration(32, 32)
+        cfg["state"]["bindings"].update(library_bindings())
+        cfg["state"]["bindings"]["#SITE"] = {"adapter": "sqlite", "config": {"path": "site.sqlite"}}
+        (root / "config").mkdir()
+        (root / "config/config.json").write_text(json.dumps(cfg))
+        (root / "config/exposes.json").write_text(json.dumps(default_exposes()))
+        boot = build(root)
+        try:
+            boot.start()
+            call = boot.execute
+            check(call("install combined").is_failure(), "Implicit component install")
+            check(call("get $system.install:modules").is_failure(), "Failed install mutated records")
+            for module in ("routine_editor", "prompt_editor", "layout_editor"):
+                call("install " + module).require_success()
+            check(call("install undeclared").is_failure(), "Undeclared include admitted")
+            check(call("install bad_cycle").is_failure(), "Cycle admitted")
+            call("install combined").require_success()
+            call("install combined").require_success()
+            records = call("get $system.install:modules").require_success().value
+            templates = installed_views(records, "combined")
+            check(set(templates) == {"combined/view.tmpl", "routine_editor/view.tmpl",
+                                    "prompt_editor/view.tmpl"}, "Unselected view leaked")
+            title, specs, _ = parse_layout(resolve_template(templates, "combined/view.tmpl"))
+            check(title == "Combined" and len(specs) == 4, "Component view composition")
+            check("undeclared" not in records and "bad_cycle" not in records, "Rejected plan persisted")
+            check(call("site.open index.tmpl").require_success().value["editor"]["raw"] ==
+                  resolve_template(installed_views(records, "layout_editor"), "layout_editor/view.tmpl"),
+                  "Installed layout host not selected")
+            check(call("get &combined:save").is_failure(), "View-only install admitted a routine")
+            (root / "system/library/views/combined/view.tmpl").write_text("<layout>")
+            check(call("install combined").is_failure(), "Modified original replaced snapshot")
+            check(call("get $system.install:modules").require_success().value == records,
+                  "Rejected source changed installed snapshots")
+        finally:
+            boot.close()
+        boot = build(root)
+        try:
+            boot.start()
+            after = boot.execute("get $system.install:modules").require_success().value
+            check(after == records, "Installed snapshots lost on restart")
+            check(resolve_template(installed_views(after, "combined"), "combined/view.tmpl")
+                  == resolve_template(templates, "combined/view.tmpl"), "Source replay on restart")
+        finally:
+            boot.close()
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -2206,6 +2287,7 @@ BUILD_CASES = (
     ("BUILD.onboarding_provision", test_onboarding_provision),
     ("BUILD.onboarding_system_library", test_onboarding_system_library),
     ("BUILD.module_install", test_module_install),
+    ("BUILD.metamodule_views", test_metamodule_views),
     ("BUILD.site_local", test_site_local),
     ("BUILD.studio_layout", test_studio_layout),
     ("BUILD.definition_editor", test_definition_editor),

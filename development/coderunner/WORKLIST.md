@@ -486,3 +486,7 @@ This local editor uses one selected definition per interactive view;
 it does not yet implement routine binders, role bindings, browser actions
 or MetaModule install metadata. Continue directly with these closures and
 Tool/MCP before Chat. Do not equate this slice with the integrated suite.
+
+## MetaModule view installation increment
+
+See [METAMODULE_VIEW_INSTALL.md](METAMODULE_VIEW_INSTALL.md). Extended the existing install command and its STATE record with explicit v2 view snapshots and already-installed component selection. v1 plans retain their original semantics. Independent layout/routine/prompt packages now have install plans; /routine and /prompt select installed snapshots. BUILD.metamodule_views added, not executed. No new registry or runtime. No canonical locked contract changed. Studio remains incomplete: /layout uses installed snapshots when selected, with the old bootstrap and published override retained; provider binding and protected browser ingress are not yet selected; role/bot/tool/MCP/project/chat work remains.
