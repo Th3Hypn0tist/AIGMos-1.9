@@ -176,3 +176,8 @@ editor interaction; IAM/AC final integration remains deferred. Next:
 select generic panel projections and separately authenticated action
 ingress, not a Studio-specific HTTP service. Owner test build/boot and
 manual steps in Studio README. No autonomous tests or runtime execution.
+
+
+## Latest owner clarification — 2026-12-25
+
+Read [ROUTINE_COMPOSITION.md](ROUTINE_COMPOSITION.md) for the authoritative current development decisions (supersedes conflicting earlier planning). Routine = ordered CS OneShot list; nested routines allowed; no user wait. Studio original .tmpl is System Library RO; WebEngine static projection permits JS interaction. Studio exports only .tmpl; AI proposal uses one linter, three total attempts, exact previous result + error, preview then separate user acceptance. Owner baseline 320/320 passed. Planning/audit only before further implementation.

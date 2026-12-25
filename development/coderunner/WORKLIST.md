@@ -438,3 +438,8 @@ Baseline c0088c463ee6ca5803b3b17ae9860ccb3f383d25: site.open/edit/save/publish a
   OTP/TLS action ingress for interactive Studio. No editor routes or
   authority in static WebEngine.
 - [ ] Routine / Prompt / Tool / MCP / project memory / Chat, then KE.
+
+
+## Latest owner clarification — 2026-12-25
+
+Read [ROUTINE_COMPOSITION.md](ROUTINE_COMPOSITION.md) for the authoritative current development decisions (supersedes conflicting earlier planning). Routine = ordered CS OneShot list; nested routines allowed; no user wait. Studio original .tmpl is System Library RO; WebEngine static projection permits JS interaction. Studio exports only .tmpl; AI proposal uses one linter, three total attempts, exact previous result + error, preview then separate user acceptance. Owner baseline 320/320 passed. Planning/audit only before further implementation.

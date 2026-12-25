@@ -274,3 +274,8 @@ separate protected ingress. No additional listeners, no new canonical
 format, no editor-specific WebEngine logic. Restart the selected Expose
 to refresh a newly published layout. The selected asset projection is
 derived in memory, not persisted as a separate hierarchy.
+
+
+## Latest owner clarification — 2026-12-25
+
+Read [ROUTINE_COMPOSITION.md](ROUTINE_COMPOSITION.md) for the authoritative current development decisions (supersedes conflicting earlier planning). Routine = ordered CS OneShot list; nested routines allowed; no user wait. Studio original .tmpl is System Library RO; WebEngine static projection permits JS interaction. Studio exports only .tmpl; AI proposal uses one linter, three total attempts, exact previous result + error, preview then separate user acceptance. Owner baseline 320/320 passed. Planning/audit only before further implementation.

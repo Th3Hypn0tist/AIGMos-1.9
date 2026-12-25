@@ -33,7 +33,7 @@
     "IAM_required": false,
     "operations": "explicit selected CS actions",
     "password": "invalidate after successful login; regenerate locally; invalidate sessions on stop",
-    "display": "Static #SITE .tmpl derived snapshot; normal WebEngine offers no editor actions",
+    "display": "Static #SITE .tmpl projection with JavaScript interaction; protected selected action ingress pending",
     "read_only_preview": {
       "selection": "explicit site:true on WebEngine",
       "refresh": "Expose stop/start",
@@ -60,7 +60,27 @@
       "save draft",
       "explicit publish"
     ],
-    "style": "existing Style"
+    "style": "existing Style",
+    "original_layout": "System Library RO; editable instance selection pending reconciliation",
+    "export_format": ".tmpl",
+    "consumes": [
+      "routines",
+      "prompts",
+      "chat"
+    ],
+    "ai_reference": {
+      "document": "ROUTINE_COMPOSITION.md",
+      "summary_once": true,
+      "max_attempts": 3,
+      "retry_payload": {
+        "result": "exact previous generated .tmpl",
+        "error": "exact linter errors"
+      },
+      "output": "complete .tmpl",
+      "tool": "one .tmpl linter; reuse validator",
+      "preview": "only after lint success; routine terminates",
+      "acceptance": "separate authorized CS operation"
+    }
   },
   "editors": {
     "routine": {
@@ -78,7 +98,13 @@
         "save",
         "manual execute"
       ],
-      "installation": "explicit only; & is installed state"
+      "installation": "explicit only; & is installed state",
+      "invariants": [
+        "ordered registered CS OneShot commands only",
+        "nested routine invocation allowed",
+        "no continuous operation or waiting for user",
+        "no domain semantics in runner"
+      ]
     },
     "prompt": {
       "libraries": [
@@ -219,5 +245,14 @@
     "AC requirements recorded",
     "no KE dependency"
   ],
-  "verification": "owner runs locally; no runtime tests by coding bot"
+  "verification": "owner runs locally; no runtime tests by coding bot",
+  "verification_baseline": {
+    "commit": "57f8c1e604e731df524cddb48c3080e7c748ac9f",
+    "owner_reported": {
+      "total": 320,
+      "ok": 320,
+      "error": 0,
+      "ms": 10202.331
+    }
+  }
 }
