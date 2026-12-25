@@ -83,6 +83,31 @@ class Expose:
         elif self.active[name].endpoint() is None:
             self.fail("EXPOSE_ENDPOINT")
 
+    def start_shared_service(self, name, visibility):
+        """Explicit transient transport selection, never an autostart policy."""
+        if (self.state != "active" or name not in self.bindings or name in self.active
+                or name in self._faulted or visibility not in ("lan", "public")):
+            self.fail("EXPOSE_LIFECYCLE")
+        binding = self.bindings[name]
+        prepare = getattr(binding, "prepare_share", None)
+        take = getattr(binding, "take_invitation", None)
+        if not callable(prepare) or not callable(take):
+            self.fail("EXPOSE_SHARE")
+        try:
+            prepare(visibility)
+        except ValueError:
+            self.errors.fail("EXPOSE_SHARE", "Sharing mode requires provisioned TLS owner configuration", "HC.EXPOSE")
+        try:
+            self._open(name)
+            invitation = take()
+            if not invitation:
+                self.fail("EXPOSE_SHARE")
+            return invitation
+        except Exception:
+            if name in self.active:
+                self._close_one(name)
+            self.errors.fail("EXPOSE_SHARE", "Shared listener rejected; check TLS certificate, key and endpoint", "HC.EXPOSE")
+
     def stop_service(self, name):
         if self.state != "active" or name not in self.bindings:
             self.fail("EXPOSE_LIFECYCLE")

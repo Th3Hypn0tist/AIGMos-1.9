@@ -9,6 +9,10 @@ identity. Authenticated binding explicitly selects IP and host authority.
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import ssl
 import ipaddress
+import secrets
+import hmac
+import time
+from urllib.parse import parse_qs
 from system.library.expose.rest import AuthenticatedRest, _valid_credential
 from system.lib.web_public_assets import validate_public_assets
 
@@ -68,7 +72,7 @@ class _Handler(BaseHTTPRequestHandler):
             return
         credential = None
         authorization = self.headers.get_all("Authorization") or []
-        if self.server.scheme == "https":
+        if self.server.scheme == "https" and not getattr(self.server, "share", None):
             if (len(authorization) != 1
                     or not authorization[0].startswith("Bearer ")
                     or not _valid_credential(authorization[0][7:])):
@@ -98,7 +102,7 @@ class _Handler(BaseHTTPRequestHandler):
         if len(body) != length:
             return self._reply(mapping.reject(400, "REST_BODY"))
         content_type = types[0] if len(types) == 1 else None
-        if self.server.scheme == "https":
+        if self.server.scheme == "https" and not getattr(self.server, "share", None):
             self._reply(mapping.handle(self.command, self.path, body,
                                        content_type, credential=credential))
         else:
@@ -174,6 +178,171 @@ class LocalRESTBinding:
         self._server = None
         if server is not None:
             server.server_close()
+
+
+class ShareSession:
+    """One bounded, ephemeral invitation; no STATE, IAM or CS credential."""
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self.password = secrets.token_urlsafe(24)
+        self.invite_deadline = clock() + 600
+        self.session = None
+        self.session_deadline = 0
+        self.attempts = 0
+        self.cookie = "__Host-AIGMos-" + secrets.token_hex(8)
+
+    def redeem(self, value):
+        if (self.password is None or self.clock() >= self.invite_deadline
+                or self.attempts >= 8):
+            return None
+        self.attempts += 1
+        if type(value) is not str or not value.isascii() or not hmac.compare_digest(self.password, value):
+            return None
+        self.password = None
+        self.session = secrets.token_urlsafe(32)
+        self.session_deadline = self.clock() + 28800
+        return self.session
+
+    def valid(self, cookies):
+        if self.session is None or self.clock() >= self.session_deadline:
+            return False
+        matches = [piece.strip()[len(self.cookie)+1:]
+                   for header in cookies for piece in header.split(";")
+                   if piece.strip().startswith(self.cookie + "=")]
+        return (len(matches) == 1 and matches[0].isascii()
+                and hmac.compare_digest(self.session, matches[0]))
+
+    def close(self):
+        self.password = self.session = None
+
+
+_LAN = tuple(ipaddress.ip_network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
+
+
+def is_lan(ip):
+    return any(ipaddress.ip_address(ip) in net for net in _LAN)
+
+
+class _ShareHandler(_Handler):
+    """Authenticate before any asset, history, status or action projection."""
+    _login_page = (b'<!doctype html><html lang="en"><meta charset="utf-8">'
+                   b'<meta name="viewport" content="width=device-width,initial-scale=1">'
+                   b'<title>AIGMos Expose</title><h1>AIGMos Expose</h1>'
+                   b'<form method="post" action="/_expose/login">'
+                   b'<label>One-time password <input name="password" type="password" '
+                   b'autocomplete="one-time-code" required maxlength="128" autofocus></label> '
+                   b'<button>Connect</button></form></html>')
+
+    def _login_response(self, status, body=b"", cookie=None):
+        self.close_connection = True
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+        self.send_header("Connection", "close")
+        if cookie is not None:
+            self.send_header("Location", "/")
+            self.send_header("Set-Cookie", self.server.share.cookie + "=" + cookie +
+                             "; Secure; HttpOnly; SameSite=Strict; Path=/")
+        self.end_headers()
+        if body:
+            self.wfile.write(body)
+
+    def _handle(self):
+        share = self.server.share
+        host = self.headers.get_all("Host") or []
+        origin = self.headers.get_all("Origin") or []
+        if (len(host) != 1 or host[0] not in self.server.allowed_hosts
+                or (origin and origin != ["https://" + host[0]])
+                or (self.command == "POST" and not origin)
+                or (self.server.visibility == "lan" and not is_lan(self.client_address[0]))):
+            return self._login_response(403)
+        if self.path == "/_expose/login" and self.command == "POST":
+            lengths = self.headers.get_all("Content-Length") or []
+            if (self.headers.get_all("Transfer-Encoding") or len(lengths) != 1
+                    or not lengths[0].isascii() or not lengths[0].isdigit()
+                    or len(lengths[0]) > 3 or not 1 <= int(lengths[0]) <= 512
+                    or self.headers.get_all("Content-Type") != ["application/x-www-form-urlencoded"]):
+                return self._login_response(400)
+            try:
+                raw = self.rfile.read(int(lengths[0])).decode("ascii")
+                fields = parse_qs(raw, strict_parsing=True, max_num_fields=1)
+                if set(fields) != {"password"} or len(fields["password"]) != 1:
+                    return self._login_response(400)
+                token = share.redeem(fields["password"][0])
+            except (ValueError, UnicodeError):
+                return self._login_response(400)
+            return self._login_response(303, cookie=token) if token else self._login_response(401, self._login_page)
+        if not share.valid(self.headers.get_all("Cookie") or []):
+            if self.command == "GET" and self.path == "/":
+                return self._login_response(401, self._login_page)
+            return self._login_response(401)
+        return super()._handle()
+
+    do_GET = _handle
+    do_POST = _handle
+
+
+class ShareableRESTBinding(LocalRESTBinding):
+    """Explicit local SITE sharing; no arbitrary REST/CS or AC identity grants."""
+    def __init__(self, mapping, port, public_assets, sharing):
+        super().__init__(mapping, port, public_assets, service="webengine")
+        self._sharing = dict(sharing)
+        self._visibility = "local"
+        self._share = None
+        self._invitation = None
+
+    def prepare_share(self, visibility):
+        if self._server is not None or visibility not in self._sharing:
+            raise ValueError("Selected TLS sharing mode is not provisioned")
+        self._visibility = visibility
+
+    def start(self):
+        if self._visibility == "local":
+            return super().start()
+        row = self._sharing[self._visibility]
+        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.minimum_version = ssl.TLSVersion.TLSv1_2
+        tls.load_cert_chain(row["certfile"], row["keyfile"], password=lambda: "")
+        assets = validate_public_assets(self._asset_provider())
+        share = ShareSession()
+        server = _Server((row["bind_ip"], self._port), _ShareHandler)
+        server.mapping = self._mapping
+        server.scheme = "https"
+        server.allowed_hosts = (row["host"] + (":" + str(self._port) if self._port != 443 else ""),)
+        server.tls = tls
+        server.public_assets = assets
+        server.share = share
+        server.visibility = self._visibility
+        server.timeout = 0
+        self._server = server
+        self._share = share
+        self._invitation = share.password
+
+    def take_invitation(self):
+        value, self._invitation = self._invitation, None
+        return value
+
+    def declared_endpoint(self):
+        endpoint = super().declared_endpoint()
+        endpoint.update(visibility=self._visibility, sharing_modes=sorted(self._sharing))
+        if self._visibility != "local":
+            row = self._sharing[self._visibility]
+            endpoint.update(bind_ip=row["bind_ip"], host=row["host"],
+                            scheme="https", authenticated=True)
+        return endpoint
+
+    def close(self):
+        try:
+            super().close()
+        finally:
+            if self._share is not None:
+                self._share.close()
+            self._share = self._invitation = None
+            self._visibility = "local"
 
 
 class AuthenticatedRESTBinding(LocalRESTBinding):

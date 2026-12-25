@@ -9,16 +9,16 @@ addresses, role pins or model configuration. No access when AC is selected.
 import json
 from system.hc.cs.outcome import PendingOutcome, success
 from system.library.expose.rest import Rest
-from system.library.expose.rest_http_cp import LocalRESTBinding
+from system.library.expose.rest_http_cp import ShareableRESTBinding
 
 
 class SiteProjection:
-    def __init__(self, port, errors, execute, restricted, select, assets, chats, jobs):
+    def __init__(self, port, errors, execute, restricted, select, assets, chats, jobs, sharing=None):
         self.errors, self.execute, self.restricted = errors, execute, restricted
         self.select, self.assets, self.chats, self.jobs = select, assets, chats, jobs
         self.routes = {}
-        self.binding = LocalRESTBinding(Rest("#", self.read, errors, self.write,
-            lambda _: False, max_body_bytes=65536), port, public_assets=self.project, service="webengine")
+        self.binding = ShareableRESTBinding(Rest("#", self.read, errors, self.write,
+            lambda _: False, max_body_bytes=65536), port, self.project, sharing or {})
 
     def project(self):
         site, specs = self.select()

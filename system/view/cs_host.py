@@ -64,6 +64,7 @@ class ConsoleSession:
         self.expose_mode = False
         self.expose_rows = []
         self.expose_index = 0
+        self.expose_visibility = {}
         self.expose_message = ""
         self.expose_ports = None
         self.expose_port_offset = 0
@@ -94,6 +95,7 @@ class ConsoleSession:
         # Exact local presentation controls, not protected STATE operations.
         if line.strip() == "/expose":
             self.expose_mode = True
+            self.expose_visibility.clear()
             self.expose_message = ""
             self.expose_ports = None
             self.refresh_expose()
@@ -162,7 +164,7 @@ class ConsoleSession:
             return ("Ports | Up/Down/PgUp/PgDn scroll | F Refresh | P/Esc Back",
                     "OS socket inventory; successful bind is authoritative.",
                     *self.expose_ports[self.expose_port_offset:])
-        lines = ["Expose | Up/Down select | S Start | X Stop | R Restart | P Ports | F Refresh | Esc Back", ""]
+        lines = ["Expose | Up/Down select | S Start | X Stop | R Restart | V Visibility | K New password | P Ports | F Refresh | Esc Back", ""]
         if not self.expose_rows:
             lines.append("No registered Expose instances.")
         for i, (row, urls) in enumerate(self.expose_rows):
@@ -170,6 +172,12 @@ class ConsoleSession:
             lines.append(("> " if i == self.expose_index else "  ") +
                          row["identity"] + "  " + str(ep.get("service", "-")) + "  " + row["status"] + "  " +
                          str(ep.get("bind_ip", "-")) + ":" + str(ep.get("port", "-")))
+            if "sharing_modes" in ep:
+                mode = self.expose_visibility.get(row["identity"], ep.get("visibility", "local"))
+                available = mode == "local" or mode in ep["sharing_modes"]
+                lines.append("    Visibility: " + mode.upper() + (" (TLS owner setup required)" if not available else ""))
+                if row["status"] == "RUNNING":
+                    lines.append("    Active: " + ep.get("visibility", "local").upper())
             for url in urls:
                 lines.append("    " + url + ("  (stopped)" if row["status"] != "RUNNING" else ""))
         if self.expose_message:
@@ -192,33 +200,64 @@ class ConsoleSession:
                                                     self.expose_port_offset+delta))
             return
         if key in ("p", "P"):
+            self.expose_message = ""
             self.expose_ports = tuple(port_lines())
             self.expose_port_offset = 0
             return
         if key in ("\x1b", "q", "Q"):
             self.expose_mode = False
+            self.expose_message = ""
             return
         if key == curses.KEY_UP:
+            self.expose_message = ""
             self.expose_index = max(0, self.expose_index-1)
         elif key == curses.KEY_DOWN:
+            self.expose_message = ""
             self.expose_index = min(max(0, len(self.expose_rows)-1), self.expose_index+1)
         elif key in ("f", "F"):
             self.expose_message = ""
             self.refresh_expose()
-        elif key in ("s", "S", "x", "X", "r", "R") and self.expose_rows:
-            identity = self.expose_rows[self.expose_index][0]["identity"]
-            # Exact identity passed as a literal CS argument, never a shell command.
+        elif isinstance(key, str) and key.lower() in ("s", "x", "r", "v", "k") and self.expose_rows:
+            row = self.expose_rows[self.expose_index][0]
+            identity = row["identity"]
+            ep = row.get("endpoint") or {}
+            key = key.lower()
             if any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789>._:-" for c in identity):
                 self.expose_message = "Unsupported Expose identity"
                 return
-            actions = {"s": ("start",), "x": ("stop",), "r": ("stop", "start")}[key.lower()]
+            mode = self.expose_visibility.get(identity, ep.get("visibility", "local"))
+            if key == "v":
+                self.expose_message = ""
+                if "sharing_modes" not in ep:
+                    self.expose_message = "Visibility selection unavailable for this binding"
+                    return
+                if row["status"] == "RUNNING":
+                    self.expose_message = "Stop the instance before changing visibility"
+                    return
+                modes = ("local", "lan", "public")
+                self.expose_visibility[identity] = modes[(modes.index(mode) + 1) % len(modes)]
+                return
+            if key == "k":
+                if mode == "local":
+                    self.expose_message = "Select LAN or PUBLIC first"
+                    return
+                # A new invitation revokes the old session by restarting the binding.
+                key = "r" if row["status"] == "RUNNING" else "s"
+            actions = {"s": ("start",), "x": ("stop",), "r": ("stop", "start")}[key]
+            self.expose_message = ""
             for action in actions:
-                result = self.execute("expose." + action + " " + identity)
+                command = "expose." + action + " " + identity
+                if action == "start" and mode != "local":
+                    command += " " + mode
+                result = self.execute(command)
                 if result.is_failure():
                     self.expose_message = diagnostic(result.error)
                     break
+                if action == "start" and mode != "local" and result.payload_present:
+                    self.expose_message = "One-time password (10 min): " + result.value["password"]
             else:
-                self.expose_message = "OK"
+                if not self.expose_message:
+                    self.expose_message = "OK"
             self.refresh_expose()
 
     def key(self, key, page=10):

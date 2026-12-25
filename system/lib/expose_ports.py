@@ -117,6 +117,8 @@ def endpoint_urls(endpoint, addresses):
         bind = ipaddress.ip_address(endpoint.get("bind_ip"))
     except ValueError:
         return ()
+    if endpoint.get("authenticated") is True and type(endpoint.get("host")) is str:
+        return (scheme + "://" + endpoint["host"] + ("" if port == 443 else ":" + str(port)),)
     names = addresses if bind.is_unspecified and bind.version == 4 else (str(bind),)
     result = []
     for name in names:

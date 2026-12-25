@@ -737,6 +737,118 @@ def test_local_cs_view_help():
         check("setup.commit" not in result.stdout, "Unselected command listed")
 
 
+def test_expose_share_session():
+    from AIGMos import default_exposes, expose_options
+    from system.library.expose.rest_http_cp import ShareSession, ShareableRESTBinding
+    clock = [0]
+    invite = ShareSession(lambda: clock[0])
+    password = invite.password
+    check(not invite.valid([]), "Unauthenticated share admitted")
+    check(invite.redeem("wrong") is None, "Incorrect password admitted")
+    token = invite.redeem(password)
+    check(token is not None and invite.redeem(password) is None, "Password replay accepted")
+    cookie = invite.cookie + "=" + token
+    check(invite.valid([cookie]), "Valid session rejected")
+    check(not invite.valid([cookie, cookie]), "Duplicate session cookie accepted")
+    check(not invite.valid([invite.cookie + "=wrong"]), "Wrong session accepted")
+    clock[0] = 28800
+    check(not invite.valid([cookie]), "Expired session admitted")
+    invite.close()
+    check(not invite.valid([cookie]), "Closed session admitted")
+    clock[0] = 0
+    invite = ShareSession(lambda: clock[0])
+    clock[0] = 600
+    check(invite.redeem(invite.password) is None, "Expired invitation admitted")
+    clock[0] = 0
+    invite = ShareSession(lambda: clock[0])
+    for _ in range(8):
+        check(invite.redeem("wrong") is None, "Wrong password admitted")
+    check(invite.redeem(invite.password) is None, "Attempt ceiling bypassed")
+
+    catalog = default_exposes()
+    catalog["instances"][">chat"] = {
+        "type": "webengine", "site": "#SITE:chat", "interactive": True,
+        "bind_ip": "127.0.0.1", "port": 8886, "sharing": {
+            "lan": {"bind_ip": "192.168.1.5", "host": "chat.example.test",
+                    "certfile": "/nonexistent/cert.pem", "keyfile": "/nonexistent/key.pem"},
+            "public": {"bind_ip": "192.168.1.5", "host": "chat.example.test",
+                       "certfile": "/nonexistent/cert.pem", "keyfile": "/nonexistent/key.pem"}}}
+    check(expose_options(catalog)[">chat"] == ("webengine", "127.0.0.1", 8886),
+          "Owner sharing configuration changed default local bind")
+    row = catalog["instances"][">chat"]["sharing"]
+    binding = ShareableRESTBinding(object(), 8886, lambda: {}, row)
+    binding.prepare_share("lan")
+    try:
+        try:
+            binding.start()
+        except (OSError, ValueError):
+            pass
+        else:
+            raise AssertionError("Missing TLS identity accepted")
+        check(binding.endpoint() is None, "Failed TLS startup exposed a listener")
+    finally:
+        binding.close()
+    check(binding.declared_endpoint()["visibility"] == "local", "Shared close did not reset visibility")
+    row["lan"]["bind_ip"] = "0.0.0.0"
+    rejects(lambda: expose_options(catalog), "explicit external IPv4 bind")
+
+    # Exercise the actual HTTP gate independently of certificate provisioning.
+    # This fixture is isolated loopback only; production sharing always uses TLS.
+    import http.client
+    import threading
+    from http.server import HTTPServer
+    from urllib.parse import urlencode
+    from system.library.expose.rest_http_cp import _ShareHandler
+    class Mapping:
+        mode = "#"
+        max_body_bytes = 1024
+        def reject(self, status, code):
+            return status, b"{}"
+        def handle(self, method, path, body, content_type):
+            return 200, b'"private"'
+    server = HTTPServer(("127.0.0.1", 0), _ShareHandler)
+    server.share = ShareSession()
+    otp = server.share.password
+    server.mapping = Mapping()
+    server.scheme = "https"
+    server.visibility = "public"
+    server.public_assets = {"/": ("text/html", b"private site")}
+    host = "127.0.0.1:" + str(server.server_port)
+    server.allowed_hosts = (host,)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    def request(method, path, headers=None, body=None):
+        client = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=2)
+        try:
+            client.request(method, path, body=body, headers=headers or {})
+            response = client.getresponse()
+            return response.status, response.read(), response.getheader("Set-Cookie")
+        finally:
+            client.close()
+    try:
+        check(request("GET", "/")[0] == 401, "Uninvited SITE asset disclosed")
+        check(request("GET", "/rest/history")[0] == 401, "Uninvited history disclosed")
+        headers = {"Content-Type": "application/x-www-form-urlencoded", "Origin": "https://" + host}
+        payload = urlencode({"password": otp})
+        check(request("POST", "/_expose/login", dict(headers, Origin="https://other.invalid"), payload)[0] == 403,
+              "Cross-origin login admitted")
+        status, _, cookie = request("POST", "/_expose/login", headers, payload)
+        check(status == 303 and cookie and "Secure; HttpOnly; SameSite=Strict; Path=/" in cookie,
+              "Invitation did not yield restricted browser cookie")
+        check(request("POST", "/_expose/login", headers, payload)[0] == 401, "Password replay accepted")
+        auth = {"Cookie": cookie.split(";", 1)[0]}
+        check(request("GET", "/rest/history", auth)[1] == b'"private"', "Selected session rejected")
+        check(request("POST", "/rest/send", dict(auth, **{"Content-Type":"application/json"}), '"x"')[0] == 403,
+              "POST without same-origin proof admitted")
+        server.share.close()
+        check(request("GET", "/rest/history", auth)[0] == 401, "Revoked session admitted")
+    finally:
+        server.shutdown()
+        thread.join(timeout=2)
+        server.server_close()
+
+
+
 def test_expose_menu_ports():
     import os
     from AIGMos import onboard
@@ -2661,6 +2773,7 @@ BUILD_CASES = (
     ("BUILD.local_cs_view_help", test_local_cs_view_help),
     ("BUILD.local_native_test_command", test_local_native_test_command),
     ("BUILD.expose_menu_ports", test_expose_menu_ports),
+    ("BUILD.expose_share_session", test_expose_share_session),
     ("BUILD.static_html", test_static_html),
     ("BUILD.webengine_expose", test_webengine_expose),
     ("BUILD.protected_configuration_layout", test_protected_configuration_layout),

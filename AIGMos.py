@@ -63,6 +63,28 @@ def default_exposes():
             "boot_order": []}
 
 
+def expose_sharing(value):
+    """Owner-provisioned external TLS endpoints. No external autostart."""
+    if type(value) is not dict or set(value) - {"lan", "public"}:
+        raise ValueError("Invalid Expose sharing selection")
+    result = {}
+    lan = tuple(ipaddress.ip_network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
+    for mode, row in value.items():
+        if (type(row) is not dict or set(row) != {"bind_ip", "host", "certfile", "keyfile"}
+                or any(type(v) is not str or not v or len(v) > 1024 or
+                       any(ord(c) < 32 or ord(c) == 127 for c in v) for v in row.values())
+                or not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?", row["host"])
+                or not Path(row["certfile"]).is_absolute() or not Path(row["keyfile"]).is_absolute()):
+            raise ValueError("Invalid Expose TLS owner configuration")
+        ip = ipaddress.ip_address(row["bind_ip"])
+        if (ip.version != 4 or ip.is_loopback or ip.is_multicast or ip.is_link_local
+                or (mode == "lan" and not any(ip in net for net in lan))
+                or (mode == "public" and ip.is_unspecified)):
+            raise ValueError("Selected sharing requires an explicit external IPv4 bind")
+        result[mode] = dict(row)
+    return result
+
+
 def expose_options(expose, network_ip=None):
     """Host-owned transport selection, preserving the legacy static format."""
     if type(expose) is not dict:
@@ -97,6 +119,10 @@ def expose_options(expose, network_ip=None):
             interactive = copy.pop("interactive", False)
             if type(interactive) is not bool or (interactive and (type(site) is not str or row.get("authoring"))):
                 raise ValueError("Interactive WebEngine requires a named SITE")
+            if "sharing" in copy:
+                if not interactive:
+                    raise ValueError("Sharing requires an interactive SITE")
+                expose_sharing(copy.pop("sharing"))
             copy.setdefault("port", WEBENGINE_PORT)
         normalized[name] = copy
     # Existing static-only catalogs retain their legacy behavior. A selected
@@ -476,7 +502,7 @@ def attach_local_q(q, chats, registry, execute, restricted, components, errors):
     return q
 
 
-def make_site_projection(source, port, errors, execute, restricted, target, chats, jobs):
+def make_site_projection(source, port, errors, execute, restricted, target, chats, jobs, sharing=None):
     from system.library.expose.site_projection import SiteProjection
     from system.library.expose.webengine import public_assets
     from system.view.engine import resolve_template, parse_layout
@@ -500,7 +526,7 @@ def make_site_projection(source, port, errors, execute, restricted, target, chat
     return SiteProjection(port, errors, execute, restricted, select,
                           lambda site, projectors: public_assets(source, site=site, projectors=projectors),
                           {alias: row for alias, row in chats.items()
-                           if row["root"] == "$Q:" + target[len("#SITE:"):]}, jobs)
+                           if row["root"] == "$Q:" + target[len("#SITE:"):]}, jobs, sharing)
 
 
 def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provider=None):
@@ -636,7 +662,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 result[name] = StaticHTMLBinding(str(root), bind, port, errors)
             elif rows[name].get("interactive") is True:
                 result[name] = make_site_projection(SOURCE_ROOT, port, errors, execute, restricted,
-                    rows[name]["site"], chats, jobs).binding
+                    rows[name]["site"], chats, jobs, expose_sharing(rows[name].get("sharing", {}))).binding
             elif rows[name].get("authoring") is True:
                 result[name] = make_definition_projection(root, SOURCE_ROOT, port, errors, execute, restricted).binding
             else:
@@ -778,8 +804,11 @@ def setup_local_chat(root, module, model, *, port=8886, context=8192, max_tokens
     entry = {"type": "webengine", "site": "#SITE:" + module, "interactive": True,
              "bind_ip": "127.0.0.1", "port": port}
     name = ">" + module
-    if name in expose["instances"] and expose["instances"][name] != entry:
-        raise ValueError("Existing Expose differs; use the owner config explicitly")
+    if name in expose["instances"]:
+        existing_entry = expose["instances"][name]
+        if {k: v for k, v in existing_entry.items() if k != "sharing"} != entry:
+            raise ValueError("Existing Expose differs; use the owner config explicitly")
+        entry = existing_entry
     expose["instances"][name] = entry
     if not _local_dependencies(root, config, {"exposes": expose}):
         raise ValueError("Invalid selected owner configuration")
