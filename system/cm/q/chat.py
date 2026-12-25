@@ -12,7 +12,7 @@ from system.lib.structured import encode, decode
 
 
 class Chat:
-    def __init__(self, root, role, digest):
+    def __init__(self, root, role, digest, *, prompt_selection=None, prompt_scope=None):
         if (type(root) is not str or not root.startswith("$Q")
                 or not root or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$-:." for c in root)
                 or any(not p for p in root.split(":"))
@@ -21,6 +21,18 @@ class Chat:
             raise ValueError("Invalid selected chat binding")
         self.root, self.role, self.digest = root, role, digest
         self.target = root + ":ch"
+        self.prompt_selection, self.prompt_scope = prompt_selection, prompt_scope
+
+    def prompt_reference(self, value):
+        if value == "":
+            return value
+        if type(value) is str and value == "#P:system:development":
+            return value
+        if type(value) is str and self.prompt_scope and value.startswith(self.prompt_scope + ":"):
+            name = value[len(self.prompt_scope) + 1:]
+            if 1 <= len(name) <= 64 and all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in name):
+                return value
+        raise ValueError("Unselected chat prompt")
 
     def history(self, value):
         value = decode(encode(value), 1048576)

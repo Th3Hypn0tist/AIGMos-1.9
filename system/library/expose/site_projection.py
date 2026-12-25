@@ -13,10 +13,12 @@ from system.library.expose.rest_http_cp import ShareableRESTBinding
 
 
 class SiteProjection:
-    def __init__(self, port, errors, execute, restricted, select, assets, chats, jobs, sharing=None):
+    def __init__(self, port, errors, execute, restricted, select, assets, chats, jobs, sharing=None, models=None):
         self.errors, self.execute, self.restricted = errors, execute, restricted
         self.select, self.assets, self.chats, self.jobs = select, assets, chats, jobs
         self.routes = {}
+        self.metrics = {}
+        self.models = models
         self.binding = ShareableRESTBinding(Rest("#", self.read, errors, self.write,
             lambda _: False, max_body_bytes=65536), port, self.project, sharing or {})
 
@@ -33,7 +35,9 @@ class SiteProjection:
                 alias = attrs["alias"]
                 target = str(len(routes))
                 routes[target] = alias
-                projectors[page][panel] = {"kind": "chat", "role": self.chats[alias]["label"], "route": target}
+                projectors[page][panel] = {"kind": "chat", "role": self.chats[alias]["label"], "route": target,
+                                           "prompts": bool(self.chats[alias].get("prompt_scope")),
+                                           "alias_editor": callable(self.models)}
         self.routes = routes
         return self.assets(site, projectors)
 
@@ -51,16 +55,88 @@ class SiteProjection:
         result = job.poll()
         if result is None:
             return "pending"
-        return ("error: " + result.error.record["code"] if result.is_failure() else "complete")
+        if result.is_failure():
+            return "error: " + result.error.record["code"]
+        self.metrics[alias] = result.value.get("context")
+        return "complete"
+
+    def _prompt_ref(self, alias, name, mutable=False):
+        scope = self.chats[alias].get("prompt_scope")
+        if not scope:
+            raise ValueError("Unselected prompt editor")
+        if name == "system.development" and not mutable:
+            return "#P:system:development"
+        if (type(name) is not str or not 1 <= len(name) <= 64
+                or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in name)):
+            raise ValueError("Invalid owned prompt name")
+        return scope + ":" + name
+
+    def _prompt_names(self, alias):
+        scope = self.chats[alias]["prompt_scope"]
+        names = self.restricted("ls " + scope).require_success().value
+        if type(names) not in (list, tuple):
+            raise ValueError("Invalid prompt inventory")
+        return [name for name in names if type(name) is str and 1 <= len(name) <= 64
+                and all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in name)]
 
     def read(self, address):
-        alias, operation = self._select(address, "?REST:panel:", ("history", "status"))
+        operation = address.rsplit(":", 1)[-1]
+        if operation.startswith("prompt-"):
+            alias, _ = self._select(address, "?REST:panel:", (operation,))
+            return self.restricted("get " + self._prompt_ref(alias, operation[7:]))
+        alias, operation = self._select(address, "?REST:panel:", ("history", "status", "context", "prompts", "alias"))
+        if operation == "alias":
+            if not callable(self.models) or self._status(alias) == "pending":
+                raise ValueError("Model inventory unavailable or chat busy")
+            chat = self.chats[alias]
+            names = sorted({name for name, _ in self.models()})
+            return success({"alias": alias, "model": chat["model"], "models": names,
+                            "capacity": chat["capacity"], "max_tokens": chat["max_tokens"]})
+        if operation == "prompts":
+            chat = self.chats[alias]
+            if not chat.get("prompt_scope"):
+                raise ValueError("Unselected prompt editor")
+            active = self.restricted("get " + chat["prompt_selection"]).require_success().value
+            names = self._prompt_names(alias)
+            system = self.restricted("get #P:system:development")
+            if not system.is_failure():
+                names.insert(0, "system.development")
+            return success({"names": names, "active": next((name for name in names
+                            if self._prompt_ref(alias, name) == active), "")})
         if operation == "status":
             return success(self._status(alias))
+        if operation == "context":
+            state = self._status(alias)
+            metrics = self.metrics.get(alias)
+            return success({"measurement": metrics, "stale": state != "complete",
+                            "model": self.chats[alias].get("model"),
+                            "capacity": self.chats[alias].get("capacity")})
         return self.restricted("get " + self.chats[alias]["history"])
 
     def write(self, address, value):
-        alias, _ = self._select(address, "#REST:panel:", ("send",))
+        alias, operation = self._select(address, "#REST:panel:", ("send", "prompt_save", "prompt_delete", "prompt_bind"))
+        if operation != "send":
+            if self._status(alias) == "pending":
+                raise ValueError("Chat turn pending")
+            chat = self.chats[alias]
+            if not chat.get("prompt_scope"):
+                raise ValueError("Unselected prompt editor")
+            if operation == "prompt_bind":
+                ref = "" if value == "" else self._prompt_ref(alias, value)
+                if ref:
+                    self.restricted("get " + ref).require_success()
+                return self.execute("set " + chat["prompt_selection"] + " " + json.dumps(ref))
+            if operation == "prompt_save":
+                if (type(value) is not dict or set(value) != {"name", "text"}
+                        or type(value["text"]) is not str or not value["text"].strip()
+                        or len(value["text"].encode("utf-8")) > 32768):
+                    raise ValueError("Invalid prompt text")
+                ref = self._prompt_ref(alias, value["name"], mutable=True)
+                return self.execute("set " + ref + " " + json.dumps(value["text"], ensure_ascii=True))
+            ref = self._prompt_ref(alias, value, mutable=True)
+            if self.restricted("get " + chat["prompt_selection"]).require_success().value == ref:
+                raise ValueError("Unbind active prompt before deleting")
+            return self.execute("delete " + ref)
         if (type(value) is not str or not value.strip() or len(value.encode("utf-8")) > 16384
                 or self._status(alias) == "pending"):
             raise ValueError("Invalid or busy chat turn")

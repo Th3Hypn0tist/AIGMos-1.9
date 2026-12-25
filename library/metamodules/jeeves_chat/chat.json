@@ -2,5 +2,6 @@
   "alias": "default",
   "root": "$Q:jeeves_chat",
   "input": "$jeeves_chat:input",
-  "role": "#ROLES:system:jeeves.role"
+  "role": "#ROLES:system:jeeves.role",
+  "prompt_scope": "#P:jeeves_chat"
 }

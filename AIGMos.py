@@ -475,16 +475,21 @@ def local_chat_selection(root, modules, provider=None):
         if len(raw) > 16384:
             raise ValueError("Chat declaration too large")
         row = json.loads(raw.decode("utf-8"))
-        if (type(row) is not dict or set(row) != {"alias", "root", "input", "role"}
+        if (type(row) is not dict or set(row) not in
+                ({"alias", "root", "input", "role"}, {"alias", "root", "input", "role", "prompt_scope"})
                 or not alias_name(row["alias"]) or row["alias"] in chats
                 or not address(row["input"]) or row["input"] != "$" + module + ":input"
                 or row["root"] != "$Q:" + module):
             raise ValueError("Invalid selected chat declaration")
         alias = row["alias"]
         pin = roles.pin(row["role"])
-        binding = Chat(row["root"], row["role"], pin)
+        scope = row.get("prompt_scope")
+        if scope is not None and (scope != "#P:" + module or module.casefold() == "system"):
+            raise ValueError("Chat prompt scope must be package-owned")
+        selection = "$" + module + ":prompt" if scope else None
+        binding = Chat(row["root"], row["role"], pin, prompt_selection=selection, prompt_scope=scope)
         bindings[alias] = binding
-        chats[alias] = dict(row, history=binding.target,
+        chats[alias] = dict(row, history=binding.target, prompt_selection=selection,
             command="q" if alias == "default" else "q." + alias,
             label=roles.resolve(row["role"], pin)["role_id"].title())
     def resource(kind, value):
@@ -502,7 +507,7 @@ def attach_local_q(q, chats, registry, execute, restricted, components, errors):
     from system.cm.q.local import LocalQContext
     from system.cm.q.profiles import Profiles
     profiles = Profiles(components["q"], q.locality)
-    commands, resources, inputs, outputs = set(), set(), set(), set()
+    commands, resources, inputs, outputs, scopes = set(), set(), set(), set(), set()
     for alias, row in chats.items():
         commands.add(row["command"])
         if alias == "default":
@@ -512,7 +517,10 @@ def attach_local_q(q, chats, registry, execute, restricted, components, errors):
                           ("write", row["history"]), ("read", row["history"]), ("read", row["role"])})
         inputs.update((row["input"], row["history"]))
         outputs.add(row["history"])
-    context = LocalQContext(execute, restricted, commands, resources, inputs, outputs)
+        if row.get("prompt_scope"):
+            inputs.update((row["prompt_selection"], "#P:system:development"))
+            scopes.add(row["prompt_scope"])
+    context = LocalQContext(execute, restricted, commands, resources, inputs, outputs, scopes)
     q(registry, context, components, errors)
     return q
 
@@ -529,7 +537,7 @@ def local_site_sharing(sharing):
     return selected
 
 
-def make_site_projection(source, port, errors, execute, restricted, target, chats, jobs, sharing=None):
+def make_site_projection(source, port, errors, execute, restricted, target, chats, jobs, sharing=None, models=None):
     from system.library.expose.site_projection import SiteProjection
     from system.library.expose.webengine import public_assets
     from system.view.engine import resolve_template, parse_layout
@@ -553,7 +561,7 @@ def make_site_projection(source, port, errors, execute, restricted, target, chat
     return SiteProjection(port, errors, execute, restricted, select,
                           lambda site, projectors: public_assets(source, site=site, projectors=projectors),
                           {alias: row for alias, row in chats.items()
-                           if row["root"] == "$Q:" + target[len("#SITE:"):]}, jobs, local_site_sharing(sharing))
+                           if row["root"] == "$Q:" + target[len("#SITE:"):]}, jobs, local_site_sharing(sharing), models)
 
 
 def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provider=None):
@@ -603,6 +611,8 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
         for chat in chats.values():
             if not state.get_entry(chat["history"])[0]:
                 state.set(chat["history"], {})
+            if chat.get("prompt_selection") and not state.get_entry(chat["prompt_selection"])[0]:
+                state.set(chat["prompt_selection"], "")
         return installed_definitions(state) if install_enabled else ({}, {}, {})
 
     def scripts(path):
@@ -688,8 +698,15 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
             if kind == "static":
                 result[name] = StaticHTMLBinding(str(root), bind, port, errors)
             elif rows[name].get("interactive") is True:
+                from system.cm.q.profiles import Profiles
+                profiles = Profiles(components["q"], q.locality)
+                site_chats = {alias: dict(row, model=profiles.resolve(alias)["model"],
+                                          capacity=profiles.resolve(alias)["num_ctx"],
+                                          max_tokens=profiles.resolve(alias)["max_tokens"])
+                              for alias, row in chats.items()}
                 result[name] = make_site_projection(SOURCE_ROOT, port, errors, execute, restricted,
-                    rows[name]["site"], chats, jobs, expose_sharing(rows[name].get("sharing", {}))).binding
+                    rows[name]["site"], site_chats, jobs, expose_sharing(rows[name].get("sharing", {})),
+                    getattr(q.providers["ollama"], "installed", None)).binding
             elif rows[name].get("authoring") is True:
                 result[name] = make_definition_projection(root, SOURCE_ROOT, port, errors, execute, restricted).binding
             else:
@@ -872,14 +889,59 @@ def setup_local_chat(root, module, model, *, port=None, context=8192, max_tokens
     print("Selected " + name + " → " + entry["site"] + " at http://127.0.0.1:" + str(entry["port"]))
 
 
+def select_local_q_model(root, alias, model, *, context=None, max_tokens=None, provider=None):
+    """Explicit offline Q-owner edit; never callable from CS or WebEngine."""
+    from system.cm.q.profiles import Profiles
+    from system.library.adapters.ollama import Ollama
+    import tempfile
+    path = root / "config/q.json"
+    if path.parent.is_symlink() or path.is_symlink() or not path.is_file():
+        raise ValueError("Selected Q owner configuration required")
+    if json.loads((root / "config/config.json").read_text(encoding="utf-8")).get("ac", {}).get("enabled", False):
+        raise ValueError("Local alias editor does not change active AccessCore")
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    profiles = Profiles(doc, {"ollama": "local"})
+    profiles.resolve(alias)
+    original = dict(doc[alias])
+    adapter = Ollama() if provider is None else provider
+    matches = [digest for name, digest in adapter.installed() if name == model]
+    if len(matches) != 1:
+        raise ValueError("Select an exact installed local Ollama model")
+    row = dict(doc[alias], model=model, digest=matches[0])
+    if context is not None:
+        row["num_ctx"] = context
+    if max_tokens is not None:
+        row["max_tokens"] = max_tokens
+    doc[alias] = row
+    Profiles(doc, {"ollama": "local"})
+    if row == original:
+        return
+    staged = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as out:
+            staged = Path(out.name)
+            json.dump(doc, out, ensure_ascii=True, indent=2)
+            out.write("\n")
+            out.flush()
+            os.fsync(out.fileno())
+        os.replace(staged, path)
+        staged = None
+    finally:
+        if staged is not None:
+            staged.unlink(missing_ok=True)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="AIGMos 1.9 local CP runtime")
     parser.add_argument("--setup-chat", nargs=2, metavar=("PACKAGE", "MODEL"),
                         help="Explicit owner setup of a local chat package and WebEngine endpoint")
     parser.add_argument("--chat-port", type=int, default=None,
                         help="Set WebEngine port explicitly (new instance default: 80; existing port retained)")
-    parser.add_argument("--chat-context", type=int, default=8192)
-    parser.add_argument("--chat-max-tokens", type=int, default=4096)
+    parser.add_argument("--chat-context", type=int, default=None)
+    parser.add_argument("--chat-max-tokens", type=int, default=None)
+    parser.add_argument("--q-models", action="store_true", help="List installed local Ollama models")
+    parser.add_argument("--q-alias", nargs=2, metavar=("ALIAS", "MODEL"),
+                        help="Offline Q owner edit: repin an existing alias to an installed model")
     parser.add_argument("--root", default=str(SOURCE_ROOT),
                         help="Installation root containing config/config.json, config/exposes.json and optional boot.cs")
     args = parser.parse_args(argv)
@@ -891,10 +953,27 @@ def main(argv=None):
     status = 1
     try:
         root = Path(args.root).resolve()
+        if sum((args.setup_chat is not None, args.q_alias is not None, args.q_models)) > 1:
+            parser.error("Select one owner operation")
+        if args.q_models or args.q_alias is not None:
+            try:
+                if args.q_models:
+                    from system.library.adapters.ollama import Ollama
+                    for model, digest in sorted(Ollama().installed()):
+                        print(model + " " + digest)
+                else:
+                    select_local_q_model(root, *args.q_alias, context=args.chat_context,
+                                         max_tokens=args.chat_max_tokens)
+                    print("Q alias selected. Restart ordinary AIGMos to apply; history is unchanged.")
+            except (OSError, ValueError, TypeError, KeyError) as error:
+                print("ERROR: Q owner: " + str(error), file=sys.stderr)
+                return 1
+            return 0
         if args.setup_chat is not None:
             try:
                 setup_local_chat(root, *args.setup_chat, port=args.chat_port,
-                                 context=args.chat_context, max_tokens=args.chat_max_tokens)
+                                 context=8192 if args.chat_context is None else args.chat_context,
+                                 max_tokens=4096 if args.chat_max_tokens is None else args.chat_max_tokens)
             except (OSError, ValueError, TypeError, KeyError) as error:
                 print("ERROR: Chat setup: " + str(error), file=sys.stderr)
                 return 1

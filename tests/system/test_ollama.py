@@ -127,7 +127,8 @@ def test_plain_chat():
                   "messages":[{"role":"user","content":"one"},
                               {"role":"assistant","content":"first"},
                               {"role":"user","content":"two"}]}
-    assert adapter.chat(chat_request,10)=={"request_id":7,"model":"fixture","digest":"a"*64,"text":"answer"}
+    assert adapter.chat(chat_request,10)=={"request_id":7,"model":"fixture","digest":"a"*64,"text":"answer",
+                                            "usage":{"prompt_eval_count":10,"eval_count":2}}
     route,payload=calls[0]
     assert route=="/api/chat" and "tools" not in payload and "format" not in payload
     assert payload["messages"]==[{"role":"system","content":"Same editor"}]+chat_request["messages"]

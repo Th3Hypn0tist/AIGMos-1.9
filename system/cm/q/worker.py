@@ -235,6 +235,13 @@ class Worker:
                 self._fail("Q_ROLE")
             role = self._roles.tool(binding.role, binding.digest,
                                     lambda address: self._resolve(job, address))
+        if binding.prompt_selection is not None:
+            ref = binding.prompt_reference(self._resolve(job, binding.prompt_selection))
+            if ref:
+                extra = self._resolve(job, ref)
+                if type(extra) is not str or len(extra.encode("utf-8")) > 32768:
+                    self._fail("Q_ARGUMENT")
+                role["system"] += "\n\n" + extra
         history = binding.history(self._resolve(job, target))
         snapshot = encode(history)
         prompt = parts[1]
@@ -267,8 +274,9 @@ class Worker:
             response = {"request_id": job.number, "model": profile["model"],
                         "digest": profile["digest"], "text": value}
         self._check_deadline(deadline)
-        if (type(response) is not dict or set(response) !=
-                {"request_id", "model", "digest", "text"}
+        if (type(response) is not dict or set(response) not in
+                ({"request_id", "model", "digest", "text"},
+                 {"request_id", "model", "digest", "text", "usage"})
                 or type(response["request_id"]) is not int
                 or response["request_id"] != job.number
                 or response["model"] != profile["model"]
@@ -276,6 +284,17 @@ class Worker:
             self._fail("Q_CORRELATION")
         if (yield (provider.check_pin, (dict(profile),))) is not True:
             self._fail("Q_MODEL_PIN")
+        context = None
+        if "usage" in response:
+            usage = response["usage"]
+            if (type(usage) is not dict or set(usage) != {"prompt_eval_count", "eval_count"}
+                    or any(type(n) is not int or n < 0 for n in usage.values())
+                    or usage["eval_count"] > profile["max_tokens"]
+                    or sum(usage.values()) > profile["num_ctx"]):
+                self._fail("Q_CORRELATION")
+            used = sum(usage.values())
+            context = dict(usage, model=profile["model"], capacity=profile["num_ctx"],
+                           used=used, remaining=profile["num_ctx"] - used)
         updated, key = binding.append(history, prompt, response["text"])
         self._allowed(job, "complete", profile, plan)
         if encode(binding.history(self._resolve(job, target))) != snapshot:
@@ -283,7 +302,10 @@ class Worker:
         self._allowed(job, "complete", profile, plan)
         self._check_deadline(deadline)
         self._publish(job, target, updated).require_success()
-        return success({"chat_symbol": target, "chat_key": key, "message": response["text"]})
+        result = {"chat_symbol": target, "chat_key": key, "message": response["text"]}
+        if context is not None:
+            result["context"] = context
+        return success(result)
 
 
     def _tool(self, job):

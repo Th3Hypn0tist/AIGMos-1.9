@@ -276,5 +276,8 @@ class Ollama:
                 or "eval_count" in response and "prompt_eval_count" in response
                 and response["eval_count"] + response["prompt_eval_count"] > profile["num_ctx"]):
             raise ValueError("Ollama chat budget exceeded")
-        return {"request_id":number,"model":response["model"],"digest":profile["digest"],
-                "text":message["content"]}
+        result = {"request_id":number,"model":response["model"],"digest":profile["digest"],
+                  "text":message["content"]}
+        if "prompt_eval_count" in response and "eval_count" in response:
+            result["usage"] = {key: response[key] for key in ("prompt_eval_count", "eval_count")}
+        return result

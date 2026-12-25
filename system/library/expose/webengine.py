@@ -138,7 +138,9 @@ _SITE_PROJECTORS = b"""export function mountSiteProjector(slot, spec) {
   heading.textContent=spec.role; label.textContent='Message'; label.append(input);
   history.setAttribute('role','log'); status.setAttribute('role','status');
   input.rows=4; send.textContent='Send'; send.disabled=true;
-  slot.append(heading,history,label,send,status);
+  const context=document.createElement('p'), meter=document.createElement('progress');
+  context.textContent='Context: unknown'; meter.hidden=true; meter.setAttribute('aria-label','Context usage');
+  slot.append(heading,context,meter,history,label,send,status);
   let busy=false, loading=false, last='';
   async function request(operation, value){
     const options=value===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)};
@@ -146,11 +148,98 @@ _SITE_PROJECTORS = b"""export function mountSiteProjector(slot, spec) {
     if(!reply.ok)throw Error('Request rejected ('+reply.status+')');
     return reply.status===204?null:reply.json();
   }
+  if(spec.alias_editor){
+    const box=document.createElement('details'), summary=document.createElement('summary');
+    const models=document.createElement('select'), ctx=document.createElement('input'), budget=document.createElement('input');
+    const prepare=document.createElement('button'), result=document.createElement('textarea'), note=document.createElement('p');
+    summary.textContent='Model alias'; models.setAttribute('aria-label','Installed model');
+    ctx.type='number'; ctx.min=1; ctx.max=16777216; ctx.setAttribute('aria-label','Context capacity');
+    budget.type='number'; budget.min=1; budget.max=1048576; budget.setAttribute('aria-label','Output token limit');
+    prepare.textContent='Prepare owner command'; result.readOnly=true; result.rows=3;
+    result.setAttribute('aria-label','Offline owner command'); note.setAttribute('role','status');
+    box.append(summary,models,ctx,budget,prepare,result,note); slot.insertBefore(box,history);
+    let alias='';
+    box.ontoggle=async()=>{
+      if(!box.open)return;
+      prepare.disabled=true;
+      try{
+        const data=await request('alias'); alias=data.alias;
+        models.replaceChildren(...data.models.map(model=>new Option(model,model)));
+        models.value=data.model; ctx.value=data.capacity; budget.value=data.max_tokens;
+        note.textContent='Stop AIGMos, run the prepared command as owner, then restart.';
+        prepare.disabled=false;
+      }catch(error){note.textContent=error.message;}
+    };
+    prepare.onclick=()=>{
+      const capacity=Number(ctx.value), max=Number(budget.value);
+      if(!alias||!models.value||!Number.isInteger(capacity)||!Number.isInteger(max)||
+         capacity<1||capacity>16777216||max<1||max>1048576||max>capacity){
+        note.textContent='Invalid model or token budget';return;
+      }
+      const quote=value=>"'"+value.replace(/'/g,String.fromCharCode(39,92,39,39))+"'";
+      result.value='python3 AIGMos.py --q-alias '+quote(alias)+' '+quote(models.value)+
+        ' --chat-context '+capacity+' --chat-max-tokens '+max;
+    };
+  }
+  if(spec.prompts){
+    const box=document.createElement('details'), summary=document.createElement('summary');
+    const select=document.createElement('select'), name=document.createElement('input'), body=document.createElement('textarea');
+    const save=document.createElement('button'), remove=document.createElement('button'), bind=document.createElement('button');
+    const unbind=document.createElement('button'), create=document.createElement('button'), note=document.createElement('p');
+    summary.textContent='Prompts'; select.setAttribute('aria-label','Prompt'); name.setAttribute('aria-label','Prompt name');
+    name.placeholder='New prompt name'; body.rows=8; body.setAttribute('aria-label','Prompt text');
+    save.textContent='Save'; remove.textContent='Delete'; bind.textContent='Bind to chat'; unbind.textContent='Unbind';
+    create.textContent='New'; note.setAttribute('role','status');
+    box.append(summary,select,create,name,body,save,remove,bind,unbind,note);
+    slot.insertBefore(box,history);
+    let active='', editing=false;
+    async function guarded(fn){
+      if(editing)return;
+      editing=true;
+      try{await fn();}catch(error){note.textContent=error.message;}finally{editing=false;}
+    }
+    function draft(){
+      select.value=''; name.value=''; name.readOnly=false; body.value=''; body.readOnly=false;
+      save.disabled=false; remove.disabled=true; bind.disabled=true;
+    }
+    async function open(id){
+      if(!id){draft();return;}
+      const text=await request('prompt-'+id);
+      name.value=id; body.value=text; name.readOnly=true;
+      body.readOnly=id==='system.development'; save.disabled=body.readOnly;
+      remove.disabled=body.readOnly; bind.disabled=false;
+    }
+    async function list(id){
+      const data=await request('prompts'); active=data.active; select.replaceChildren(new Option('New prompt',''));
+      for(const item of data.names)select.append(new Option(item,item));
+      note.textContent='Active: '+(active||'none');
+      select.value=id||active||''; await open(select.value);
+    }
+    box.ontoggle=()=>{if(box.open)guarded(()=>list());};
+    select.onchange=()=>guarded(()=>open(select.value));
+    create.onclick=draft;
+    save.onclick=()=>guarded(async()=>{await request('prompt_save',{name:name.value,text:body.value});await list(name.value);});
+    remove.onclick=()=>guarded(async()=>{if(!confirm('Delete this prompt?'))return;await request('prompt_delete',name.value);await list();});
+    bind.onclick=()=>guarded(async()=>{await request('prompt_bind',select.value);await list(select.value);});
+    unbind.onclick=()=>guarded(async()=>{await request('prompt_bind','');await list(select.value); });
+    draft();
+  }
   async function refresh(){
     if(loading||busy)return;
     loading=true;
     try{
-      const state=await request('status'), rows=await request('history');
+      const state=await request('status'), rows=await request('history'), info=await request('context');
+      const usage=info.measurement;
+      meter.hidden=!usage;
+      if(usage){
+        meter.max=usage.capacity; meter.value=usage.used;
+        context.textContent=usage.model+' | Context: '+usage.used+'/'+usage.capacity+' tokens ('+
+          (100*usage.used/usage.capacity).toFixed(1)+'%), '+usage.remaining+' remaining'+
+          (info.stale?' | previous turn':' | last inference');
+      }else{
+        context.textContent=(info.model?info.model+' | ':'')+'Context: unknown'+
+          (info.capacity?' / configured '+info.capacity:'');
+      }
       const serial=JSON.stringify(rows);
       if(serial!==last){
         history.replaceChildren();

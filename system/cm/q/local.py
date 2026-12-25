@@ -7,11 +7,21 @@ No IAM identity, policy, credentials or AC emulation. The host chooses
 the only chat bindings and model resources. Never selected with AC.
 """
 class LocalQContext:
-    def __init__(self, execute, restricted, commands, resources, inputs, outputs):
+    def __init__(self, execute, restricted, commands, resources, inputs, outputs, prompt_scopes=()):
         self._execute, self._restricted = execute, restricted
         self._commands = frozenset(commands)
         self._resources = frozenset(resources)
         self._inputs, self._outputs = frozenset(inputs), frozenset(outputs)
+        self._prompt_scopes = tuple(prompt_scopes)
+
+    def can_read(self, target):
+        if target in self._inputs:
+            return True
+        for scope in self._prompt_scopes:
+            if target.startswith(scope + ":"):
+                name = target[len(scope) + 1:]
+                return 1 <= len(name) <= 64 and all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in name)
+        return False
 
     def capture_deferred(self, name):
         if name not in self._commands:
@@ -44,7 +54,7 @@ class _LocalJob:
     def execute(self, line, restricted=False):
         head, _, rest = line.partition(" ")
         target, _, value = rest.partition(" ")
-        if self._active and head == "get" and not value and target in self._context._inputs:
+        if self._active and head == "get" and not value and self._context.can_read(target):
             return self._context._restricted(line)
         if self._active and not restricted and head == "set" and target in self._context._outputs and value:
             return self._context._execute(line)

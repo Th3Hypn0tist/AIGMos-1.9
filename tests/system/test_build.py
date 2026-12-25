@@ -2701,8 +2701,11 @@ def test_local_jeeves_expose():
             raise AssertionError("Unexpected structured inference")
         def chat(self, request, deadline):
             assert request["role"]["role_id"] == "jeeves"
+            if request["messages"][-1]["content"] == "world":
+                assert request["role"]["system"].endswith("MODE = fixture")
             return {"request_id": request["request_id"], "model": "fixture",
-                    "digest": digest, "text": "Hello " + request["messages"][-1]["content"]}
+                    "digest": digest, "text": "Hello " + request["messages"][-1]["content"],
+                    "usage": {"prompt_eval_count": 40, "eval_count": 5}}
 
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
@@ -2747,6 +2750,14 @@ def test_local_jeeves_expose():
                 check(status == 200 and b"Jeeves" in data and b"$Q:" not in data,
                       "SITE projector leaked symbolic bindings")
                 check(request("/rest/panel/999/send", "bad")[0] == 404, "Unknown panel admitted")
+                check(request("/rest/panel/0/prompt_save", {"name":"fixture","text":"MODE = fixture"})[0] == 204,
+                      "Owned prompt save")
+                check(request("/rest/panel/0/prompt_save", {"name":"system.development","text":"bad"})[0] != 204,
+                      "System prompt mutable")
+                check(request("/rest/panel/0/prompt_bind", "fixture")[0] == 204, "Prompt binding")
+                status, payload = request("/rest/panel/0/prompts")
+                check(status == 200 and json.loads(payload)["active"] == "fixture", "Prompt inventory")
+                check(request("/rest/panel/0/prompt_delete", "fixture")[0] != 204, "Active prompt deleted")
                 check(request("/rest/panel/0/send", "world")[0] == 204, "Q turn not admitted")
                 deadline = time.monotonic() + 8
                 while time.monotonic() < deadline:
@@ -2756,9 +2767,15 @@ def test_local_jeeves_expose():
                     time.sleep(.02)
                 else:
                     raise AssertionError("Local Q turn not completed")
+                status, payload = request("/rest/panel/0/context")
+                check(status == 200 and json.loads(payload)["measurement"]["used"] == 45
+                      and json.loads(payload)["measurement"]["remaining"] == 4051
+                      and json.loads(payload)["stale"] is False, "Provider context meter")
                 status, payload = request("/rest/panel/0/history")
                 check(status == 200 and json.loads(payload)["1"]["response"] == "Hello world",
                       "Q history projection")
+                check(request("/rest/panel/0/prompt_bind", "")[0] == 204, "Prompt unbind")
+                check(request("/rest/panel/0/prompt_delete", "fixture")[0] == 204, "Owned prompt delete")
             except BaseException as error:
                 errors.append(error)
             finally:

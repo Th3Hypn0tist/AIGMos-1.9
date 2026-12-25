@@ -14,3 +14,18 @@ Inspect Q profiles, chat, Ollama adapter, actual token metadata propagation, pro
 
 ## Constraints
 No new dependencies, parallel mechanisms, editor-specific servers, duplicate CS primitives, canonical changes or expanded permissions. Preserve working chat and history. No autonomous test execution; owner validates locally. Prepare complete work package and review changes before requesting explicit owner permission to commit implementation. No repetitive intermediate reports. This note is documentation only, not implementation authorization or locked contract.
+
+## Implementation checkpoint (2026-12-25)
+
+- Q owner alias repin: selected local installed model and explicit optional budgets;
+  browser prepares an offline owner command, restart required. No runtime config mutation.
+- Shared chat context: provider telemetry is optional, validated and correlated at Q;
+  projection holds last measured outcome. Capacity is requested num_ctx, not independently
+  reported resident context; no second counting call.
+- Jeeves opt-in prompt editor: bounded package-owned namespace, one active reference,
+  system development prompt read-only. Uses existing CS/STATE and #P adapter.
+- Compact development definition under #P:system:development, opt-in as active prompt.
+- Tests extended for provider telemetry and prompt CRUD/binding, intentionally not executed.
+- Remaining: general studio-wide multi-prompt composition and standalone alias editor
+  package. The current model editor prepares a protected-owner command rather than
+  applying changes live; existing system prompt inventory is not exposed wholesale.

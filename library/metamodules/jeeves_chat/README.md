@@ -23,3 +23,26 @@ second role identity. `routines/chat.cs` is the package-owned one-command-per-li
 without replacing its SITE or chat history. To exercise the runner from CS, set
 `$jeeves_chat:input`, run `run.start jeeves_chat:chat`, then
 `event.emit jeeves_chat:chat`. Do not send through the browser concurrently.
+
+## Model, context and prompt controls
+
+The shared chat projector exposes the installed-model list (local Ollama only)
+and prepares an explicit offline owner command. Stop AIGMos, run the command,
+then restart. For example:
+
+    python3 AIGMos.py --q-models
+    python3 AIGMos.py --q-alias default gemma4:12b --chat-context 32768 --chat-max-tokens 4096
+
+This repins the existing alias in config/q.json; it does not install a model
+or reset chat history. Other alias settings are retained. The WebEngine never
+writes protected config. Context is unknown until a measured turn; the meter
+uses native prompt_eval_count + eval_count against requested num_ctx, not
+estimated text length or a guaranteed next-turn count. Restart clears metrics.
+
+Prompt controls opt in via chat.json prompt_scope. The package owns
+`#P:jeeves_chat:<name>` and the selected reference `$jeeves_chat:prompt`.
+The operator can create/edit/delete owned prompts, read the selected system
+development prompt, and bind one prompt per chat. No generic library browser,
+arbitrary CS, role mutation or tool grants; text is appended to the role
+instruction at dequeue and never recursively expanded. Unbind before deleting.
+For existing local checkouts, update package chat.json and restart AIGMos.
