@@ -144,3 +144,10 @@ Acceptance: Coder produces reusable routines and definitions; Studio consumes th
 ## Latest owner clarification — 2026-12-25
 
 Read [ROUTINE_COMPOSITION.md](ROUTINE_COMPOSITION.md) for the authoritative current development decisions (supersedes conflicting earlier planning). Routine = ordered CS OneShot list; nested routines allowed; no user wait. Studio original .tmpl is System Library RO; WebEngine static projection permits JS interaction. Studio exports only .tmpl; AI proposal uses one linter, three total attempts, exact previous result + error, preview then separate user acceptance. Owner baseline 320/320 passed. Planning/audit only before further implementation.
+
+
+## MetaModule backup — owner decision 2026-12-25
+
+Aggregate one-way backup target: https://github.com/Th3Hypn0tist/AIGMos-metamodules (main; public). AIGMos remains SSOT. Preserve the original checkout-relative library/metamodules and selected System Library definition paths; never publish runtime state, credentials, conversation histories, machine configuration, private evidence or unapproved third-party content. No reverse sync, automatic restore or runtime GitHub dependency. A future independent Backup Editor MetaModule should reuse the selected operator-authorized backup operation for single/all MetaModule and System Library backups; do not create a second backup engine.
+
+Initial verified snapshot: source 63dc4a983f5b58274b7fed45aa194b96aa378f47, backup commit a130d6fbd9206038c60b4ba6742735745305d0ad. All 32 copied blobs match the source, including all five present package directories (coder, layout_editor, routine_editor, prompt_editor, studio), selected .tmpl, Coder prompts/routines and CodeRunner role definitions. The manifest is backup metadata, not canonical admission or proof of a complete Studio. No runtime tests executed. Additional editor packages are backed up when they actually exist; missing implementations are not manufactured for backup.
