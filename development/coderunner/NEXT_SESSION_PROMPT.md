@@ -1,3 +1,11 @@
+Continue AIGMos 1.9 on coderunner: https://github.com/Th3Hypn0tist/AIGMos-1.9/tree/coderunner.
+
+Read the latest sections of development/coderunner/HANDOVER.md, WORKLIST.md and JEEVES_NEXT_WORK_PACKAGE.md first, then STUDIO_COMPOSITION.md, ROUTINE_COMPOSITION.md and pinned contracts. Verify actual HEAD and inspect existing Q/CS/adapter/WebEngine/package code. Latest owner decision: q.alias = provider; model is independent per chat. Implement the ordered current worklist, beginning with provider/model separation and dynamic model selection, preserving chat history and existing authority. Study Unsloth workflows only; no copied code. Web first, normal Expose/WebEngine and #SITE; every new feature also composed into Jeeves, complete MetaModule packages backed up. Reuse existing primitives; no new dependencies, parallel mechanisms or locked contract edits. No autonomous tests or cloud code execution. Owner validates locally. Commit only with explicit owner authorization; no force/main merge. Avoid intermediate status-only replies; report concrete work, blockers and verification. Historical notes do not override the newest owner decisions.
+
+---
+
+# Historical session instructions (superseded where conflicting)
+
 Continue AIGMos 1.9 on https://github.com/Th3Hypn0tist/AIGMos-1.9/tree/coderunner.
 Read development/coderunner/HANDOVER.md (latest owner decisions supersede older notes), CODER_IMPLEMENTATION.json, GUI_ARCHITECTURE.md, WORKLIST.md, SYSTEM_ROUTINES.md and pinned contracts. Verify actual HEAD and inspect existing implementation before changes.
 Normal python3 AIGMos.py, normal Expose, LAN with existing OTP/session mechanism and TLS. Final IAM/AC integration deferred; document operation requirements, preserve boundaries, no arbitrary public CS writes. Finish Studio browser path using existing CS and shared recursive .tmpl tables. Then Routine, Prompt, Tool, MCP, project Symbolic Memory and Chat Editor. Tool and MCP MUST precede Chat. Each chat owns its History Context; project owns shared Symbolic Memory. KE follows owner verification of all five editors and project memory. Thorough planning, minimal code, no parallel mechanisms. No autonomous runtime tests or cloud code execution; owner tests locally. Head-aware commits on coderunner only; no force/main merge. Report blockers and actual verification status.
