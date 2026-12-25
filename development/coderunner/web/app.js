@@ -1,5 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);
+const directEvents=document.body.dataset.direct==="true";
 let token="", submitting=false, polling=false, loading=false, generation=0;
 function flow(){
   const o=$("routine").selectedOptions[0];
@@ -19,7 +20,7 @@ async function refresh(){
   const f=flow(), g=generation;
   try{
     const status=await api(f.prefix+"status");
-    const pending=await api(f.prefix+"run");
+    const pending=directEvents?status==="queued":await api(f.prefix+"run");
     if(g!==generation||submitting)return;
     const busy=status==="running"||pending===true;
     $("status").textContent=busy?"Running":status;
@@ -57,7 +58,7 @@ $("run").onclick=async()=>{
   try{
     await api(f.prefix+"task",task);
     await api(f.prefix+"evidence",evidence);
-    await api(f.prefix+"run",true);
+    await api(f.prefix+"run",directEvents?"queued":true);
     $("result").textContent="Waiting for STATE publication…";
   }catch(e){error(e)}finally{
     submitting=false;$("routine").disabled=false;$("connect").disabled=false;await refresh()
@@ -138,14 +139,14 @@ if(editorEnabled){
     editorBusy=true;renderSteps();editorMessage("Saving through TER…");
     try{
       const state=await api("editor/status");
-      if(state==="saving"||await api("editor/save")===true)throw Error("A save is already pending.");
+      if(state==="saving"||state==="queued"||(!directEvents&&await api("editor/save")===true))throw Error("A save is already pending.");
       await api("editor/draft",value);
-      await api("editor/save",true);
+      await api("editor/save",directEvents?"queued":true);
       const deadline=Date.now()+15000;
       let saved=false;
       while(Date.now()<deadline){
         const status=await api("editor/status");
-        const pending=await api("editor/save");
+        const pending=directEvents?status==="queued":await api("editor/save");
         if(status==="saved"&&pending===false){
           const stored=await api("editor/draft");
           if(JSON.stringify(stored)===JSON.stringify(value)){saved=true;break}

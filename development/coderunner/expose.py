@@ -87,18 +87,19 @@ def selected_names(selection):
     return (selection,)
 
 
-def flow(name, legacy=False):
+def flow(name, legacy=False, direct=True):
     output, alias, routine_ref, role_ref = selected(name)
     # Architecture keeps the original addresses; additional flows use
     # their own explicit STATE namespace. Existing roots keep their grants.
     shared = legacy or name == "architecture"
     prefix = "" if shared else name + ":"
+    submit = "#REST:" + prefix + "run"
     return {"name": name, "output": output, "alias": alias,
             "routine": routine_ref, "role": role_ref,
             "task": "#REST:" + prefix + "task",
             "evidence": "#REST:" + prefix + "evidence",
-            "submit": "#REST:" + prefix + "run",
-            "status": STATUS if shared else "#CODERUNNER:" + name + ":STATUS",
+            "submit": submit,
+            "status": submit if direct and not legacy else (STATUS if shared else "#CODERUNNER:" + name + ":STATUS"),
             "route": prefix, "result_route": "architecture" if shared else prefix + "result",
             "runner": RUNNER if legacy else "coderunner:" + name,
             "trigger": "coderunner:submit" if legacy else "coderunner:submit:" + name}
@@ -109,7 +110,7 @@ def runner_names(selection, legacy=False, editor=True):
     return names + ((EDITOR_RUNNER,) if editor and not legacy else ())
 
 
-def rest_routes(rows, editor=False):
+def rest_routes(rows, editor=False, direct=True):
     routes = {}
     for row in rows:
         for route, field in (("task", "task"), ("evidence", "evidence"), ("run", "submit"),
@@ -119,7 +120,7 @@ def rest_routes(rows, editor=False):
     if editor:
         routes.update({"editor:draft": "get " + DRAFT,
                        "editor:save": "get " + EDITOR_SUBMIT,
-                       "editor:status": "get " + EDITOR_STATUS,
+                       "editor:status": "get " + (EDITOR_SUBMIT if direct else EDITOR_STATUS),
                        "editor:validate": "run.validate " + DRAFT})
         for row in rows:
             routes["editor:system:" + row["name"]] = "get " + row["routine"]
@@ -174,7 +175,7 @@ def initialize(root, profile, selection="all", console_config=None):
                   "boot_order": []}
         (root/"config/exposes.json").write_text(json.dumps(expose, indent=2), encoding="utf-8")
         (root/"config/coder.json").write_text(json.dumps({
-            "selection": selection, "ollama_port": console_config["ollama_port"], "scope_version": 3
+            "selection": selection, "ollama_port": console_config["ollama_port"], "scope_version": 4
         }, indent=2), encoding="utf-8")
     policy = declared_policy(profile, selection, console_config is not None)
     private=sqlite(str(root/"security.sqlite"))
@@ -186,12 +187,14 @@ def initialize(root, profile, selection="all", console_config=None):
     return policy
 
 
-def declared_policy(profile, selection, console=False, legacy=False, editor=True):
+def declared_policy(profile, selection, console=False, legacy=False, editor=True, direct=True):
     """Fixture declaration/initial grants; actual grants load from private AC."""
-    rows = tuple(flow(name, legacy) for name in selected_names(selection))
+    direct = direct and not legacy
+    rows = tuple(flow(name, legacy, direct) for name in selected_names(selection))
     actions={DRAFT:("read","write"), "#MCP:filesystem:FS":("read",),
              model_id(profile):("infer",)}
-    commands = ["get", "set", "state.eq", "run.start", "run.validate"]
+    commands = ["get", "set", "run.start", "run.validate"]
+    commands.append("event.emit" if direct else "state.eq")
     for row in rows:
         for field in ("task", "evidence", "submit", "output", "status", "routine"):
             actions[row[field]] = ("read", "write")
@@ -203,9 +206,9 @@ def declared_policy(profile, selection, console=False, legacy=False, editor=True
     if editor:
         commands.append("state.copy")
         actions.update({EDITOR_SOURCE:("read","write"), EDITOR_SUBMIT:("read","write"),
-                        EDITOR_STATUS:("read","write"), EDITOR_ROUTINE:("read",),
+                        (EDITOR_SUBMIT if direct else EDITOR_STATUS):("read","write"), EDITOR_ROUTINE:("read",),
                         "@"+EDITOR_RUNNER:("write",), "%"+EDITOR_RUNNER:("write",)})
-    actions.update({"?REST:"+name:("read",) for name in rest_routes(rows, editor)})
+    actions.update({"?REST:"+name:("read",) for name in rest_routes(rows, editor, direct)})
     if console:
         actions[">webengine"] = ("read", "start", "stop")
         commands.extend(("ls", "expose.status", "expose.start", "expose.stop"))
@@ -217,12 +220,14 @@ def declared_policy(profile, selection, console=False, legacy=False, editor=True
 
 
 def compose(root, profile, provider, policy, token, endpoint, selection="all",
-            console_docs=None, legacy=False, editor=True):
+            console_docs=None, legacy=False, editor=True, direct=True):
     if legacy and selection == "all":
         raise ValueError("Legacy Coder installation selects one routine")
-    rows = tuple(flow(name, legacy) for name in selected_names(selection))
+    direct = direct and not legacy
+    rows = tuple(flow(name, legacy, direct) for name in selected_names(selection))
     editor = editor and not legacy
-    rest = rest_routes(rows, editor)
+    rest = rest_routes(rows, editor, direct)
+    editor_status = EDITOR_SUBMIT if direct else EDITOR_STATUS
     roles=Roles.from_roots(root/"roles",None)
     q=SelectedQ({profile["provider"]:provider},{profile["provider"]:"local"},roles,
                 {row["alias"]:{"role":row["role"],"role_digest":roles.pin(row["role"]),
@@ -248,53 +253,68 @@ def compose(root, profile, provider, policy, token, endpoint, selection="all",
     def restore(state,components):
         triggers, events, runners = {}, {}, {}
         for row in rows:
-            for field,value in (("task",""),("evidence",""),("submit",False),
-                                ("status","ready"),("output","")):
+            fields = [("task",""),("evidence",""),("status","ready"),("output","")]
+            if not direct:
+                fields.append(("submit",False))
+            for field,value in fields:
                 address = row[field]
                 if not state.get_entry(address)[0]:
                     state.set(address,value)
             # TER snapshots are volatile. Never replay a previous incomplete
             # submission on startup; leave its evidence/output for inspection.
-            if (state.get_entry(row["submit"])[1] is True
-                    or state.get_entry(row["status"])[1] == "running"):
-                state.set(row["submit"],False)
+            if (state.get_entry(row["status"])[1] in ("queued","running")
+                    or (not direct and state.get_entry(row["submit"])[1] is True)):
+                if not direct:
+                    state.set(row["submit"],False)
                 state.set(row["status"],"interrupted")
             found,routine=state.get_entry(row["routine"])
             if not found:
                 raise ValueError("System routine missing: " + row["name"])
             runner = row["runner"]
-            triggers[row["trigger"]] = ("state.eq "+row["submit"]+" true",runner)
+            if not direct:
+                triggers[row["trigger"]] = ("state.eq "+row["submit"]+" true",runner)
             events[runner] = runner
             runners[runner] = routine
         if editor:
-            for address,value in ((EDITOR_SOURCE,[]),(EDITOR_SUBMIT,False),
-                                  (EDITOR_STATUS,"ready"),(DRAFT,[])):
+            entries = [(EDITOR_SOURCE,[]),(editor_status,"ready"),(DRAFT,[])]
+            if not direct:
+                entries.append((EDITOR_SUBMIT,False))
+            for address,value in entries:
                 if not state.get_entry(address)[0]:
                     state.set(address,value)
-            if (state.get_entry(EDITOR_SUBMIT)[1] is True
-                    or state.get_entry(EDITOR_STATUS)[1] == "saving"):
-                state.set(EDITOR_SUBMIT,False)
-                state.set(EDITOR_STATUS,"interrupted")
+            if (state.get_entry(editor_status)[1] in ("queued","saving")
+                    or (not direct and state.get_entry(EDITOR_SUBMIT)[1] is True)):
+                if not direct:
+                    state.set(EDITOR_SUBMIT,False)
+                state.set(editor_status,"interrupted")
             found,routine=state.get_entry(EDITOR_ROUTINE)
             if not found:
                 raise ValueError("System editor save routine missing")
-            triggers[EDITOR_TRIGGER] = ("state.eq "+EDITOR_SUBMIT+" true",EDITOR_RUNNER)
+            if not direct:
+                triggers[EDITOR_TRIGGER] = ("state.eq "+EDITOR_SUBMIT+" true",EDITOR_RUNNER)
             events[EDITOR_RUNNER] = EDITOR_RUNNER
             runners[EDITOR_RUNNER] = routine
         return triggers, events, runners
     def ter_setup(boundary,config,components):
         controls={(kind,row["runner"]):prefix+row["runner"] for row in rows
                   for kind,prefix in (("event","@"),("runner","%"))}
-        triggers={row["trigger"] for row in rows}
+        triggers=set() if direct else {row["trigger"] for row in rows}
         if editor:
             controls[("event",EDITOR_RUNNER)] = "@"+EDITOR_RUNNER
             controls[("runner",EDITOR_RUNNER)] = "%"+EDITOR_RUNNER
-            triggers.add(EDITOR_TRIGGER)
+            if not direct:
+                triggers.add(EDITOR_TRIGGER)
         return boundary.ter_context(lambda name:token if name in triggers else None,
                                     lambda kind,name:controls[(kind,name)])
     def expose_setup(config,components,errors,ingress,restricted,authenticated):
+        post_events = None
+        if direct:
+            post_events = {"/rest/"+row["route"].replace(":","/")+"run":row["runner"] for row in rows}
+            if editor:
+                post_events["/rest/editor/save"] = EDITOR_RUNNER
         mapping=AuthenticatedRest("#",restricted,errors,authenticated,ingress,
-                                  lambda address:False,max_body_bytes=262144)
+                                  lambda address:False,max_body_bytes=262144,
+                                  post_events=post_events)
         assets={url:(mime,(HERE/"web"/name).read_bytes()) for url,mime,name in
                 (("/","text/html; charset=utf-8","index.html"),
                  ("/app.js","text/javascript; charset=utf-8","app.js"),
@@ -311,6 +331,8 @@ def compose(root, profile, provider, policy, token, endpoint, selection="all",
         page = page.decode("utf-8").replace("<!-- CODER_ROUTINES -->",options)
         if editor:
             page = page.replace('id="editor" hidden', 'id="editor"')
+        if direct:
+            page = page.replace("<body>", '<body data-direct="true">')
         assets["/"] = (mime,page.encode("utf-8"))
         if console_docs is not None:
             assets = public_assets(HERE.parents[1], assets)
@@ -374,13 +396,14 @@ def prepare_console(root, args):
             or set(coder) not in ({"selection", "ollama_port"},
                                   {"selection", "ollama_port", "scope_version"})
             or type(coder.get("scope_version", 1)) is not int
-            or coder.get("scope_version", 1) not in (1, 2, 3)
+            or coder.get("scope_version", 1) not in (1, 2, 3, 4)
             or coder["selection"] not in ("all", *SELECTIONS)
             or type(coder["ollama_port"]) is not int
             or not 1 <= coder["ollama_port"] <= 65535):
         raise ValueError("Invalid selected Coder profile")
     legacy = coder.get("scope_version", 1) == 1
-    editor = coder.get("scope_version", 1) == 3
+    editor = coder.get("scope_version", 1) >= 3
+    direct = coder.get("scope_version", 1) >= 4
     if legacy and coder["selection"] == "all":
         raise ValueError("Legacy installation cannot select all routines")
     if (type(expose) is not dict or set(expose) != {"instances", "boot_order"}
@@ -408,8 +431,8 @@ def prepare_console(root, args):
         raise ValueError("Selected installed model pin unavailable")
     token = secrets.token_urlsafe(32)
     endpoint = dict(row, bind=bind)
-    boot = compose(root, profile, provider, declared_policy(profile, selection, True, legacy, editor),
-                   token, endpoint, selection, {"exposes": expose, "coder": coder}, legacy, editor)
+    boot = compose(root, profile, provider, declared_policy(profile, selection, True, legacy, editor, direct),
+                   token, endpoint, selection, {"exposes": expose, "coder": coder}, legacy, editor, direct)
     url = "https://" + row["host"] + ("" if row["port"] == 443 else ":" + str(row["port"]))
     return boot, token, url, runner_names(selection, legacy, editor)
 

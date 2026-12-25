@@ -13,7 +13,7 @@ from system.library.expose.rest import from_cs
 from system.library.expose.rest_http_cp import LocalRESTBinding
 
 
-def fixture(mode="#", network=False, port=None, ac=False):
+def fixture(mode="#", network=False, port=None, ac=False, events=False):
     definitions = {"REST:value": "get $value",
                    "REST:cart:items": "get #REST:cart:items",
                    "REST:broken": "unknown",
@@ -41,13 +41,16 @@ def fixture(mode="#", network=False, port=None, ac=False):
         else:
             mapping = from_cs(mode, execute_restricted, errors, execute,
                               lambda address: address[1:] in definitions,
-                              max_body_bytes=64)
+                              max_body_bytes=64, post_events={
+                                  "/rest/cart/items":"direct", "/rest/broken":"absent"
+                              } if events else None)
         result["rest"] = mapping
         return {">rest:local": LocalRESTBinding(mapping, port)} if network else {}
 
     boot = Boot("CP", ".", standard, (), "$MEM",
                 {"mem": (mem, ("storage", "navigation"))}, None,
-                lambda *args: ({}, {}, {}), lambda *args: True,
+                lambda *args: ({}, {"direct":"direct"}, {"direct":["state.copy #REST:cart:items $value"]})
+                    if events else ({}, {}, {}), lambda *args: True,
                 reader=lambda path: json.dumps(config), script_reader=lambda root: None,
                 contextual_command_setup=contextual, expose_setup=expose_setup,
                 access_setup=(lambda *args: None) if ac else None)
@@ -86,6 +89,32 @@ def test_post():
         assert rest.handle("GET", "/rest/no-response")[0] == 404
         assert rest.handle("POST", "/rest/broken", b"0", "application/json")[0] == 500
         assert boot.execute("get #REST:broken").value == 0
+    finally:
+        boot.close()
+
+
+def test_post_event():
+    boot, rest = fixture(events=True)
+    try:
+        boot.execute("run.start direct").require_success()
+        payload = b'{"event":"not-the-bound-event"}'
+        for _ in range(2):
+            boot.execute('set $value "unchanged"').require_success()
+            assert rest.handle("GET", "/rest/cart/items")[0] in (200, 500)
+            for _ in range(5): boot.step()
+            assert boot.execute("get $value").value == "unchanged"
+            assert rest.handle("POST", "/rest/cart/items", payload, "application/json")[0] == 200
+            assert boot.execute("get $value").value == "unchanged"
+            for _ in range(5): boot.step()
+            assert boot.execute("get $value").value == json.loads(payload)
+        # A failed write never emits; an unavailable bound event is a hard
+        # failure after the completed write, not a rollback.
+        boot.execute('set $value "unchanged"').require_success()
+        assert rest.handle("POST", "/rest/cart/items", b"NaN", "application/json")[0] == 400
+        assert rest.handle("POST", "/rest/broken", b"7", "application/json")[0] == 500
+        assert boot.execute("get #REST:broken").value == 7
+        for _ in range(5): boot.step()
+        assert boot.execute("get $value").value == "unchanged"
     finally:
         boot.close()
 
@@ -162,5 +191,6 @@ def test_ac_expose_closed():
 
 
 REST_CASES = (("REST.dollar", test_dollar), ("REST.post", test_post),
+              ("REST.post_event", test_post_event),
               ("REST.invalid", test_invalid), ("REST.listener", test_listener),
               ("REST.ac_expose_closed", test_ac_expose_closed))

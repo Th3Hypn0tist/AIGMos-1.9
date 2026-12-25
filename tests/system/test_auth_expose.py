@@ -15,7 +15,7 @@ from system.library.expose.rest_http_cp import LocalRESTBinding, AuthenticatedRE
 from system.lib.contracts.errors import Error
 
 
-def fixture(enabled=True, control=False):
+def fixture(enabled=True, control=False, event=False):
     config = {"state": {"bindings": {"$MEM": {"adapter": "mem", "config": {}},
                                      "#REST": {"adapter": "mem", "config": {}}},
                         "backend": "mem", "structured": True},
@@ -42,6 +42,15 @@ def fixture(enabled=True, control=False):
                                          "write": {"user": ["a"]}},
                           "#REST:plain": {"write": {"user": ["a"]}}}},
             iam.resolve, lambda resource: (resource,), lambda *args: "allow")
+        if event:
+            policy = ac.snapshot()
+            for command in ("event.emit","run.start"):
+                policy["commands"][command] = {"execute":{"all":True}}
+            policy["resources"].update({
+                "#REST:action":{"read":{"all":True},"write":{"all":True}},
+                "@direct":{"write":{"user":["a"]}},
+                "%direct":{"write":{"user":["a"]}}})
+            ac.replace_policy(policy)
         if control:
             policy = ac.snapshot()
             for command in ("ls", "expose.start", "expose.stop", "expose.status"):
@@ -66,7 +75,8 @@ def fixture(enabled=True, control=False):
 
     def expose_setup(root, components, errors, ingress, restricted, authenticated):
         mapping = AuthenticatedRest("#", restricted, errors, authenticated,
-                                    ingress, lambda address: address[1:] in definitions)
+                                    ingress, lambda address: address[1:] in definitions,
+                                    post_events={"/rest/action":"direct"} if event else None)
         result["mapping"] = mapping
         if not control:
             return {}
@@ -85,7 +95,7 @@ def fixture(enabled=True, control=False):
     def restore(state, components):
         state.set("$value", False)
         state.set("$private", "secret-marker")
-        return {}, {}, {}
+        return ({}, {"direct":"direct"}, {"direct":["set $value = #REST:action"]}) if event else ({}, {}, {})
 
     boot = Boot("CP", ".", ("$MEM", "#REST"), (), "$MEM",
                 {"mem": (mem, ("storage", "navigation"))}, None,
@@ -96,6 +106,8 @@ def fixture(enabled=True, control=False):
                 access_setup=access_setup, persist_activation=lambda *args: True,
                 contextual_command_setup=contextual,
                 authenticated_expose_setup=expose_setup,
+                ter_context_setup=(lambda boundary,root,components: boundary.ter_context(
+                    lambda name: None, lambda kind,name: ("@" if kind=="event" else "%")+name)) if event else None,
                 authenticated_expose_control=(lambda name: name) if control else None)
     boot.start()
     return boot, result, sessions
@@ -136,6 +148,29 @@ def test_post():
         assert rest.handle("POST", "/rest/cart", b"9", "application/json", "token-a")[0] == 403
         assert boot.execute("get #REST:cart", "token-a").value is None
         assert rest.handle("GET", "/rest/cart", credential="token-a") == (200, b"null")
+    finally:
+        boot.close()
+
+
+def test_post_event_authority():
+    boot, result, sessions = fixture(event=True)
+    rest = result["mapping"]
+    try:
+        boot.execute("run.start direct","token-a").require_success()
+        assert rest.handle("POST","/rest/action",b'"denied"',"application/json","token-b")[0]==403
+        assert boot.execute("get #REST:action","token-a").value=="denied"
+        for _ in range(5): boot.step()
+        assert boot.execute("get $value","token-a").value is False
+        assert rest.handle("POST","/rest/action",b'"allowed"',"application/json","token-a")== (204,b"")
+        for _ in range(5): boot.step()
+        assert boot.execute("get $value","token-a").value=="allowed"
+        policy=result["ac"].snapshot()
+        policy["resources"]["#REST:action"].pop("write")
+        result["ac"].replace_policy(policy)
+        assert rest.handle("POST","/rest/action",b'"no-write"',"application/json","token-a")[0]==403
+        for _ in range(5): boot.step()
+        assert boot.execute("get $value","token-a").value=="allowed"
+        assert boot.execute("get #REST:action","token-a").value=="allowed"
     finally:
         boot.close()
 
@@ -196,5 +231,6 @@ def test_guarded_local_control():
 
 AUTH_EXPOSE_CASES = (("EXPOSE.auth_admission", test_admission),
                      ("EXPOSE.auth_post", test_post),
+                     ("EXPOSE.auth_post_event", test_post_event_authority),
                      ("EXPOSE.auth_disabled_tls", test_disabled_and_tls_selection),
                      ("EXPOSE.guarded_local_control", test_guarded_local_control))

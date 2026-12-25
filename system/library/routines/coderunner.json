@@ -1,52 +1,44 @@
 {
   "architecture": [
-    "set #CODERUNNER:STATUS \"running\"",
-    "set #REST:run false",
+    "set #REST:run \"running\"",
     "qc.architect #CODERUNNER:ARCHITECTURE #REST:task",
-    "set #CODERUNNER:STATUS \"complete\""
+    "set #REST:run \"complete\""
   ],
   "review": [
-    "set #CODERUNNER:review:STATUS \"running\"",
-    "set #REST:review:run false",
+    "set #REST:review:run \"running\"",
     "qc.review #CODERUNNER:REVIEW #REST:review:task",
-    "set #CODERUNNER:review:STATUS \"complete\""
+    "set #REST:review:run \"complete\""
   ],
   "plan": [
-    "set #CODERUNNER:plan:STATUS \"running\"",
-    "set #REST:plan:run false",
+    "set #REST:plan:run \"running\"",
     "qc.plan #CODERUNNER:PLAN #REST:plan:task",
-    "set #CODERUNNER:plan:STATUS \"complete\""
+    "set #REST:plan:run \"complete\""
   ],
   "implementation": [
-    "set #CODERUNNER:implementation:STATUS \"running\"",
-    "set #REST:implementation:run false",
+    "set #REST:implementation:run \"running\"",
     "qc.implementation #CODERUNNER:IMPLEMENTATION_DRAFT #REST:implementation:task",
-    "set #CODERUNNER:implementation:STATUS \"complete\""
+    "set #REST:implementation:run \"complete\""
   ],
   "routine": [
-    "set #CODERUNNER:routine:STATUS \"running\"",
-    "set #REST:routine:run false",
+    "set #REST:routine:run \"running\"",
     "qc.routine #CODERUNNER:ROUTINE_DRAFT #REST:routine:task",
-    "set #CODERUNNER:routine:STATUS \"complete\""
+    "set #REST:routine:run \"complete\""
   ],
   "role": [
-    "set #CODERUNNER:role:STATUS \"running\"",
-    "set #REST:role:run false",
+    "set #REST:role:run \"running\"",
     "qc.role #CODERUNNER:ROLE_DRAFT #REST:role:task",
-    "set #CODERUNNER:role:STATUS \"complete\""
+    "set #REST:role:run \"complete\""
   ],
   "tool": [
-    "set #CODERUNNER:tool:STATUS \"running\"",
-    "set #REST:tool:run false",
+    "set #REST:tool:run \"running\"",
     "qc.tool #CODERUNNER:TOOL_DRAFT #REST:tool:task",
-    "set #CODERUNNER:tool:STATUS \"complete\""
+    "set #REST:tool:run \"complete\""
   ],
   "editor": {
     "save": [
-      "set #CODERUNNER:editor:STATUS \"saving\"",
-      "set #REST:editor:save false",
+      "set #REST:editor:save \"saving\"",
       "state.copy #REST:editor:draft &R:coder.draft",
-      "set #CODERUNNER:editor:STATUS \"saved\""
+      "set #REST:editor:save \"saved\""
     ]
   }
 }

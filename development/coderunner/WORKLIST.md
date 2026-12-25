@@ -250,3 +250,29 @@ Track each routine with its exact symbol, step index, command identity, provider
   save/read/validate, rejection, restart preservation and System R. Corrected
   the earlier routine validation fixture to use a $ symbol for legacy indexed
   objects; & requires an array. Tests not executed by the coding bot.
+
+## REST direct event admission (owner clarification, owner tests pending)
+
+- REST # POST still writes validated JSON to the route-derived #REST symbol.
+  An optional trusted exact POST path -> TER event binding emits the fixed
+  `event.emit <name>` CS command only after a successful write and before
+  optional response evaluation. No request-derived command or event identity.
+  GET and $ mode never emit. Authenticated requests use the same live IAM
+  credential for each command; TER independently checks the event and runner.
+- New Coder roots select scope_version 4, with eight event bindings (seven QC
+  workflows and editor save) and no trigger definitions or trigger actor.
+  The POST /run and /editor/save payload "queued" and the subsequent runner
+  status share the same #REST key. Three real CS steps per routine; no boolean
+  submit latch/reset and no extra status copy. Direct CS writes do not emit.
+- Existing v1-3 roots keep their already-copied routines, trigger definitions
+  and private grants. No automatic migration or authority expansion.
+- A successful emit is admission to the TER event queue, not routine completion.
+  A write followed by a failed emit/response is not rolled back; the HTTP call
+  fails, and any queued-looking status must be inspected/reset by the operator.
+  Repeated valid POSTs each emit; no deduplication, transaction or automatic replay.
+  Existing single-operator mutable input model remains.
+- Native REST and authenticated fixtures cover same-payload repeated emission,
+  fixed event mapping, no GET trigger, denied write/event, missing event and
+  write preservation after failed emission. Coder fixture verifies ordinary
+  STATE writes do not launch routines and interruption/restart remains safe.
+  Tests not executed by coding bot.

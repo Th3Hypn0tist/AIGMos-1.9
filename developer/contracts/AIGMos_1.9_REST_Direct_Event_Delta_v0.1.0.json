@@ -1,0 +1,32 @@
+{
+  "document_type": "AIGMOS_1_9_CONFIRMED_DECISION_DELTA",
+  "identity": {
+    "id": "AIGMOS19_REST_DIRECT_EVENT",
+    "version": "0.1.0",
+    "date": "2026-12-25"
+  },
+  "status": "UNLOCKED",
+  "authority": "Owner clarification: REST may emit an event without a trigger; confirmed direct emission after successful write.",
+  "confirmed": [
+    {
+      "id": "REST-DIRECT-001",
+      "rule": "Selected structured REST POST may bind one exact event identity through trusted composition. After writing validated JSON to the existing route-derived #REST state, invoke the existing event.emit CS command before optional response evaluation. A trigger is not required."
+    },
+    {
+      "id": "REST-DIRECT-002",
+      "rule": "No event name or command is selected from request payload, no dynamic route registration. Authenticated emission retains the requesting actor and existing CS, AC, TER admission checks. GET and $-mode do not emit."
+    },
+    {
+      "id": "REST-DIRECT-003",
+      "rule": "A completed write followed by unsuccessful emission or response remains completed; HTTP reports failure. Event admission does not imply routine completion."
+    }
+  ],
+  "preserved": [
+    "A19-032 through A19-038: deterministic REST mapping, GET read-only, $/ # selection and optional response.",
+    "Existing trigger-based event admission remains available for state-driven workflows."
+  ],
+  "open": [
+    "Canonical CW projection/locking and local test execution remain pending.",
+    "Atomic multi-client submission, deduplication and recovery policy are not defined by this delta."
+  ]
+}

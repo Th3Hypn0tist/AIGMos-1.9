@@ -205,3 +205,20 @@ private configuration and grants; the browser hides this editor in those roots.
 This is the initial one-slot editor; no execution/admission, multi-client edit
 transaction or .tmpl/DWH projector is claimed. Owner checks: `test boot`,
 `test build`, and `PYTHONPATH=. python3 tests/coderunner_expose.py`.
+
+## Direct REST events (scope version 4)
+
+Fresh roots now use exact trusted POST bindings to the existing CS
+`event.emit` command, after the route's STATE write. There are no trigger
+definitions for Coder's selected workflows or editor save. Browser POSTs
+"queued" to /run (or /editor/save); the routine updates that same #REST
+symbol to running/saving and complete/saved. GET /status projects it.
+Older roots (scope versions 1–3) keep their original trigger-based wiring
+and grants until explicit owner migration.
+
+An HTTP 204 confirms write and event admission, not completion. If emission
+fails after the write, inspect the STATE status; a local operator can reset
+a stale status after verifying no job is active. There is no implicit
+rollback, deduplication or replay. Same-workflow multi-client admission
+remains outside this single-operator fixture. Run the existing native REST
+and authenticated Expose test groups and tests/coderunner_expose.py locally.

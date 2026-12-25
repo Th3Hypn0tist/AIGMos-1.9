@@ -66,7 +66,7 @@ def main():
                 else: raise AssertionError("Missing credential accepted")
                 assert call("/rest/task","Architecture task")[0]==204
                 assert call("/rest/evidence","app.py: entry")[0]==204
-                assert call("/rest/run",True)[0]==204
+                assert call("/rest/run","queued")[0]==204
                 deadline=time.monotonic()+15
                 while json.loads(call("/rest/status")[1])!="complete":
                     if time.monotonic()>deadline: raise TimeoutError("REST vertical did not complete")
@@ -77,7 +77,7 @@ def main():
                     if name=="architecture": continue
                     assert call("/rest/"+name+"/task",name)[0]==204
                     assert call("/rest/"+name+"/evidence","Evidence for "+name)[0]==204
-                    assert call("/rest/"+name+"/run",True)[0]==204
+                    assert call("/rest/"+name+"/run","queued")[0]==204
                 deadline=time.monotonic()+15
                 for name in SELECTIONS:
                     if name=="architecture": continue
@@ -87,18 +87,17 @@ def main():
                     assert json.loads(call("/rest/"+name+"/result")[1])=="Draft for "+name
                 assert json.loads(call("/rest/architecture")[1])=="# Architecture\nEntry: app.py"
                 assert b'id="editor" hidden' not in page
-                assert len(json.loads(call("/rest/editor/system/architecture")[1]))==4
+                assert len(json.loads(call("/rest/editor/system/architecture")[1]))==3
                 assert json.loads(call("/rest/editor/draft")[1])==[]
-                draft=['set #CODERUNNER:STATUS "not executed"', 'get #CODERUNNER:STATUS']
+                draft=['set #REST:run "not executed"', 'get #REST:run']
                 def save_draft(value):
                     assert call("/rest/editor/draft",value)[0]==204
-                    assert call("/rest/editor/save",True)[0]==204
+                    assert call("/rest/editor/save","queued")[0]==204
                     deadline=time.monotonic()+10
                     while True:
                         status=json.loads(call("/rest/editor/status")[1])
-                        pending=json.loads(call("/rest/editor/save")[1])
                         stored=json.loads(call("/rest/editor/draft")[1])
-                        if status=="saved" and pending is False and stored==value: break
+                        if status=="saved" and stored==value: break
                         if time.monotonic()>deadline: raise TimeoutError("Editor save did not complete")
                         time.sleep(.02)
                 save_draft(["not.registered"])
@@ -118,20 +117,26 @@ def main():
             finally: finished.set()
         try:
             boot.start()
+            assert docs["coder"]["scope_version"]==4
             rows=boot.execute("expose.status",token).require_success().value
             assert len(rows)==1 and rows[0]["identity"]==">webengine" and rows[0]["status"]=="STOPPED"
             assert boot.execute("expose.start >webengine","wrong-token").is_failure()
             boot.execute("expose.start >webengine",token).require_success()
             for runner in runner_names("all"):
                 boot.execute("run.start "+runner,token).require_success()
-            assert boot.execute("run.validate "+EDITOR_ROUTINE,token).require_success().value==4
+            # A plain STATE write is not an event in the direct composition.
+            boot.execute('set #REST:run "queued"',token).require_success()
+            for _ in range(12): boot.step()
+            assert boot.execute("get #REST:run",token).require_success().value=="queued"
+            boot.execute('set #REST:run "ready"',token).require_success()
+            assert boot.execute("run.validate "+EDITOR_ROUTINE,token).require_success().value==3
             assert boot.execute("state.copy #REST:editor:draft &R:other.draft",token).is_failure()
             assert boot.execute("state.copy #REST:unknown &R:coder.draft",token).is_failure()
             assert boot.execute("state.copy #REST:editor:draft &R:coder.draft","wrong-token").is_failure()
             # Deliberately granted in the test installation: LIB R must still deny.
             assert boot.execute("set "+ROUTINE+" []",token).is_failure()
             for name in SELECTIONS:
-                assert boot.execute("run.validate "+flow(name)["routine"],token).require_success().value==4
+                assert boot.execute("run.validate "+flow(name)["routine"],token).require_success().value==3
             draft=["get "+ROUTINE]
             boot.execute("set "+DRAFT+" "+json.dumps(draft),token).require_success()
             assert boot.execute("get "+DRAFT,token).require_success().value==draft
@@ -155,18 +160,17 @@ def main():
             worker.join()
             if failure: raise failure[0]
             assert boot.execute("get "+DRAFT,token).require_success().value==[
-                'set #CODERUNNER:STATUS "not executed"', 'get #CODERUNNER:STATUS']
+                'set #REST:run "not executed"', 'get #REST:run']
             boot.execute("expose.stop >webengine",token).require_success()
             assert boot.execute("expose.status",token).require_success().value[0]["status"]=="STOPPED"
-            boot.execute('set #CODERUNNER:review:STATUS "running"',token).require_success()
+            boot.execute('set #REST:review:run "running"',token).require_success()
         finally: boot.close()
         # The next BOOT must preserve results but not silently replay old work.
         boot=compose(root,PROFILE,Provider(),policy,token,endpoint,console_docs=docs)
         try:
             boot.start()
-            assert boot.execute("get #CODERUNNER:review:STATUS",token).require_success().value=="interrupted"
+            assert boot.execute("get #REST:review:run",token).require_success().value=="interrupted"
             assert boot.execute("get #CODERUNNER:REVIEW",token).require_success().value=="Draft for review"
-            assert boot.execute("get #REST:review:run",token).require_success().value is False
             assert boot.execute("run.validate "+DRAFT,token).require_success().value==2
         finally: boot.close()
         lib=LibraryAdapter(str(root/"library/routines"),"RW")

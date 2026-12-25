@@ -4,7 +4,8 @@
 """Native REST deterministic mapping, A19-032..038. UNLOCKED.
 
 No HTTP server, parser, raw STATE, arbitrary dispatch or route registry.
-Only trusted composition constructs the narrow symbol operations.
+Only trusted composition constructs the narrow symbol operations and exact
+POST-to-event bindings; no event name is derived from request data.
 This candidate is local-only; authenticated Expose is a separate gate.
 """
 import json
@@ -50,14 +51,38 @@ def _decode(body):
     return value
 
 
+def _event_bindings(post_events):
+    if post_events is None:
+        return {}
+    if type(post_events) is not dict:
+        raise ValueError("Invalid REST event bindings")
+    bindings = {}
+    for path, event in post_events.items():
+        suffix = route_suffix(path)
+        # Exact unprefixed TER event identity, not a CS expression.
+        if (type(event) is not str or not event
+                or any(not part or part.startswith(".") or part.endswith(".")
+                       or any(c not in _SEGMENT.replace("-", "") for c in part)
+                       for part in event.split(":"))):
+            raise ValueError("Invalid REST event identity")
+        bindings[suffix] = event
+    return bindings
+
+
 class Rest:
     def __init__(self, mode, read, errors, write=None, responds=None,
-                 max_body_bytes=1048576):
+                 max_body_bytes=1048576, post_events=None, emit=None):
         if (mode not in ("$", "#") or not callable(read)
                 or type(max_body_bytes) is not int or max_body_bytes <= 0
                 or (mode == "$" and (write is not None or responds is not None))
                 or (mode == "#" and not all(callable(fn) for fn in (write, responds)))):
             raise ValueError("Invalid REST composition")
+        self._post_events = _event_bindings(post_events)
+        if ((mode == "$" and (post_events is not None or emit is not None))
+                or (self._post_events and not callable(emit))
+                or (emit is not None and not callable(emit))):
+            raise ValueError("Invalid REST event composition")
+        self._emit = emit
         self.mode = mode
         self.max_body_bytes = max_body_bytes
         self._read = read
@@ -90,12 +115,12 @@ class Rest:
         """One synchronous request. Return HTTP status and encoded JSON.
 
         A successful POST without configured response is 204, no body.
-        A failed configured response after a successful write is a failure,
-        not an implicit rollback or a missing-response success.
+        A bound POST emits once after successful write. A failed emit or
+        response is a failure, not a rollback of the completed write.
         """
-        return self._handle(method, path, body, content_type, self._read, self._write)
+        return self._handle(method, path, body, content_type, self._read, self._write, self._emit)
 
-    def _handle(self, method, path, body, content_type, read, write):
+    def _handle(self, method, path, body, content_type, read, write, emit):
         if self._busy:
             return self.reject(503, "REST_BUSY")
         self._busy = True
@@ -126,12 +151,15 @@ class Rest:
             if type(response) is not bool:
                 self._fail("REST_CONFIG", "Invalid response selection")
             write("#REST:" + suffix, value).require_success()
+            event = self._post_events.get(suffix)
+            if event is not None:
+                emit(event).require_success()
             if response:
                 return self._read_json(suffix, read)
             return 204, b""
         except Error as error:
             code = error.record.get("code")
-            if code == "AC_DENIED":
+            if code in ("AC_DENIED", "TER_AUTHORITY"):
                 return self._error(403, "AC_DENIED")
             if code == "EXP_MISSING":
                 return self._error(404, "REST_RESPONSE_NOT_FOUND")
@@ -143,7 +171,7 @@ class Rest:
 
 
 def from_cs(mode, execute_restricted, errors, execute=None, responds=None,
-            max_body_bytes=1048576):
+            max_body_bytes=1048576, post_events=None):
     """Trusted composition only; no raw executor is exposed to HTTP callers.
 
     Both command heads and roots are fixed by the mapping. JSON is encoded
@@ -156,7 +184,7 @@ def from_cs(mode, execute_restricted, errors, execute=None, responds=None,
         return execute_restricted("get " + address)
 
     if mode == "$":
-        if execute is not None or responds is not None:
+        if execute is not None or responds is not None or post_events is not None:
             raise ValueError("Read-only REST cannot receive write capability")
         return Rest(mode, read, errors, max_body_bytes=max_body_bytes)
     if mode != "#" or not callable(execute):
@@ -165,7 +193,8 @@ def from_cs(mode, execute_restricted, errors, execute=None, responds=None,
     def write(address, value):
         return execute("set " + address + " " + _json(value).decode("ascii"))
 
-    return Rest(mode, read, errors, write, responds, max_body_bytes)
+    return Rest(mode, read, errors, write, responds, max_body_bytes,
+                post_events, (lambda name: execute("event.emit " + name)) if post_events is not None else None)
 
 
 def _valid_credential(credential):
@@ -183,7 +212,7 @@ class AuthenticatedRest(Rest):
     """
 
     def __init__(self, mode, execute_restricted, errors, authenticated,
-                 execute=None, responds=None, max_body_bytes=1048576):
+                 execute=None, responds=None, max_body_bytes=1048576, post_events=None):
         if not callable(authenticated) or not callable(execute_restricted):
             raise ValueError("Authenticated REST requires explicit ingress")
         if (mode == "$" and execute is not None
@@ -196,7 +225,8 @@ class AuthenticatedRest(Rest):
         # an executable read/write capability.
         super().__init__(mode, self._unavailable, errors,
                          self._unavailable if mode == "#" else None,
-                         responds, max_body_bytes)
+                         responds, max_body_bytes, post_events,
+                         self._unavailable if post_events is not None else None)
 
     def _unavailable(self, *args):
         self._fail("AC_DENIED", "Access denied")
@@ -217,5 +247,9 @@ class AuthenticatedRest(Rest):
             return self._ingress("set " + address + " " +
                                  _json(value).decode("ascii"), credential)
 
+        def emit(event):
+            return self._ingress("event.emit " + event, credential)
+
         return self._handle(method, path, body, content_type, read,
-                            write if self.mode == "#" else None)
+                            write if self.mode == "#" else None,
+                            emit if self.mode == "#" else None)
