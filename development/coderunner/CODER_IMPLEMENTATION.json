@@ -2,16 +2,17 @@
   "status": "UNLOCKED implementation guidance; not canonical contract",
   "date": "2026-12-25",
   "baseline": "c0088c463ee6ca5803b3b17ae9860ccb3f383d25",
-  "objective": "Native Coder MetaModule usable for KE development",
+  "objective": "Studio composite MetaModule containing independently reusable editor MetaModules, usable for KE development",
   "order": [
-    "WebEngine",
-    "Studio",
+    "Shared structural and contract audit",
+    "WebEngine and Layout Editor",
     "Routine Editor",
     "Prompt Editor",
     "Tool Editor",
     "MCP Editor",
     "Project and Symbolic Memory",
     "Chat Editor",
+    "Studio composition and unified editor delivery",
     "Owner verification",
     "Knowledge Engine"
   ],
@@ -80,6 +81,15 @@
       "tool": "one .tmpl linter; reuse validator",
       "preview": "only after lint success; routine terminates",
       "acceptance": "separate authorized CS operation"
+    },
+    "composition": {
+      "kind": "composite MetaModule",
+      "members": "independent reusable editor MetaModules including existing Coder capabilities",
+      "layout_editor": "independent MetaModule Binder; .tmpl export",
+      "parent_dependency": false,
+      "bootstrap": "hand-authored .tmpl, routines and prompts in System Library; existing installation",
+      "delivery": "all editors together",
+      "contract": "STUDIO_COMPOSITION.md"
     }
   },
   "editors": {
@@ -131,7 +141,8 @@
         "save",
         "manual test"
       ],
-      "execution": "existing sandbox policy; fail closed; no unrestricted shell"
+      "execution": "existing sandbox policy; fail closed; no unrestricted shell",
+      "role": "Bot-facing tool definition; can be passed in routine with loop; not mandatory CS binding layer"
     },
     "mcp": {
       "symbol": "#MCP",
@@ -238,7 +249,7 @@
     "normal startup",
     "LAN WebEngine with OTP and TLS",
     "Studio draft/publish",
-    "five functional editors",
+    "all editor MetaModules functional together in Studio",
     "project memory and isolated chat histories",
     "native tools and MCP usable before chat",
     "manual owner verification",

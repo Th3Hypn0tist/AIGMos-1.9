@@ -32,3 +32,8 @@ Conceptual retry payload (not a new wire schema):
 - Audit current OneShot admission, nested routine execution, payload binding, QC result/error handling, retry/branch commands, preview and publication before coding. Do not invent command names or change locked contracts.
 - Exact system library seed path, instance selection, stale proposal handling, protected LAN action ingress and final IAM/AC mappings remain open. No implicit grants. Keep public static snapshot free of private data.
 - Preserve implementation order: WebEngine/Studio base, Routine, Prompt, Tool, MCP, Project/Symbolic Memory, Chat, then AI-assisted Studio composition and owner verification before KE.
+
+
+## Latest owner decisions — Studio composition
+
+Read [STUDIO_COMPOSITION.md](STUDIO_COMPOSITION.md) first for the updated MetaModule hierarchy, bootstrap, TOOL clarification and unified delivery. It supersedes conflicting earlier Studio/Coder naming and delivery order.
