@@ -249,14 +249,7 @@ def project_site_tree(templates, page_ids):
 
 
 
-def declared_site(templates):
-    """Derive navigation from explicit Page IDs in selected layout roots.
-
-    A root layout's id is supplied by its declaration, never generated from
-    its path. No id denotes a reusable template, not a navigation entry.
-    The local CP host uses this candidate projection; full protected DWH
-    admission remains separate.
-    """
+def _declared_pages(templates):
     if type(templates) is not dict or len(templates) > MAX_SITE_PAGES:
         raise ValueError("Invalid selected template inventory")
     page_ids = {}
@@ -264,9 +257,28 @@ def declared_site(templates):
         _, _, tree = parse_layout(resolve_template(templates, path))
         if "id" in tree["attrs"]:
             page_ids[path] = tree["attrs"]["id"]
-    if not templates:
-        return None
-    return project_site_tree(templates, page_ids)
+    return page_ids
+
+
+def declared_site(templates):
+    """Derive navigation from explicit Page IDs in selected layout roots.
+
+    No id denotes a reusable template, not a navigation entry.
+    """
+    page_ids = _declared_pages(templates)
+    return project_site_tree(templates, page_ids) if templates else None
+
+
+def project_published_site(templates):
+    """One detached public snapshot: navigation and layout, never bindings."""
+    page_ids = _declared_pages(templates)
+    tree = project_site_tree(templates, page_ids) if templates else None
+    layouts = {}
+    for path in page_ids:
+        parts = _template_path(path)
+        logical = "/" + "/".join(parts[:-1] if parts[-1] == "index" else parts)
+        layouts[logical] = project_site_layout(templates, path)
+    return {"tree": tree, "layouts": layouts}
 
 
 def project_site_layout(templates, path):

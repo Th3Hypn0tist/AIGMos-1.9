@@ -25,14 +25,21 @@
   "web": {
     "scope": "LAN only",
     "lifecycle": "normal Expose",
-    "authentication": "reuse existing one-time password and session mechanism",
-    "tls": true,
+    "authentication": "Separate protected action ingress; reuse existing session mechanism where applicable; pending",
+    "tls": "Required for protected interaction; not implemented for static preview",
     "public_exposure": false,
     "arbitrary_cs_endpoint": false,
     "AC_enabled": false,
     "IAM_required": false,
     "operations": "explicit selected CS actions",
-    "password": "invalidate after successful login; regenerate locally; invalidate sessions on stop"
+    "password": "invalidate after successful login; regenerate locally; invalidate sessions on stop",
+    "display": "Static #SITE .tmpl derived snapshot; normal WebEngine offers no editor actions",
+    "read_only_preview": {
+      "selection": "explicit site:true on WebEngine",
+      "refresh": "Expose stop/start",
+      "scope": "non-sensitive published layout only on trusted LAN; no authentication/TLS in preview",
+      "actions": "none"
+    }
   },
   "studio": {
     "source": "#SITE",

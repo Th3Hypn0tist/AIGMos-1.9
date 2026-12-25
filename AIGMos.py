@@ -66,6 +66,9 @@ def expose_options(expose, network_ip=None):
         if mixed:
             copy.setdefault("bind_ip", network_ip if network_ip is not None else "127.0.0.1")
         if kinds[name] == "webengine":
+            if "site" in copy and type(copy["site"]) is not bool:
+                raise ValueError("Invalid WebEngine site selection")
+            copy.pop("site", None)
             copy.setdefault("port", WEBENGINE_PORT)
         normalized[name] = copy
     # Existing static-only catalogs retain their legacy behavior. A selected
@@ -74,6 +77,11 @@ def expose_options(expose, network_ip=None):
         raise ValueError("WebEngine requires explicit boot_order")
     checked = dict(expose, instances=normalized)
     endpoints = static_options(checked)
+    for name, row in instances.items():
+        if row.get("site") is True:
+            address = ipaddress.ip_address(endpoints[name][0])
+            if address.is_unspecified or not address.is_private:
+                raise ValueError("Selected SITE requires a local/LAN bind address")
     order = expose.get("boot_order", sorted(endpoints))
     # Do not silently reassign ports or stop the service that owns one.
     # A configured autostart collision is invalid; live bind is authoritative.
@@ -126,6 +134,10 @@ def _local_config(config, components):
     try:
         expose_options(components["exposes"], config.get("ip", "127.0.0.1"))
     except ValueError:
+        return False
+    if "#SITE" not in bindings and any(
+            row.get("site") is True
+            for row in components["exposes"].get("instances", {}).values()):
         return False
     for name, binding in bindings.items():
         if type(binding) is not dict or set(binding) != {"adapter", "config"}:
@@ -421,14 +433,16 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
                                          {bundled: (SOURCE_ROOT, "library/setups")}),
                                      effect="write")
         if "#SITE" in config["state"]["bindings"]:
-            from system.view.engine import declared_site, project_site_layout, resolve_template
+            from system.view.engine import (declared_site, project_site_layout,
+                                            resolve_template, project_published_site)
             from system.library.commands.site.register import register as register_site
             from system.view.layout_edit import LayoutDraft
             package = SOURCE_ROOT / "library/metamodules/studio/site"
             register_site(registry, errors, state, declared_site, project_site_layout,
                           LayoutDraft, resolve_template,
                           (package / "index.tmpl").read_text(encoding="utf-8"),
-                          (package / "studio.tmpl").read_text(encoding="utf-8"))
+                          (package / "studio.tmpl").read_text(encoding="utf-8"),
+                          published=project_published_site)
         return names
 
     def validate_exposes(value):
@@ -437,9 +451,20 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
 
     def expose_setup(config, components, errors, execute, restricted):
         selected = expose_options(components["exposes"], config.get("ip", "127.0.0.1"))
+        def published_site():
+            # Expose.start runs in the owning CS/scheduler thread. The HTTP
+            # worker receives only detached public geometry, never STATE or CS.
+            result = restricted("site.tree published")
+            if result.is_failure() or not result.payload_present:
+                raise ValueError("Published SITE unavailable")
+            return result.value
+
+        rows = components["exposes"].get("instances", {})
         return {name: (StaticHTMLBinding(str(root), bind, port, errors)
                        if kind == "static" else
-                       WebEngineBinding(SOURCE_ROOT, bind, port, errors))
+                       WebEngineBinding(SOURCE_ROOT, bind, port, errors,
+                                        site_provider=published_site
+                                        if rows[name].get("site") is True else None))
                 for name, (kind, bind, port) in selected.items()}
 
     # The optional CP installer restores explicit installed definitions only.

@@ -11,10 +11,10 @@ from system.library.commands.site.save import bind as bind_save
 
 
 def register(registry, errors, state, project, layout, draft_type,
-             resolve_template, root_seed, editor_seed):
+             resolve_template, root_seed, editor_seed, published=None):
     # state is the selected BOOT command facade, guarded when AC is active.
     handlers = (
-        ("tree", bind_tree(errors, state, project), "read"),
+        ("tree", bind_tree(errors, state, project, published), "read"),
         ("preview", bind_preview(errors, state, project, layout), "read"),
         ("edit", bind_edit(errors, draft_type), "read"),
         ("open", bind_open(errors, state, draft_type, resolve_template,

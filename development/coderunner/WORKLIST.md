@@ -425,3 +425,16 @@ Read CODER_IMPLEMENTATION.json as the current implementation plan. Normal WebEng
 Studio is infrastructure: recursively nested tables, shared .tmpl definitions in #SITE. Build Routine, Prompt, Tool and MCP editors before Chat Editor. Tool and MCP preceding Chat is explicitly owner-confirmed. Project owns shared Symbolic Memory; each chat owns its independent History Context. No cross-chat history inheritance, no project-memory mutation by history reset/summary, no KE dependency. Chat consumes existing resources. All five editors plus project memory must work before KE development begins. Plan thoroughly; implement minimally. Preserve prior sandbox and library constraints. Exact new symbols and bindings remain unresolved; do not invent them or change locked contracts.
 
 Baseline c0088c463ee6ca5803b3b17ae9860ccb3f383d25: site.open/edit/save/publish and terminal Studio exist; normal browser integration is not yet complete. Owner previously reported 318/318 tests on an earlier increment only. No tests run for this documentation update. Next: inspect actual normal Expose and historical OTP implementation, wire minimal selected Studio actions into ordinary LAN WebEngine, then follow dependency order in the JSON. Owner runs local verification.
+
+
+## Static WebEngine projection increment — owner verification pending
+
+- [x] Opt-in normal WebEngine public-layout snapshot from #SITE .tmpl.
+- [x] Derived exact routes, shared navigation and nested panel geometry.
+- [x] Extend BUILD.site_local for real Expose GET, private binding
+  omission, raw source rejection and POST rejection (not run).
+- [ ] Owner verification: test build, test boot, then browser smoke.
+- [ ] Generic selected panel projector bindings, separate protected
+  OTP/TLS action ingress for interactive Studio. No editor routes or
+  authority in static WebEngine.
+- [ ] Routine / Prompt / Tool / MCP / project memory / Chat, then KE.

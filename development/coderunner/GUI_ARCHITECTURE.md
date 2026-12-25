@@ -254,3 +254,23 @@ composition; selecting its real IAM/local-or-parent authority, canonical
 resource providers, private security persistence and TLS configuration
 is the next gate. Do not silently grant a master session or allow the
 public WebEngine transport to mutate source. No REST semantics changed.
+
+
+## Static published SITE display (latest owner decision)
+
+The normal WebEngine is only the static browser display of .tmpl #SITE.
+Explicit `site: true` selects published layout and navigation from the
+normal selected mount. The restricted `site.tree published` producer
+calls the same declared-page resolver and project_site_layout functions
+as existing local SITE commands. At Expose.start the owning CS thread
+detaches one read-only route snapshot. HTTP workers see only the static
+asset table, never STATE, CS, source templates or panel binding attributes.
+The browser uses existing createSiteTreeIndex/createWebEngineShell and
+mountPanelLayout. Until actual selected panel projections exist, slots
+are visibly unbound; no fabricated content or inferred renderer identity.
+No static display implies public editor authority. The opt-in LAN preview
+has no OTP/TLS; private content and all interactions must wait for the
+separate protected ingress. No additional listeners, no new canonical
+format, no editor-specific WebEngine logic. Restart the selected Expose
+to refresh a newly published layout. The selected asset projection is
+derived in memory, not persisted as a separate hierarchy.

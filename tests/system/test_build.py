@@ -1884,6 +1884,8 @@ def test_module_install():
 def test_site_local():
     import os
     import json
+    import socket
+    import http.client
     from AIGMos import build, SOURCE_ROOT, default_exposes
     from system.lib.onboarding import configuration
     from system.lib.contracts.errors import Error
@@ -1902,7 +1904,22 @@ def test_site_local():
         cfg["state"]["bindings"]["#SITE"] = {"adapter": "sqlite", "config": {"path": "site.sqlite"}}
         (root / "config").mkdir()
         (root / "config/config.json").write_text(json.dumps(cfg))
-        (root / "config/exposes.json").write_text(json.dumps(default_exposes()))
+        with socket.socket() as reserve:
+            reserve.bind(("127.0.0.1", 0))
+            port = reserve.getsockname()[1]
+        catalog = default_exposes()
+        catalog["instances"][">webengine"].update(
+            site=True, bind_ip="127.0.0.1", port=port)
+        (root / "config/exposes.json").write_text(json.dumps(catalog))
+
+        def request(path, method="GET"):
+            client = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+            try:
+                client.request(method, path)
+                response = client.getresponse()
+                return response.status, response.read()
+            finally:
+                client.close()
         boot = build(root)
         try:
             boot.start()
@@ -1935,6 +1952,17 @@ def test_site_local():
             check(view["layout"]["children"][0]["cells"][0]["children"] ==
                   [{"type": "panel", "id": "status"}], "Private panel binding exported")
             check(view["tree"]["children"][0]["id"] == "routine", "Missing child")
+            published = call("site.tree published").require_success().value
+            check(set(published["layouts"]) == {"/", "/routine"}, "Missing published routes")
+            call("expose.start >webengine").require_success()
+            check(request("/")[0] == 200 and request("/routine")[0] == 200,
+                  "Published SITE pages not served")
+            status, body = request("/lib/webengine/site-data.js")
+            check(status == 200 and b"routine" in body and b"$private:status" not in body,
+                  "Private binding leaked or missing geometry")
+            check(request("/routine.tmpl")[0] == 404, "Raw template served")
+            check(request("/routine", "POST")[0] == 405, "Static SITE write accepted")
+            call("expose.stop >webengine").require_success()
             call("set $studio:draft " + json.dumps(page.replace('id="routine"', 'id="studio"'))).require_success()
             check(call("site.publish routine.tmpl").is_failure(), "Duplicate Page ID published")
             check(call("get #SITE:routine.tmpl").require_success().value == page,

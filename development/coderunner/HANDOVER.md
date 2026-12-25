@@ -155,3 +155,24 @@ Read CODER_IMPLEMENTATION.json as the current implementation plan. Normal WebEng
 Studio is infrastructure: recursively nested tables, shared .tmpl definitions in #SITE. Build Routine, Prompt, Tool and MCP editors before Chat Editor. Tool and MCP preceding Chat is explicitly owner-confirmed. Project owns shared Symbolic Memory; each chat owns its independent History Context. No cross-chat history inheritance, no project-memory mutation by history reset/summary, no KE dependency. Chat consumes existing resources. All five editors plus project memory must work before KE development begins. Plan thoroughly; implement minimally. Preserve prior sandbox and library constraints. Exact new symbols and bindings remain unresolved; do not invent them or change locked contracts.
 
 Baseline c0088c463ee6ca5803b3b17ae9860ccb3f383d25: site.open/edit/save/publish and terminal Studio exist; normal browser integration is not yet complete. Owner previously reported 318/318 tests on an earlier increment only. No tests run for this documentation update. Next: inspect actual normal Expose and historical OTP implementation, wire minimal selected Studio actions into ordinary LAN WebEngine, then follow dependency order in the JSON. Owner runs local verification.
+
+
+## Latest owner clarification — static WebEngine / .tmpl SITE
+
+WebEngine is a static display of #SITE, not an editor server. #SITE is
+the .tmpl tree, not a second JSON source or independent WebEngine layout.
+Normal explicitly selected WebEngine now snapshots the published tree
+through restricted `site.tree published` on Expose.start, using the
+shared resolver. Exact logical URLs serve one generic shell; existing
+SiteTree navigation and panel-layout geometry render in the browser.
+No source, draft, private binding or live CS endpoint is served. Slots
+without selected projection bindings show their IDs only. No editor
+logic is added to WebEngine. Snapshot refresh requires Expose stop/start.
+The read-only LAN preview is opt-in (`site: true`, explicit local/LAN
+bind); it has no authentication or TLS, so select only non-sensitive
+published layout. Never expose this port to the internet. Existing
+protected normal ingress with OTP/TLS remains required before remote
+editor interaction; IAM/AC final integration remains deferred. Next:
+select generic panel projections and separately authenticated action
+ingress, not a Studio-specific HTTP service. Owner test build/boot and
+manual steps in Studio README. No autonomous tests or runtime execution.

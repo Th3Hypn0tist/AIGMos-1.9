@@ -135,3 +135,37 @@ reading or replacing the shared draft slot. The older path-only command
 still publishes the saved draft. The selected StudioActions bridge is
 ready to be composed with live authenticated BOOT ingresses; no public
 browser route has been enabled yet.
+
+
+## Static WebEngine display (owner verification pending)
+
+After publishing the root and desired .tmpl pages, stop AIGMos and edit
+the existing `>webengine` entry in `config/exposes.json`, e.g.:
+
+```json
+">webengine": {"type":"webengine","site":true,"bind_ip":"127.0.0.1","port":8080}
+```
+
+Preserve the other instances and boot_order. For a trusted LAN preview,
+replace bind_ip with the actual private interface address. The selected
+#SITE mount is required; wildcard/public binds are rejected for this
+mode. This HTTP display has no login or TLS and is not an authenticated
+editor. Every published page's label, literal text and panel IDs will be
+visible to clients that can reach it. Select only non-sensitive content,
+restrict the port to the trusted LAN, and never forward to the internet.
+Protected panel actions will require separate OTP/TLS ingress.
+
+Start normally, then in CS:
+
+```text
+site.tree published
+expose.start >webengine
+```
+
+Open http://127.0.0.1:8080/ (or your selected LAN address). Navigate the
+derived site; nested layouts use the existing WebEngine renderer.
+Unbound panel slots display their IDs; they are not yet interactive.
+After publishing changes, `expose.stop >webengine` then
+`expose.start >webengine` refreshes the static snapshot.
+The normal default without site:true is unchanged. Test build/boot
+locally; the coding bot did not execute either test or the server.

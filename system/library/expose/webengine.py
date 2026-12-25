@@ -3,11 +3,13 @@
 # target: CP
 """Explicit WebEngine public transport (UNLOCKED).
 
-HC.EXPOSE owns lifecycle. HTTP serves only preselected public assets; no CS,
-DWH/STATE, Python execution, credential handling or filesystem routing.
-Protected composition must use a separate selected authenticated ingress.
+HC.EXPOSE owns lifecycle. HTTP serves only preselected public assets and
+optionally a detached published SITE snapshot; no request-time CS, DWH/STATE,
+Python execution, credential handling or filesystem routing. Protected panel
+actions must use a separate selected authenticated ingress.
 """
 import ipaddress
+import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -48,11 +50,12 @@ document.getElementById('engine-status').textContent =
 
 
 
-def public_assets(source_root, selected_pages=None):
+def public_assets(source_root, selected_pages=None, site=None):
     """Compose the public library and explicitly selected MetaModule assets.
 
-    selected_pages is trusted build/host input, not a dynamic directory,
-    client parameter or permission grant. Protected projections are not assets.
+    selected_pages and site are trusted build/host input, not a dynamic
+    directory, client parameter or permission grant. Protected projections
+    are not public assets.
     Multiple page URLs may coexist; the host selects any root page explicitly.
     """
     base = Path(source_root) / "system/library/WebLayoutMONO"
@@ -71,6 +74,87 @@ def public_assets(source_root, selected_pages=None):
             if path != "/" and (path in assets or path.startswith(("/lib/", "/style/"))):
                 raise ValueError("Reserved WebEngine public route")
             assets[path] = row
+    if site is not None:
+        for path, row in site_assets(site).items():
+            if path != "/" and path in assets:
+                raise ValueError("Conflicting selected SITE route")
+            assets[path] = row
+    return validate_public_assets(assets)
+
+
+# The shell and renderer are generic. Each logical page receives the same
+# static shell; published #SITE decides which logical URLs actually exist.
+_SITE_INDEX = b"""<!doctype html>
+<html lang="en" data-theme="dark"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIGMos WebEngine</title><link rel="stylesheet" href="/style/style.css">
+<script type="module" src="/lib/webengine/site-front.js"></script>
+</head><body><main id="site" role="status">Loading SITE...</main></body></html>"""
+_SITE_FRONT = b"""import { createSiteTreeIndex, resolveSiteNodeByPath } from './core/site-tree.js';
+import { createWebEngineShell } from './core/composition.js';
+import { mountPanelLayout, normalizePanelLayout } from './core/panel-layout.js';
+import snapshot from './site-data.js';
+
+const host = document.getElementById('site');
+try {
+  const tree = createSiteTreeIndex(snapshot.tree);
+  const path = location.pathname;
+  const node = resolveSiteNodeByPath(tree, path);
+  if (!node || !Object.hasOwn(snapshot.layouts, path)) throw new Error('Missing page');
+  const layout = snapshot.layouts[path];
+  const placements = [];
+  function visit(item) {
+    if (item.type === 'panel') placements.push({ id: item.id });
+    else for (const child of item.children ?? item.cells ?? []) visit(child);
+  }
+  visit(layout);
+  const composition = createWebEngineShell({ document, siteTree: tree,
+    currentPath: path, title: node.label });
+  composition.root.classList.add('we-site-preview');
+  const slots = mountPanelLayout(document, composition.page,
+    normalizePanelLayout(layout, placements));
+  for (const [id, slot] of slots) {
+    // No selected projector binding yet; never execute or infer one from ID.
+    slot.textContent = id;
+    slot.dataset.state = 'unbound';
+    slot.classList.add('we-layout-unbound');
+  }
+  document.title = node.label;
+  host.replaceWith(composition.root);
+} catch {
+  host.textContent = 'Published SITE unavailable';
+}
+"""
+
+
+def site_assets(site):
+    """Serialize a trusted public projection; not raw templates or STATE."""
+    if type(site) is not dict or set(site) != {"tree", "layouts"}:
+        raise ValueError("Invalid public SITE projection")
+    tree, layouts = site["tree"], site["layouts"]
+    if tree is None or type(layouts) is not dict:
+        raise ValueError("No published SITE pages")
+    paths = set()
+
+    def visit(node):
+        path = node["path"]
+        if (path in paths or path == "/lib" or path == "/style" or
+                path.startswith(("/lib/", "/style/", "/rest/")) or path == "/rest"):
+            raise ValueError("Reserved or duplicate SITE route")
+        paths.add(path)
+        for child in node["children"]:
+            visit(child)
+
+    visit(tree)
+    if set(layouts) != paths or "/" not in paths:
+        raise ValueError("Incomplete public SITE projection")
+    # JSON string literal passed to JSON.parse avoids JS object-literal
+    # semantics. It is an external module, never interpolated into HTML.
+    payload = json.dumps(site, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
+    data = ("export default JSON.parse(" + json.dumps(payload) + ");\n").encode("ascii")
+    assets = {path: (_HTML, _SITE_INDEX) for path in paths}
+    assets["/lib/webengine/site-data.js"] = (_JS, data)
+    assets["/lib/webengine/site-front.js"] = (_JS, _SITE_FRONT)
     return validate_public_assets(assets)
 
 
@@ -133,13 +217,17 @@ class _Server(ThreadingHTTPServer):
 
 class WebEngineBinding:
     """One public WebEngine endpoint. Does not start until Expose starts it."""
-    def __init__(self, source_root, bind_ip, port, errors, selected_pages=None):
+    def __init__(self, source_root, bind_ip, port, errors, selected_pages=None,
+                 site_provider=None):
         if (type(bind_ip) is not str or ipaddress.ip_address(bind_ip).version != 4
                 or type(port) is not int or not 1 <= port <= 65535):
             raise ValueError("Invalid WebEngine endpoint")
         self._source, self._bind, self._port = source_root, bind_ip, port
         self._errors = errors
         self._pages = None if selected_pages is None else validate_public_assets(selected_pages)
+        if site_provider is not None and not callable(site_provider):
+            raise ValueError("Invalid public SITE provider")
+        self._site_provider = site_provider
         self._server = self._thread = None
 
     def declared_endpoint(self):
@@ -150,7 +238,8 @@ class WebEngineBinding:
         if self._server is not None:
             self._errors.fail("WEBENGINE_LIFECYCLE", "WebEngine already active", "EXPOSE")
         try:
-            assets = public_assets(self._source, self._pages)
+            site = self._site_provider() if self._site_provider is not None else None
+            assets = public_assets(self._source, self._pages, site)
         except (OSError, ValueError):
             self._errors.fail("WEBENGINE_ASSETS", "Selected public WebEngine assets unavailable", "EXPOSE")
         try:

@@ -101,3 +101,15 @@
   min-height: 0;
   overflow: auto;
 }
+
+/* Read-only published SITE preview: unbound slots are visible, not active. */
+.we-site-preview .we-layout-layout {
+  height: calc(100vh - 12rem);
+  min-height: 20rem;
+}
+
+.we-layout-unbound {
+  border: var(--border-width) solid var(--border-color);
+  padding: var(--space-3);
+  color: var(--text-secondary);
+}
