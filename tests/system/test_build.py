@@ -880,6 +880,17 @@ def test_expose_share_session():
         finally:
             client.close()
     try:
+        # Browser form navigation requires a same-origin referrer policy:
+        # no-referrer would serialize even a valid form POST Origin as null.
+        client = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=2)
+        try:
+            client.request("GET", "/")
+            response = client.getresponse()
+            check(response.getheader("Referrer-Policy") == "same-origin",
+                  "Login response suppresses the browser's same-origin form Origin")
+            response.read()
+        finally:
+            client.close()
         status, page, _ = request("GET", "/")
         check(status == 200 and b"One-time password" in page and b"private site" not in page,
               "Uninvited root did not present only the login form")
@@ -890,6 +901,8 @@ def test_expose_share_session():
         payload = urlencode({"password": otp})
         check(request("POST", "/_expose/login", dict(headers, Origin="https://other.invalid"), payload)[0] == 403,
               "Cross-origin login admitted")
+        check(request("POST", "/_expose/login", dict(headers, Origin="null"), payload)[0] == 403,
+              "Opaque origin login admitted")
         status, _, cookie = request("POST", "/_expose/login", headers, payload)
         check(status == 303 and cookie and "Secure; HttpOnly; SameSite=Strict; Path=/" in cookie,
               "Invitation did not yield restricted browser cookie")
