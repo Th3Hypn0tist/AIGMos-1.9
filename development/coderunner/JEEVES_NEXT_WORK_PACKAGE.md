@@ -29,3 +29,18 @@ No new dependencies, parallel mechanisms, editor-specific servers, duplicate CS 
 - Remaining: general studio-wide multi-prompt composition and standalone alias editor
   package. The current model editor prepares a protected-owner command rather than
   applying changes live; existing system prompt inventory is not exposed wholesale.
+
+## New owner architecture decision (2026-12-25)
+
+This is a new design decision, not a defect against the previous requirements. It supersedes the alias/model ownership assumption in the scope and implementation checkpoint above.
+
+- Q_ALIAS = provider reference (provider type, endpoint and connection configuration).
+- MODEL = independent selection within the selected provider, including provider-native ModelFile identifiers.
+- CHAT = provider alias + model selection + explicit parameters + existing role/prompt/tool/memory/history bindings.
+- Multiple chats may select different models through the same provider alias.
+- Target: change the selected model without repinning the provider alias, restarting AIGMos or resetting chat history. Provider-specific loading and generation settings remain distinct; actual provider capabilities must be inspected.
+- Alias Editor manages providers; model selection and model settings are separate concerns. Reuse existing ownership and authorization boundaries; no parallel registry.
+- Context telemetry must correspond to the actual selected model and inference; invalidate stale measurements on model change.
+- External reference policy: study Unsloth and other implementations for workflows, functional patterns and failure modes only. Do not copy their code or introduce compatibility layers or dependencies. Derive implementation from AIGMos contracts and primitives.
+
+Status: documented new target, implementation pending. Exact schema and migration require inspection of current Q contracts. No runtime or locked contract changes in this documentation update.
