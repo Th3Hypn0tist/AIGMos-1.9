@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from development.coderunner.expose import initialize, compose, runner_names, SELECTIONS, flow, ROUTINE, DRAFT
+from development.coderunner.expose import initialize, compose, runner_names, SELECTIONS, flow, ROUTINE, DRAFT, EDITOR_ROUTINE
 from system.library.adapters.lib import LibraryAdapter
 from system.lib.contracts.errors import Error
 
@@ -86,6 +86,31 @@ def main():
                         time.sleep(.02)
                     assert json.loads(call("/rest/"+name+"/result")[1])=="Draft for "+name
                 assert json.loads(call("/rest/architecture")[1])=="# Architecture\nEntry: app.py"
+                assert b'id="editor" hidden' not in page
+                assert len(json.loads(call("/rest/editor/system/architecture")[1]))==4
+                assert json.loads(call("/rest/editor/draft")[1])==[]
+                draft=['set #CODERUNNER:STATUS "not executed"', 'get #CODERUNNER:STATUS']
+                def save_draft(value):
+                    assert call("/rest/editor/draft",value)[0]==204
+                    assert call("/rest/editor/save",True)[0]==204
+                    deadline=time.monotonic()+10
+                    while True:
+                        status=json.loads(call("/rest/editor/status")[1])
+                        pending=json.loads(call("/rest/editor/save")[1])
+                        stored=json.loads(call("/rest/editor/draft")[1])
+                        if status=="saved" and pending is False and stored==value: break
+                        if time.monotonic()>deadline: raise TimeoutError("Editor save did not complete")
+                        time.sleep(.02)
+                save_draft(["not.registered"])
+                try: call("/rest/editor/validate")
+                except urllib.error.HTTPError as error: assert error.code==500
+                else: raise AssertionError("Invalid draft validated")
+                save_draft(draft)
+                assert json.loads(call("/rest/editor/validate")[1])==2
+                assert json.loads(call("/rest/status")[1])=="complete"
+                try: call("/rest/editor/system/architecture",[])
+                except urllib.error.HTTPError as error: assert error.code==403
+                else: raise AssertionError("System routine write route accepted")
                 try: call("/rest/unknown/task","unselected")
                 except urllib.error.HTTPError as error: assert error.code==403
                 else: raise AssertionError("Unselected workflow write accepted")
@@ -99,6 +124,10 @@ def main():
             boot.execute("expose.start >webengine",token).require_success()
             for runner in runner_names("all"):
                 boot.execute("run.start "+runner,token).require_success()
+            assert boot.execute("run.validate "+EDITOR_ROUTINE,token).require_success().value==4
+            assert boot.execute("state.copy #REST:editor:draft &R:other.draft",token).is_failure()
+            assert boot.execute("state.copy #REST:unknown &R:coder.draft",token).is_failure()
+            assert boot.execute("state.copy #REST:editor:draft &R:coder.draft","wrong-token").is_failure()
             # Deliberately granted in the test installation: LIB R must still deny.
             assert boot.execute("set "+ROUTINE+" []",token).is_failure()
             for name in SELECTIONS:
@@ -117,7 +146,7 @@ def main():
             assert boot.execute("run.validate "+DRAFT,token).is_failure()
             worker=threading.Thread(target=client)
             worker.start()
-            deadline=time.monotonic()+40
+            deadline=time.monotonic()+60
             while not finished.is_set():
                 if time.monotonic()>deadline: raise TimeoutError("HTTP client timed out")
                 result=boot.step()
@@ -125,6 +154,8 @@ def main():
                 time.sleep(.002)
             worker.join()
             if failure: raise failure[0]
+            assert boot.execute("get "+DRAFT,token).require_success().value==[
+                'set #CODERUNNER:STATUS "not executed"', 'get #CODERUNNER:STATUS']
             boot.execute("expose.stop >webengine",token).require_success()
             assert boot.execute("expose.status",token).require_success().value[0]["status"]=="STOPPED"
             boot.execute('set #CODERUNNER:review:STATUS "running"',token).require_success()
@@ -136,6 +167,7 @@ def main():
             assert boot.execute("get #CODERUNNER:review:STATUS",token).require_success().value=="interrupted"
             assert boot.execute("get #CODERUNNER:REVIEW",token).require_success().value=="Draft for review"
             assert boot.execute("get #REST:review:run",token).require_success().value is False
+            assert boot.execute("run.validate "+DRAFT,token).require_success().value==2
         finally: boot.close()
         lib=LibraryAdapter(str(root/"library/routines"),"RW")
         try:

@@ -163,6 +163,24 @@
       "result_contract": "CS internal Outcome / CSo; no new result envelope",
       "effect": "write"
     },
+    "state.copy": {
+      "module_id": "BASIC",
+      "type": "command",
+      "operation_id": "state.copy",
+      "inputs": [
+        {
+          "name": "source",
+          "type_ref": "CS symbol reference"
+        },
+        {
+          "name": "target",
+          "type_ref": "CS symbol reference"
+        }
+      ],
+      "outputs": [],
+      "result_contract": "CS internal Outcome / CSo; no new result envelope",
+      "effect": "write"
+    },
     "state.eq": {
       "module_id": "BASIC",
       "type": "command",

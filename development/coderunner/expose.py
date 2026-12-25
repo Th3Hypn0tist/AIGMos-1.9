@@ -32,6 +32,12 @@ OUTPUT = "#CODERUNNER:ARCHITECTURE"
 STATUS = "#CODERUNNER:STATUS"
 ROUTINE = "&R.system:coderunner.architecture"
 DRAFT = "&R:coder.draft"
+EDITOR_SOURCE = "#REST:editor:draft"
+EDITOR_SUBMIT = "#REST:editor:save"
+EDITOR_STATUS = "#CODERUNNER:editor:STATUS"
+EDITOR_ROUTINE = "&R.system:coderunner.editor.save"
+EDITOR_RUNNER = "coderunner:editor:save"
+EDITOR_TRIGGER = "coderunner:submit:editor"
 ROLE = "#ROLES:system:coderunner_architect.role"
 EVENT = "coderunner:architecture"
 RUNNER = "coderunner:architecture"
@@ -98,17 +104,25 @@ def flow(name, legacy=False):
             "trigger": "coderunner:submit" if legacy else "coderunner:submit:" + name}
 
 
-def runner_names(selection, legacy=False):
-    return tuple(flow(name, legacy)["runner"] for name in selected_names(selection))
+def runner_names(selection, legacy=False, editor=True):
+    names = tuple(flow(name, legacy)["runner"] for name in selected_names(selection))
+    return names + ((EDITOR_RUNNER,) if editor and not legacy else ())
 
 
-def rest_routes(rows):
+def rest_routes(rows, editor=False):
     routes = {}
     for row in rows:
         for route, field in (("task", "task"), ("evidence", "evidence"), ("run", "submit"),
                              ("status", "status")):
             routes[row["route"] + route] = "get " + row[field]
         routes[row["result_route"]] = "get " + row["output"]
+    if editor:
+        routes.update({"editor:draft": "get " + DRAFT,
+                       "editor:save": "get " + EDITOR_SUBMIT,
+                       "editor:status": "get " + EDITOR_STATUS,
+                       "editor:validate": "run.validate " + DRAFT})
+        for row in rows:
+            routes["editor:system:" + row["name"]] = "get " + row["routine"]
     return routes
 
 
@@ -146,7 +160,7 @@ def initialize(root, profile, selection="all", console_config=None):
               "&R":{"adapter":"lib","config":{"directory":str(root/"library/routines"),"mode":"RW"}},
               "#MCP":{"adapter":"lib","config":{"directory":str(root/"MCP"),"mode":"R"}}}
     config={"state":{"backend":"mem","structured":True,"bindings":bindings},
-            "event":{"capacity":max(4,len(rows))},"runner":{"capacity":4},"ac":{"enabled":True},
+            "event":{"capacity":max(4,len(rows)+1)},"runner":{"capacity":4},"ac":{"enabled":True},
             "exp":{"source":"coderunner","path":"rest"}}
     (root/"config/config.json").write_text(json.dumps(config),encoding="utf-8")
     (root/"config/q.json").write_text(json.dumps(dict(default=profile, **{row["alias"]:profile for row in rows})),encoding="utf-8")
@@ -160,7 +174,7 @@ def initialize(root, profile, selection="all", console_config=None):
                   "boot_order": []}
         (root/"config/exposes.json").write_text(json.dumps(expose, indent=2), encoding="utf-8")
         (root/"config/coder.json").write_text(json.dumps({
-            "selection": selection, "ollama_port": console_config["ollama_port"], "scope_version": 2
+            "selection": selection, "ollama_port": console_config["ollama_port"], "scope_version": 3
         }, indent=2), encoding="utf-8")
     policy = declared_policy(profile, selection, console_config is not None)
     private=sqlite(str(root/"security.sqlite"))
@@ -172,7 +186,7 @@ def initialize(root, profile, selection="all", console_config=None):
     return policy
 
 
-def declared_policy(profile, selection, console=False, legacy=False):
+def declared_policy(profile, selection, console=False, legacy=False, editor=True):
     """Fixture declaration/initial grants; actual grants load from private AC."""
     rows = tuple(flow(name, legacy) for name in selected_names(selection))
     actions={DRAFT:("read","write"), "#MCP:filesystem:FS":("read",),
@@ -185,7 +199,13 @@ def declared_policy(profile, selection, console=False, legacy=False):
         actions["@" + row["runner"]] = ("write",)
         actions["%" + row["runner"]] = ("write",)
         commands.append("qc." + row["alias"])
-    actions.update({"?REST:"+name:("read",) for name in rest_routes(rows)})
+    editor = editor and not legacy
+    if editor:
+        commands.append("state.copy")
+        actions.update({EDITOR_SOURCE:("read","write"), EDITOR_SUBMIT:("read","write"),
+                        EDITOR_STATUS:("read","write"), EDITOR_ROUTINE:("read",),
+                        "@"+EDITOR_RUNNER:("write",), "%"+EDITOR_RUNNER:("write",)})
+    actions.update({"?REST:"+name:("read",) for name in rest_routes(rows, editor)})
     if console:
         actions[">webengine"] = ("read", "start", "stop")
         commands.extend(("ls", "expose.status", "expose.start", "expose.stop"))
@@ -197,11 +217,12 @@ def declared_policy(profile, selection, console=False, legacy=False):
 
 
 def compose(root, profile, provider, policy, token, endpoint, selection="all",
-            console_docs=None, legacy=False):
+            console_docs=None, legacy=False, editor=True):
     if legacy and selection == "all":
         raise ValueError("Legacy Coder installation selects one routine")
     rows = tuple(flow(name, legacy) for name in selected_names(selection))
-    rest = rest_routes(rows)
+    editor = editor and not legacy
+    rest = rest_routes(rows, editor)
     roles=Roles.from_roots(root/"roles",None)
     q=SelectedQ({profile["provider"]:provider},{profile["provider"]:"local"},roles,
                 {row["alias"]:{"role":row["role"],"role_digest":roles.pin(row["role"]),
@@ -245,11 +266,30 @@ def compose(root, profile, provider, policy, token, endpoint, selection="all",
             triggers[row["trigger"]] = ("state.eq "+row["submit"]+" true",runner)
             events[runner] = runner
             runners[runner] = routine
+        if editor:
+            for address,value in ((EDITOR_SOURCE,[]),(EDITOR_SUBMIT,False),
+                                  (EDITOR_STATUS,"ready"),(DRAFT,[])):
+                if not state.get_entry(address)[0]:
+                    state.set(address,value)
+            if (state.get_entry(EDITOR_SUBMIT)[1] is True
+                    or state.get_entry(EDITOR_STATUS)[1] == "saving"):
+                state.set(EDITOR_SUBMIT,False)
+                state.set(EDITOR_STATUS,"interrupted")
+            found,routine=state.get_entry(EDITOR_ROUTINE)
+            if not found:
+                raise ValueError("System editor save routine missing")
+            triggers[EDITOR_TRIGGER] = ("state.eq "+EDITOR_SUBMIT+" true",EDITOR_RUNNER)
+            events[EDITOR_RUNNER] = EDITOR_RUNNER
+            runners[EDITOR_RUNNER] = routine
         return triggers, events, runners
     def ter_setup(boundary,config,components):
         controls={(kind,row["runner"]):prefix+row["runner"] for row in rows
                   for kind,prefix in (("event","@"),("runner","%"))}
         triggers={row["trigger"] for row in rows}
+        if editor:
+            controls[("event",EDITOR_RUNNER)] = "@"+EDITOR_RUNNER
+            controls[("runner",EDITOR_RUNNER)] = "%"+EDITOR_RUNNER
+            triggers.add(EDITOR_TRIGGER)
         return boundary.ter_context(lambda name:token if name in triggers else None,
                                     lambda kind,name:controls[(kind,name)])
     def expose_setup(config,components,errors,ingress,restricted,authenticated):
@@ -268,7 +308,10 @@ def compose(root, profile, provider, policy, token, endpoint, selection="all",
                 result=row["result_route"].replace(":","/"), output=row["output"],
                 label=row["name"].title()) for row in rows)
         mime, page = assets["/"]
-        assets["/"] = (mime, page.decode("utf-8").replace("<!-- CODER_ROUTINES -->",options).encode("utf-8"))
+        page = page.decode("utf-8").replace("<!-- CODER_ROUTINES -->",options)
+        if editor:
+            page = page.replace('id="editor" hidden', 'id="editor"')
+        assets["/"] = (mime,page.encode("utf-8"))
         if console_docs is not None:
             assets = public_assets(HERE.parents[1], assets)
         host = endpoint["host"] + ("" if endpoint["port"] == 443 else ":"+str(endpoint["port"]))
@@ -331,12 +374,13 @@ def prepare_console(root, args):
             or set(coder) not in ({"selection", "ollama_port"},
                                   {"selection", "ollama_port", "scope_version"})
             or type(coder.get("scope_version", 1)) is not int
-            or coder.get("scope_version", 1) not in (1, 2)
+            or coder.get("scope_version", 1) not in (1, 2, 3)
             or coder["selection"] not in ("all", *SELECTIONS)
             or type(coder["ollama_port"]) is not int
             or not 1 <= coder["ollama_port"] <= 65535):
         raise ValueError("Invalid selected Coder profile")
     legacy = coder.get("scope_version", 1) == 1
+    editor = coder.get("scope_version", 1) == 3
     if legacy and coder["selection"] == "all":
         raise ValueError("Legacy installation cannot select all routines")
     if (type(expose) is not dict or set(expose) != {"instances", "boot_order"}
@@ -364,10 +408,10 @@ def prepare_console(root, args):
         raise ValueError("Selected installed model pin unavailable")
     token = secrets.token_urlsafe(32)
     endpoint = dict(row, bind=bind)
-    boot = compose(root, profile, provider, declared_policy(profile, selection, True, legacy),
-                   token, endpoint, selection, {"exposes": expose, "coder": coder}, legacy)
+    boot = compose(root, profile, provider, declared_policy(profile, selection, True, legacy, editor),
+                   token, endpoint, selection, {"exposes": expose, "coder": coder}, legacy, editor)
     url = "https://" + row["host"] + ("" if row["port"] == 443 else ":" + str(row["port"]))
-    return boot, token, url, runner_names(selection, legacy)
+    return boot, token, url, runner_names(selection, legacy, editor)
 
 
 def main():

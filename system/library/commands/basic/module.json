@@ -77,6 +77,13 @@
         },
         "interface_ref": "bindings.json#/interfaces/set"
       },
+      "state.copy": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/state/copy.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/state.copy"
+      },
       "state.eq": {
         "implementation": {
           "artifact_ref": "system/library/commands/state/eq.py",
@@ -128,6 +135,10 @@
       "effect": "write"
     },
     {
+      "command": "state.copy",
+      "effect": "write"
+    },
+    {
       "command": "state.eq",
       "effect": "compute"
     }
@@ -142,6 +153,7 @@
     "BOOT.basic_commands",
     "BOOT.basic_source_bindings",
     "BOOT.routine_validate",
+    "BOOT.state_copy",
     "BUILD.manifest_real_minimal"
   ],
   "dependency_class": "system",
@@ -170,6 +182,7 @@
     "run.stop",
     "run.validate",
     "set",
+    "state.copy",
     "state.eq"
   ],
   "target_requirements": [],

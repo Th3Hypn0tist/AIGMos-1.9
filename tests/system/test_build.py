@@ -1231,7 +1231,7 @@ def test_manifest_real_minimal():
         check(metadata["module_ids"] == ["BASIC", "MEM"], "Unexpected selected manifest owners")
         check(metadata["external_communication"] == [], "Unexpected direct communication declaration")
         check(metadata["communication_implementation_evidence"] == "unverified", "False isolation claim")
-        check(len(metadata["static_bindings"]["BASIC"]["bindings"]) == 11, "BASIC bindings incomplete")
+        check(len(metadata["static_bindings"]["BASIC"]["bindings"]) == 12, "BASIC bindings incomplete")
         check(len(metadata["static_bindings"]["MEM"]["bindings"]) == 8, "MEM bindings incomplete")
         for owner in metadata["module_ids"]:
             evidence = metadata["static_bindings"][owner]

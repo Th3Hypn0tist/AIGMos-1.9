@@ -40,5 +40,13 @@
     "set #REST:tool:run false",
     "qc.tool #CODERUNNER:TOOL_DRAFT #REST:tool:task",
     "set #CODERUNNER:tool:STATUS \"complete\""
-  ]
+  ],
+  "editor": {
+    "save": [
+      "set #CODERUNNER:editor:STATUS \"saving\"",
+      "set #REST:editor:save false",
+      "state.copy #REST:editor:draft &R:coder.draft",
+      "set #CODERUNNER:editor:STATUS \"saved\""
+    ]
+  }
 }

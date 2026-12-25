@@ -228,3 +228,25 @@ Track each routine with its exact symbol, step index, command identity, provider
   and interrupted restart. Owner execution pending. The generic .tmpl-driven editor
   projection, MCP tool loop, actual Studio authoring, prompts/bot/tool editors and
   explicit admission remain open. Same-workflow multi-client submission is not atomic.
+
+## Coder Routine Editor first vertical (owner execution pending)
+
+- Reusable draft editor in the existing HTTPS Coder page. Load the selected System
+  routine, load a User draft, optionally import an actual JSON string array from QC,
+  edit/reorder/add/remove CS lines, save and explicitly validate the saved draft.
+- System routine `&R.system:coderunner.editor.save` is an actual TER sequence:
+  status, submit reset, `state.copy #REST:editor:draft &R:coder.draft`, status.
+  The new BASIC `state.copy <source> <target>` uses the selected STATE facade for
+  both operations, requiring read and write authority separately; it never
+  interprets or executes the value. No REST ingress or AC semantics changed.
+- GET validation uses the existing restricted expression mapping to
+  `run.validate &R:coder.draft`. Invalid or empty drafts may be saved but cannot
+  validate. System LIB is R; the validated draft is not executable admission.
+- New development roots (scope_version 3) select the exact editor trigger, event,
+  runner, System save routine and resources. Existing roots remain unchanged;
+  editor is hidden if it was not selected. This is a fixed single draft slot,
+  not a simultaneous multi-client editor or the final .tmpl/DWH projector.
+- Owner tests cover typed copy, real registry correspondence, protected REST
+  save/read/validate, rejection, restart preservation and System R. Corrected
+  the earlier routine validation fixture to use a $ symbol for legacy indexed
+  objects; & requires an array. Tests not executed by the coding bot.

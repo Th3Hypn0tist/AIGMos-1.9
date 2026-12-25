@@ -181,3 +181,27 @@ the coding session.
 - Owner check: `PYTHONPATH=. python3 tests/coderunner_expose.py` now exercises all
   seven workflows, isolated input/output, command validation, unknown route denial,
   restart and prior LIB/Expose checks. Tests were not executed by the coding bot.
+
+## Routine Editor (scope version 3)
+
+Fresh Coder development roots now include the editor save runner at normal startup.
+In the browser connect using the operator token, select a System workflow and
+choose **Use selected System routine**, or load the existing User draft. Edit or
+reorder the CS lines. **Save draft** submits the fixed editor TER workflow;
+**Validate saved draft** checks the existing TER command closure without running
+the draft. The same persistent slot is available from local CS:
+
+```text
+get &R:coder.draft
+run.validate &R:coder.draft
+```
+
+The save input is ordinary REST STATE; the selected System save routine invokes
+the registered `state.copy` command, which separately checks source read and
+destination write through AC/STATE. No generic remote CS write endpoint or
+System library write is introduced. Clearing every row and saving stores an
+empty (invalid for execution) array. Existing version 1/2 roots retain their
+private configuration and grants; the browser hides this editor in those roots.
+This is the initial one-slot editor; no execution/admission, multi-client edit
+transaction or .tmpl/DWH projector is claimed. Owner checks: `test boot`,
+`test build`, and `PYTHONPATH=. python3 tests/coderunner_expose.py`.

@@ -247,7 +247,7 @@ def test_basic_source_bindings():
     names = register(registry, ErrorSystem(), object(), object(), None)
     registry.seal()
     expected = ("add", "delete", "event.emit", "get", "ls", "run.flush",
-                "run.start", "run.stop", "run.validate", "set", "state.eq")
+                "run.start", "run.stop", "run.validate", "set", "state.copy", "state.eq")
     check(registry.names() == expected, "Basic command surface changed")
     for name in expected:
         check(registry.source_path(name) ==
@@ -257,12 +257,13 @@ def test_basic_source_bindings():
     check(registry.effect("set") == "write", "Set effect changed")
     check(registry.effect("add") == "write", "Append effect changed")
     check(registry.effect("state.eq") == "compute", "Compute effect changed")
+    check(registry.effect("state.copy") == "write", "Copy effect changed")
     check(registry.resolve("basic") is None, "Composition is executable")
     check(registry.resolve("run") is None, "Family is executable")
     minimal = CommandRegistry()
     register(minimal, ErrorSystem(), object(), None, None)
     minimal.seal()
-    check(minimal.names() == ("add", "delete", "get", "ls", "set", "state.eq"),
+    check(minimal.names() == ("add", "delete", "get", "ls", "set", "state.copy", "state.eq"),
           "Pruned TER command registered")
 
 
@@ -273,22 +274,44 @@ def test_routine_validate():
             boot.start()
             for routine in (["set $changed true", "get $changed"],
                             {"10": "get $changed", "2": "set $changed true"}):
-                boot.execute("set &draft " + json.dumps(routine)).require_success()
-                result = boot.execute("run.validate &draft").require_success()
+                boot.execute("set $draft " + json.dumps(routine)).require_success()
+                result = boot.execute("run.validate $draft").require_success()
                 check(result.value == 2, "Wrong routine step count")
                 check(boot.execute("get $changed").is_failure(), "Validation executed a step")
-                check(boot.execute("get &draft").value == routine, "Validation mutated draft")
+                check(boot.execute("get $draft").value == routine, "Validation mutated draft")
             for routine, code in (([], "TER_ROUTINE"),
                                   (["unselected.command"], "TER_COMMAND"),
                                   (["ac.activate"], "TER_COMMAND"),
                                   (["get $x\nset $x true"], "TER_COMMAND"),
                                   ({"1": "get $x", "01": "get $y"}, "TER_ROUTINE")):
-                boot.execute("set &draft " + json.dumps(routine)).require_success()
-                result = boot.execute("run.validate &draft")
+                boot.execute("set $draft " + json.dumps(routine)).require_success()
+                result = boot.execute("run.validate $draft")
                 check(result.is_failure() and result.error.record["code"] == code,
                       "Invalid routine accepted")
             check(boot.execute("run.validate &missing").is_failure(), "Missing draft accepted")
-            check(boot.execute("run.validate &draft extra").is_failure(), "Extra operand accepted")
+            check(boot.execute("run.validate $draft extra").is_failure(), "Extra operand accepted")
+        finally:
+            boot.close()
+
+
+def test_state_copy():
+    with tempfile.TemporaryDirectory() as root:
+        boot = fixture(root, backend="mem", explicit=True)
+        try:
+            boot.start()
+            for value in (None, False, 0, "text", ["get $x"], {"nested": [1, 2]}):
+                boot.execute("set $source " + json.dumps(value)).require_success()
+                boot.execute("state.copy $source $target").require_success()
+                result = boot.execute("get $target").require_success().value
+                check(type(result) is type(value) and result == value, "Typed copy changed data")
+            boot.execute('set $source ["get $x"]').require_success()
+            boot.execute("state.copy $source &draft").require_success()
+            check(boot.execute("get &draft").value == ["get $x"], "Array copy failed")
+            check(boot.execute("state.copy $absent &draft").is_failure(), "Missing source accepted")
+            boot.execute("set $source 42").require_success()
+            check(boot.execute("state.copy $source &draft").is_failure(), "Invalid list accepted")
+            check(boot.execute("get &draft").value == ["get $x"], "Invalid copy mutated target")
+            check(boot.execute("state.copy $source &draft extra").is_failure(), "Extra operand accepted")
         finally:
             boot.close()
 
@@ -432,6 +455,7 @@ BOOT_CASES = (
     ("BOOT.basic_source_bindings", test_basic_source_bindings),
     ("BOOT.ter", test_boot_ter),
     ("BOOT.routine_validate", test_routine_validate),
+    ("BOOT.state_copy", test_state_copy),
     ("BOOT.ordered_list_storage", test_ordered_list_storage),
     ("BOOT.literal_append", test_literal_append),
     ("BOOT.diagnostic_config", test_boot_diagnostic_config),

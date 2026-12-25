@@ -26,6 +26,7 @@ GROUPS = (
                       "system/library/commands/add.py",
                       "system/library/commands/delete.py",
                       "system/library/commands/ls.py",
+                      "system/library/commands/state/copy.py",
                       "system/library/commands/state/eq.py",
                       "system/library/commands/run/start.py",
                       "system/library/commands/run/stop.py",

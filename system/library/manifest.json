@@ -241,6 +241,7 @@
     "commands/setup/expose/order.py",
     "commands/setup/expose/ports.py",
     "commands/setup/test.py",
+    "commands/state/copy.py",
     "commands/state/eq.py",
     "commands/test.py",
     "commands/test/bindings.json",
