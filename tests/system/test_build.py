@@ -1762,6 +1762,29 @@ def test_onboarding_system_library():
         selection = json.loads((source / "manifest.json").read_text())
         check(all((target / name).read_bytes() == (source / name).read_bytes()
                   for name in selection["files"]), "Imported library differs")
+        # Library import exposes definitions, not admitted TER routines.
+        cfg = json.loads((root / "config/config.json").read_text())
+        from system.lib.onboarding import library_bindings
+        from AIGMos import build
+        check(all(cfg["state"]["bindings"][name] == spec
+                  for name, spec in library_bindings().items()), "Definition mounts missing")
+        boot = build(root)
+        try:
+            boot.start()
+            routine = boot.execute("get #R:system:coderunner.architecture").require_success().value
+            check(type(routine) is list and len(routine) == 3, "System routine definition missing")
+            check(type(boot.execute("get #P:system:coder_routine").require_success().value) is str,
+                  "System prompt definition missing")
+            check(boot.execute('set #R:system:coderunner.architecture []').is_failure(), "System routine writable")
+            check(boot.execute('set #P:system:coder_routine "changed"').is_failure(), "System prompt writable")
+            check(boot.execute("get &coder:architecture").is_failure(), "Import created active routine")
+            check(boot.execute("run.start coderunner:architecture").is_failure(), "Import admitted runner")
+            boot.execute('set #R:draft ["get $example"]').require_success()
+            boot.execute('set #P:draft "prompt text"').require_success()
+            check(boot.execute("get #R:draft").require_success().value == ["get $example"], "User routine draft")
+            check(boot.execute("get #P:draft").require_success().value == "prompt text", "User prompt draft")
+        finally:
+            boot.close()
         import_system_library(root, SOURCE_ROOT)  # matching retry
         changed = target / "routines/coderunner.json"
         changed.write_text("changed")

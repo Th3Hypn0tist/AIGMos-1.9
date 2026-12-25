@@ -253,6 +253,8 @@
     "foundation_cp.py",
     "manifest.json",
     "panels/menupanel.py",
+    "prompts/coder_prompt.json",
+    "prompts/coder_routine.json",
     "roles/coderunner_architect.role",
     "roles/coderunner_editor.role",
     "roles/coderunner_implementation.role",

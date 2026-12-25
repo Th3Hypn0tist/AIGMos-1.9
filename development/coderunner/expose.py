@@ -440,42 +440,6 @@ def compose(root, profile, provider, policy, token, endpoint, selection="all",
         **q.boot_options(owners))
 
 
-def configure_console(args, ask=input, show=print, provider_factory=Ollama):
-    """First-run local operator selection; no model download or key creation."""
-    port = ask("Local Ollama port [11434]: ").strip()
-    args.ollama_port = int(port) if port else 11434
-    provider = provider_factory(port=args.ollama_port, mode="generate")
-    from http.client import HTTPException
-    try:
-        models = sorted(provider.installed())
-    except (OSError, ValueError, HTTPException) as error:
-        raise ValueError("Local Ollama inventory unavailable") from error
-    if not models:
-        raise ValueError("No installed local Ollama models")
-    for number, (name, digest) in enumerate(models, 1):
-        show(f"{number}: {name} ({digest[:12]})")
-    while True:
-        choice = ask("Model [1]: ").strip()
-        if not choice or (choice.isdecimal() and 1 <= int(choice) <= len(models)):
-            args.model, args.digest = models[int(choice or "1") - 1]
-            break
-    from system.lib.onboarding import DRAFT_DEFAULTS
-    default_ip = DRAFT_DEFAULTS["ip"]
-    args.bind = ask("Installation IPv4 address [" + default_ip + "]: ").strip() or default_ip
-    args.host = ask("Browser host [" + args.bind + "]: ").strip() or args.bind
-    value = ask("WebEngine HTTPS port [80]: ").strip()
-    args.port = int(value) if value else 80
-    tls = Path.home() / ".local/share/aigmos-coderunner-tls"
-    for field, filename in (("cert", "cert.pem"), ("key", "key.pem")):
-        default = tls / filename
-        label = "TLS certificate" if field == "cert" else "TLS private key"
-        value = ask(label + (" [" + str(default) + "]" if default.is_file() else "") + ": ").strip()
-        if not value and not default.is_file():
-            raise ValueError("A browser-trusted TLS identity is required")
-        setattr(args, field, str(Path(value).expanduser() if value else default))
-    args.initialize = True
-
-
 def prepare_console(root, args):
     """Normal console development profile; explicit fresh initialization."""
     if args.initialize:

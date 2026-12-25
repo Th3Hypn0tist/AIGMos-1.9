@@ -4,7 +4,7 @@
 """Validate, preview and explicitly publish the complete selected config."""
 import json
 from system.hc.cs.outcome import success
-from system.lib.onboarding import DRAFT_DEFAULTS
+from system.lib.onboarding import DRAFT_DEFAULTS, library_bindings
 
 
 def bind(errors, execute, prepare, publish):
@@ -26,6 +26,8 @@ def bind(errors, execute, prepare, publish):
         if type(library) is not int or library not in (0, 1):
             errors.fail("SETUP_VALUE", "Invalid System Library selection", "SETUP", cs=context)
         candidate["system_library_import"] = library == 1
+        if library == 1:
+            candidate["config.json"]["state"]["bindings"].update(library_bindings())
         lines = json.dumps(candidate, indent=2, ensure_ascii=True,
                            allow_nan=False).splitlines()
         execute("set $onboarding:preview " +

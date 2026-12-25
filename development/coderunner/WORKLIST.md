@@ -300,15 +300,12 @@ Track each routine with its exact symbol, step index, command identity, provider
   owner execution pending. The .tmpl-driven generic projection and actual
   prompt/routine admission still open.
 
-## Normal startup (owner clarification)
+## Owner correction — module-specific installation
 
-- `python3 AIGMos.py` is the normal command. An unprovisioned checkout offers
-  Local or protected Coder selection before the local onboarding/BOOT.
-- Coder setup selects a private existing or fresh root, local installed model
-  and digest, owner network address and existing TLS identity. On successful BOOT
-  the ignored launch marker remembers only the path, not credentials or policy.
-- Existing local configurations and private Coder roots are never overwritten.
-  Existing configured local checkouts can explicitly choose Coder once using
-  `--profile coder`. Expose is still controlled through the console.
-- Owner checks: `PYTHONPATH=. python3 tests/coderunner_launch.py` and the existing
-  Coder HTTPS fixture. Neither was executed by the coding bot.
+- One AIGMos entrypoint and one instance; no separate Coder profile, root or launch marker.
+- System Library import is definition provisioning only: #R:system and #P:system read-only, #R and #P user definition libraries read/write. System roles stay in their existing physical role library.
+- Imported routines are not & routines. Module-specific install is a separate explicit operation: each module owns its installation definition and selects its needed library definitions. No implicit runner, event, tool, role grant or Expose activation from import.
+- Coder installation still needs a real module-specific install operation and selected normal Q/QC/TER/AC/WebEngine composition. Validate every referenced CS command before admission; the ordinary local runtime does not yet include all of Coder's QC commands.
+- Owner checks: native BUILD.onboarding_system_library plus normal startup and Expose tests. No autonomous execution.
+
+MP/HardCore minimal build closure remains unchanged. LIB is an explicit CP build selection only; install and authoring are optional desktop/runtime capabilities, not requirements of AIGMos itself.

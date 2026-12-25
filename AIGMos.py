@@ -1,4 +1,4 @@
-# deps: ["TEST", "BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "HELP", "CS_VIEW", "STATIC_HTML", "WEBENGINE", "EXPOSE_CONTROL"]
+# deps: ["TEST", "BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "HELP", "CS_VIEW", "STATIC_HTML", "WEBENGINE", "EXPOSE_CONTROL", "LIB"]
 # libs: ["ERROR", "DEPENDENCY_VALIDATOR", "SOURCE_SNAPSHOT", "LOCAL_PROFILE", "PANEL_LIB", "ONBOARD_CONFIG"]
 # target: CP
 """AIGMos 1.9 selected local CP checkout entrypoint (POSIX console).
@@ -23,13 +23,14 @@ from system.boot import Boot, _root_valid, _boot_script
 from system.lib.contracts.errors import Error
 from system.lib.build.snapshot import Snapshot
 from system.lib.build.dependency_validator import ValidationError
-from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS, STATIC_CP_ROOTS, WEBENGINE_CP_ROOTS, LOCAL_ADAPTER_INTERFACES
+from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS, STATIC_CP_ROOTS, WEBENGINE_CP_ROOTS, LIB_CP_ROOTS, LOCAL_ADAPTER_INTERFACES
 from system.library.expose.static_html import instance_options as static_options, StaticHTMLBinding
 from system.library.expose.webengine import WebEngineBinding, DEFAULT_PORT as WEBENGINE_PORT
 from system.library.commands.expose_control import register as register_expose
 from system.library.commands.basic import register
 from system.library.adapters.mem import create_adapter as mem
 from system.library.adapters.sqlite import RootBoundSQLiteFactory
+from system.lib.onboarding import library_bindings, library_directory, provision_user_libraries
 
 
 SOURCE_ROOT = Path(__file__).resolve().parent
@@ -108,11 +109,14 @@ def _local_config(config, components):
                     return False
     state = config["state"]
     bindings = state["bindings"]
+    libraries = library_bindings()
+    selected_libraries = set(bindings).intersection(libraries)
     if (set(state) - {"backend", "structured", "bindings", "custom"}
             or state.get("backend", "sqlite") != "sqlite"
-            or state.get("structured", False) != ("#SETUPS" in bindings)
+            or state.get("structured", False) != ("#SETUPS" in bindings or bool(selected_libraries))
             or state.get("custom", [])
-            or set(bindings) - {"$SQLITE", "$MEM", "#SETUPS"}
+            or set(bindings) - ({"$SQLITE", "$MEM", "#SETUPS"} | set(libraries))
+            or (selected_libraries and selected_libraries != set(libraries))
             or "$SQLITE" not in bindings
             or set(config["event"]) != {"capacity"}
             or set(config["runner"]) - {"capacity", "modes"}
@@ -129,7 +133,10 @@ def _local_config(config, components):
         options = binding["config"]
         if type(options) is not dict:
             return False
-        if name == "$MEM":
+        if name in libraries:
+            if binding != libraries[name]:
+                return False
+        elif name == "$MEM":
             if binding["adapter"] != "mem" or options:
                 return False
         else:
@@ -146,12 +153,21 @@ def _local_dependencies(root, config, components):
     if not _root_valid(config) or not _local_config(config, components):
         return False
     bindings = config["state"]["bindings"]
+    for mount, spec in library_bindings().items():
+        if mount in bindings:
+            try:
+                library_directory(root, spec["config"]["directory"])
+            except (OSError, ValueError):
+                return False
     protected = (root / "config").resolve()
+    definition_dirs = tuple((root / spec["config"]["directory"]).resolve()
+                            for name, spec in library_bindings().items() if name in bindings)
     for mount in ("$SQLITE", "#SETUPS"):
         if mount not in bindings:
             continue
         path = (root / bindings[mount]["config"]["path"]).resolve()
-        if (path == protected or protected in path.parents
+        if (any(path == directory or directory in path.parents for directory in definition_dirs)
+                or path == protected or protected in path.parents
                 or path in ((root / "config.json").resolve(), (root / "boot.cs").resolve())):
             return False
     if "#SETUPS" in bindings:
@@ -254,6 +270,7 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
         nonlocal committed
         if candidate["system_library_import"] is True:
             import_system_library(root, SOURCE_ROOT)
+            provision_user_libraries(root)
         publish(root, candidate["config.json"], candidate["exposes.json"],
                 lambda config, exposes: _local_dependencies(root, config, {"exposes": exposes}))
         committed = True
@@ -344,7 +361,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
     root = Path(root).resolve()
     # Ordinary source closure gate before opening any selected adapter.
     # This is not a signature check or full installation/artifact validator.
-    roots = (CS_VIEW_ROOTS if interactive else LOCAL_CP_ROOTS) + STATIC_CP_ROOTS + WEBENGINE_CP_ROOTS
+    roots = (CS_VIEW_ROOTS if interactive else LOCAL_CP_ROOTS) + STATIC_CP_ROOTS + WEBENGINE_CP_ROOTS + LIB_CP_ROOTS
     if test_enabled:
         roots += TEST_CP_ROOTS
     report = selection(Snapshot(SOURCE_ROOT), "CP", roots)
@@ -412,9 +429,15 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
 
     # No selected durable TER definition source yet. An empty definition
     # set is explicit for this profile, not a recovery implementation.
-    return Boot("CP", str(root), ("$SQLITE", "$MEM", "#SETUPS"), (), "$SQLITE",
+    from system.library.adapters.lib import create_adapter as lib
+
+    def open_library(directory, mode, value_type=None):
+        return lib(str(library_directory(root, directory)), mode, value_type)
+
+    return Boot("CP", str(root), ("$SQLITE", "$MEM", "#SETUPS", *library_bindings()), (), "$SQLITE",
                 {"mem": (mem, ("storage", "navigation", "atomic_tree")),
-                 "sqlite": (RootBoundSQLiteFactory(root).open, ("storage", "navigation", "atomic_tree"))},
+                 "sqlite": (RootBoundSQLiteFactory(root).open, ("storage", "navigation", "atomic_tree")),
+                 "lib": (open_library, ("storage", "navigation"))},
                 None, restore, dependencies, contextual_command_setup=commands,
                 script_reader=scripts, expose_setup=expose_setup,
                 owners={"exposes": validate_exposes},
@@ -480,103 +503,11 @@ def console(boot, fd, interactive=False):
     return int(failed)
 
 
-def selected_coder_root(source):
-    """Owner-selected private Coder root; the file contains only its path."""
-    marker = Path(source) / ".aigmos-instance"
-    if not os.path.lexists(marker):
-        return None
-    if marker.is_symlink() or not marker.is_file():
-        raise ValueError("Invalid local installation selection")
-    path = Path(marker.read_text(encoding="utf-8").strip())
-    if not path.is_absolute():
-        raise ValueError("Invalid local installation path")
-    path = path.resolve()
-    if (path == Path(source).resolve() or
-            not (path / "config/config.json").is_file() or
-            not (path / "config/coder.json").is_file()):
-        raise ValueError("Selected Coder installation is incomplete")
-    return path
-
-
-def remember_coder_root(source, root):
-    """Publish a local launch selection, never replace owner configuration."""
-    marker = Path(source) / ".aigmos-instance"
-    root = Path(root).resolve()
-    if selected_coder_root(source) == root:
-        return
-    if (root == Path(source).resolve() or
-            not (root / "config/config.json").is_file() or
-            not (root / "config/coder.json").is_file()):
-        raise ValueError("Cannot select an unprovisioned Coder root")
-    # Publish only a complete file; never follow or replace a marker.
-    from tempfile import NamedTemporaryFile
-    temporary = None
-    try:
-        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=marker.parent,
-                                prefix=".aigmos-instance.", delete=False) as stream:
-            temporary = stream.name
-            stream.write(str(root) + "\n")
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.link(temporary, marker)
-    finally:
-        if temporary is not None:
-            os.unlink(temporary)
-
-
-def select_launch(args, interactive, source=SOURCE_ROOT, ask=input):
-    """Resolve the default invocation without granting or changing authority."""
-    source = Path(source).resolve()
-    if args.root is not None:
-        root = Path(args.root).expanduser().resolve()
-        profile = args.profile or ("coder" if (root / "config/coder.json").is_file() else "local")
-        return root, profile, False
-    if args.profile != "local":
-        remembered = selected_coder_root(source)
-        if remembered is not None:
-            return remembered, "coder", False
-    profile = args.profile
-    if profile is None and needs_onboarding(source) and interactive:
-        while True:
-            choice = ask("Installation [1: AIGMos / 2: AIGMos Coder] (1): ").strip()
-            if choice in ("", "1", "2"):
-                profile = "coder" if choice == "2" else "local"
-                break
-    if profile != "coder":
-        return source, "local", False
-    if not interactive or args.initialize:
-        raise ValueError("Choose a private Coder root in a local terminal")
-    default = Path.home() / ".local/share/aigmos/coder"
-    value = ask("Coder installation directory [" + str(default) + "]: ").strip()
-    root = Path(value).expanduser().resolve() if value else default.resolve()
-    if root == source or source in root.parents:
-        raise ValueError("Choose a private Coder directory outside the source checkout")
-    return root, "coder", True
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description="AIGMos 1.9 local CP runtime")
-    parser.add_argument("--root",
+    parser.add_argument("--root", default=str(SOURCE_ROOT),
                         help="Installation root containing config/config.json, config/exposes.json and optional boot.cs")
-    parser.add_argument("--profile", choices=("local", "coder"),
-                        help="Trusted local build selection; coder is the isolated development vertical")
-    parser.add_argument("--initialize", action="store_true", help="Provision a fresh Coder development root")
-    parser.add_argument("--routine", choices=("all","architecture","review","plan","implementation","routine","role","tool"),
-                        default="all", help="Selected Coder workflow set")
-    parser.add_argument("--model")
-    parser.add_argument("--digest")
-    parser.add_argument("--cert")
-    parser.add_argument("--key")
-    parser.add_argument("--bind", default="127.0.0.1")
-    parser.add_argument("--host")
-    parser.add_argument("--port", type=int, default=80)
-    parser.add_argument("--ollama-port", type=int, default=11434)
-    parser.add_argument("--num-ctx", type=int, default=24576)
-    parser.add_argument("--max-tokens", type=int, default=4096)
-    parser.add_argument("--timeout", type=int, default=900)
     args = parser.parse_args(argv)
-    if args.initialize and (args.profile != "coder" or args.root is None):
-        parser.error("--initialize is only for an explicitly selected new Coder root")
     if os.name != "posix":
         print("ERROR: This local CP console currently requires POSIX stdin",
               file=sys.stderr)
@@ -584,45 +515,23 @@ def main(argv=None):
     boot = None
     status = 1
     try:
+        root = Path(args.root).resolve()
         interactive = sys.stdin.isatty() and sys.stdout.isatty()
-        root, profile, remember = select_launch(args, interactive)
         view_info = {}
-        credential = None
-        if profile == "coder":
-            if not interactive or root == SOURCE_ROOT:
-                parser.error("Coder requires a separate private installation and local terminal")
-            from development.coderunner.expose import prepare_console, configure_console
-            if remember and not root.exists():
-                configure_console(args)
-            elif remember and not (root / "config/coder.json").is_file():
-                raise ValueError("Existing directory is not a Coder installation")
-            boot, credential, browser_url, runners = prepare_console(root, args)
-            view_info["name"] = "AIGMos Coder (development)"
-            boot.start()
-            for runner in runners:
-                boot.execute("run.start " + runner, credential).require_success()
-            if remember:
-                remember_coder_root(SOURCE_ROOT, root)
-            print("Browser URL after Expose start: " + browser_url)
-            print("Copy the volatile HTTPS bearer token:")
-            print(credential, flush=True)
-            input("Press Enter after copying; then /expose -> >webengine -> S. ")
-        else:
-            if needs_onboarding(root):
-                if not interactive:
-                    print("ERROR CONFIG_READ: config/config.json missing; onboarding requires an interactive terminal.",
-                          file=sys.stderr)
-                    return 1
-                if not onboard(root):
-                    print("Onboarding cancelled; no configuration created.", file=sys.stderr)
-                    return 1
-            boot = build(root, interactive, view_info)
-            boot.start()
+        if needs_onboarding(root):
+            if not interactive:
+                print("ERROR CONFIG_READ: config/config.json missing; onboarding requires an interactive terminal.",
+                      file=sys.stderr)
+                return 1
+            if not onboard(root):
+                print("Onboarding cancelled; no configuration created.", file=sys.stderr)
+                return 1
+        boot = build(root, interactive, view_info)
+        boot.start()
         if interactive:
             from system.view.engine import ViewEngine, PanelRegistry
             from system.view.cs_host import ConsoleSession, compose_console, run_console
-            session = ConsoleSession((boot.execute if credential is None else
-                                      lambda line: boot.execute(line, credential)), boot.step,
+            session = ConsoleSession(boot.execute, boot.step,
                                      view_info["name"] + " | AIGMos 1.9 | CS")
             template = (SOURCE_ROOT / "system/library/views/cs/view.tmpl").read_text(
                 encoding="utf-8")
@@ -635,11 +544,9 @@ def main(argv=None):
     except Error as error:
         _diagnostic(error)
     except ValidationError as error:
-        # Source validation diagnostics describe the selected source graph,
-        # not private runtime configuration. Preserve the precise failure.
         print("ERROR: Source validation failed: " + str(error), file=sys.stderr)
     except (OSError, ValueError, EOFError):
-        print("ERROR: Local runtime composition or console failed. Check installation, network, model and TLS configuration.", file=sys.stderr)
+        print("ERROR: Local runtime composition or console failed", file=sys.stderr)
     finally:
         if boot is not None:
             try:

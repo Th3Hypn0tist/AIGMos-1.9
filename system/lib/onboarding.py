@@ -78,6 +78,41 @@ def configuration(event_capacity, runner_capacity, *, instance_name="AIGMos",
     }
 
 
+def library_bindings():
+    """Definition-library addresses; these are not TER runner admissions."""
+    return {
+        "#R:system": {"adapter": "lib", "config": {"directory": "system/library/routines", "mode": "R"}},
+        "#P:system": {"adapter": "lib", "config": {"directory": "system/library/prompts", "mode": "R", "value_type": "text"}},
+        "#R": {"adapter": "lib", "config": {"directory": "library/routines", "mode": "RW"}},
+        "#P": {"adapter": "lib", "config": {"directory": "library/prompts", "mode": "RW", "value_type": "text"}},
+    }
+
+
+def library_directory(root, relative):
+    """Fixed owner-relative paths only; never traverse a linked directory."""
+    if relative not in {spec["config"]["directory"] for spec in library_bindings().values()}:
+        raise ValueError("Unselected definition library")
+    path = Path(root).resolve()
+    for part in relative.split("/"):
+        path = path / part
+        if path.is_symlink() or not path.is_dir():
+            raise ValueError("Invalid definition library directory")
+    return path
+
+
+def provision_user_libraries(root):
+    """Create missing user definition directories without replacing content."""
+    root = Path(root).resolve()
+    for relative in ("library/routines", "library/prompts"):
+        path = root
+        for part in relative.split("/"):
+            path = path / part
+            if not os.path.lexists(path):
+                path.mkdir(mode=0o700)
+            if path.is_symlink() or not path.is_dir():
+                raise ValueError("Invalid user library directory")
+
+
 def existing_exposes(root):
     """Read an existing owner document during trusted local provisioning.
 

@@ -4,35 +4,26 @@ UNLOCKED development installation. This launcher selects the existing AIGMos BOO
 HC.EXPOSE, HTTPS REST, CS, TER, Q/QC, IAM/AC, STATE, DWH and SQLite. No standalone
 runtime, no production policy changes, no arbitrary CS endpoint.
 
-## Normal launch (recommended)
+## Normal launch (owner correction)
 
 ```bash
 python3 AIGMos.py
 ```
 
-On an unprovisioned checkout, select **2: AIGMos Coder**. Select a new
-private installation directory outside the source checkout or enter the path of
-an already provisioned Coder root. For a new installation, select an installed
-local Ollama model (the exact digest is selected automatically), the installation
-network address, exact browser host, port (80 by default) and existing TLS
-certificate/key. The launcher does not download models or generate certificates.
-If a local AIGMos installation is already configured in this checkout, it is
-preserved; use `python3 AIGMos.py --profile coder` once to choose the separate
-Coder installation.
+AIGMos has one ordinary instance. The previous installation profile chooser
+and private Coder launch selection were incorrect and have been removed.
+Onboarding's existing System Library import installs definition files and
+selects `#R:system`, `#P:system` (R) and `#R`, `#P` (RW). They are
+library definitions, not live `&` routines or TER runner registrations.
+The separate module-specific install operation must perform actual installation,
+with command closure validation and explicit bindings. Import never starts
+a runner or opens an Expose. Roles remain in the existing System role library.
 
-After successful BOOT, the checkout-local, ignored `.aigmos-instance` file
-remembers only the selected directory. Subsequent **`python3 AIGMos.py`**
-launches that instance without repeating configuration or passing CLI options.
-The actual model, IP and TLS/Expose settings are read from the selected root's
-owner configuration. Expose is still started manually from `/expose` →
-`>webengine` → S. Copy the volatile HTTPS bearer token from the local console.
-To run the ordinary local installation without changing the saved selection,
-use `--profile local`. To forget the selection, remove only the local
-`.aigmos-instance` file; the private installation and its grants remain intact.
-
-The selected profile is still the protected development composition, not a
-migration into an existing non-AC local runtime. Older Coder roots retain their
-scope and grants; select a fresh root to get both current editors.
+The normal `/expose` panel remains the entry to WebEngine. The protected
+Coder fixture below is historical development evidence; the normal Coder
+MetaModule installation and its authenticated QC/event/WebEngine bindings
+still require integration. Do not follow the older profile instructions
+as normal installation steps.
 
 ## Historical explicit development launch
 
@@ -153,46 +144,11 @@ has been introduced. The next step is explicit authenticated foundation
 selection and Coder composition through that boundary, not a second
 runtime or listener specific to Coder.
 
-## Normal console: protected Coder development profile
+## Retired Coder-specific console profile
 
-Owner-test now uses the normal entry point with an explicit development
-composition, rather than a separate Coder HTTP process. Use a fresh separate
-installation directory; the normal existing installation is not migrated.
-
-```bash
-python3 AIGMos.py --profile coder --root /path/to/new-coder-test \
-  --initialize --model <installed-ollama-model> --digest <model-sha256> \
-  --cert /path/to/server-cert.pem --key /path/to/server-key.pem \
-  --port 8443
-```
-
-TLS is mandatory for the bearer token. Use a certificate trusted by your
-browser and matching its exact host. For LAN use choose `--bind` and
-`--host` explicitly at initialization, rather than embedding a machine IP
-in source. No need to run AIGMos as root. The default recommendation is 80;
-8443 is an example of a nonprivileged HTTPS port.
-
-Copy the ephemeral operator token shown locally; enter the normal console,
-type `/expose`, select `>webengine`, S. Open the reported HTTPS URL, enter
-the token and submit an architecture task with manually supplied evidence.
-Stop with X. Restart the same isolated installation without initialization:
-
-```bash
-python3 AIGMos.py --profile coder --root /path/to/new-coder-test
-```
-
-New installations select all seven routines by default. Choose a narrower set with
-`--routine architecture` (or any individual routine) at initialization. The browser
-selects a workflow without restarting BOOT. Older single-routine roots retain their
-original paths, roles and grants; no automatic upgrade of private policy.
-The development profile uses its existing one-user fixture admission and
-the pinned local Ollama adapter. Do not treat it as a production multiuser
-deployment. The existing public transport of the ordinary local profile is
-unchanged. The full Coder editors, generic DWH page provider, live MCP
-loop and sandbox are not yet integrated. Owner checks:
-`PYTHONPATH=. python3 tests/coderunner_expose.py`; native authenticated
-Expose cases include EXPOSE.guarded_local_control. No tests were run in
-the coding session.
+The separate Coder startup profile is removed. Earlier scope-version fixture
+tests are retained as development evidence only; they do not represent
+module installation in the normal AIGMos instance.
 
 ## Seven-workflow increment (owner execution pending)
 

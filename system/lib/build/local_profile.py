@@ -41,6 +41,7 @@ GROUPS = (
         "system/library/commands/expose/start.py","system/library/commands/expose/stop.py",
         "system/library/commands/expose/status.py")),
     ("MEM","system",("system/library/adapters/mem.py",)),
+    ("LIB","system",("system/library/adapters/lib.py",)),
     ("FILE","system",("system/library/adapters/file.py",)),
     ("SQLITE","system",("system/library/adapters/sqlite.py",)),
     ("IMPORT.CODE","system",("system/library/commands/import/code.py",)),
@@ -87,6 +88,7 @@ PLATFORM = ("json","math","os","secrets","stat","sqlite3","pathlib","fnmatch",
 TEST_CP_ROOTS = ("TEST",)
 STATIC_CP_ROOTS = ("STATIC_HTML", "EXPOSE_CONTROL")
 WEBENGINE_CP_ROOTS = ("WEBENGINE",)
+LIB_CP_ROOTS = ("LIB",)
 LOCAL_CP_ROOTS = ROOTS + ("SQLITE", "IMPORT.CODE", "HELP")
 CS_VIEW_ROOTS = LOCAL_CP_ROOTS + ("VIEW_ENGINE", "CS_VIEW")
 PANEL_CP_ROOTS = LOCAL_CP_ROOTS + ("MENUPANEL", "DIALOG")
