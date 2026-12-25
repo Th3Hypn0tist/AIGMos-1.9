@@ -185,6 +185,8 @@ class ConsoleSession:
             if "sharing_modes" in ep:
                 available = mode == "local" or mode in ep["sharing_modes"]
                 lines.append("    Visibility: " + mode.upper() + (" (TLS owner setup required)" if not available else ""))
+                if mode == "lan" and selected.get("scheme") == "http":
+                    lines.append("    Trusted LAN only (HTTP)")
                 if mode == "public":
                     lines.append("    Public IPv4: " + selected.get("public_ip", "not configured"))
                 if row["status"] == "RUNNING":

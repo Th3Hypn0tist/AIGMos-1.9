@@ -738,11 +738,13 @@ def test_local_cs_view_help():
 
 
 def test_expose_share_session():
-    from AIGMos import default_exposes, expose_options, expose_sharing, chat_expose_entry
+    from AIGMos import default_exposes, expose_options, expose_sharing, chat_expose_entry, local_site_sharing
     from system.library.expose.rest_http_cp import ShareSession, ShareableRESTBinding
     clock = [0]
     invite = ShareSession(lambda: clock[0])
-    password = invite.password
+    password = invite.take_password()
+    check(invite.take_password() is None and type(invite.password_digest) is bytes,
+          "Invitation retained as plaintext after issue")
     check(not invite.valid([]), "Unauthenticated share admitted")
     check(invite.redeem("wrong") is None, "Incorrect password admitted")
     token = invite.redeem(password)
@@ -758,13 +760,17 @@ def test_expose_share_session():
     clock[0] = 0
     invite = ShareSession(lambda: clock[0])
     clock[0] = 600
-    check(invite.redeem(invite.password) is None, "Expired invitation admitted")
+    check(invite.redeem(invite.take_password()) is None, "Expired invitation admitted")
     clock[0] = 0
     invite = ShareSession(lambda: clock[0])
     for _ in range(8):
         check(invite.redeem("wrong") is None, "Wrong password admitted")
     check(invite.redeem(invite.password) is None, "Attempt ceiling bypassed")
 
+    simple = local_site_sharing({})
+    check(simple["lan"]["bind_ip"] == "0.0.0.0" and simple["lan"]["scheme"] == "http"
+          and "127.0.0.1" in simple["lan"]["hosts"] and "public" not in simple,
+          "Default LAN needs TLS or implicitly exposed PUBLIC")
     catalog = default_exposes()
     catalog["instances"][">chat"] = {
         "type": "webengine", "site": "#SITE:chat", "interactive": True,
@@ -820,7 +826,7 @@ def test_expose_share_session():
     rejects(lambda: expose_options(catalog), "explicit external IPv4 bind")
 
     # Exercise the actual HTTP gate independently of certificate provisioning.
-    # This fixture is isolated loopback only; production sharing always uses TLS.
+    # This fixture is isolated loopback only; the public TLS layer is separate.
     import http.client
     import threading
     from http.server import HTTPServer
@@ -835,7 +841,7 @@ def test_expose_share_session():
             return 200, b'"private"'
     server = HTTPServer(("127.0.0.1", 0), _ShareHandler)
     server.share = ShareSession()
-    otp = server.share.password
+    otp = server.share.take_password()
     server.mapping = Mapping()
     server.scheme = "https"
     server.visibility = "public"
@@ -869,6 +875,20 @@ def test_expose_share_session():
               "POST without same-origin proof admitted")
         server.share.close()
         check(request("GET", "/rest/history", auth)[0] == 401, "Revoked session admitted")
+        server.scheme = "http"
+        server.visibility = "lan"
+        server.share = ShareSession(secure=False)
+        otp = server.share.take_password()
+        status, _, cookie = request("POST", "/_expose/login",
+                                    dict(headers, Origin="http://" + host),
+                                    urlencode({"password": otp}))
+        check(status == 303 and cookie and "Secure;" not in cookie and "HttpOnly;" in cookie,
+              "LAN HTTP invitation did not yield usable session")
+        auth = {"Cookie": cookie.split(";", 1)[0]}
+        check(request("GET", "/rest/history", auth)[1] == b'"private"', "LAN session rejected")
+        from system.library.expose.rest_http_cp import is_lan
+        check(not is_lan("1.2.3.4") and is_lan("192.168.1.5") and is_lan("127.0.0.1"),
+              "LAN peer filter failed")
     finally:
         server.shutdown()
         thread.join(timeout=2)

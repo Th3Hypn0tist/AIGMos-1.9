@@ -96,7 +96,7 @@ class Expose:
         try:
             prepare(visibility)
         except ValueError:
-            self.errors.fail("EXPOSE_SHARE", "Sharing mode requires provisioned TLS owner configuration", "HC.EXPOSE")
+            self.errors.fail("EXPOSE_SHARE", "Sharing unavailable; choose LAN for local testing, provision TLS for PUBLIC", "HC.EXPOSE")
         try:
             self._open(name)
             invitation = take()

@@ -6,9 +6,20 @@ S to start. K reissues an invitation (restart; existing session revoked).
 No external listener starts on BOOT, regardless of the previous choice.
 The operation returns its password once, and status does not contain it.
 
-## Owner provisioning
+## Quick LAN test
 
-Before selecting an external visibility, add the following optional object
+With no sharing configuration, stop the selected interactive SITE and
+choose LAN then Start. The listener binds 0.0.0.0, allows only RFC1918 and
+loopback peers and actual local private/loopback Host addresses. The initial
+password is randomly generated, stored only as SHA-256 after issue, and
+exchanged once for a session whose token is also stored as SHA-256.
+No TLS certificate or extra setup is required in this trusted-LAN test mode.
+HTTP does not encrypt the password, session, or chat. Do not forward this
+listener through a router or proxy, or use it on an untrusted network.
+
+## Optional TLS owner provisioning
+
+For PUBLIC or encrypted LAN, add the following optional object
 to the existing interactive instance in config/exposes.json. Keep its base
 bind_ip at 127.0.0.1, and retain its site, interactive, port and type fields.
 
@@ -34,17 +45,18 @@ Replace the example interface, DNS names and paths with actual installation
 values, including the actual public IPv4 (or omit public_ip if unknown).
 One mode or both may be provisioned. The certificate must be valid
 and trusted by the intended browser for the selected hostname. The private
-key must be accessible to AIGMos and protected from other users. Each mode
+key must be accessible to AIGMos and protected from other users. Each configured mode
 uses the existing instance port (default 80 for new WebEngine instances).
 An existing port remains unchanged until explicitly edited. HTTPS on port 80
 is displayed with its explicit port number. Restart AIGMos after changing owner
 configuration; external forwarding/DNS/firewall are not managed by AIGMos.
 Use a dedicated hostname, not a shared origin with an unrelated application.
 Use a separate TLS certificate per hostname where needed. No self-signed
-certificate generation or plaintext external fallback is provided.
+certificate generation or plaintext PUBLIC fallback is provided.
 
-LAN selects an explicit RFC1918 interface; requests are accepted only from
-RFC1918 peer addresses. This does not control NAT or a router's firewall.
+Default LAN selects all interfaces but only RFC1918 or loopback peers and
+local private/loopback Host addresses. Configured TLS LAN uses its explicit
+RFC1918 bind and selected host. This does not control NAT or a router's firewall.
 PUBLIC selects 0.0.0.0 (every IPv4 interface) only while explicitly started.
 The panel previews this bind and the configured public IPv4/HTTPS host even
 while stopped. Behind NAT the public IPv4 is not inferable from a wildcard
@@ -61,10 +73,10 @@ expose.start >jeeves_chat public
 
 An external start returns a random invitation usable once within ten minutes.
 Eight failed attempts invalidate admission until restart. A successful login
-sets an opaque per-listener Secure/HttpOnly/SameSite=Strict cookie. The session
+sets an opaque per-listener HttpOnly/SameSite=Strict cookie (Secure on TLS). The session
 expires on the server after eight hours, and stop/restart revokes it. All SITE
 assets and panel reads/writes require the session. POST requires a matching
-HTTPS Origin; Host is explicitly selected. The invitation is not a general
+Origin; Host is explicitly selected. The invitation is not a general
 CS or IAM credential. Do not copy it into chat history or scripts.
 
 The current interactive SITE composition is local AC-off only, and exposes

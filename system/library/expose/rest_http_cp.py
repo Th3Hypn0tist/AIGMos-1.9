@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import ssl
 import ipaddress
 import secrets
+import hashlib
 import time
 from urllib.parse import parse_qs
 from system.library.expose.rest import AuthenticatedRest, _valid_credential
@@ -181,26 +182,32 @@ class LocalRESTBinding:
 
 class ShareSession:
     """One bounded, ephemeral invitation; no STATE, IAM or CS credential."""
-    def __init__(self, clock=time.monotonic):
+    def __init__(self, clock=time.monotonic, secure=True):
         self.clock = clock
-        self.password = secrets.token_urlsafe(24)
+        self._issued = secrets.token_hex(16)
+        self.password_digest = hashlib.sha256(self._issued.encode("ascii")).digest()
         self.invite_deadline = clock() + 600
         self.session = None
         self.session_deadline = 0
         self.attempts = 0
-        self.cookie = "__Host-AIGMos-" + secrets.token_hex(8)
+        self.cookie = ("__Host-AIGMos-" if secure else "AIGMos-LAN-") + secrets.token_hex(8)
+
+    def take_password(self):
+        value, self._issued = self._issued, None
+        return value
 
     def redeem(self, value):
-        if (self.password is None or self.clock() >= self.invite_deadline
+        if (self.password_digest is None or self.clock() >= self.invite_deadline
                 or self.attempts >= 8):
             return None
         self.attempts += 1
-        if type(value) is not str or not value.isascii() or not secrets.compare_digest(self.password, value):
+        if type(value) is not str or not value.isascii() or not secrets.compare_digest(self.password_digest, hashlib.sha256(value.encode("ascii")).digest()):
             return None
-        self.password = None
-        self.session = secrets.token_urlsafe(32)
+        self.password_digest = self._issued = None
+        token = secrets.token_urlsafe(32)
+        self.session = hashlib.sha256(token.encode("ascii")).digest()
         self.session_deadline = self.clock() + 28800
-        return self.session
+        return token
 
     def valid(self, cookies):
         if self.session is None or self.clock() >= self.session_deadline:
@@ -209,17 +216,18 @@ class ShareSession:
                    for header in cookies for piece in header.split(";")
                    if piece.strip().startswith(self.cookie + "=")]
         return (len(matches) == 1 and matches[0].isascii()
-                and secrets.compare_digest(self.session, matches[0]))
+                and secrets.compare_digest(self.session, hashlib.sha256(matches[0].encode("ascii")).digest()))
 
     def close(self):
-        self.password = self.session = None
+        self.password_digest = self._issued = self.session = None
 
 
 _LAN = tuple(ipaddress.ip_network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
 
 
 def is_lan(ip):
-    return any(ipaddress.ip_address(ip) in net for net in _LAN)
+    address = ipaddress.ip_address(ip)
+    return address.is_loopback or any(address in net for net in _LAN)
 
 
 class _ShareHandler(_Handler):
@@ -245,7 +253,7 @@ class _ShareHandler(_Handler):
         if cookie is not None:
             self.send_header("Location", "/")
             self.send_header("Set-Cookie", self.server.share.cookie + "=" + cookie +
-                             "; Secure; HttpOnly; SameSite=Strict; Path=/")
+                             (";" + (" Secure;" if self.server.scheme == "https" else "") + " HttpOnly; SameSite=Strict; Path=/"))
         self.end_headers()
         if body:
             self.wfile.write(body)
@@ -255,7 +263,7 @@ class _ShareHandler(_Handler):
         host = self.headers.get_all("Host") or []
         origin = self.headers.get_all("Origin") or []
         if (len(host) != 1 or host[0] not in self.server.allowed_hosts
-                or (origin and origin != ["https://" + host[0]])
+                or (origin and origin != [self.server.scheme + "://" + host[0]])
                 or (self.command == "POST" and not origin)
                 or (self.server.visibility == "lan" and not is_lan(self.client_address[0]))):
             return self._login_response(403)
@@ -305,15 +313,22 @@ class ShareableRESTBinding(LocalRESTBinding):
         if self._visibility == "local":
             return super().start()
         row = self._sharing[self._visibility]
-        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        tls.minimum_version = ssl.TLSVersion.TLSv1_2
-        tls.load_cert_chain(row["certfile"], row["keyfile"], password=lambda: "")
+        scheme = row.get("scheme", "https")
+        if scheme != "https" and (scheme != "http" or self._visibility != "lan"):
+            raise ValueError("Unencrypted sharing is limited to LAN")
+        tls = None
+        if scheme == "https":
+            tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            tls.minimum_version = ssl.TLSVersion.TLSv1_2
+            tls.load_cert_chain(row["certfile"], row["keyfile"], password=lambda: "")
+        hosts = row.get("hosts", [row.get("host")])
+        suffix = "" if self._port == (443 if scheme == "https" else 80) else ":" + str(self._port)
         assets = validate_public_assets(self._asset_provider())
-        share = ShareSession()
+        share = ShareSession(secure=scheme == "https")
         server = _Server((row["bind_ip"], self._port), _ShareHandler)
         server.mapping = self._mapping
-        server.scheme = "https"
-        server.allowed_hosts = (row["host"] + (":" + str(self._port) if self._port != 443 else ""),)
+        server.scheme = scheme
+        server.allowed_hosts = tuple(host + suffix for host in hosts)
         server.tls = tls
         server.public_assets = assets
         server.share = share
@@ -321,7 +336,7 @@ class ShareableRESTBinding(LocalRESTBinding):
         server.timeout = 0
         self._server = server
         self._share = share
-        self._invitation = share.password
+        self._invitation = share.take_password()
 
     def take_invitation(self):
         value, self._invitation = self._invitation, None
@@ -331,8 +346,12 @@ class ShareableRESTBinding(LocalRESTBinding):
         endpoint = super().declared_endpoint()
         choices = {}
         for mode, row in self._sharing.items():
-            choice = {"bind_ip": row["bind_ip"], "host": row["host"], "port": self._port,
-                      "scheme": "https", "authenticated": True, "service": "webengine"}
+            choice = {"bind_ip": row["bind_ip"], "port": self._port,
+                      "scheme": row.get("scheme", "https"), "authenticated": True, "service": "webengine"}
+            if "hosts" in row:
+                choice["hosts"] = list(row["hosts"])
+            else:
+                choice["host"] = row["host"]
             if mode == "public" and "public_ip" in row:
                 choice["public_ip"] = row["public_ip"]
             choices[mode] = choice

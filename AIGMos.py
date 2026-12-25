@@ -517,6 +517,18 @@ def attach_local_q(q, chats, registry, execute, restricted, components, errors):
     return q
 
 
+def local_site_sharing(sharing):
+    """Provide an explicitly selected, private-peer-only HTTP test listener."""
+    from system.lib.expose_ports import local_ipv4
+    networks = tuple(ipaddress.ip_network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
+    selected = dict(sharing or {})
+    if "lan" not in selected:
+        hosts = ["127.0.0.1"] + [value for value in local_ipv4()
+                                 if any(ipaddress.ip_address(value) in net for net in networks)]
+        selected["lan"] = {"bind_ip": "0.0.0.0", "scheme": "http", "hosts": hosts}
+    return selected
+
+
 def make_site_projection(source, port, errors, execute, restricted, target, chats, jobs, sharing=None):
     from system.library.expose.site_projection import SiteProjection
     from system.library.expose.webengine import public_assets
@@ -541,7 +553,7 @@ def make_site_projection(source, port, errors, execute, restricted, target, chat
     return SiteProjection(port, errors, execute, restricted, select,
                           lambda site, projectors: public_assets(source, site=site, projectors=projectors),
                           {alias: row for alias, row in chats.items()
-                           if row["root"] == "$Q:" + target[len("#SITE:"):]}, jobs, sharing)
+                           if row["root"] == "$Q:" + target[len("#SITE:"):]}, jobs, local_site_sharing(sharing))
 
 
 def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provider=None):
