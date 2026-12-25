@@ -269,7 +269,10 @@ class StudioPanel:
             lines = session.inspector_lines()
         elif self.part == "status":
             prompt = (session.prompt + "> " + session.input) if session.prompt else session.status
-            lines = (session.path + (" | unsaved" if session.dirty else ""), prompt)
+            marker = ("> " if session.workspace_active else "  ") if hasattr(session, "workspace_active") else ""
+            lines = (marker + session.path + (" | unsaved" if session.dirty else ""), prompt)
+            if getattr(session, "workspace_active", False):
+                lines += ("F6 next editor | Esc exit workbench",)
         else:
             lines = ("Up/Down select | R Row | C Cell | A Panel | +/- Size | [ ] Reorder",
                      "E Attribute | M Mark/V Move | D Delete | U Undo | O Open | N New",
@@ -281,9 +284,8 @@ class StudioPanel:
         return self.frame_for(36, 12)
 
 
-def compose_studio(engine_type, registry_type, template, session, console):
-    registry = registry_type()
-    register_console_panels(registry, console)
+def register_layout_panels(registry, session):
+    """Select the existing layout editor panes within any trusted View."""
 
     def create(attrs):
         binding = {key: value for key, value in attrs.items() if key not in PANEL_STYLE}
@@ -292,6 +294,12 @@ def compose_studio(engine_type, registry_type, template, session, console):
         return StudioPanel(session, binding["part"])
 
     registry.register("studio", create)
+
+
+def compose_studio(engine_type, registry_type, template, session, console):
+    registry = registry_type()
+    register_console_panels(registry, console)
+    register_layout_panels(registry, session)
     registry.seal()
     view = engine_type(registry).compose(template)
     try:
@@ -300,6 +308,74 @@ def compose_studio(engine_type, registry_type, template, session, console):
         if len(parts) != len(view.frames()) or sorted(parts) != sorted(PARTS):
             raise ValueError("Studio requires one of each selected editor pane")
         return view
+    except BaseException:
+        view.close()
+        raise
+
+
+class WorkspaceSession:
+    """Input focus only: independent editor sessions keep their own state."""
+    def __init__(self, view, controllers):
+        if not controllers:
+            raise ValueError("No selected workspace editors")
+        self.view, self.controllers = view, tuple(controllers)
+        self.index, self.confirm = 0, False
+        self._focus()
+
+    def _focus(self):
+        for i, controller in enumerate(self.controllers):
+            controller.workspace_active = i == self.index
+            controller.confirm = None if isinstance(controller, StudioSession) else False
+            controller.version += 1
+        for identity, _ in self.view.frames():
+            panel = self.view.panel(identity)
+            if panel.session is self.controllers[self.index]:
+                self.view.focus(identity)
+                return
+        raise ValueError("Selected editor has no pane")
+
+    def key(self, key):
+        current = self.controllers[self.index]
+        if key == curses.KEY_F6:
+            self.confirm = False
+            self.index = (self.index + 1) % len(self.controllers)
+            self._focus()
+            return True
+        if key == "\x1b" and not getattr(current, "prompt", None):
+            dirty = any((controller.dirty if isinstance(controller, StudioSession)
+                         else controller.text != controller.saved and not controller.readonly)
+                        for controller in self.controllers)
+            if dirty and not self.confirm:
+                self.confirm = True
+                current.status = "Unsaved editor changes. Esc again discards all."
+                current.version += 1
+                return True
+            return False
+        self.confirm = False
+        current.key(key)
+        return True
+
+
+def compose_workspace(engine_type, registry_type, template, layout, definitions):
+    """Reuse the actual editor factories under one ordinary ViewEngine."""
+    from system.view.definition_host import register_definition_panels
+    registry = registry_type()
+    register_layout_panels(registry, layout)
+    register_definition_panels(registry, definitions)
+    registry.seal()
+    view = engine_type(registry).compose(template)
+    try:
+        # A view can arrange its panes freely, but cannot instantiate an
+        # editor without its selected controller or lose required parts.
+        groups = {}
+        for identity, _ in view.frames():
+            pane = view.panel(identity)
+            groups.setdefault(pane.session, []).append(pane.part)
+        expected = {layout: sorted(PARTS)}
+        expected.update({controller: ["body", "status"] for controller in definitions.values()})
+        if {session: sorted(parts) for session, parts in groups.items()} != expected:
+            raise ValueError("Incomplete workspace editor pane selection")
+        return view, WorkspaceSession(view, [layout, *definitions.values()])
     except BaseException:
         view.close()
         raise

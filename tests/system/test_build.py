@@ -2197,7 +2197,7 @@ def test_metamodule_views():
         root = Path(directory)
         import_system_library(root, SOURCE_ROOT)
         provision_user_libraries(root)
-        for module in ("routine_editor", "prompt_editor", "layout_editor"):
+        for module in ("routine_editor", "prompt_editor", "layout_editor", "studio"):
             package = root / "library/metamodules" / module
             package.mkdir(parents=True)
             source = SOURCE_ROOT / "library/metamodules" / module / "install.json"
@@ -2229,6 +2229,7 @@ def test_metamodule_views():
             boot.start()
             call = boot.execute
             check(call("install combined").is_failure(), "Implicit component install")
+            check(call("install studio").is_failure(), "Implicit Studio component install")
             check(call("get $system.install:modules").is_failure(), "Failed install mutated records")
             for module in ("routine_editor", "prompt_editor", "layout_editor"):
                 call("install " + module).require_success()
@@ -2236,6 +2237,7 @@ def test_metamodule_views():
             check(call("install bad_cycle").is_failure(), "Cycle admitted")
             call("install combined").require_success()
             call("install combined").require_success()
+            call("install studio").require_success()
             records = call("get $system.install:modules").require_success().value
             templates = installed_views(records, "combined")
             check(set(templates) == {"combined/view.tmpl", "routine_editor/view.tmpl",
@@ -2247,6 +2249,37 @@ def test_metamodule_views():
                   resolve_template(installed_views(records, "layout_editor"), "layout_editor/view.tmpl"),
                   "Installed layout host not selected")
             check(call("get &combined:save").is_failure(), "View-only install admitted a routine")
+            from system.view.engine import ViewEngine, PanelRegistry
+            from system.view.layout_edit import LayoutDraft
+            from system.view.studio_host import StudioSession, compose_workspace
+            from system.view.definition_host import DefinitionSession
+            from system.library.commands.site.support import symbol
+            import curses
+            workbench = resolve_template(installed_views(records, "studio"), "studio/workbench.tmpl")
+            layout = StudioSession(call, LayoutDraft, symbol, "index.tmpl", False)
+            routine = DefinitionSession(call, "routine", "example")
+            prompt = DefinitionSession(call, "prompt", "example")
+            view, controller = compose_workspace(ViewEngine, PanelRegistry, workbench, layout,
+                                                 {"routine": routine, "prompt": prompt})
+            try:
+                check(len(view.frames()) == 9, "Actual independent editor pane composition")
+                check(len(view.layout(160, 50)) == 9, "Shared workspace geometry")
+                check(layout.workspace_active and not routine.workspace_active, "Initial focus")
+                controller.key(curses.KEY_F6)
+                check(routine.workspace_active and not layout.workspace_active, "Routine focus")
+                routine.text = '["get $example"]'
+                controller.key(curses.KEY_F2)
+                check(call("get #R:example").require_success().value == ["get $example"],
+                      "Composed routine editor save")
+                controller.key(curses.KEY_F6)
+                check(prompt.workspace_active, "Prompt focus")
+                prompt.text = "Composed prompt"
+                controller.key(curses.KEY_F2)
+                check(call("get #P:example").require_success().value == "Composed prompt",
+                      "Composed prompt editor save")
+                check(call("get #SITE:index.tmpl").is_failure(), "Workbench implicitly published layout")
+            finally:
+                view.close()
             (root / "system/library/views/combined/view.tmpl").write_text("<layout>")
             check(call("install combined").is_failure(), "Modified original replaced snapshot")
             check(call("get $system.install:modules").require_success().value == records,

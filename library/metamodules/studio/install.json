@@ -1,0 +1,17 @@
+{
+  "module": "studio",
+  "version": 2,
+  "routines": {},
+  "prompts": [],
+  "events": {},
+  "runners": {},
+  "views": [
+    "index.tmpl",
+    "workbench.tmpl"
+  ],
+  "components": [
+    "layout_editor",
+    "routine_editor",
+    "prompt_editor"
+  ]
+}

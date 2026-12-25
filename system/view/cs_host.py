@@ -70,8 +70,9 @@ class ConsoleSession:
         self.site_request = None
         self.studio_request = None
         self.definition_request = None
+        self.workspace_request = None
         self.site_title = None
-        self.append("Ready | /help  /expose  /site  /layout  /routine  /prompt  /cs  /clear  /greeting  /exit | PgUp/PgDn scroll")
+        self.append("Ready | /help  /expose  /site  /layout  /routine  /prompt  /workbench  /cs  /clear  /greeting  /exit | PgUp/PgDn scroll")
 
     def append(self, text):
         for line in str(text).split("\n"):
@@ -103,6 +104,13 @@ class ConsoleSession:
                 self.append("Usage: /routine name or /prompt name; ls #R / ls #P")
             else:
                 self.definition_request = (parts[0][1:], parts[1])
+            return
+        if line.strip().split()[0] == "/workbench":
+            parts = line.strip().split()
+            if len(parts) != 4:
+                self.append("Usage: /workbench path.tmpl routine_name prompt_name")
+            else:
+                self.workspace_request = tuple(parts[1:])
             return
         if line.strip().split()[0] in ("/layout", "/studio"):
             args = line.strip().split()[1:] or ["index.tmpl"]
@@ -364,7 +372,7 @@ def splash(screen, tick):
     screen.refresh()
 
 
-def run_console(view, session, load_site=None, load_studio=None, load_definition=None):
+def run_console(view, session, load_site=None, load_studio=None, load_definition=None, load_workspace=None):
     active = view
     studio = None
 
@@ -385,6 +393,21 @@ def run_console(view, session, load_site=None, load_studio=None, load_definition
 
         while not session.closed:
             session.tick()
+            if session.workspace_request is not None:
+                request, session.workspace_request = session.workspace_request, None
+                try:
+                    if load_workspace is None:
+                        raise ValueError("Workspace not selected")
+                    replacement, controller = load_workspace(*request)
+                except Error as error:
+                    session.append(diagnostic(error))
+                except ValueError as error:
+                    session.append("[error] " + str(error))
+                else:
+                    if active is not view:
+                        active.close()
+                    active, studio = replacement, controller
+                    previous = None
             if session.definition_request is not None:
                 request, session.definition_request = session.definition_request, None
                 try:

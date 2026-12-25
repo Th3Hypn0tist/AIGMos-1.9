@@ -20,7 +20,7 @@ the existing import command:
 
 ```text
 site.tree
-import.code system/library/views/studio #SITE
+import.code system/library/views/studio/index.tmpl #SITE
 site.tree
 /layout index.tmpl
 ```
@@ -72,3 +72,27 @@ Owner verification: `test build`, `test boot`, `test all`. No runtime
 tests have been executed by the coding bot.
 
 The old `site/` package templates are historical migration sources, not selected originals.
+
+
+## Development workbench (not the finished Studio)
+
+With matching System Library provisioned, explicitly install in this order:
+
+```text
+install layout_editor
+install routine_editor
+install prompt_editor
+install studio
+/workbench index.tmpl example example
+```
+
+The two `example` names select independent #R and #P definitions. Existing
+`/layout`, `/routine`, and `/prompt` still work independently.
+F6 changes editor focus; the active editor's status is marked >. F2 saves
+the focused Routine/Prompt definition; Layout Editor keeps its own S/P
+controls. Esc closes the workbench, with confirmation if any editor has
+unsaved changes. This is a local TUI vertical increment; do not treat it
+as the complete Studio or protected browser interface.
+
+**Import only the index.tmpl file**, not this System views directory:
+workbench.tmpl resolves against installed component views rather than #SITE.

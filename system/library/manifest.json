@@ -288,6 +288,7 @@
     "views/onboarding/view.tmpl",
     "views/prompt_editor/view.tmpl",
     "views/routine_editor/view.tmpl",
-    "views/studio/index.tmpl"
+    "views/studio/index.tmpl",
+    "views/studio/workbench.tmpl"
   ]
 }

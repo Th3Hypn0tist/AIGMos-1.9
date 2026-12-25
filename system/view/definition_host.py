@@ -157,7 +157,10 @@ class DefinitionPanel:
         if self.part == "body":
             lines = s.lines(height)
         else:
-            lines = (s.address + (" [modified]" if s.text != s.saved else ""), s.status)
+            marker = ("> " if s.workspace_active else "  ") if hasattr(s, "workspace_active") else ""
+            lines = (marker + s.address + (" [modified]" if s.text != s.saved else ""), s.status)
+            if getattr(s, "workspace_active", False):
+                lines += ("F6 next editor | Esc exit workbench",)
         return ViewFrame(self.part, str(s.version), tuple(
             "".join(c if c.isprintable() else " " for c in line) for line in lines))
 
@@ -165,17 +168,26 @@ class DefinitionPanel:
         return self.frame_for(80, 20)
 
 
-def compose_definition(engine_type, registry_type, template, session):
-    registry = registry_type()
+def register_definition_panels(registry, sessions):
+    """One trusted factory for independent selected definition sessions."""
+    if (type(sessions) is not dict or not sessions or
+            any(mode != session.mode for mode, session in sessions.items())):
+        raise ValueError("Invalid selected definition sessions")
 
     def create(attrs):
         binding = {key: value for key, value in attrs.items()
                    if key not in ("border", "align", "flow")}
-        if set(binding) != {"mode", "part"} or binding["mode"] != session.mode or binding["part"] not in ("body", "status"):
+        if (set(binding) != {"mode", "part"} or binding["mode"] not in sessions
+                or binding["part"] not in ("body", "status")):
             raise ValueError("Unselected definition panel binding")
-        return DefinitionPanel(session, binding["part"])
+        return DefinitionPanel(sessions[binding["mode"]], binding["part"])
 
     registry.register("editor", create)
+
+
+def compose_definition(engine_type, registry_type, template, session):
+    registry = registry_type()
+    register_definition_panels(registry, {session.mode: session})
     registry.seal()
     view = engine_type(registry).compose(template)
     try:

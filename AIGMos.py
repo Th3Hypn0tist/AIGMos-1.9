@@ -622,8 +622,20 @@ def main(argv=None):
                 raw = resolve_template(installed_views(records, module), module + "/view.tmpl")
                 return compose_definition(ViewEngine, PanelRegistry, raw, controller), controller
 
+            def load_workspace(path, routine, prompt):
+                from system.view.definition_host import DefinitionSession
+                from system.view.studio_host import compose_workspace
+                from system.library.commands.install import installed_views
+                from system.library.commands.site.support import symbol
+                records = boot.execute("get $system.install:modules").require_success().value
+                raw = resolve_template(installed_views(records, "studio"), "studio/workbench.tmpl")
+                layout = StudioSession(boot.execute, LayoutDraft, symbol, path, False)
+                definitions = {"routine": DefinitionSession(boot.execute, "routine", routine),
+                               "prompt": DefinitionSession(boot.execute, "prompt", prompt)}
+                return compose_workspace(ViewEngine, PanelRegistry, raw, layout, definitions)
+
             status = run_console(compose_console(ViewEngine, PanelRegistry, template, session),
-                                 session, load_site, load_studio, load_definition)
+                                 session, load_site, load_studio, load_definition, load_workspace)
         else:
             status = console(boot, sys.stdin.fileno())
     except KeyboardInterrupt:
