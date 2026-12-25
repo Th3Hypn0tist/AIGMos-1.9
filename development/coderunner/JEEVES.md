@@ -46,9 +46,11 @@ The initially supported interactive SITE projector is `<chat alias="default">`,
 bound by the owning package's chat.json to the Jeeves role and exact input/history
 symbols. The same renderer projects the selected SITE; no app-specific HTML or
 arbitrary CS endpoint. The direct Q command is sufficient for the first turn.
-Event/runner tooling, generic Chat Editor/Role/Bot editor and tool/MCP binding
-are further work. The native routine candidate and portable role copy are in
-the package; the historical `#ROLES:system:jeeves.role` remains the current
+The native package routine `routines/chat.cs` is installed as `&jeeves_chat:chat`,
+with the event and runner `jeeves_chat:chat`. An explicit reinstall upgrades the
+old view-only package. The browser still uses direct Q; connecting its submit
+path to the runner, generic Chat Editor/Role/Bot editor and tool/MCP binding
+are further work. The portable role copy is in the package; the historical `#ROLES:system:jeeves.role` remains the current
 runtime address. No tool grants in this increment.
 
 Q-free normal BOOT still excludes Q. Explicit local Q uses a narrow local

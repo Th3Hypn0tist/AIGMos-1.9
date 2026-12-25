@@ -2569,7 +2569,24 @@ def test_local_jeeves_expose():
         try:
             boot.start()
             call = boot.execute
-            call("install jeeves_chat").require_success()
+            # Reproduce the previously shipped view-only install, then migrate
+            # through the ordinary explicit install command.
+            manifest = package / "install.json"
+            current = manifest.read_text()
+            legacy = json.loads(current)
+            for key in ("routines", "events", "runners"):
+                legacy[key] = {}
+            manifest.write_text(json.dumps(legacy))
+            check(call("install jeeves_chat").require_success().value["routines"] == 0,
+                  "View-only fixture failed")
+            manifest.write_text(current)
+            check(call("install jeeves_chat").require_success().value["routines"] == 1,
+                  "View-only upgrade omitted native routine")
+            check(call("install jeeves_chat").require_success().value["routines"] == 1,
+                  "Native routine reinstall was not idempotent")
+            check(call("get &jeeves_chat:chat").require_success().value ==
+                  (package / "routines/chat.cs").read_text().splitlines(),
+                  "Installed native routine differs from package")
             check(call("get #SITE:jeeves_chat:index.tmpl").require_success().value ==
                   (package / "views/index.tmpl").read_text(), "Owned SITE not published")
             call("expose.start >jeeves_chat").require_success()
@@ -2591,6 +2608,20 @@ def test_local_jeeves_expose():
             boot.start()
             check(boot.execute("get $Q:jeeves_chat:ch").require_success().value["1"]["response"] ==
                   "Hello world", "Chat not persistent across normal BOOT")
+            check(boot.execute("get &jeeves_chat:chat").require_success().value ==
+                  ["q $Q:jeeves_chat $jeeves_chat:input"], "Native routine not restored")
+            boot.execute('set $jeeves_chat:input "runner"').require_success()
+            boot.execute("run.start jeeves_chat:chat").require_success()
+            boot.execute("event.emit jeeves_chat:chat").require_success()
+            deadline = time.monotonic() + 8
+            while time.monotonic() < deadline:
+                boot.step()
+                history = boot.execute("get $Q:jeeves_chat:ch").require_success().value
+                if "2" in history:
+                    break
+                time.sleep(.002)
+            check(history.get("2", {}).get("response") == "Hello runner",
+                  "Event/runner routine failed to complete Q turn")
         finally:
             boot.close()
 

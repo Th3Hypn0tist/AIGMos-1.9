@@ -21,6 +21,7 @@ _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
 _SEGMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_.]*\Z")
 _LIMIT = 65536
 _VIEW_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*\.tmpl\Z")
+_NATIVE_ROUTINE = re.compile(r"routines/[A-Za-z0-9][A-Za-z0-9_.-]*\.cs\Z")
 _MAX_VIEWS = 128
 _MAX_VIEW_BYTES = 4 * 1024 * 1024
 
@@ -39,6 +40,11 @@ def _source(value, kind, module):
     return (_owned(value, "#" + kind + ":system:") or
             _owned(value, "#" + kind + ":" + module + ".") or
             _owned(value, "#" + kind + ":" + module + ":"))
+
+
+def _routine_source(source, module, version):
+    return (_source(source, "R", module) or
+            (version == 2 and type(source) is str and _NATIVE_ROUTINE.fullmatch(source) is not None))
 
 
 def _plan(module, value):
@@ -71,7 +77,7 @@ def _plan(module, value):
             type(runners) is not dict or len(runners) > 256):
         raise ValueError("Invalid module definition collection")
     prefix = module + ":"
-    if (any(not _owned(target, "&" + prefix) or not _source(source, "R", module)
+    if (any(not _owned(target, "&" + prefix) or not _routine_source(source, module, version)
             for target, source in routines.items()) or
             any(not _source(source, "P", module) for source in prompts) or
             len(set(prompts)) != len(prompts) or
@@ -195,6 +201,33 @@ def _read_views(root, module, names):
     return result
 
 
+def _read_native_routine(root, module, source):
+    directory = Path(root).resolve()
+    for part in ("library", "metamodules", module, "routines"):
+        directory = directory / part
+        if directory.is_symlink() or not directory.is_dir():
+            raise ValueError("Missing selected MetaModule routines directory")
+    fd = os.open(directory / source.split("/")[1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > _LIMIT:
+            raise ValueError("Unsafe MetaModule routine source")
+        raw = stream.read(_LIMIT + 1)
+    if not raw or len(raw) > _LIMIT:
+        raise ValueError("Invalid MetaModule routine source size")
+    return [line.strip() for line in raw.decode("utf-8").splitlines() if line.strip()]
+
+
+def _view_only_routine_upgrade(old, new):
+    # Explicit reinstall may activate previously absent, module-owned routines
+    # without changing any existing view, prompt, component or SITE selection.
+    return (old.get("version") == new.get("version") == 2
+            and all(not old[key] for key in ("routines", "events", "runners"))
+            and bool(new["routines"])
+            and {k: v for k, v in old.items() if k not in ("routines", "events", "runners")}
+                == {k: v for k, v in new.items() if k not in ("routines", "events", "runners")})
+
+
 def _definitions(state, records, staged=None):
     staged = {} if staged is None else staged
     events, runners = {}, {}
@@ -239,7 +272,8 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False):
                 if not callable(resolve_view):
                     raise ValueError("View installation capability not selected")
                 record["view_snapshots"] = _read_views(root, module, plan["views"])
-            if module in previous and previous[module] != record:
+            if (module in previous and previous[module] != record
+                    and not _view_only_routine_upgrade(previous[module], record)):
                 raise ValueError("An explicit migration is required")
             records = dict(previous, **{module: record})
             if len(records) > 256:
@@ -255,9 +289,12 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False):
             staged = {}
             missing = []
             for target, source in plan["routines"].items():
-                found, routine = state.get_entry(source)
-                if not found or type(routine) is not list:
-                    raise ValueError("Missing routine library definition")
+                if _NATIVE_ROUTINE.fullmatch(source):
+                    routine = _read_native_routine(root, module, source)
+                else:
+                    found, routine = state.get_entry(source)
+                    if not found or type(routine) is not list:
+                        raise ValueError("Missing routine library definition")
                 ter.validate_routine(routine)
                 found, existing = state.get_entry(target)
                 if found and existing != routine:
@@ -286,7 +323,7 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False):
                         site_missing[target] = raw
                     elif module not in previous and existing != raw:
                         raise ValueError("Existing SITE source requires explicit migration")
-            if module in previous and not missing and not site_missing:
+            if module in previous and previous[module] == record and not missing and not site_missing:
                 return success({"module": module, "routines": len(staged), "installed": True})
             for target, raw in site_missing.items():
                 state.set(target, raw)
