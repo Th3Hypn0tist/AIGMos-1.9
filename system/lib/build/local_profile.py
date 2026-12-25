@@ -52,6 +52,10 @@ GROUPS = (
                        "system/library/commands/site/authoring.py",
                        "system/library/commands/site/register.py")),
     ("LIB","system",("system/library/adapters/lib.py",)),
+    ("STRUCTURED","system_lib",("system/lib/structured.py",)),
+    ("TOOL_DEFINITIONS","system_lib",("system/lib/tools.py",)),
+    ("EDITOR_DEFINITIONS","system",("system/library/commands/tool/save.py",
+        "system/library/commands/mcp/save.py","system/library/commands/mcp/discover.py")),
     ("FILE","system",("system/library/adapters/file.py",)),
     ("SQLITE","system",("system/library/adapters/sqlite.py",)),
     ("IMPORT.CODE","system",("system/library/commands/import/code.py",)),
@@ -92,7 +96,7 @@ OWNERSHIP = {p: owner for owner, category, paths in GROUPS for p in paths}
 CATEGORIES = {owner: category for owner, category, paths in GROUPS}
 INTERFACES = (("WEBENGINE","WEB_PUBLIC_ASSETS"),("HC.CS","SYMBOL_SYNTAX"),("HC.STATE","SYMBOL_SYNTAX"),("HC.TER","SYMBOL_SYNTAX"),("VIEW_ENGINE","SYMBOL_SYNTAX"),("ERROR","DIAGNOSTIC_BUFFER"),("LOGGING","DIAGNOSTIC_BUFFER"),("HC.CS","LOGGING"),("HC.STATE","MOUNT_REGISTRY"),
               ("MOUNT_REGISTRY","ADAPTER_REGISTRY"),("HC.INPUT","HC.STATE"),
-              ("HC.TER","HC.CS"),("BASIC","HC.CS"),("EXPOSE_CONTROL","HC.CS"),("IMPORT.CODE","HC.CS"),("INSTALL","HC.CS"),("INSTALL","HC.TER"),("SITE","HC.CS"),("MENUPANEL","PANEL_LIB"),("DIALOG","PANEL_LIB"),("DIALOG","HC.CS"),("VIEW_ENGINE","PANEL_LIB"),("VIEW_MENU_HOST","PANEL_LIB"),("SETUP","HC.CS"),("SETUP","ONBOARD_CONFIG"),("HELP","HC.CS"),("TEST","HC.CS"),("TEST","TEST_RUNNER"),("CS_VIEW","PANEL_LIB"),("CS_VIEW","EXPOSE_PORTS"))
+              ("HC.TER","HC.CS"),("BASIC","HC.CS"),("EXPOSE_CONTROL","HC.CS"),("IMPORT.CODE","HC.CS"),("INSTALL","HC.CS"),("INSTALL","HC.TER"),("EDITOR_DEFINITIONS","HC.CS"),("EDITOR_DEFINITIONS","TOOL_DEFINITIONS"),("EDITOR_DEFINITIONS","STRUCTURED"),("TOOL_DEFINITIONS","STRUCTURED"),("SITE","HC.CS"),("MENUPANEL","PANEL_LIB"),("DIALOG","PANEL_LIB"),("DIALOG","HC.CS"),("VIEW_ENGINE","PANEL_LIB"),("VIEW_MENU_HOST","PANEL_LIB"),("SETUP","HC.CS"),("SETUP","ONBOARD_CONFIG"),("HELP","HC.CS"),("TEST","HC.CS"),("TEST","TEST_RUNNER"),("CS_VIEW","PANEL_LIB"),("CS_VIEW","EXPOSE_PORTS"))
 ROOTS = ("BOOT","BASIC","MEM")
 PLATFORM = ("json","math","os","secrets","stat","sqlite3","pathlib","fnmatch",
             "__future__","dataclasses","collections","typing","threading","curses","re","tempfile","ipaddress","unicodedata","socket","sys","time","traceback","http","urllib","mimetypes")
@@ -101,6 +105,7 @@ STATIC_CP_ROOTS = ("STATIC_HTML", "EXPOSE_CONTROL")
 WEBENGINE_CP_ROOTS = ("WEBENGINE",)
 LIB_CP_ROOTS = ("LIB",)
 INSTALL_CP_ROOTS = ("INSTALL",)
+EDITOR_CP_ROOTS = ("EDITOR_DEFINITIONS",)
 SITE_CP_ROOTS = ("SITE", "VIEW_ENGINE")
 LOCAL_CP_ROOTS = ROOTS + ("SQLITE", "IMPORT.CODE", "HELP")
 CS_VIEW_ROOTS = LOCAL_CP_ROOTS + ("VIEW_ENGINE", "CS_VIEW")

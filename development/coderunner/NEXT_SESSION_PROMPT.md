@@ -65,3 +65,27 @@ The Studio package now explicitly selects Layout/Routine/Prompt Editor packages 
 Aggregate one-way backup target: https://github.com/Th3Hypn0tist/AIGMos-metamodules (main; public). AIGMos remains SSOT. Preserve the original checkout-relative library/metamodules and selected System Library definition paths; never publish runtime state, credentials, conversation histories, machine configuration, private evidence or unapproved third-party content. No reverse sync, automatic restore or runtime GitHub dependency. A future independent Backup Editor MetaModule should reuse the selected operator-authorized backup operation for single/all MetaModule and System Library backups; do not create a second backup engine.
 
 Initial verified snapshot: source 63dc4a983f5b58274b7fed45aa194b96aa378f47, backup commit a130d6fbd9206038c60b4ba6742735745305d0ad. All 32 copied blobs match the source, including all five present package directories (coder, layout_editor, routine_editor, prompt_editor, studio), selected .tmpl, Coder prompts/routines and CodeRunner role definitions. The manifest is backup metadata, not canonical admission or proof of a complete Studio. No runtime tests executed. Additional editor packages are backed up when they actually exist; missing implementations are not manufactured for backup.
+
+
+## Tool, MCP and Symbolic Memory authoring increment
+
+Three independent packages now select real shared definition editor views:
+`tool_editor`, `mcp_editor`, `symbolic_memory`. Existing #T Tool V1
+validator and read/compute/result handler selection are reused by tool.save;
+no #TOOL alias or Python execution. MCP save stores the existing
+endpoint/tools format in MCP/<provider>/<instance>.json and explicit
+mcp.discover selects loopback-only JSON-RPC initialize, initialized and
+tools/list; no invocation or auto connection. Symbolic Memory writes JSON
+values to existing persistent STATE at $project:<project>:memory:<key>.
+No alternate storage, KE or history coupling. Project membership/AC and
+model tool dispatch integration remain unimplemented.
+
+New provisioning selects #T:system (RO), #T (RW), #MCP (RW) using existing
+LIB; existing four-mount configurations still boot and retain existing
+install support. Existing installations must explicitly provision the new
+directories/originals and add the three mounts; no config migration is
+performed automatically. Studio install v2 includes all six local editors;
+changed already-installed plans require explicit migration, not overwrite.
+The original three-editor workbench is retained and extended workbench uses
+one shared ViewEngine. Role/Bot/Chat, protected web ingress and live
+bot-callable MCP tools are still pending. Owner tests only.

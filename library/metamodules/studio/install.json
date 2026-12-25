@@ -7,11 +7,15 @@
   "runners": {},
   "views": [
     "index.tmpl",
-    "workbench.tmpl"
+    "workbench.tmpl",
+    "expanded.tmpl"
   ],
   "components": [
     "layout_editor",
     "routine_editor",
-    "prompt_editor"
+    "prompt_editor",
+    "tool_editor",
+    "mcp_editor",
+    "symbolic_memory"
   ]
 }

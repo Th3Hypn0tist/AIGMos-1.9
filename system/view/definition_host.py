@@ -11,7 +11,16 @@ from system.lib.contracts.errors import Error
 
 _NAME = re.compile(r"[A-Za-z0-9_-]+(?:[.:][A-Za-z0-9_-]+)*\Z")
 _LIMIT = 32768
-_MODES = {"routine": "#R", "prompt": "#P"}
+_MODES = {"routine": "#R", "prompt": "#P", "tool": "#T", "mcp": "#MCP", "memory": "$project"}
+
+
+def _unique_pairs(pairs):
+    value = {}
+    for key, item in pairs:
+        if key in value:
+            raise ValueError("Duplicate JSON member")
+        value[key] = item
+    return value
 
 
 class DefinitionSession:
@@ -20,15 +29,30 @@ class DefinitionSession:
         if mode not in _MODES or type(name) is not str or len(name) > 512 or not _NAME.fullmatch(name):
             raise ValueError("Invalid definition selection")
         self.execute, self.mode, self.name = execute, mode, name
-        self.address = _MODES[mode] + ":" + name
-        self.readonly = name == "system" or name.startswith("system:")
-        if name == "system":
+        if mode in ("tool", "mcp") and "." in name:
+            raise ValueError("Select an exact definition, not a document member")
+        if mode == "mcp" and len(name.split(":")) != 2:
+            raise ValueError("Select MCP provider:instance")
+        if mode == "memory":
+            parts = name.split(":")
+            if len(parts) != 2 or "." in parts[0]:
+                raise ValueError("Select project:key")
+            self.address = "$project:" + parts[0] + ":memory:" + parts[1]
+        else:
+            self.address = _MODES[mode] + ":" + name
+        self.readonly = mode in ("routine", "prompt", "tool") and (
+            name == "system" or name.startswith("system:"))
+        if mode in ("routine", "prompt", "tool") and name == "system":
             raise ValueError("Select an exact definition, not the System root")
+        if mode == "tool" and name.split(":")[0].casefold() == "system" and not self.readonly:
+            raise ValueError("Reserved System tool namespace")
         result = execute("get " + self.address)
         if result.is_failure():
             if result.error.record["code"] != "STATE_MISSING" or self.readonly:
                 result.require_success()
-            value = [] if mode == "routine" else ""
+            value = ({"endpoint": "http://127.0.0.1:9999/mcp", "tools": []} if mode == "mcp"
+                     else {} if mode == "tool" else None if mode == "memory"
+                     else [] if mode == "routine" else "")
             self.saved = None
         else:
             value = result.require_success().value
@@ -38,6 +62,8 @@ class DefinitionSession:
             raise ValueError("Definition exceeds editor size limit")
         self.cursor = len(self.text)
         self.status = "System original (read only)" if self.readonly else "F2 / Ctrl-S save | Esc return"
+        if self.mode == "mcp":
+            self.status += " | F5 discover"
         self.version = 0
         self.confirm = False
 
@@ -46,16 +72,24 @@ class DefinitionSession:
             if type(value) is not list or any(type(step) is not str for step in value):
                 raise ValueError("Routine must be an ordered CS list")
             return json.dumps(value, ensure_ascii=False, indent=2)
+        if self.mode in ("tool", "mcp", "memory"):
+            if self.mode != "memory" and type(value) is not dict:
+                raise ValueError("Definition must be a JSON object")
+            return json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False)
         if type(value) is not str:
             raise ValueError("Prompt must be text")
         return value
 
     def value(self):
         if self.mode == "routine":
-            value = json.loads(self.text)
+            value = json.loads(self.text, object_pairs_hook=_unique_pairs)
             self.format(value)
             if not value:
                 raise ValueError("Routine must contain at least one CS step")
+            return value
+        if self.mode in ("tool", "mcp", "memory"):
+            value = json.loads(self.text)
+            self.format(value)
             return value
         return self.text
 
@@ -75,9 +109,14 @@ class DefinitionSession:
                 self.execute("run.validate " + temporary).require_success()
             finally:
                 self.execute("delete " + temporary).require_success()
-        self.execute("set " + self.address + " " + encoded).require_success()
+        if self.mode in ("tool", "mcp"):
+            request = json.dumps({"symbol": self.address, "definition": data}, ensure_ascii=True, allow_nan=False)
+            self.execute(self.mode + ".save " + request).require_success()
+        else:
+            self.execute("set " + self.address + " " + encoded).require_success()
         self.saved = self.text
-        self.status = "Saved definition; not installed or executed"
+        self.status = ("Saved project memory" if self.mode == "memory" else
+                       "Saved definition; not installed or executed")
 
     def key(self, key):
         self.version += 1
@@ -88,6 +127,17 @@ class DefinitionSession:
                 return True
             return False
         self.confirm = False
+        if key == curses.KEY_F5 and self.mode == "mcp":
+            try:
+                if self.text != self.saved:
+                    raise ValueError("Save the selected MCP definition before discovery")
+                found = self.execute("mcp.discover " + self.address).require_success().value
+                self.status = "Discovered: " + ", ".join(row["name"] for row in found["tools"])
+                if found["missing"]:
+                    self.status += " | Missing: " + ", ".join(found["missing"])
+            except (ValueError, Error) as error:
+                self.status = error.record["message"] if isinstance(error, Error) else str(error)
+            return True
         if key in ("\x13", curses.KEY_F2):
             try:
                 self.save()

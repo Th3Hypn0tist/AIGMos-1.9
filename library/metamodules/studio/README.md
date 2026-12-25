@@ -82,6 +82,9 @@ With matching System Library provisioned, explicitly install in this order:
 install layout_editor
 install routine_editor
 install prompt_editor
+install tool_editor
+install mcp_editor
+install symbolic_memory
 install studio
 /workbench index.tmpl example example
 ```
@@ -96,3 +99,29 @@ as the complete Studio or protected browser interface.
 
 **Import only the index.tmpl file**, not this System views directory:
 workbench.tmpl resolves against installed component views rather than #SITE.
+
+## Extended local authoring workbench
+
+The additional three packages are selected explicitly in the install plan.
+New onboarding provisions extended mounts. For an existing installation,
+stop it, provision protected system/library/tools and user library/tools
+and MCP directories, then add these exact bindings to the existing
+state.bindings without removing other data:
+
+```json
+"#T:system": {"adapter":"lib","config":{"directory":"system/library/tools","mode":"R"}},
+"#T": {"adapter":"lib","config":{"directory":"library/tools","mode":"RW"}},
+"#MCP": {"adapter":"lib","config":{"directory":"MCP","mode":"RW"}}
+```
+
+The explicitly selected local workbench can open all six editors:
+
+```text
+/workbench index.tmpl example example analysis:compare filesystem:FS demo:architecture
+```
+
+F6 changes focus, F2 saves the selected definition or project memory,
+F5 manually discovers the saved MCP instance. The original 3-editor
+entry is retained. Changed installed Studio plans need explicit migration;
+no reinstallation overwrites existing snapshots. Role/Bot/Chat and
+protected browser integration remain pending. No owner tests run here.

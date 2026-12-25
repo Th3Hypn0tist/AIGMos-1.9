@@ -232,6 +232,8 @@
     "commands/install/bindings.json",
     "commands/install/module.json",
     "commands/ls.py",
+    "commands/mcp/discover.py",
+    "commands/mcp/save.py",
     "commands/run/flush.py",
     "commands/run/start.py",
     "commands/run/stop.py",
@@ -260,6 +262,7 @@
     "commands/test.py",
     "commands/test/bindings.json",
     "commands/test/module.json",
+    "commands/tool/save.py",
     "expose/rest.py",
     "expose/rest_http_cp.py",
     "expose/static_html.py",
@@ -282,13 +285,18 @@
     "routines/coderunner.json",
     "security/composition.py",
     "tool_dispatch.py",
+    "tools/README.md",
     "views/cs/view.tmpl",
     "views/expose/view.tmpl",
     "views/layout_editor/view.tmpl",
+    "views/mcp_editor/view.tmpl",
     "views/onboarding/view.tmpl",
     "views/prompt_editor/view.tmpl",
     "views/routine_editor/view.tmpl",
+    "views/studio/expanded.tmpl",
     "views/studio/index.tmpl",
-    "views/studio/workbench.tmpl"
+    "views/studio/workbench.tmpl",
+    "views/symbolic_memory/view.tmpl",
+    "views/tool_editor/view.tmpl"
   ]
 }

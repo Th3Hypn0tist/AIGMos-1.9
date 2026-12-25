@@ -1,4 +1,4 @@
-# deps: ["TEST", "BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "HELP", "CS_VIEW", "STATIC_HTML", "WEBENGINE", "EXPOSE_CONTROL", "LIB", "INSTALL", "SITE"]
+# deps: ["TEST", "BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "HELP", "CS_VIEW", "STATIC_HTML", "WEBENGINE", "EXPOSE_CONTROL", "LIB", "INSTALL", "SITE", "EDITOR_DEFINITIONS"]
 # libs: ["ERROR", "DEPENDENCY_VALIDATOR", "SOURCE_SNAPSHOT", "LOCAL_PROFILE", "PANEL_LIB", "ONBOARD_CONFIG"]
 # target: CP
 """AIGMos 1.9 selected local CP checkout entrypoint (POSIX console).
@@ -23,14 +23,14 @@ from system.boot import Boot, _root_valid, _boot_script
 from system.lib.contracts.errors import Error
 from system.lib.build.snapshot import Snapshot
 from system.lib.build.dependency_validator import ValidationError
-from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS, STATIC_CP_ROOTS, WEBENGINE_CP_ROOTS, LIB_CP_ROOTS, INSTALL_CP_ROOTS, SITE_CP_ROOTS, LOCAL_ADAPTER_INTERFACES
+from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS, STATIC_CP_ROOTS, WEBENGINE_CP_ROOTS, LIB_CP_ROOTS, INSTALL_CP_ROOTS, SITE_CP_ROOTS, EDITOR_CP_ROOTS, LOCAL_ADAPTER_INTERFACES
 from system.library.expose.static_html import instance_options as static_options, StaticHTMLBinding
 from system.library.expose.webengine import WebEngineBinding, DEFAULT_PORT as WEBENGINE_PORT
 from system.library.commands.expose_control import register as register_expose
 from system.library.commands.basic import register
 from system.library.adapters.mem import create_adapter as mem
 from system.library.adapters.sqlite import RootBoundSQLiteFactory
-from system.lib.onboarding import library_bindings, library_directory, provision_user_libraries
+from system.lib.onboarding import base_library_bindings, library_bindings, library_directory, provision_user_libraries
 
 
 SOURCE_ROOT = Path(__file__).resolve().parent
@@ -124,7 +124,7 @@ def _local_config(config, components):
             or state.get("structured", False) != (bool({"#SETUPS", "#SITE"}.intersection(bindings)) or bool(selected_libraries))
             or state.get("custom", [])
             or set(bindings) - ({"$SQLITE", "$MEM", "#SETUPS", "#SITE"} | set(libraries))
-            or (selected_libraries and selected_libraries != set(libraries))
+            or (selected_libraries and selected_libraries not in (set(base_library_bindings()), set(libraries)))
             or "$SQLITE" not in bindings
             or set(config["event"]) != {"capacity"}
             or set(config["runner"]) - {"capacity", "modes"}
@@ -373,7 +373,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
     root = Path(root).resolve()
     # Ordinary source closure gate before opening any selected adapter.
     # This is not a signature check or full installation/artifact validator.
-    roots = (CS_VIEW_ROOTS if interactive else LOCAL_CP_ROOTS) + STATIC_CP_ROOTS + WEBENGINE_CP_ROOTS + LIB_CP_ROOTS + INSTALL_CP_ROOTS + SITE_CP_ROOTS
+    roots = (CS_VIEW_ROOTS if interactive else LOCAL_CP_ROOTS) + STATIC_CP_ROOTS + WEBENGINE_CP_ROOTS + LIB_CP_ROOTS + INSTALL_CP_ROOTS + SITE_CP_ROOTS + EDITOR_CP_ROOTS
     if test_enabled:
         roots += TEST_CP_ROOTS
     report = selection(Snapshot(SOURCE_ROOT), "CP", roots)
@@ -423,11 +423,21 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
         if view_info is not None:
             view_info["name"] = config.get("instance_name", "AIGMos")
         setup_enabled = "#SETUPS" in config["state"]["bindings"]
-        install_enabled = set(library_bindings()).issubset(config["state"]["bindings"])
+        install_enabled = set(base_library_bindings()).issubset(config["state"]["bindings"])
         if install_enabled:
             from system.view.engine import resolve_template
             registry.register_source("/system/library/commands/install.py",
                                      bind_install(errors, state, ter, root, resolve_template), effect="control")
+        if set(library_bindings()).issubset(config["state"]["bindings"]):
+            from system.library.commands.tool.save import bind as bind_tool_save
+            from system.library.commands.mcp.save import bind as bind_mcp_save
+            from system.library.commands.mcp.discover import bind as bind_mcp_discover
+            registry.register_source("/system/library/commands/tool/save.py",
+                                     bind_tool_save(errors, state, registry), effect="write")
+            registry.register_source("/system/library/commands/mcp/save.py",
+                                     bind_mcp_save(errors, state), effect="write")
+            registry.register_source("/system/library/commands/mcp/discover.py",
+                                     bind_mcp_discover(errors, state), effect="control")
         if setup_enabled or "#SITE" in config["state"]["bindings"]:
             registry.register_source("/system/library/commands/import/code.py",
                                      import_code.bind(errors, state, root,
@@ -612,7 +622,8 @@ def main(argv=None):
 
             def load_definition(mode, name):
                 from system.view.definition_host import DefinitionSession, compose_definition
-                templates = {"routine": "routine_editor", "prompt": "prompt_editor"}
+                templates = {"routine": "routine_editor", "prompt": "prompt_editor",
+                             "tool": "tool_editor", "mcp": "mcp_editor", "memory": "symbolic_memory"}
                 if mode not in templates:
                     raise ValueError("Definition editor not selected")
                 controller = DefinitionSession(boot.execute, mode, name)
@@ -622,16 +633,21 @@ def main(argv=None):
                 raw = resolve_template(installed_views(records, module), module + "/view.tmpl")
                 return compose_definition(ViewEngine, PanelRegistry, raw, controller), controller
 
-            def load_workspace(path, routine, prompt):
+            def load_workspace(path, routine, prompt, *extra):
                 from system.view.definition_host import DefinitionSession
                 from system.view.studio_host import compose_workspace
                 from system.library.commands.install import installed_views
                 from system.library.commands.site.support import symbol
                 records = boot.execute("get $system.install:modules").require_success().value
-                raw = resolve_template(installed_views(records, "studio"), "studio/workbench.tmpl")
+                if len(extra) not in (0, 3):
+                    raise ValueError("Select tool, MCP and project memory together")
+                view_name = "expanded.tmpl" if extra else "workbench.tmpl"
+                raw = resolve_template(installed_views(records, "studio"), "studio/" + view_name)
                 layout = StudioSession(boot.execute, LayoutDraft, symbol, path, False)
                 definitions = {"routine": DefinitionSession(boot.execute, "routine", routine),
                                "prompt": DefinitionSession(boot.execute, "prompt", prompt)}
+                for mode, name in zip(("tool", "mcp", "memory"), extra):
+                    definitions[mode] = DefinitionSession(boot.execute, mode, name)
                 return compose_workspace(ViewEngine, PanelRegistry, raw, layout, definitions)
 
             status = run_console(compose_console(ViewEngine, PanelRegistry, template, session),

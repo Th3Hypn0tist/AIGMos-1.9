@@ -78,13 +78,22 @@ def configuration(event_capacity, runner_capacity, *, instance_name="AIGMos",
     }
 
 
-def library_bindings():
+def base_library_bindings():
     """Definition-library addresses; these are not TER runner admissions."""
     return {
         "#R:system": {"adapter": "lib", "config": {"directory": "system/library/routines", "mode": "R"}},
         "#P:system": {"adapter": "lib", "config": {"directory": "system/library/prompts", "mode": "R", "value_type": "text"}},
         "#R": {"adapter": "lib", "config": {"directory": "library/routines", "mode": "RW"}},
         "#P": {"adapter": "lib", "config": {"directory": "library/prompts", "mode": "RW", "value_type": "text"}},
+    }
+
+
+def library_bindings():
+    """Optional extended local authoring mounts use the existing LIB adapter."""
+    return {**base_library_bindings(),
+        "#T:system": {"adapter": "lib", "config": {"directory": "system/library/tools", "mode": "R"}},
+        "#T": {"adapter": "lib", "config": {"directory": "library/tools", "mode": "RW"}},
+        "#MCP": {"adapter": "lib", "config": {"directory": "MCP", "mode": "RW"}},
     }
 
 
@@ -103,7 +112,7 @@ def library_directory(root, relative):
 def provision_user_libraries(root):
     """Create missing user definition directories without replacing content."""
     root = Path(root).resolve()
-    for relative in ("library/routines", "library/prompts"):
+    for relative in ("library/routines", "library/prompts", "library/tools", "MCP"):
         path = root
         for part in relative.split("/"):
             path = path / part

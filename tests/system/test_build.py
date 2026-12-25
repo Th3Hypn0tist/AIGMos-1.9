@@ -2197,7 +2197,8 @@ def test_metamodule_views():
         root = Path(directory)
         import_system_library(root, SOURCE_ROOT)
         provision_user_libraries(root)
-        for module in ("routine_editor", "prompt_editor", "layout_editor", "studio"):
+        for module in ("routine_editor", "prompt_editor", "layout_editor", "tool_editor",
+                       "mcp_editor", "symbolic_memory", "studio"):
             package = root / "library/metamodules" / module
             package.mkdir(parents=True)
             source = SOURCE_ROOT / "library/metamodules" / module / "install.json"
@@ -2231,7 +2232,8 @@ def test_metamodule_views():
             check(call("install combined").is_failure(), "Implicit component install")
             check(call("install studio").is_failure(), "Implicit Studio component install")
             check(call("get $system.install:modules").is_failure(), "Failed install mutated records")
-            for module in ("routine_editor", "prompt_editor", "layout_editor"):
+            for module in ("routine_editor", "prompt_editor", "layout_editor", "tool_editor",
+                           "mcp_editor", "symbolic_memory"):
                 call("install " + module).require_success()
             check(call("install undeclared").is_failure(), "Undeclared include admitted")
             check(call("install bad_cycle").is_failure(), "Cycle admitted")
@@ -2280,6 +2282,70 @@ def test_metamodule_views():
                 check(call("get #SITE:index.tmpl").is_failure(), "Workbench implicitly published layout")
             finally:
                 view.close()
+            tool = DefinitionSession(call, "tool", "analysis:compare")
+            ref = "#T:analysis:compare"
+            row = {
+                "kind": "AIGMOS_TOOL", "protocol": "AIGMOS_TOOL_V1",
+                "version": 1, "id": "analysis:compare", "status": "active",
+                "summary": "Compare fixture",
+                "handler": {"kind": "command_module", "ref": "state.eq",
+                            "arguments": [{"literal": "$fixture"}, {"json": "expected"}]},
+                "input_schema": {"type": "object", "properties": {"expected": {"type": "string"}},
+                                 "required": ["expected"], "additionalProperties": False},
+                "output_schema": {"type": "boolean"},
+                "scope_contract": {"resources": ["$fixture"]},
+                "effect_contract": {"effect_class": "read_only",
+                                    "confirmation_policy": "none_when_role_granted", "dry_run_supported": True},
+                "permission_contract": {"permissions": ["read"]},
+                "runtime_limits": {"timeout_ms": 5000, "calls_per_minute": 4,
+                                   "concurrency": 1, "max_payload_size": 1024,
+                                   "max_output_size": 128, "retry": "none"},
+                "audit_contract": {"required": True, "persistent": False}}
+            tool.text = json.dumps(row)
+            tool.save()
+            check(call("get " + ref).require_success().value == row, "Tool definition save")
+            bad = dict(row, handler=dict(row["handler"], ref="set"))
+            check(call("tool.save " + json.dumps({"symbol": ref, "definition": bad})).is_failure(),
+                  "Write handler admitted")
+            check(call("get " + ref).require_success().value == row, "Rejected tool overwrote source")
+            mcp = DefinitionSession(call, "mcp", "filesystem:FS")
+            endpoint = {"endpoint": "http://127.0.0.1:9999/mcp", "tools": ["read_file"]}
+            mcp.text = json.dumps(endpoint)
+            mcp.save()
+            check(call("get #MCP:filesystem:FS").require_success().value == endpoint, "MCP definition save")
+            check(call("mcp.save " + json.dumps({"symbol": "#MCP:filesystem:FS",
+                       "definition": dict(endpoint, endpoint="http://example.org:9999/mcp")})).is_failure(),
+                  "Remote MCP endpoint selected")
+            from unittest.mock import patch
+            from system.library.commands.mcp import discover as discovery
+            methods = []
+            def fake_rpc(port, method, params, identity):
+                check(port == 9999, "Unselected MCP port")
+                methods.append(method)
+                if method == "initialize":
+                    return {"protocolVersion": "2025-06-18"}
+                if method == "tools/list":
+                    return {"tools": [{"name": "read_file", "inputSchema": {"type": "object"}}]}
+                return None
+            with patch.object(discovery, "_rpc", fake_rpc):
+                found = call("mcp.discover #MCP:filesystem:FS").require_success().value
+            check(methods == ["initialize", "notifications/initialized", "tools/list"] and
+                  found["missing"] == [] and found["tools"][0]["name"] == "read_file",
+                  "MCP discovery called unexpected operation")
+            memory = DefinitionSession(call, "memory", "demo:architecture")
+            memory.text = '{"summary":"fixture"}'
+            memory.save()
+            check(call("get $project:demo:memory:architecture").require_success().value ==
+                  {"summary": "fixture"}, "Project memory save")
+            check(call("get $project:other:memory:architecture").is_failure(), "Project memory leaked")
+            full = resolve_template(installed_views(records, "studio"), "studio/expanded.tmpl")
+            view, controller = compose_workspace(ViewEngine, PanelRegistry, full, layout,
+                {"routine": routine, "prompt": prompt, "tool": tool, "mcp": mcp, "memory": memory})
+            try:
+                check(len(view.frames()) == 15, "Extended independent editor pane composition")
+                check(len(view.layout(160, 60)) == 15, "Extended shared geometry")
+            finally:
+                view.close()
             (root / "system/library/views/combined/view.tmpl").write_text("<layout>")
             check(call("install combined").is_failure(), "Modified original replaced snapshot")
             check(call("get $system.install:modules").require_success().value == records,
@@ -2291,6 +2357,8 @@ def test_metamodule_views():
             boot.start()
             after = boot.execute("get $system.install:modules").require_success().value
             check(after == records, "Installed snapshots lost on restart")
+            check(boot.execute("get $project:demo:memory:architecture").require_success().value ==
+                  {"summary": "fixture"}, "Symbolic memory did not persist")
             check(resolve_template(installed_views(after, "combined"), "combined/view.tmpl")
                   == resolve_template(templates, "combined/view.tmpl"), "Source replay on restart")
         finally:

@@ -72,7 +72,7 @@ class ConsoleSession:
         self.definition_request = None
         self.workspace_request = None
         self.site_title = None
-        self.append("Ready | /help  /expose  /site  /layout  /routine  /prompt  /workbench  /cs  /clear  /greeting  /exit | PgUp/PgDn scroll")
+        self.append("Ready | /help  /expose  /site  /layout  /routine  /prompt  /tool  /mcp  /memory  /workbench  /cs  /clear  /greeting  /exit | PgUp/PgDn scroll")
 
     def append(self, text):
         for line in str(text).split("\n"):
@@ -98,17 +98,17 @@ class ConsoleSession:
             self.expose_ports = None
             self.refresh_expose()
             return
-        if line.strip().split()[0] in ("/routine", "/prompt"):
+        if line.strip().split()[0] in ("/routine", "/prompt", "/tool", "/mcp", "/memory"):
             parts = line.strip().split()
             if len(parts) != 2:
-                self.append("Usage: /routine name or /prompt name; ls #R / ls #P")
+                self.append("Usage: /routine name | /prompt name | /tool name | /mcp provider:instance | /memory project:key")
             else:
                 self.definition_request = (parts[0][1:], parts[1])
             return
         if line.strip().split()[0] == "/workbench":
             parts = line.strip().split()
-            if len(parts) != 4:
-                self.append("Usage: /workbench path.tmpl routine_name prompt_name")
+            if len(parts) not in (4, 7):
+                self.append("Usage: /workbench path.tmpl routine prompt [tool mcp project:key]")
             else:
                 self.workspace_request = tuple(parts[1:])
             return

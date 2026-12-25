@@ -1,0 +1,12 @@
+{
+  "module": "symbolic_memory",
+  "version": 2,
+  "routines": {},
+  "prompts": [],
+  "events": {},
+  "runners": {},
+  "views": [
+    "view.tmpl"
+  ],
+  "components": []
+}
