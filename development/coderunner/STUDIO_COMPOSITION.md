@@ -10,3 +10,7 @@ Status: UNLOCKED development guidance; supersedes conflicting earlier Studio/Cod
 - Layout Editor exports only .tmpl. Studio is composed using the same mechanism it provides. WebEngine remains static #SITE projection with JS interaction; protected selected action ingress remains separate.
 
 No canonical contracts changed. Planning only; no tests run.
+
+## Package ownership clarification (2026-12-25)
+
+Every MetaModule is a complete directory of its owned definitions, including its install plan, views and any actual owned routine, prompt, role, tool or other definitions. A `.tmpl` is only its presentation/composition definition. System Library is the provisioned destination/compatibility source for shared symbol access; it does not substitute for the owning package. Studio references other complete packages, not just their `.tmpl` files. Existing platform services are explicit dependencies, not duplicated package implementations. No new CW semantics or implicit installation.

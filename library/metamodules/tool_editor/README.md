@@ -12,3 +12,7 @@ admitting, executing or testing a tool. Model invocation remains the
 existing ToolDispatch responsibility; normal Q composition is pending.
 
 Requires extended authoring library mounts described in Studio README.
+
+## Package boundary
+
+`install.json` and `views/view.tmpl` are both required. Copy the complete directory. The view and installation relationships are local package definitions; shared CS, STATE, ViewEngine and other named runtime capabilities are external platform dependencies, not copied implementations. No unused routine or prompt is declared.

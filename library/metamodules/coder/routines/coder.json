@@ -1,0 +1,16 @@
+{
+  "routine": {
+    "save": [
+      "set $coder:routine:status \"saving\"",
+      "state.copy $coder:routine:draft #R:coder.draft",
+      "set $coder:routine:status \"saved\""
+    ]
+  },
+  "prompt": {
+    "save": [
+      "set $coder:prompt:status \"saving\"",
+      "state.copy $coder:prompt:draft #P:coder.draft",
+      "set $coder:prompt:status \"saved\""
+    ]
+  }
+}

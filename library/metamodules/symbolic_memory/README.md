@@ -9,3 +9,7 @@ an individual entry by explicit delete. No automatic cross-project
 lookup, chat history copying or context injection. This is local operator
 authoring; project membership, live AC scopes and chat resource binding
 remain to be integrated.
+
+## Package boundary
+
+`install.json` and `views/view.tmpl` are both required. Copy the complete directory. The view and installation relationships are local package definitions; shared CS, STATE, ViewEngine and other named runtime capabilities are external platform dependencies, not copied implementations. No unused routine or prompt is declared.

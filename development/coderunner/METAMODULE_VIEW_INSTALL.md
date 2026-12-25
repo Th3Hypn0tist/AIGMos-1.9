@@ -17,7 +17,7 @@ remain unchanged. View-capable plans explicitly use version 2 with exactly:
 ```
 
 Package identity is local, not a canonical DWH identity. The physical
-source is `system/library/views/<module>/<name>.tmpl`. View names are
+source is `library/metamodules/<module>/views/<name>.tmpl`. View names are
 exact simple filenames. Components are exact previously installed local
 package identities, no implicit install, discovery, import or grants.
 A composite's .tmpl includes component templates by root-relative
@@ -47,3 +47,7 @@ BUILD.metamodule_views adds synthetic fixture composition, explicit
 dependency and cycle rejection, idempotency, exact source snapshot and
 restart checks. No full-suite ready declaration: live multi-editor binding,
 ROLE/BOT, TOOL/MCP, project/chat memory, Q, and protected Expose are pending.
+
+## Package ownership correction (2026-12-25)
+
+A MetaModule is a directory containing all its owned definitions, not a view or pointer to a global file. The existing install.json describes selection; package views are required on disk. Existing System Library view copies are provisioned compatibility/bootstrap definitions and must match the corresponding package sources. The Coder package also carries its existing routine, prompt and role originals; v1 still admits only the existing named symbols, with matching provisioned System Library copies. A platform CS/STATE/ViewEngine dependency or explicitly installed component is not a package-owned definition. Nothing is implicitly admitted by adding files. Exact installed snapshots are unchanged by this physical source-path correction. No migration needed for identical already installed snapshots; other plan changes still require explicit migration. Owner tests pending.

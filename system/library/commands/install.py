@@ -170,23 +170,23 @@ def installed_views(records, module):
 
 
 def _read_views(root, module, names):
-    # Same explicit local installation root as routine/prompt provisioning.
-    # Only the owner's System Library originals can seed this selection.
+    # Read the selected MetaModule's own definition sources, not a global
+    # view directory. The explicit local installer still owns admission.
     directory = Path(root).resolve()
-    for part in ("system", "library", "views", module):
+    for part in ("library", "metamodules", module, "views"):
         directory = directory / part
         if directory.is_symlink() or not directory.is_dir():
-            raise ValueError("Missing selected System view directory")
+            raise ValueError("Missing selected MetaModule views directory")
     result = {}
     for name in names:
         fd = os.open(directory / name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(fd, "rb") as stream:
             info = os.fstat(stream.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > _LIMIT:
-                raise ValueError("Unsafe System view source")
+                raise ValueError("Unsafe MetaModule view source")
             raw = stream.read(_LIMIT + 1)
         if not raw or len(raw) > _LIMIT:
-            raise ValueError("Invalid System view source size")
+            raise ValueError("Invalid MetaModule view source size")
         result[name] = raw.decode("utf-8")
     return result
 

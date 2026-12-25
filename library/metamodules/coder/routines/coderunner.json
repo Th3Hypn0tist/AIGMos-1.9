@@ -1,0 +1,61 @@
+{
+  "architecture": [
+    "set #REST:run \"running\"",
+    "qc.architect #CODERUNNER:ARCHITECTURE #REST:task",
+    "set #REST:run \"complete\""
+  ],
+  "review": [
+    "set #REST:review:run \"running\"",
+    "qc.review #CODERUNNER:REVIEW #REST:review:task",
+    "set #REST:review:run \"complete\""
+  ],
+  "plan": [
+    "set #REST:plan:run \"running\"",
+    "qc.plan #CODERUNNER:PLAN #REST:plan:task",
+    "set #REST:plan:run \"complete\""
+  ],
+  "implementation": [
+    "set #REST:implementation:run \"running\"",
+    "qc.implementation #CODERUNNER:IMPLEMENTATION_DRAFT #REST:implementation:task",
+    "set #REST:implementation:run \"complete\""
+  ],
+  "routine": [
+    "set #REST:routine:run \"running\"",
+    "qc.routine #CODERUNNER:ROUTINE_DRAFT #REST:routine:task",
+    "set #REST:routine:run \"complete\""
+  ],
+  "role": [
+    "set #REST:role:run \"running\"",
+    "qc.role #CODERUNNER:ROLE_DRAFT #REST:role:task",
+    "set #REST:role:run \"complete\""
+  ],
+  "tool": [
+    "set #REST:tool:run \"running\"",
+    "qc.tool #CODERUNNER:TOOL_DRAFT #REST:tool:task",
+    "set #REST:tool:run \"complete\""
+  ],
+  "editor": {
+    "save": [
+      "set #REST:editor:save \"saving\"",
+      "state.copy #REST:editor:draft &R:coder.draft",
+      "set #REST:editor:save \"saved\""
+    ],
+    "chat": [
+      "set #REST:editor:chat:run \"running\"",
+      "q.editor_routine $Q:coder:routine #REST:editor:chat:message",
+      "set #REST:editor:chat:run \"complete\""
+    ]
+  },
+  "prompt_editor": {
+    "save": [
+      "set #REST:prompt-editor:save \"saving\"",
+      "state.copy #REST:prompt-editor:draft #P:coder.draft",
+      "set #REST:prompt-editor:save \"saved\""
+    ],
+    "chat": [
+      "set #REST:prompt-editor:chat:run \"running\"",
+      "q.editor_prompt $Q:coder:prompt #REST:prompt-editor:chat:message",
+      "set #REST:prompt-editor:chat:run \"complete\""
+    ]
+  }
+}

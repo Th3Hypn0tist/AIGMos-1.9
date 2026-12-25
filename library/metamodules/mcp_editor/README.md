@@ -11,3 +11,7 @@ missing selected names. No listener startup, no tool invocation, no
 implicit tool grants, no network host discovery. Discovery uses bounded
 JSON-RPC initialize, initialized and tools/list; no streaming or
 persistent connection/session. Requires extended local library mounts.
+
+## Package boundary
+
+`install.json` and `views/view.tmpl` are both required. Copy the complete directory. The view and installation relationships are local package definitions; shared CS, STATE, ViewEngine and other named runtime capabilities are external platform dependencies, not copied implementations. No unused routine or prompt is declared.

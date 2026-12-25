@@ -1818,9 +1818,13 @@ def test_module_install():
         import_system_library(root, SOURCE_ROOT)
         provision_user_libraries(root)
         package = root / "library/metamodules/coder"
-        package.mkdir(parents=True)
         source = SOURCE_ROOT / "library/metamodules/coder"
-        (package / "install.json").write_bytes((source / "install.json").read_bytes())
+        import shutil
+        shutil.copytree(source, package)
+        for folder in ("routines", "prompts", "roles"):
+            for definition in (package / folder).iterdir():
+                check(definition.read_bytes() == (root / "system/library" / folder / definition.name).read_bytes(),
+                      "Coder package and provisioned definition differ")
         for editor, mode in (("routine", "array"), ("prompt", "text")):
             raw = (source / "views" / (editor + ".tmpl")).read_text()
             _, specs, _ = parse_layout(raw)
@@ -2200,9 +2204,12 @@ def test_metamodule_views():
         for module in ("routine_editor", "prompt_editor", "layout_editor", "tool_editor",
                        "mcp_editor", "symbolic_memory", "studio"):
             package = root / "library/metamodules" / module
-            package.mkdir(parents=True)
-            source = SOURCE_ROOT / "library/metamodules" / module / "install.json"
-            (package / "install.json").write_bytes(source.read_bytes())
+            import shutil
+            source = SOURCE_ROOT / "library/metamodules" / module
+            shutil.copytree(source, package)
+            for definition in (package / "views").iterdir():
+                check(definition.read_bytes() == (root / "system/library/views" / module / definition.name).read_bytes(),
+                      "MetaModule package and provisioned view differ")
 
         def package(module, children, raw):
             plan = {"module": module, "version": 2, "routines": {}, "prompts": [],
@@ -2210,7 +2217,7 @@ def test_metamodule_views():
             path = root / "library/metamodules" / module
             path.mkdir()
             (path / "install.json").write_text(json.dumps(plan))
-            view = root / "system/library/views" / module
+            view = path / "views"
             view.mkdir()
             (view / "view.tmpl").write_text(raw)
 
@@ -2219,6 +2226,12 @@ def test_metamodule_views():
         package("combined", ["routine_editor", "prompt_editor"], combined)
         package("undeclared", [], combined)
         package("bad_cycle", ["bad_cycle"], combined)
+        package("missing_owned", [], (root / "library/metamodules/routine_editor/views/view.tmpl").read_text())
+        owned = root / "library/metamodules/missing_owned/views/view.tmpl"
+        mirror = root / "system/library/views/missing_owned"
+        mirror.mkdir()
+        (mirror / "view.tmpl").write_text(owned.read_text())
+        owned.unlink()
         cfg = configuration(32, 32)
         cfg["state"]["bindings"].update(library_bindings())
         cfg["state"]["bindings"]["#SITE"] = {"adapter": "sqlite", "config": {"path": "site.sqlite"}}
@@ -2237,6 +2250,7 @@ def test_metamodule_views():
                 call("install " + module).require_success()
             check(call("install undeclared").is_failure(), "Undeclared include admitted")
             check(call("install bad_cycle").is_failure(), "Cycle admitted")
+            check(call("install missing_owned").is_failure(), "Global view substituted for missing package source")
             call("install combined").require_success()
             call("install combined").require_success()
             call("install studio").require_success()
@@ -2346,7 +2360,7 @@ def test_metamodule_views():
                 check(len(view.layout(160, 60)) == 15, "Extended shared geometry")
             finally:
                 view.close()
-            (root / "system/library/views/combined/view.tmpl").write_text("<layout>")
+            (root / "library/metamodules/combined/views/view.tmpl").write_text("<layout>")
             check(call("install combined").is_failure(), "Modified original replaced snapshot")
             check(call("get $system.install:modules").require_success().value == records,
                   "Rejected source changed installed snapshots")

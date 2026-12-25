@@ -125,3 +125,7 @@ F5 manually discovers the saved MCP instance. The original 3-editor
 entry is retained. Changed installed Studio plans need explicit migration;
 no reinstallation overwrites existing snapshots. Role/Bot/Chat and
 protected browser integration remain pending. No owner tests run here.
+
+## Package boundary
+
+Copy the complete `studio/` directory, not just install.json. Its selected `views/` files are package-owned; `site/` and `web/` retain the existing migration/projector assets. The six other editor packages must be installed individually. System Library view copies remain provisioned bootstrap/compatibility originals, not the source read by `install`. No new package runtime or implicit imports.

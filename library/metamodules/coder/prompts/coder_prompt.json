@@ -1,0 +1,1 @@
+"Draft a plain-text prompt for the requested bot task. Keep scope explicit, separate instructions from supplied data, and do not assume permissions or tools that were not declared. Return the draft for human review."

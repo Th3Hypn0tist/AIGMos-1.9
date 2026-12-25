@@ -34,3 +34,8 @@ but an editor panel and authorized WebEngine projector must still be bound.
 Studio is the first UI editor: a template editor which can subsequently
 compose these two views and later the Chat Editor. No separate HTML pages or
 standalone runtime. These .tmpl declarations are not claims of a working UI.
+
+## Owned definition sources
+
+`routines/`, `prompts/`, `roles/` and `views/` are part of this package.
+The existing v1 install plan admits only its two named save routines and checks the named prompts through the provisioned System Library symbols. The other CodeRunner definitions are retained but are not automatically installed or selected. The matching System Library copies remain required by the existing symbol-based provisioning; keep them byte-identical. No implicit import or grant.
