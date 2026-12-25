@@ -466,3 +466,16 @@ class _GuardedState:
         # Re-resolve every child: nested mounts may change the authority.
         return [item for item in result
                 if self._allowed("read", address + ":" + item, "navigation")]
+
+    def list_entries_complete(self, address):
+        """Trusted whole-tree validators must not accept filtered children.
+
+        Same resource decisions as ordinary navigation, but no partial
+        result. Never disclose the name of a denied child.
+        """
+        self._require("read", address, "navigation")
+        result = self._state.list_entries(address)
+        for item in result:
+            if not self._allowed("read", address + ":" + item, "navigation"):
+                self._boundary._errors.fail("AC_DENIED", "Access denied", "AC")
+        return result

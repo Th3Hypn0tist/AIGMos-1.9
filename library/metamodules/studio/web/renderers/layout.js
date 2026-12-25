@@ -15,7 +15,7 @@ export function mount(target, projection, context) {
   const { path, editor } = projection;
   let draft = projection.draft;
   let selection = draft.selection;
-  let saved = draft.raw;
+  let saved = projection.saved === false ? null : draft.raw;
   let marked = null;
   let pending = false;
   let destroyed = false;

@@ -131,3 +131,19 @@ the ordinary WebEngine, whose public transport remains static. Next wire
 the protected projection/action ingress (IAM/AC selection; do not extend
 public HTTP to arbitrary CS). Owner: `test build` then `test all`.
 No autonomous tests performed.
+
+## Guarded authoring continuation
+
+Current branch adds the explicit SITE registrar, site.open, site.save and
+exact-source site.publish. The terminal and browser projection share
+site.open. A guarded complete-tree navigation variant prevents validating
+only visible children. StudioActions is the narrowly selected trusted
+adapter for existing authenticated BOOT ingresses; native fixture tests
+exercise actual IAM/AC, not a fake browser grant. Local launcher remains
+non-AC; the first real normal protected WebEngine composition requires
+selection of the existing IAM provider, canonical AC resource/lineage
+and structural checks, private security persistence, and TLS configuration.
+No standalone server or alternate IAM was created. Ask the owner about
+the intended normal security selection if the repository does not fix it.
+Owner tests: `test build`, `test auth_expose`, `test ac`, or `test all`.
+No autonomous tests performed.

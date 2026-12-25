@@ -2035,11 +2035,21 @@ def test_studio_layout():
                   "Boolean direction admitted")
             check(call("get $studio:draft").is_failure(), "Pure edit saved draft")
             check(call("get #SITE:index.tmpl").is_failure(), "Pure edit published draft")
+            opened = call("site.open index.tmpl").require_success().value
+            check(not opened["saved"] and opened["templates"] == [] and
+                  opened["draft"]["raw"] == seed and opened["editor"]["raw"] == editor,
+                  "Private Studio bootstrap")
+            def source_command(command, path, raw):
+                return call(command + " " + json.dumps({"path": path, "raw": raw}))
+
+            check(source_command("site.save", "index.tmpl", "<layout>").is_failure(),
+                  "Invalid draft save accepted")
+            check(call("get $studio:draft").is_failure(), "Invalid draft mutated slot")
             console = ConsoleSession(call, boot.step, "Test")
             console.text = "/studio index.tmpl"
             console.submit()
             check(console.studio_request == ("index.tmpl", False), "Studio host request")
-            studio = StudioSession(call, LayoutDraft, symbol, "index.tmpl", False, seed)
+            studio = StudioSession(call, LayoutDraft, symbol, "index.tmpl", False)
             view = compose_studio(ViewEngine, PanelRegistry, editor, studio, console)
             try:
                 check(len(view.frames()) == 5 and view.title == "Studio", "Studio seed composition")
@@ -2061,6 +2071,18 @@ def test_studio_layout():
                 check(call("get #SITE:index.tmpl").require_success().value == studio.draft.raw,
                       "Explicit publication failed")
                 check(not studio.key("\x1b"), "Studio did not return to console")
+                exact = studio.draft.raw
+                source_command("site.save", "index.tmpl", seed).require_success()
+                check(call("site.open index.tmpl draft").require_success().value["draft"]["raw"] == seed,
+                      "Saved draft projection")
+                source_command("site.publish", "index.tmpl", exact).require_success()
+                check(call("get #SITE:index.tmpl").require_success().value == exact and
+                      call("get $studio:draft").require_success().value == seed,
+                      "Exact publication used or changed another saved draft")
+                check(source_command("site.publish", "index.tmpl", "<layout>").is_failure(),
+                      "Invalid exact publication accepted")
+                check(call("get #SITE:index.tmpl").require_success().value == exact,
+                      "Invalid publication changed selected source")
             finally:
                 view.close()
         finally:

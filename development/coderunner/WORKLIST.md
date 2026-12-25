@@ -399,3 +399,21 @@ Read [GUI_ARCHITECTURE.md](GUI_ARCHITECTURE.md) and [HANDOVER.md](HANDOVER.md) f
 - Next: normal protected WebEngine composition and selected action
   adapter for Studio; then owner browser acceptance, template inventory/
   creation workflow and additional actual editor pane providers.
+
+## Selected source and guarded authoring bridge (owner execution pending)
+
+- Explicit shared SITE registrar and site.open/site.save. TUI uses
+  site.open and validated save. Exact JSON site.publish avoids reading
+  a possibly different global draft. Path-only compatibility remains.
+- Complete guarded navigation for whole-site validation; hidden children
+  reject the operation rather than being silently ignored.
+- StudioActions selects only open/edit/save/publish through actual BOOT
+  authenticated ingress capabilities. EXPOSE.studio_action_bridge covers
+  live IAM/AC denial, revocation, exact publication and arbitrary action
+  rejection. BUILD.studio_layout covers bootstrap, save and exact source.
+  AC.resources covers complete vs filtered navigation.
+- Next: decide/select the normal checkout's existing IAM provider and AC
+  canonical resource/structural selection, then compose the protected
+  HTTPS WebEngine and browser transport on that foundation. No listener,
+  routes or credential bootstrap introduced in this increment. Existing
+  normal public WebEngine is unchanged. Owner runs test all.

@@ -34,6 +34,20 @@
           "export": "bind"
         },
         "interface_ref": "bindings.json#/interfaces/site.edit"
+      },
+      "site.open": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/site/open.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/site.open"
+      },
+      "site.save": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/site/save.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/site.save"
       }
     }
   },
@@ -53,17 +67,26 @@
     {
       "command": "site.edit",
       "effect": "read"
+    },
+    {
+      "command": "site.open",
+      "effect": "read"
+    },
+    {
+      "command": "site.save",
+      "effect": "write"
     }
   ],
   "roots": [],
   "policies": {
-    "authority": "Selected ordinary local CP operator; no AC or remote registration; no permission inferred from layout.",
-    "registration": "AIGMos.py#build registers only for explicit #SITE mount.",
+    "authority": "Selected ordinary local CP operator, or explicit trusted authenticated composition with guarded STATE. No permission inferred from layout.",
+    "registration": "Explicit SITE registrar; AIGMos.py#build selects local commands only for explicit #SITE mount. Authenticated host selection is separate.",
     "owned_state": "No separate store. Published .tmpl text is selected #SITE; a single draft is $studio:draft. Actual STATE facade and shared View projection are injected."
   },
   "tests": [
     "BUILD.site_local",
-    "BUILD.studio_layout"
+    "BUILD.studio_layout",
+    "EXPOSE.studio_action_bridge"
   ],
   "dependency_class": "system",
   "external_communication": [],
@@ -84,7 +107,9 @@
     "site.tree",
     "site.preview",
     "site.publish",
-    "site.edit"
+    "site.edit",
+    "site.open",
+    "site.save"
   ],
   "target_requirements": [
     "CP local operator and selected #SITE structured STATE mount"

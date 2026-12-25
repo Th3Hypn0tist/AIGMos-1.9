@@ -4,17 +4,23 @@
 """Explicit local owner publication of one validated Studio draft."""
 from system.hc.cs.parser import parse_arguments
 from system.hc.cs.outcome import success
-from system.library.commands.site.support import candidate, symbol
+from system.library.commands.site.support import candidate, candidate_text, request, symbol
 
 
 def bind(errors, state, project):
     def handle(raw, context):
         try:
-            path, = parse_arguments(raw, exact=1)
+            if raw.lstrip().startswith("{"):
+                # The exact confirmed source travels with the publication.
+                # Never read another operator's mutable draft slot here.
+                path, source = request(raw)
+                templates = candidate_text(state, path, source)
+            else:
+                path, = parse_arguments(raw, exact=1)
+                templates = candidate(state, path)
             address = symbol(path)
-            templates = candidate(state, path)
             project(templates)
-        except ValueError:
+        except (ValueError, RecursionError):
             errors.fail("SITE_DEFINITION", "Studio draft rejected", "SITE", cs=context)
         state.set(address, templates[path])
         return success()

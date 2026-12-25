@@ -3,6 +3,7 @@
 # target: CP
 """Bounded local #SITE text selection; no second hierarchy or file routing."""
 import re
+import json
 
 _MAX_ENTRIES = 512
 _MAX_DEPTH = 32
@@ -33,9 +34,13 @@ def selected(state):
     visited = 0
     total = 0
 
+    # Guarded STATE exposes an all-or-denied variant for validators.
+    # The unguarded local operator has the complete tree already.
+    listing = getattr(state, "list_entries_complete", state.list_entries)
+
     def walk(address, parts):
         nonlocal visited, total
-        children = state.list_entries(address)
+        children = listing(address)
         for name in children:
             visited += 1
             if visited > _MAX_ENTRIES or len(parts) >= _MAX_DEPTH:
@@ -43,7 +48,7 @@ def selected(state):
             child = address + ":" + name
             if name.endswith(".tmpl"):
                 path = "/".join(parts + (name,))
-                if symbol(path) != child or state.list_entries(child):
+                if symbol(path) != child or listing(child):
                     raise ValueError("Invalid template entry")
                 present, raw = state.get_entry(child)
                 if not present:
@@ -64,10 +69,15 @@ def selected(state):
 
 def candidate(state, path):
     symbol(path)
-    templates = selected(state)
     present, raw = state.get_entry("$studio:draft")
     if not present:
         raise ValueError("Missing Studio draft")
+    return candidate_text(state, path, raw)
+
+
+def candidate_text(state, path, raw):
+    symbol(path)
+    templates = selected(state)
     templates[path] = text(raw)
     entries = {"/".join(parts[:i]) for name in templates
                for parts in (name.split("/"),) for i in range(1, len(parts)+1)}
@@ -75,3 +85,24 @@ def candidate(state, path):
             or sum(len(raw.encode("utf-8")) for raw in templates.values()) > _MAX_TOTAL_BYTES):
         raise ValueError("Selected site exceeds bounds")
     return templates
+
+
+def request(raw):
+    """Exact source request, with no executable command interpolation."""
+    if len(raw.encode("utf-8")) > 512 * 1024:
+        raise ValueError("Layout request too large")
+
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("Duplicate layout request member")
+            result[key] = value
+        return result
+
+    value = json.loads(raw, object_pairs_hook=unique)
+    if type(value) is not dict or set(value) != {"path", "raw"}:
+        raise ValueError("Invalid source request")
+    symbol(value["path"])
+    text(value["raw"])
+    return value["path"], value["raw"]

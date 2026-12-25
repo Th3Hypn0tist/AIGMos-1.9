@@ -126,3 +126,12 @@ the normal WebEngine module URL /app/studio/renderers/layout.js when
 explicitly selected by a protected host. It is not yet a live browser
 route. It uses the same seed and draft projections and shared WebEngine
 layout mounting. There is intentionally no anonymous write endpoint.
+
+The same private `site.open <path.tmpl> [draft]` payload now drives TUI
+and the selected browser renderer. Save uses `site.save <JSON>`, with
+exact path/raw fields; invalid candidates do not overwrite the draft.
+`site.publish <JSON>` publishes the exact confirmed text without
+reading or replacing the shared draft slot. The older path-only command
+still publishes the saved draft. The selected StudioActions bridge is
+ready to be composed with live authenticated BOOT ingresses; no public
+browser route has been enabled yet.

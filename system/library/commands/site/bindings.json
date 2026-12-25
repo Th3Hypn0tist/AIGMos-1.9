@@ -43,8 +43,8 @@
       "operation_id": "site.publish",
       "inputs": [
         {
-          "name": "path",
-          "type_ref": "selected relative .tmpl path"
+          "name": "request",
+          "type_ref": "relative .tmpl path (saved draft) or JSON object with path and exact raw .tmpl source"
         }
       ],
       "outputs": [],
@@ -69,6 +69,43 @@
       ],
       "result_contract": "CS internal Outcome / CSo",
       "effect": "read"
+    },
+    "site.open": {
+      "module_id": "SITE",
+      "type": "command",
+      "operation_id": "site.open",
+      "inputs": [
+        {
+          "name": "path",
+          "type_ref": "selected relative .tmpl path"
+        },
+        {
+          "name": "mode",
+          "type_ref": "optional literal draft"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "projection",
+          "type_ref": "private selected Studio editor/draft projections and inventory"
+        }
+      ],
+      "result_contract": "CS internal Outcome / CSo",
+      "effect": "read"
+    },
+    "site.save": {
+      "module_id": "SITE",
+      "type": "command",
+      "operation_id": "site.save",
+      "inputs": [
+        {
+          "name": "request",
+          "type_ref": "JSON object with path and raw .tmpl source"
+        }
+      ],
+      "outputs": [],
+      "result_contract": "CS internal Outcome / CSo",
+      "effect": "write"
     }
   },
   "cleanup": {

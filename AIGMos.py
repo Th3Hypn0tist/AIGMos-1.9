@@ -421,21 +421,14 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
                                          {bundled: (SOURCE_ROOT, "library/setups")}),
                                      effect="write")
         if "#SITE" in config["state"]["bindings"]:
-            from system.view.engine import declared_site, project_site_layout
-            from system.library.commands.site.tree import bind as bind_tree
-            from system.library.commands.site.preview import bind as bind_preview
-            from system.library.commands.site.publish import bind as bind_publish
-            from system.library.commands.site.edit import bind as bind_edit
+            from system.view.engine import declared_site, project_site_layout, resolve_template
+            from system.library.commands.site.register import register as register_site
             from system.view.layout_edit import LayoutDraft
-            registry.register_source("/system/library/commands/site/tree.py",
-                                     bind_tree(errors, state, declared_site), effect="read")
-            registry.register_source("/system/library/commands/site/preview.py",
-                                     bind_preview(errors, state, declared_site,
-                                                  project_site_layout), effect="read")
-            registry.register_source("/system/library/commands/site/edit.py",
-                                     bind_edit(errors, LayoutDraft), effect="read")
-            registry.register_source("/system/library/commands/site/publish.py",
-                                     bind_publish(errors, state, declared_site), effect="write")
+            package = SOURCE_ROOT / "library/metamodules/studio/site"
+            register_site(registry, errors, state, declared_site, project_site_layout,
+                          LayoutDraft, resolve_template,
+                          (package / "index.tmpl").read_text(encoding="utf-8"),
+                          (package / "studio.tmpl").read_text(encoding="utf-8"))
         return names
 
     def validate_exposes(value):
@@ -574,16 +567,9 @@ def main(argv=None):
 
             def load_studio(path, draft):
                 from system.library.commands.site.support import symbol
-                package = SOURCE_ROOT / "library/metamodules/studio/site"
-                controller = StudioSession(boot.execute, LayoutDraft, symbol, path, draft,
-                                           (package / "index.tmpl").read_text(encoding="utf-8"))
-                if "studio.tmpl" in controller.inventory:
-                    templates = {name: boot.execute("get " + symbol(name)).require_success().value
-                                 for name in controller.inventory}
-                    raw = resolve_template(templates, "studio.tmpl")
-                else:
-                    raw = (package / "studio.tmpl").read_text(encoding="utf-8")
-                return compose_studio(ViewEngine, PanelRegistry, raw, controller, session), controller
+                controller = StudioSession(boot.execute, LayoutDraft, symbol, path, draft)
+                return compose_studio(ViewEngine, PanelRegistry, controller.editor_raw,
+                                      controller, session), controller
 
             status = run_console(compose_console(ViewEngine, PanelRegistry, template, session),
                                  session, load_site, load_studio)

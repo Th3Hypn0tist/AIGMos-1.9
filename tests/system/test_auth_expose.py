@@ -15,7 +15,7 @@ from system.library.expose.rest_http_cp import LocalRESTBinding, AuthenticatedRE
 from system.lib.contracts.errors import Error
 
 
-def fixture(enabled=True, control=False, event=False):
+def fixture(enabled=True, control=False, event=False, studio=False):
     config = {"state": {"bindings": {"$MEM": {"adapter": "mem", "config": {}},
                                      "#REST": {"adapter": "mem", "config": {}}},
                         "backend": "mem", "structured": True},
@@ -26,6 +26,12 @@ def fixture(enabled=True, control=False, event=False):
                    "REST:mutate": "set $value 9", "REST:private": "get $private"}
     sessions = {"token-a": "a", "token-b": "b"}
     result = {}
+    if studio:
+        config["state"]["bindings"]["#SITE"] = {"adapter": "mem", "config": {}}
+    studio_seed = '<layout id="root" title="Root"><row><monitor id="main" target="|"></row></layout>'
+    editor_seed = '<layout title="Studio"><row>' + "".join(
+        '<studio id="' + part + '" part="' + part + '">' 
+        for part in ("tree", "preview", "inspector", "status", "help")) + '</row></layout>'
 
     def access_setup(root, components, state, errors):
         iam = IAM({"users": {"a": {"groups": []}, "b": {"groups": []}},
@@ -59,11 +65,20 @@ def fixture(enabled=True, control=False, event=False):
                                              "start": {"user": ["a"]},
                                              "stop": {"user": ["a"]}}
             ac.replace_policy(policy)
+        if studio:
+            policy = ac.snapshot()
+            for command in ("site.open", "site.edit", "site.save", "site.publish"):
+                policy["commands"][command] = {"execute": {"user": ["a"]}}
+            for resource in ("#SITE", "#SITE:index.tmpl", "$studio:draft"):
+                policy["resources"][resource] = {"read": {"user": ["a"]},
+                                                  "write": {"user": ["a"]}}
+            ac.replace_policy(policy)
         boundary = AccessBoundary(ac, errors)
         result["ac"] = ac
         result["boundary"] = boundary
         return boundary, boundary.guarded_state(
-            state, lambda mount, key: key if mount == "$MEM" else mount + ":" + key)
+            state, lambda mount, key: key if mount == "$MEM" else
+            (mount + ":" + key if key else mount))
 
     def contextual(registry, state, ter, expose, root, components, errors, execute, authorize):
         exp = Expressions(root["exp"], {"fixture": lambda path: definitions.get},
@@ -71,6 +86,12 @@ def fixture(enabled=True, control=False, event=False):
         if control:
             from system.library.commands.expose_control import register as register_expose
             register_expose(registry, errors, expose)
+        if studio:
+            from system.library.commands.site.register import register as register_site
+            from system.view.engine import declared_site, project_site_layout, resolve_template
+            from system.view.layout_edit import LayoutDraft
+            register_site(registry, errors, state, declared_site, project_site_layout,
+                          LayoutDraft, resolve_template, studio_seed, editor_seed)
         return register(registry, errors, state, ter, expose, exp)
 
     def expose_setup(root, components, errors, ingress, restricted, authenticated):
@@ -78,6 +99,9 @@ def fixture(enabled=True, control=False, event=False):
                                     ingress, lambda address: address[1:] in definitions,
                                     post_events={"/rest/action":"direct"} if event else None)
         result["mapping"] = mapping
+        if studio:
+            from system.library.commands.site.authoring import StudioActions
+            result["studio"] = StudioActions(restricted, ingress)
         if not control:
             return {}
 
@@ -97,7 +121,7 @@ def fixture(enabled=True, control=False, event=False):
         state.set("$private", "secret-marker")
         return ({}, {"direct":"direct"}, {"direct":["set $value = #REST:action"]}) if event else ({}, {}, {})
 
-    boot = Boot("CP", ".", ("$MEM", "#REST"), (), "$MEM",
+    boot = Boot("CP", ".", ("$MEM", "#REST", "#SITE") if studio else ("$MEM", "#REST"), (), "$MEM",
                 {"mem": (mem, ("storage", "navigation"))}, None,
                 restore, lambda *args: True,
                 reader=lambda path: json.dumps({"boot_order": []} if path.endswith("/exposes.json") else config),
@@ -229,8 +253,50 @@ def test_guarded_local_control():
         boot.close()
 
 
+def test_studio_action_bridge():
+    boot, result, sessions = fixture(studio=True)
+    service = result["studio"]
+    path = {"path": "index.tmpl"}
+    try:
+        assert service.invoke("open", path, "token-b").is_failure()
+        opened = service.invoke("open", path, "token-a").require_success().value
+        raw = opened["draft"]["raw"]
+        assert not opened["saved"]
+        edited = service.invoke("edit", {"raw": raw, "action": {
+            "op": "insert", "path": [0], "mode": "cell", "kind": "label"}},
+            "token-a").require_success().value
+        draft = {**path, "raw": edited["raw"]}
+        assert service.invoke("save", draft, "token-b").is_failure()
+        service.invoke("save", draft, "token-a").require_success()
+        service.invoke("publish", {**path, "raw": raw}, "token-a").require_success()
+        assert service.invoke("open", path, "token-a").value["draft"]["raw"] == raw
+        assert service.invoke("open", {**path, "draft": True},
+                              "token-a").value["draft"]["raw"] == edited["raw"]
+        policy = result["ac"].snapshot()
+        policy["resources"]["#SITE:index.tmpl"].pop("write")
+        result["ac"].replace_policy(policy)
+        assert service.invoke("publish", draft, "token-a").is_failure()
+        assert service.invoke("open", path, "token-a").value["draft"]["raw"] == raw
+        try:
+            service.invoke("get", {"path": "$private"}, "token-a")
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Arbitrary CS action admitted")
+        sessions.pop("token-a")
+        try:
+            service.invoke("open", path, "token-a")
+        except Error as error:
+            assert error.record["code"] == "AC_DENIED"
+        else:
+            raise AssertionError("Revoked credential admitted")
+    finally:
+        boot.close()
+
+
 AUTH_EXPOSE_CASES = (("EXPOSE.auth_admission", test_admission),
                      ("EXPOSE.auth_post", test_post),
                      ("EXPOSE.auth_post_event", test_post_event_authority),
                      ("EXPOSE.auth_disabled_tls", test_disabled_and_tls_selection),
-                     ("EXPOSE.guarded_local_control", test_guarded_local_control))
+                     ("EXPOSE.guarded_local_control", test_guarded_local_control),
+                     ("EXPOSE.studio_action_bridge", test_studio_action_bridge))

@@ -37,6 +37,8 @@ def fixture(basic=False):
     # Exact fixture lineage deliberately excludes the private child from
     # the public grant; root grant is removed for that separate test.
     policy["resources"].pop("#STORE")
+    if not basic:
+        policy["commands"]["complete"] = {"execute": {"all": True}}
     ac = AccessCore("local", policy, iam.resolve, lambda resource: (resource,),
                     lambda *args: "allow")
     adapters = AdapterRegistry(errors)
@@ -59,6 +61,7 @@ def fixture(basic=False):
         registry.register("get", lambda raw, ctx: success(guarded.get_entry(raw)))
         registry.register("set", lambda raw, ctx: success(guarded.set(raw, 9)))
         registry.register("ls", lambda raw, ctx: success(guarded.list_entries(raw)))
+        registry.register("complete", lambda raw, ctx: success(guarded.list_entries_complete(raw)))
         registry.register("delete", lambda raw, ctx: success(guarded.delete(raw)))
     registry.register("hidden", lambda raw, ctx: success("secret"))
     registry.seal()
@@ -92,6 +95,14 @@ def test_resources():
         assert not b.execute("set #STORE:public:value", "session-u").is_failure()
         assert state.get_entry("#STORE:public:value") == (True, 9)
         assert b.execute("ls #STORE:public", "session-u").value == ["value"]
+        denied = b.execute("complete #STORE:public", "session-u")
+        assert denied.is_failure() and denied.error.record["code"] == "AC_DENIED"
+        assert "private" not in denied.error.record["message"]
+        policy = ac.snapshot()
+        policy["resources"]["#STORE:public:private"] = {"read": {"user": ["u"]}}
+        ac.replace_policy(policy)
+        assert set(b.execute("complete #STORE:public", "session-u").value) == {"value", "private"}
+        assert b.execute("complete #STORE:public", "session-v").is_failure()
         assert b.execute("delete #STORE:public:value", "session-u").is_failure()
         assert b.execute("get #STORE:public:value").is_failure()
     finally:

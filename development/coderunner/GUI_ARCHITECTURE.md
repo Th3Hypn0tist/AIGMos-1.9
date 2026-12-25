@@ -217,3 +217,40 @@ must enforce IAM/AC/selection, sequencing, and the single draft slot.
 This candidate renderer does not register routes, credentials, or
 authority; protected host composition is still required. Public
 WebEngine remains static.
+
+## Selected Studio source and authenticated action boundary
+
+Normal local CP now registers the same explicit SITE command composition
+used by the selected authenticated test fixture. `site.open <path> [draft]`
+returns the private projector payload (path, templates, saved, editor,
+draft). It reads the published Studio seed from #SITE when selected, or
+uses the unchanged packaged .tmpl seed. TUI opens via this same command.
+Opening a new root uses the existing seed without an implicit STATE write.
+
+`site.save {"path":"index.tmpl","raw":"..."}` validates the complete
+candidate before writing the existing $studio:draft. `site.publish` keeps
+the path-only saved-draft form and additionally accepts the exact path/raw
+object. The latter publishes only that source and does not read or change
+the shared draft slot. This avoids publishing an unrelated later draft
+between confirmation and execution. There is no new store. Concurrent
+edits to the same published page remain last-writer-wins; revision conflict
+handling is not introduced.
+
+The guarded STATE facade now offers list_entries_complete for trusted
+whole-tree validators: every existing child must be readable, otherwise
+deny without returning a partial inventory or hidden names. Ordinary ls
+continues to filter. SITE's candidate validation must never use a filtered
+tree, because hidden pages could otherwise evade duplicate-ID validation.
+The actual write still goes through guarded STATE's existing resource
+decision; no raw STATE or grants are captured.
+
+`StudioActions` maps exactly open/edit/save/publish to fixed CS operations
+through BOOT's injected restricted/unrestricted authenticated ingresses.
+It does not accept a generic command, credential in payload, URL, or any
+authority assertion. The actual live IAM/AC/CS path decides every action.
+This adapter is a selected host capability, not a publicly reachable
+HTTP/DWH endpoint. The standard checkout launcher still has no active AC
+composition; selecting its real IAM/local-or-parent authority, canonical
+resource providers, private security persistence and TLS configuration
+is the next gate. Do not silently grant a master session or allow the
+public WebEngine transport to mutate source. No REST semantics changed.

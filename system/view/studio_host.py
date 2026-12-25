@@ -14,7 +14,7 @@ MEASURES = {"label": (1, False), "cs": (1, False), "monitor": (1, True),
 
 class StudioSession:
     """One selected template, one draft, one explicit operator publish."""
-    def __init__(self, execute, draft_type, symbol, path, use_draft, seed):
+    def __init__(self, execute, draft_type, symbol, path, use_draft):
         self.execute, self.draft_type, self.symbol = execute, draft_type, symbol
         self.path = ""
         self.draft = None
@@ -27,18 +27,17 @@ class StudioSession:
         self.status = ""
         self.confirm = None
         self.version = 0
-        self.inventory = self.call("site.tree")["templates"]
+        self.open_selected(path, use_draft)
+
+    def open_selected(self, path, use_draft=False):
         self.symbol(path)
-        if use_draft:
-            self.open_source(path, self.call("get $studio:draft"))
-        elif path in self.inventory:
-            self.open_source(path, self.call("get " + self.symbol(path)))
-        elif not self.inventory and path == "index.tmpl":
-            self.open_source(path, seed)
+        projection = self.call("site.open " + path + (" draft" if use_draft else ""))
+        self.open_source(path, projection["draft"]["raw"])
+        self.inventory = projection["templates"]
+        self.editor_raw = projection["editor"]["raw"]
+        if not projection["saved"]:
             self.saved = ""
             self.status = "New root draft; not published"
-        else:
-            raise ValueError("Template not selected; open an existing page or create the root first")
 
     def call(self, line):
         return self.execute(line).require_success().value
@@ -85,14 +84,15 @@ class StudioSession:
 
     def _save(self):
         raw = self.draft.raw
-        self.execute("set $studio:draft " + json.dumps(raw, ensure_ascii=True)).require_success()
-        self.call("site.preview " + self.path + " draft")
+        self.execute("site.save " + json.dumps({"path": self.path, "raw": raw},
+                                               ensure_ascii=True)).require_success()
         self.saved = raw
         self.status = "Draft saved and validated; not published"
 
     def _publish(self):
         self._save()
-        self.execute("site.publish " + self.path).require_success()
+        self.execute("site.publish " + json.dumps({"path": self.path, "raw": self.draft.raw},
+                                                  ensure_ascii=True)).require_success()
         self.inventory = self.call("site.tree")["templates"]
         self.status = "Published " + self.path
 
@@ -133,7 +133,7 @@ class StudioSession:
             self.inventory = self.call("site.tree")["templates"]
             if value not in self.inventory:
                 raise ValueError("Template not selected")
-            self.open_source(value, self.call("get " + self.symbol(value)))
+            self.open_selected(value)
         elif mode == "new":
             self._new(value)
 
