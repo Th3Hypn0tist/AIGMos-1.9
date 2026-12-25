@@ -2,6 +2,26 @@
 
 The single role definition is `library/metamodules/coder/roles/jeeves.role`. Its exact System Library copy is installed as `system/library/roles/jeeves.role`. The current pinned Q role loader uses the historical address `#ROLES:system:jeeves.role`; `#ROLE:jeeves` is the target naming, not a second alias. No personal data, chat logs, credentials or model weights are embedded.
 
+## Quick local start
+
+From the repository root, with Ollama running and an exact installed model tag:
+
+```sh
+sh development/coderunner/start-chat.sh gpt-oss:20b
+```
+
+Open https://127.0.0.1:8886, verify the local TLS certificate fingerprint printed
+by the launcher, and enter the operator token printed by the existing Expose.
+Jeeves is preselected in the single Chat Editor role selector. Connect and type
+a message. The same command resumes the persistent installation at
+`$HOME/.local/share/aigmos-chat/instance` without reinstalling definitions or
+overwriting chat history. Only local Ollama is contacted. Use the same model
+and context/profile parameters on restart. `PORT`, `OLLAMA_PORT`, `NUM_CTX`,
+`MAX_TOKENS`, `TIMEOUT` and `AIGMOS_CHAT_HOME` may be specified explicitly.
+For a different pinned model/profile, select a new AIGMOS_CHAT_HOME; existing
+history is not silently migrated. The launcher reuses the Coder development
+composition, rather than a new runtime or a second chat implementation.
+
 ## Local authenticated Coder development composition
 
 Use an already installed local Ollama model and its exact digest. Follow the existing HTTPS Coder setup in EXPOSE.md for a local TLS certificate/key and a **fresh** installation root. Add **--jeeves** to the existing command:

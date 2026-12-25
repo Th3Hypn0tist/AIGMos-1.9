@@ -1991,6 +1991,34 @@ def test_site_local():
             boot.start()
             check(boot.execute("site.tree").require_success().value["templates"] ==
                   ["index.tmpl", "routine.tmpl"], "Site persistence")
+            # Named SITE roots are independently projected, even with identical
+            # Page IDs. No sibling layout or raw binding can escape into them.
+            for target, label in (("chat", "Chat"), ("studio", "Studio")):
+                raw = seed.replace('title="Studio"', 'title="' + label + '"')
+                boot.execute("set #SITE:" + target + ":index.tmpl " +
+                             json.dumps(raw)).require_success()
+            chat = boot.execute("site.tree published #SITE:chat").require_success().value
+            studio = boot.execute("site.tree published #SITE:studio").require_success().value
+            check(set(chat["layouts"]) == {"/"} and chat["tree"]["label"] == "Chat",
+                  "Named Chat SITE projection")
+            check(set(studio["layouts"]) == {"/"} and studio["tree"]["label"] == "Studio",
+                  "Named Studio SITE projection")
+            check(boot.execute("site.tree published #SITE:chat:other").is_failure(),
+                  "Unselected SITE nesting accepted")
+        finally:
+            boot.close()
+        # Select a named site in the ordinary Expose catalog (same transport).
+        catalog["instances"][">webengine"]["site"] = "#SITE:chat"
+        (root / "config/exposes.json").write_text(json.dumps(catalog))
+        boot = build(root)
+        try:
+            boot.start()
+            boot.execute("expose.start >webengine").require_success()
+            status, body = request("/lib/webengine/site-data.js")
+            check(status == 200 and b"Chat" in body and b"Studio" not in body,
+                  "Named SITE Expose leaked sibling")
+            check(request("/routine")[0] == 404, "Named SITE exposed legacy route")
+            boot.execute("expose.stop >webengine").require_success()
         finally:
             boot.close()
         cfg["state"]["bindings"]["#SITE"]["config"]["path"] = "setups.sqlite"

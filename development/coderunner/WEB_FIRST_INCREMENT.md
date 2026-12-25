@@ -28,3 +28,31 @@ Owner format is & = .cs, one command per line, cp, event.emit retained. Current 
 
 ## Verification
 Owner: test build, test boot, test all; then browser open/load/save/refresh for all six selected documents; verify ordinary public WebEngine still denies writes. No test execution during implementation.
+
+## Named SITE targets (ordinary public WebEngine)
+
+An Expose selects one symbolic SITE root; it does not own application logic.
+For example, after explicitly publishing the root templates in STATE:
+
+```json
+{
+  "instances": {
+    ">studio": {"type":"webengine","bind_ip":"127.0.0.1","port":8885,"site":"#SITE:studio"},
+    ">chat": {"type":"webengine","bind_ip":"127.0.0.1","port":8886,"site":"#SITE:chat"}
+  },
+  "boot_order": []
+}
+```
+
+Each target must contain its own `index.tmpl` under the selected prefix (e.g.
+`#SITE:chat:index.tmpl`); the existing template resolver receives paths
+relative to that prefix. Subpages use the same directory/index convention.
+The operator can verify `site.tree published #SITE:chat`. The unqualified
+legacy `site:true` still selects the old complete SITE mount; use named targets
+for isolated sites. This is a read-only detached geometry projection; no
+authorization or chat/CS write access is inferred from a site selection.
+Existing protected authoring and Q composition are not merged here. The
+automatic publication of MetaModule-owned templates to #SITE, scoped draft
+publication and protected generic projector bindings remain to be integrated.
+Use the [local chat launcher](JEEVES.md) for immediate owner testing of Q/Chat
+on a separate port while that integration is completed. No tests run here.

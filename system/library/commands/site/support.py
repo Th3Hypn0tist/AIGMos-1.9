@@ -28,8 +28,11 @@ def text(value):
     return value
 
 
-def selected(state):
-    """Read only the selected #SITE mount via existing STATE operations."""
+def selected(state, root="#SITE"):
+    """Read only the selected SITE subtree via existing STATE operations."""
+    if root != "#SITE" and (type(root) is not str or not root.startswith("#SITE:")
+            or not _PART.fullmatch(root[len("#SITE:"):])):
+        raise ValueError("Invalid SITE target")
     templates = {}
     visited = 0
     total = 0
@@ -48,7 +51,7 @@ def selected(state):
             child = address + ":" + name
             if name.endswith(".tmpl"):
                 path = "/".join(parts + (name,))
-                if symbol(path) != child or listing(child):
+                if root + symbol(path)[len("#SITE"):] != child or listing(child):
                     raise ValueError("Invalid template entry")
                 present, raw = state.get_entry(child)
                 if not present:
@@ -63,7 +66,7 @@ def selected(state):
                     raise ValueError("Invalid template directory")
                 walk(child, parts + (name,))
 
-    walk("#SITE", ())
+    walk(root, ())
     return templates
 
 

@@ -48,7 +48,7 @@ async function loadFlow(){
   }catch(e){if(g===generation)error(e)}
   finally{if(g===generation){loading=false;await refresh()}}
 }
-$("connect").onclick=async()=>{if(submitting||(editorEnabled&&editorBusy))return;token=$("token").value.trim();error("");await loadFlow();if(editorEnabled)await editorLoad()};
+$("connect").onclick=async()=>{if(submitting||chatSending||(editorEnabled&&editorBusy))return;token=$("token").value.trim();error("");await loadFlow();if(editorEnabled)await editorLoad();if(authoringEnabled&&chatRole==="jeeves")$("chat-message").focus()};
 $("routine").onchange=()=>{error("");loadFlow()};
 $("run").onclick=async()=>{
   if(submitting||loading||!token)return;
@@ -227,6 +227,7 @@ if(editorEnabled){
     finally{editorBusy=false;renderEditor()}
   };
   if(authoringEnabled){
+    chatRole=$("chat-role").value;
     $("chat-symbol").textContent=chatSymbol();
     $("chat-role").onchange=async()=>{
       if(chatSending){$("chat-role").value=chatRole;return}

@@ -9,12 +9,13 @@ from system.library.commands.site.support import selected
 def bind(errors, state, project, published=None):
     def handle(raw, context):
         try:
-            mode = raw.strip()
-            if mode not in ("", "published") or (mode and published is None):
+            args = raw.split()
+            if (args and (args[0] != "published" or len(args) > 2 or published is None)):
                 raise ValueError("site.tree takes no arguments" if published is None
                                  else "Invalid site.tree selection")
-            templates = selected(state)
-            if mode == "published":
+            root = args[1] if len(args) == 2 else "#SITE"
+            templates = selected(state, root)
+            if args:
                 return success(published(templates))
             tree = project(templates)
         except ValueError:

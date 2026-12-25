@@ -128,7 +128,7 @@ def main():
                 assert b'id="editor-mode" hidden' not in page
                 assert b'id="authoring-chat" hidden' not in page
                 assert b'id="chat-role"' in page
-                assert b'<option value="jeeves">Jeeves</option>' in page
+                assert b'<option value="jeeves" selected>Jeeves</option>' in page
                 assert b'id="jeeves-chat"' not in page
                 prompt="First line\nSecond line: ä"
                 assert call("/rest/prompt-editor/draft",prompt)[0]==204

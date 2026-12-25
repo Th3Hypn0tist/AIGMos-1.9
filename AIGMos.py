@@ -11,6 +11,7 @@ no remote CS, AC emulation or extra runtime engine.
 import argparse
 import json
 import ipaddress
+import re
 import shlex
 from importlib import import_module
 import os
@@ -88,7 +89,9 @@ def expose_options(expose, network_ip=None):
             if copy.get("authoring") and copy.get("site"):
                 raise ValueError("Select public SITE or local authoring, not both")
             copy.pop("authoring", None)
-            if "site" in copy and type(copy["site"]) is not bool:
+            site = copy.get("site", False)
+            if type(site) is not bool and (type(site) is not str or
+                    not re.fullmatch(r"#SITE:[A-Za-z0-9][A-Za-z0-9_-]*", site)):
                 raise ValueError("Invalid WebEngine site selection")
             copy.pop("site", None)
             copy.setdefault("port", WEBENGINE_PORT)
@@ -102,7 +105,7 @@ def expose_options(expose, network_ip=None):
     for name, row in instances.items():
         if row.get("authoring") is True and (kinds[name] != "webengine" or endpoints[name][0] != "127.0.0.1"):
             raise ValueError("Authoring requires explicit loopback WebEngine")
-        if row.get("site") is True:
+        if row.get("site"):
             address = ipaddress.ip_address(endpoints[name][0])
             if address.is_unspecified or not address.is_private:
                 raise ValueError("Selected SITE requires a local/LAN bind address")
@@ -160,7 +163,7 @@ def _local_config(config, components):
     except ValueError:
         return False
     if "#SITE" not in bindings and any(
-            row.get("site") is True
+            row.get("site")
             for row in components["exposes"].get("instances", {}).values()):
         return False
     if any(row.get("authoring") is True for row in components["exposes"].get("instances", {}).values()):
@@ -502,10 +505,10 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
 
     def expose_setup(config, components, errors, execute, restricted):
         selected = expose_options(components["exposes"], config.get("ip", "127.0.0.1"))
-        def published_site():
+        def published_site(target):
             # Expose.start runs in the owning CS/scheduler thread. The HTTP
             # worker receives only detached public geometry, never STATE or CS.
-            result = restricted("site.tree published")
+            result = restricted("site.tree published" + (" " + target if type(target) is str else ""))
             if result.is_failure() or not result.payload_present:
                 raise ValueError("Published SITE unavailable")
             return result.value
@@ -518,8 +521,9 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
             elif rows[name].get("authoring") is True:
                 result[name] = make_definition_projection(root, SOURCE_ROOT, port, errors, execute, restricted).binding
             else:
+                target = rows[name].get("site")
                 result[name] = WebEngineBinding(SOURCE_ROOT, bind, port, errors,
-                    site_provider=published_site if rows[name].get("site") is True else None)
+                    site_provider=(lambda target=target: published_site(target)) if target else None)
         return result
 
     # The optional CP installer restores explicit installed definitions only.

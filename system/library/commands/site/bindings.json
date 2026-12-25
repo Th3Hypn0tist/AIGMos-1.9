@@ -4,7 +4,9 @@
       "module_id": "SITE",
       "type": "command",
       "operation_id": "site.tree",
-      "inputs": [],
+      "inputs": [
+        {"name": "selection", "type_ref": "optional published [#SITE:<target>]"}
+      ],
       "outputs": [
         {
           "name": "projection",
