@@ -263,11 +263,14 @@ class _ShareHandler(_Handler):
         share = self.server.share
         host = self.headers.get_all("Host") or []
         origin = self.headers.get_all("Origin") or []
-        if (len(host) != 1 or host[0] not in self.server.allowed_hosts
-                or (origin and origin != [self.server.scheme + "://" + host[0]])
-                or (self.command == "POST" and not origin)
-                or (self.server.visibility == "lan" and not is_lan(self.client_address[0]))):
-            return self._login_response(403)
+        if self.server.visibility == "lan" and not is_lan(self.client_address[0]):
+            return self._login_response(403, b"EXPOSE_PEER: Connect directly from a trusted local network.")
+        if len(host) != 1 or host[0] not in self.server.allowed_hosts:
+            return self._login_response(403, b"EXPOSE_HOST: Open the exact address shown in the Expose panel.")
+        if origin and origin != [self.server.scheme + "://" + host[0]]:
+            return self._login_response(403, b"EXPOSE_ORIGIN: Open this address directly in a local browser tab.")
+        if self.command == "POST" and not origin:
+            return self._login_response(403, b"EXPOSE_ORIGIN: The browser did not send its Origin header.")
         if self.path == "/_expose/login" and self.command == "POST":
             lengths = self.headers.get_all("Content-Length") or []
             if (self.headers.get_all("Transfer-Encoding") or len(lengths) != 1
@@ -286,7 +289,7 @@ class _ShareHandler(_Handler):
             return self._login_response(303, cookie=token) if token else self._login_response(401, self._login_page)
         if not share.valid(self.headers.get_all("Cookie") or []):
             if self.command == "GET" and self.path == "/":
-                return self._login_response(401, self._login_page)
+                return self._login_response(200, self._login_page)
             return self._login_response(401)
         return super()._handle()
 

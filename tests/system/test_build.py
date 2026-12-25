@@ -880,7 +880,11 @@ def test_expose_share_session():
         finally:
             client.close()
     try:
-        check(request("GET", "/")[0] == 401, "Uninvited SITE asset disclosed")
+        status, page, _ = request("GET", "/")
+        check(status == 200 and b"One-time password" in page and b"private site" not in page,
+              "Uninvited root did not present only the login form")
+        status, page, _ = request("GET", "/", {"Host": "wrong.invalid"})
+        check(status == 403 and b"EXPOSE_HOST" in page, "Host denial was not diagnosed")
         check(request("GET", "/rest/history")[0] == 401, "Uninvited history disclosed")
         headers = {"Content-Type": "application/x-www-form-urlencoded", "Origin": "https://" + host}
         payload = urlencode({"password": otp})
