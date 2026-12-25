@@ -1,4 +1,4 @@
-# deps: ["TEST", "BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "HELP", "CS_VIEW", "STATIC_HTML", "WEBENGINE", "EXPOSE_CONTROL", "LIB"]
+# deps: ["TEST", "BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "HELP", "CS_VIEW", "STATIC_HTML", "WEBENGINE", "EXPOSE_CONTROL", "LIB", "INSTALL"]
 # libs: ["ERROR", "DEPENDENCY_VALIDATOR", "SOURCE_SNAPSHOT", "LOCAL_PROFILE", "PANEL_LIB", "ONBOARD_CONFIG"]
 # target: CP
 """AIGMos 1.9 selected local CP checkout entrypoint (POSIX console).
@@ -23,7 +23,7 @@ from system.boot import Boot, _root_valid, _boot_script
 from system.lib.contracts.errors import Error
 from system.lib.build.snapshot import Snapshot
 from system.lib.build.dependency_validator import ValidationError
-from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS, STATIC_CP_ROOTS, WEBENGINE_CP_ROOTS, LIB_CP_ROOTS, LOCAL_ADAPTER_INTERFACES
+from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS, STATIC_CP_ROOTS, WEBENGINE_CP_ROOTS, LIB_CP_ROOTS, INSTALL_CP_ROOTS, LOCAL_ADAPTER_INTERFACES
 from system.library.expose.static_html import instance_options as static_options, StaticHTMLBinding
 from system.library.expose.webengine import WebEngineBinding, DEFAULT_PORT as WEBENGINE_PORT
 from system.library.commands.expose_control import register as register_expose
@@ -361,7 +361,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
     root = Path(root).resolve()
     # Ordinary source closure gate before opening any selected adapter.
     # This is not a signature check or full installation/artifact validator.
-    roots = (CS_VIEW_ROOTS if interactive else LOCAL_CP_ROOTS) + STATIC_CP_ROOTS + WEBENGINE_CP_ROOTS + LIB_CP_ROOTS
+    roots = (CS_VIEW_ROOTS if interactive else LOCAL_CP_ROOTS) + STATIC_CP_ROOTS + WEBENGINE_CP_ROOTS + LIB_CP_ROOTS + INSTALL_CP_ROOTS
     if test_enabled:
         roots += TEST_CP_ROOTS
     report = selection(Snapshot(SOURCE_ROOT), "CP", roots)
@@ -375,7 +375,9 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
 
     bundled = str(SOURCE_ROOT / "library/setups")
     setup_enabled = False
+    install_enabled = False
     initial_script = []
+    from system.library.commands.install import bind as bind_install, installed_definitions
 
     def dependencies(config, components):
         return _local_dependencies(root, config, components)
@@ -390,7 +392,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
                 if not state.list_entries("#SETUPS"):
                     initial_script.append("import.code " + shlex.quote(bundled) + " #SETUPS")
                 initial_script.append("set $system.setup:initialized true")
-        return {}, {}, {}
+        return installed_definitions(state) if install_enabled else ({}, {}, {})
 
     def scripts(path):
         original = _boot_script(path)
@@ -398,7 +400,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
 
     def commands(registry, state, ter, expose, config, components,
                  errors, execute, authorize):
-        nonlocal setup_enabled
+        nonlocal setup_enabled, install_enabled
         from system.library.commands.help import register as register_help
         names = register(registry, errors, state, ter, expose)
         register_expose(registry, errors, expose)
@@ -409,6 +411,10 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
         if view_info is not None:
             view_info["name"] = config.get("instance_name", "AIGMos")
         setup_enabled = "#SETUPS" in config["state"]["bindings"]
+        install_enabled = set(library_bindings()).issubset(config["state"]["bindings"])
+        if install_enabled:
+            registry.register_source("/system/library/commands/install.py",
+                                     bind_install(errors, state, ter, root), effect="control")
         if setup_enabled:
             registry.register_source("/system/library/commands/import/code.py",
                                      import_code.bind(errors, state, root,
@@ -427,8 +433,8 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
                        WebEngineBinding(SOURCE_ROOT, bind, port, errors))
                 for name, (kind, bind, port) in selected.items()}
 
-    # No selected durable TER definition source yet. An empty definition
-    # set is explicit for this profile, not a recovery implementation.
+    # The optional CP installer restores explicit installed definitions only.
+    # Library data and pending TER work are never replayed on startup.
     from system.library.adapters.lib import create_adapter as lib
 
     def open_library(directory, mode, value_type=None):

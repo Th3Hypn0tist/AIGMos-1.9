@@ -1,0 +1,36 @@
+# Coder — first module-owned installation slice
+
+This is a User MetaModule in the ordinary AIGMos instance, not a second runtime.
+The System Library must have been imported/mounted by onboarding. An existing
+installation without these mounts needs an explicit owner configuration
+migration; do not delete or overwrite its config or existing data.
+
+The module owns install.json. Use existing CS to install its two save services:
+
+```text
+install coder
+run.start coder:routine.save
+run.start coder:prompt.save
+set $coder:routine:draft ["get $example"]
+event.emit coder:routine.save
+set $coder:prompt:draft "Prompt draft"
+event.emit coder:prompt.save
+get #R:coder.draft
+get #P:coder.draft
+run.validate #R:coder.draft
+```
+
+Wait for the appropriate $coder status to reach "saved" before reading its draft.
+The library definitions are not live & routines before installation. Only
+the two selected save arrays become & routines; user drafts are not admitted
+or executed. The event bindings have no trigger. Runner start remains explicit.
+Installation uses current local normal non-AC CP operator authority and is not
+a remote or protected install API. State publication is not a crash-atomic
+multi-write transaction; exact matching retries are supported, changed
+definitions require explicit migration. No module uninstall is implemented.
+
+Each editor has a module-owned .tmpl. The shared parser can derive geometry,
+but an editor panel and authorized WebEngine projector must still be bound.
+Studio is the first UI editor: a template editor which can subsequently
+compose these two views and later the Chat Editor. No separate HTML pages or
+standalone runtime. These .tmpl declarations are not claims of a working UI.

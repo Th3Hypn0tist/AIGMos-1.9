@@ -139,6 +139,12 @@ def test_real_closure():
     check(set(cp["selected"]) == expected,
           "Unexpected closure: added=" + str(sorted(set(cp["selected"]) - expected)) +
           " missing=" + str(sorted(expected - set(cp["selected"]))))
+    from system.lib.build.local_profile import INSTALL_CP_ROOTS, LIB_CP_ROOTS
+    optional = selection(snap, "CP", ROOTS + INSTALL_CP_ROOTS + LIB_CP_ROOTS)
+    check(set(optional["selected"]) - expected ==
+          {p for p, owner in OWNERSHIP.items() if owner in ("INSTALL", "LIB")},
+          "Optional install/library closure")
+    rejects(lambda: selection(snap, "MP", ROOTS + INSTALL_CP_ROOTS), "Incompatible target")
     from system.lib.build.local_profile import WEBENGINE_CP_ROOTS
     web = selection(snap, "CP", ROOTS + WEBENGINE_CP_ROOTS)
     check(set(web["selected"]) - expected ==
@@ -1797,6 +1803,83 @@ def test_onboarding_system_library():
         check(changed.read_text() == "changed", "Existing library overwritten")
 
 
+def test_module_install():
+    import os
+    import json
+    from AIGMos import build, SOURCE_ROOT, default_exposes
+    from system.lib.onboarding import (configuration, import_system_library,
+        provision_user_libraries, library_bindings)
+    from system.view.engine import parse_layout, project_web_layout
+    from system.lib.contracts.errors import Error
+    if os.name != "posix":
+        return
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        import_system_library(root, SOURCE_ROOT)
+        provision_user_libraries(root)
+        package = root / "library/metamodules/coder"
+        package.mkdir(parents=True)
+        source = SOURCE_ROOT / "library/metamodules/coder"
+        (package / "install.json").write_bytes((source / "install.json").read_bytes())
+        for editor, mode in (("routine", "array"), ("prompt", "text")):
+            raw = (source / "views" / (editor + ".tmpl")).read_text()
+            _, specs, _ = parse_layout(raw)
+            check(specs[0][0] == "editor" and specs[0][2]["mode"] == mode,
+                  "Module-owned editor template")
+            check(project_web_layout(raw)["type"] == "layout", "Editor projection")
+        cfg = configuration(32, 32)
+        cfg["state"]["bindings"].update(library_bindings())
+        (root / "config").mkdir()
+        (root / "config/config.json").write_text(json.dumps(cfg))
+        (root / "config/exposes.json").write_text(json.dumps(default_exposes()))
+        boot = build(root)
+        try:
+            boot.start()
+            check(boot.execute("get &coder:routine.save").is_failure(), "Implicit routine install")
+            check(boot.execute("install nonexistent").is_failure(), "Unknown module installed")
+            bad = root / "library/metamodules/bad"
+            bad.mkdir()
+            plan = {"module":"bad","version":1,"routines":{"&bad:save":"#R:bad.draft"},
+                    "prompts":[],"events":{},"runners":{}}
+            (bad / "install.json").write_text(json.dumps(plan))
+            boot.execute('set #R:bad.draft ["missing.command"]').require_success()
+            check(boot.execute("install bad").is_failure(), "Unknown command admitted")
+            check(boot.execute("get &bad:save").is_failure(), "Invalid install mutated STATE")
+            boot.execute("install coder").require_success()
+            boot.execute("install coder").require_success()  # exact, idempotent
+            check(boot.execute("get &coder:routine.save").require_success().value ==
+                  boot.execute("get #R:system:coder.routine.save").require_success().value,
+                  "Installed array differs from source")
+            check(boot.execute("get #R:coder.draft").is_failure(), "Install executed save")
+            for name in ("routine", "prompt"):
+                boot.execute("run.start coder:" + name + ".save").require_success()
+            boot.execute('set $coder:routine:draft ["get $example"]').require_success()
+            boot.execute('set $coder:prompt:draft "Prompt draft"').require_success()
+            for name in ("routine", "prompt"):
+                boot.execute("event.emit coder:" + name + ".save").require_success()
+            for _ in range(20):
+                result = boot.step()
+                check(not isinstance(result, Error), "Installed editor routine failed")
+            check(boot.execute("get #R:coder.draft").require_success().value == ["get $example"],
+                  "Routine save")
+            check(boot.execute("get #P:coder.draft").require_success().value == "Prompt draft",
+                  "Prompt save")
+            check(boot.execute("run.validate #R:coder.draft").require_success().value == 1,
+                  "Draft validation")
+        finally:
+            boot.close()
+        boot = build(root)
+        try:
+            boot.start()
+            boot.execute("run.start coder:routine.save").require_success()
+            check(boot.execute("get &coder:routine.save").require_success().value[1] ==
+                  "state.copy $coder:routine:draft #R:coder.draft", "Installed routine restore")
+            check(boot.execute("get #P:coder.draft").require_success().value == "Prompt draft",
+                  "Draft restart")
+        finally:
+            boot.close()
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -1819,6 +1902,7 @@ BUILD_CASES = (
     ("BUILD.onboarding_closure", test_onboarding_closure),
     ("BUILD.onboarding_provision", test_onboarding_provision),
     ("BUILD.onboarding_system_library", test_onboarding_system_library),
+    ("BUILD.module_install", test_module_install),
     ("BUILD.onboarding_cancel_existing", test_onboarding_cancel_existing),
     ("BUILD.onboarding_publication", test_onboarding_publication),
     ("BUILD.onboarding_full_config_validation", test_onboarding_full_config_validation),

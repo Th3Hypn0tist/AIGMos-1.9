@@ -309,3 +309,32 @@ Track each routine with its exact symbol, step index, command identity, provider
 - Owner checks: native BUILD.onboarding_system_library plus normal startup and Expose tests. No autonomous execution.
 
 MP/HardCore minimal build closure remains unchanged. LIB is an explicit CP build selection only; install and authoring are optional desktop/runtime capabilities, not requirements of AIGMos itself.
+
+## Owner decisions — editor composition and first explicit install
+
+- Studio is initially a simple template editor (.tmbl in owner terminology;
+  the existing layout parser reads .tmpl). Every editor has its own .tmpl.
+  Views are compositions of panels, and their geometry is projected through
+  the existing project_web_layout. Do not fork a separate HTML application
+  per editor. Composite/reusable panel templates and the actual editor panel
+  bindings are the next view-layer work, not new runtime primitives.
+- Build the minimal Studio view editor first on the UI side, with a hand-written
+  initial template; then use Studio to compose/change Routine and Prompt
+  Editor views. Their storage/save services are independent of Studio and can
+  be installed now. Chat editor comes after these, using Studio and the common
+  chat panel with per-editor histories. No need for chat to bootstrap Studio.
+- The optional CP install command reads an explicitly selected module's own
+  library/metamodules/<id>/install.json. It validates real CS command closure,
+  module-owned & targets, prompt references and explicit event/runner links.
+  It copies library routine arrays into & only on explicit install and restores
+  their installed snapshots after reboot. No import invokes install; no
+  installation starts a runner, grants authority or opens Expose. Exact
+  installations are idempotent and changed definitions need explicit migration.
+- Coder supplies only two installed save services at this stage, and two
+  module-owned .tmpl view declarations. No chat/Q, authenticated WebEngine
+  editor binding, or source-code editing is claimed. The editor panel type is
+  still a declaration until registered; do not confuse template parse with a
+  live UI. The routine draft remains a library definition; validation is
+  separate. The protected multiuser install binding and upgrade/removal
+  lifecycle still require implementation. Ordinary local CP only.
+- Owner checks: BUILD.module_install and BUILD.real_closure. Not run by bot.

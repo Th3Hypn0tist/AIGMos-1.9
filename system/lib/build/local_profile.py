@@ -41,6 +41,7 @@ GROUPS = (
         "system/library/commands/expose/start.py","system/library/commands/expose/stop.py",
         "system/library/commands/expose/status.py")),
     ("MEM","system",("system/library/adapters/mem.py",)),
+    ("INSTALL","system",("system/library/commands/install.py",)),
     ("LIB","system",("system/library/adapters/lib.py",)),
     ("FILE","system",("system/library/adapters/file.py",)),
     ("SQLITE","system",("system/library/adapters/sqlite.py",)),
@@ -81,7 +82,7 @@ OWNERSHIP = {p: owner for owner, category, paths in GROUPS for p in paths}
 CATEGORIES = {owner: category for owner, category, paths in GROUPS}
 INTERFACES = (("WEBENGINE","WEB_PUBLIC_ASSETS"),("HC.CS","SYMBOL_SYNTAX"),("HC.STATE","SYMBOL_SYNTAX"),("HC.TER","SYMBOL_SYNTAX"),("VIEW_ENGINE","SYMBOL_SYNTAX"),("ERROR","DIAGNOSTIC_BUFFER"),("LOGGING","DIAGNOSTIC_BUFFER"),("HC.CS","LOGGING"),("HC.STATE","MOUNT_REGISTRY"),
               ("MOUNT_REGISTRY","ADAPTER_REGISTRY"),("HC.INPUT","HC.STATE"),
-              ("HC.TER","HC.CS"),("BASIC","HC.CS"),("EXPOSE_CONTROL","HC.CS"),("IMPORT.CODE","HC.CS"),("MENUPANEL","PANEL_LIB"),("DIALOG","PANEL_LIB"),("DIALOG","HC.CS"),("VIEW_ENGINE","PANEL_LIB"),("VIEW_MENU_HOST","PANEL_LIB"),("SETUP","HC.CS"),("SETUP","ONBOARD_CONFIG"),("HELP","HC.CS"),("TEST","HC.CS"),("TEST","TEST_RUNNER"),("CS_VIEW","PANEL_LIB"),("CS_VIEW","EXPOSE_PORTS"))
+              ("HC.TER","HC.CS"),("BASIC","HC.CS"),("EXPOSE_CONTROL","HC.CS"),("IMPORT.CODE","HC.CS"),("INSTALL","HC.CS"),("INSTALL","HC.STATE"),("INSTALL","HC.TER"),("MENUPANEL","PANEL_LIB"),("DIALOG","PANEL_LIB"),("DIALOG","HC.CS"),("VIEW_ENGINE","PANEL_LIB"),("VIEW_MENU_HOST","PANEL_LIB"),("SETUP","HC.CS"),("SETUP","ONBOARD_CONFIG"),("HELP","HC.CS"),("TEST","HC.CS"),("TEST","TEST_RUNNER"),("CS_VIEW","PANEL_LIB"),("CS_VIEW","EXPOSE_PORTS"))
 ROOTS = ("BOOT","BASIC","MEM")
 PLATFORM = ("json","math","os","secrets","stat","sqlite3","pathlib","fnmatch",
             "__future__","dataclasses","collections","typing","threading","curses","re","tempfile","ipaddress","unicodedata","socket","sys","time","traceback","http","urllib","mimetypes")
@@ -89,6 +90,7 @@ TEST_CP_ROOTS = ("TEST",)
 STATIC_CP_ROOTS = ("STATIC_HTML", "EXPOSE_CONTROL")
 WEBENGINE_CP_ROOTS = ("WEBENGINE",)
 LIB_CP_ROOTS = ("LIB",)
+INSTALL_CP_ROOTS = ("INSTALL",)
 LOCAL_CP_ROOTS = ROOTS + ("SQLITE", "IMPORT.CODE", "HELP")
 CS_VIEW_ROOTS = LOCAL_CP_ROOTS + ("VIEW_ENGINE", "CS_VIEW")
 PANEL_CP_ROOTS = LOCAL_CP_ROOTS + ("MENUPANEL", "DIALOG")
@@ -113,7 +115,8 @@ def adapter_profile_registry():
     return registry
 
 
-MANIFEST_PATHS = {"BASIC": "system/library/commands/basic/module.json",
+MANIFEST_PATHS = {"INSTALL": "system/library/commands/install/module.json",
+                  "BASIC": "system/library/commands/basic/module.json",
                   "MEM": "system/library/adapters/mem/module.json",
                   "FILE": "system/library/adapters/file/module.json",
                   "SQLITE": "system/library/adapters/sqlite/module.json",

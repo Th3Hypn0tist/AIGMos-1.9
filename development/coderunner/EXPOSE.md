@@ -15,14 +15,14 @@ and private Coder launch selection were incorrect and have been removed.
 Onboarding's existing System Library import installs definition files and
 selects `#R:system`, `#P:system` (R) and `#R`, `#P` (RW). They are
 library definitions, not live `&` routines or TER runner registrations.
-The separate module-specific install operation must perform actual installation,
-with command closure validation and explicit bindings. Import never starts
+The separate optional CP install command now stages the module-owned definition plan,
+validates command closure and publishes explicit runner/event definitions. Import never starts
 a runner or opens an Expose. Roles remain in the existing System role library.
 
 The normal `/expose` panel remains the entry to WebEngine. The protected
 Coder fixture below is historical development evidence; the normal Coder
-MetaModule installation and its authenticated QC/event/WebEngine bindings
-still require integration. Do not follow the older profile instructions
+MetaModule's two save routines can be installed from local CS; authenticated
+QC/event/WebEngine editor projections still require integration. Do not follow the older profile instructions
 as normal installation steps.
 
 ## Historical explicit development launch

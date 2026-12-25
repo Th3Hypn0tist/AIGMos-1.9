@@ -1,0 +1,92 @@
+{
+  "kind": "AIGMOS_MODULE",
+  "protocol": "AIGMOS_MODULE_V2",
+  "version": 1,
+  "type": "command",
+  "module_id": "INSTALL",
+  "summary": "Explicit local CP module definition installation; no module code loading or automatic activation.",
+  "entrypoints": {
+    "commands": {
+      "install": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/install.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/install"
+      }
+    }
+  },
+  "capabilities": [
+    {
+      "command": "install",
+      "effect": "control"
+    }
+  ],
+  "roots": [],
+  "policies": {
+    "authority": "Selected ordinary local CP operator; no AC or remote registration; no permission inferred from module data.",
+    "registration": "AIGMos.py#build registers only with selected definition-library mounts.",
+    "owned_state": "Uses existing STATE for installed & arrays and persistent module install record, and existing TER for definition publication; no separate store."
+  },
+  "tests": [
+    "BUILD.module_install"
+  ],
+  "dependency_class": "system",
+  "external_communication": [
+    {
+      "id": "module_install_read",
+      "direction": "outbound",
+      "transport": "local_filesystem",
+      "protocol": "POSIX/Python JSON",
+      "method": "bounded regular file open/read",
+      "destination": {
+        "binding_ref": "trusted install binder root",
+        "scope": "library/metamodules/<selected module>/install.json"
+      },
+      "purpose": "Read explicit module-owned definition plan",
+      "data_out": [
+        "selected module identity"
+      ],
+      "data_in": [
+        "bounded JSON installation plan or error"
+      ],
+      "managed_by": "install invocation"
+    }
+  ],
+  "requires": [
+    {
+      "kind": "core_api",
+      "ref": "HC.CS",
+      "origin": "source_header"
+    },
+    {
+      "kind": "core_api",
+      "ref": "HC.STATE",
+      "origin": "source_header"
+    },
+    {
+      "kind": "core_api",
+      "ref": "HC.TER",
+      "origin": "source_header"
+    },
+    {
+      "kind": "library",
+      "ref": "ERROR",
+      "origin": "source_header"
+    }
+  ],
+  "optional_requires": [],
+  "provides": [
+    "install"
+  ],
+  "target_requirements": [
+    "CP local filesystem, selected definition-library mounts and ordinary local STATE/TER composition"
+  ],
+  "resources": [
+    "bindings.json"
+  ],
+  "lifecycle": {
+    "cleanup_plan_ref": "bindings.json#/cleanup",
+    "runtime_resources": []
+  }
+}

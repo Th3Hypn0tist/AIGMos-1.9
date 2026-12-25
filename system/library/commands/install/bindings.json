@@ -1,0 +1,32 @@
+{
+  "interfaces": {
+    "install": {
+      "module_id": "INSTALL",
+      "type": "command",
+      "operation_id": "install",
+      "inputs": [
+        {
+          "name": "module",
+          "type_ref": "exact module package identity"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "type_ref": "module installation result"
+        }
+      ],
+      "result_contract": "CS internal Outcome / CSo"
+    }
+  },
+  "cleanup": {
+    "module_id": "INSTALL",
+    "actions": [
+      "Close installation command admission. Installed definitions remain STATE/TER-owned; module-specific removal is a separate operation. No automatic deletion or active-runner removal."
+    ]
+  },
+  "source_evidence": {
+    "composition": "AIGMos.py#build",
+    "communication_scope": "Regular bounded module installation plan file; no network or dynamic Python loading."
+  }
+}

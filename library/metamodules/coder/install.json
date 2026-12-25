@@ -1,0 +1,20 @@
+{
+  "module": "coder",
+  "version": 1,
+  "routines": {
+    "&coder:routine.save": "#R:system:coder.routine.save",
+    "&coder:prompt.save": "#R:system:coder.prompt.save"
+  },
+  "prompts": [
+    "#P:system:coder_routine",
+    "#P:system:coder_prompt"
+  ],
+  "events": {
+    "coder:routine.save": "coder:routine.save",
+    "coder:prompt.save": "coder:prompt.save"
+  },
+  "runners": {
+    "coder:routine.save": "&coder:routine.save",
+    "coder:prompt.save": "&coder:prompt.save"
+  }
+}
