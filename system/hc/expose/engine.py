@@ -103,10 +103,16 @@ class Expose:
             if not invitation:
                 self.fail("EXPOSE_SHARE")
             return invitation
-        except Exception:
+        except Exception as error:
             if name in self.active:
                 self._close_one(name)
-            self.errors.fail("EXPOSE_SHARE", "Shared listener rejected; check TLS certificate, key and endpoint", "HC.EXPOSE")
+            message = "Shared listener rejected"
+            diagnose = getattr(binding, "startup_diagnostic", None)
+            if callable(diagnose):
+                detail = diagnose(error)
+                if type(detail) is str and 0 < len(detail) <= 256:
+                    message = detail
+            self.errors.fail("EXPOSE_SHARE", message, "HC.EXPOSE")
 
     def stop_service(self, name):
         if self.state != "active" or name not in self.bindings:

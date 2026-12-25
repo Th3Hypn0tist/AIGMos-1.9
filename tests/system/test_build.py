@@ -814,8 +814,8 @@ def test_expose_share_session():
     try:
         try:
             binding.start()
-        except (OSError, ValueError):
-            pass
+        except (OSError, ValueError) as error:
+            check("TLS certificate" in binding.startup_diagnostic(error), "TLS failure misdiagnosed")
         else:
             raise AssertionError("Missing TLS identity accepted")
         check(binding.endpoint() is None, "Failed TLS startup exposed a listener")
@@ -824,6 +824,27 @@ def test_expose_share_session():
     check(binding.declared_endpoint()["visibility"] == "local", "Shared close did not reset visibility")
     row["lan"]["bind_ip"] = "0.0.0.0"
     rejects(lambda: expose_options(catalog), "explicit external IPv4 bind")
+
+    # A real occupied port must diagnose socket bind rather than TLS.
+    import socket
+    with socket.socket() as reserve:
+        reserve.bind(("127.0.0.1", 0))
+        reserve.listen()
+        occupied = reserve.getsockname()[1]
+        conflict = ShareableRESTBinding(object(), occupied, lambda: {},
+            {"lan": {"bind_ip": "0.0.0.0", "scheme": "http", "hosts": ["127.0.0.1"]}})
+        conflict.prepare_share("lan")
+        try:
+            conflict.start()
+        except OSError as error:
+            diagnostic = conflict.startup_diagnostic(error)
+            check("HTTP 0.0.0.0:" + str(occupied) in diagnostic and "socket bind failed" in diagnostic
+                  and "TLS" not in diagnostic, "HTTP bind failure misdiagnosed")
+        else:
+            raise AssertionError("Occupied listener was accepted")
+        finally:
+            conflict.close()
+
 
     # Exercise the actual HTTP gate independently of certificate provisioning.
     # This fixture is isolated loopback only; the public TLS layer is separate.

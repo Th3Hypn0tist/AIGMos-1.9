@@ -8,6 +8,7 @@ identity. Authenticated binding explicitly selects IP and host authority.
 """
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import ssl
+import os
 import ipaddress
 import secrets
 import hashlib
@@ -303,11 +304,31 @@ class ShareableRESTBinding(LocalRESTBinding):
         self._visibility = "local"
         self._share = None
         self._invitation = None
+        self._startup_stage = "selection"
+        self._startup_endpoint = ""
 
     def prepare_share(self, visibility):
         if self._server is not None or visibility not in self._sharing:
             raise ValueError("Selected TLS sharing mode is not provisioned")
         self._visibility = visibility
+        self._startup_stage = "selection"
+        row = self._sharing[visibility]
+        self._startup_endpoint = row.get("scheme", "https").upper() + " " + row["bind_ip"] + ":" + str(self._port)
+
+    def startup_diagnostic(self, error):
+        """Sanitized operator diagnostic; no credential, key path or raw request."""
+        prefix = "Shared listener " + self._startup_endpoint + ": "
+        if self._startup_stage == "bind" and isinstance(error, OSError):
+            if type(error.errno) is int:
+                return prefix + "socket bind failed (errno " + str(error.errno) + ": " + os.strerror(error.errno) + ")"
+            return prefix + "socket bind failed"
+        if self._startup_stage == "tls":
+            return prefix + "TLS certificate or private key could not be loaded"
+        if self._startup_stage == "site":
+            record = getattr(error, "record", {})
+            code = record.get("code") if type(record) is dict else None
+            return prefix + "SITE projection rejected" + (" (" + code + ")" if type(code) is str and code.isascii() and code.replace("_", "").isalnum() and len(code) <= 64 else "")
+        return prefix + self._startup_stage + " failed (" + type(error).__name__ + ")"
 
     def start(self):
         if self._visibility == "local":
@@ -318,17 +339,24 @@ class ShareableRESTBinding(LocalRESTBinding):
             raise ValueError("Unencrypted sharing is limited to LAN")
         tls = None
         if scheme == "https":
+            self._startup_stage = "tls"
             tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             tls.minimum_version = ssl.TLSVersion.TLSv1_2
             tls.load_cert_chain(row["certfile"], row["keyfile"], password=lambda: "")
         hosts = row.get("hosts", [row.get("host")])
         suffix = "" if self._port == (443 if scheme == "https" else 80) else ":" + str(self._port)
+        self._startup_stage = "site"
         assets = validate_public_assets(self._asset_provider())
+        self._startup_stage = "invitation"
         share = ShareSession(secure=scheme == "https")
+        allowed_hosts = tuple(host + suffix for host in hosts)
+        self._startup_stage = "bind"
         server = _Server((row["bind_ip"], self._port), _ShareHandler)
+        self._server = server
+        self._startup_stage = "initialization"
         server.mapping = self._mapping
         server.scheme = scheme
-        server.allowed_hosts = tuple(host + suffix for host in hosts)
+        server.allowed_hosts = allowed_hosts
         server.tls = tls
         server.public_assets = assets
         server.share = share
@@ -337,6 +365,7 @@ class ShareableRESTBinding(LocalRESTBinding):
         self._server = server
         self._share = share
         self._invitation = share.take_password()
+        self._startup_stage = "ready"
 
     def take_invitation(self):
         value, self._invitation = self._invitation, None
