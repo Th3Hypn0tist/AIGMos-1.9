@@ -101,3 +101,16 @@ library/metamodules/studio/README.md and GUI_ARCHITECTURE.md. No browser
 write endpoint or full DWH producer, visual Studio editor or Coder panel
 registration yet. Fix for INSTALL's forbidden HC.STATE declaration included;
 no autonomous tests. Owner test build/boot and exact output required.
+
+## Studio terminal editor continuation
+
+Owner reported TOTAL 318 | OK 318 | ERROR 0 on prior runtime increment.
+Studio now has an actual local CP keyboard-operated recursive table editor
+and self-describing seed `library/metamodules/studio/site/studio.tmpl`.
+Open via `/studio [path.tmpl [draft]]` in normal CS with selected #SITE.
+See README.md and latest GUI_ARCHITECTURE.md increment. Owner clarified:
+tables nested inside tables, no free pixel canvas or separate layout model.
+BUILD.studio_layout and manual local editor acceptance are pending; no
+autonomous tests by coding bot. Include-containing source not yet directly
+editable (open fragment separately), actual pane selection limited to
+known console/Studio factories, authenticated web projection still open.

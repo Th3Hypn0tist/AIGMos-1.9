@@ -1967,6 +1967,86 @@ def test_site_local():
             boot.close()
 
 
+
+def test_studio_layout():
+    import os
+    import json
+    from AIGMos import build, SOURCE_ROOT, default_exposes
+    from system.lib.onboarding import configuration
+    from system.view.engine import ViewEngine, PanelRegistry, parse_layout
+    from system.view.layout_edit import LayoutDraft
+    from system.view.cs_host import ConsoleSession
+    from system.view.studio_host import StudioSession, compose_studio
+    from system.library.commands.site.support import symbol
+    if os.name != "posix":
+        return
+    seed = (SOURCE_ROOT / "library/metamodules/studio/site/index.tmpl").read_text(
+        encoding="utf-8")
+    editor = (SOURCE_ROOT / "library/metamodules/studio/site/studio.tmpl").read_text(
+        encoding="utf-8")
+    # Pure recursive table editing round-trips the existing parser.
+    model = LayoutDraft('<layout id=page title=Page><row><cell w=40><label id=left input="|:title">'
+                        '</cell><cell><monitor id=right target="|"></cell></row></layout>')
+    new_panel = model.insert((0, 0), "row", "monitor", {"target": "|"})
+    check(new_panel == (0, 0, 1, 0, 0), "Nested table selection")
+    check(model.details(new_panel)[0] == "monitor", "Inserted panel identity")
+    model.attribute((0, 0), "w", "55", {})
+    check(model.details((0, 0))[1]["w"] == "55", "Cell relative sizing")
+    moved = model.move_panel(new_panel, (0, 1))
+    check(model.details(moved)[1]["id"] == "monitor_1", "Cross-cell move lost ID")
+    moved = model.reorder(moved, -1)
+    check(model.details(moved)[1]["id"] == "monitor_1", "Reorder lost ID")
+    before = model.raw
+    rejects(lambda: model.attribute((0, 0), "w", "101", {}), "Invalid layout percentage")
+    check(model.raw == before, "Rejected edit changed model")
+    rejects(lambda: LayoutDraft('<layout><include src="part.tmpl"></layout>'), "Unresolved")
+    check(len(model.geometry(80, 24, {})) == 3, "Shared geometry projection")
+    model.remove(moved)
+    check(len(parse_layout(model.raw)[1]) == 2, "Remove panel")
+
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        cfg = configuration(32, 32)
+        cfg["state"]["bindings"]["#SITE"] = {"adapter": "sqlite", "config": {"path": "site.sqlite"}}
+        (root / "config").mkdir()
+        (root / "config/config.json").write_text(json.dumps(cfg))
+        (root / "config/exposes.json").write_text(json.dumps(default_exposes()))
+        boot = build(root)
+        try:
+            boot.start()
+            call = boot.execute
+            console = ConsoleSession(call, boot.step, "Test")
+            console.text = "/studio index.tmpl"
+            console.submit()
+            check(console.studio_request == ("index.tmpl", False), "Studio host request")
+            studio = StudioSession(call, LayoutDraft, symbol, "index.tmpl", False, seed)
+            view = compose_studio(ViewEngine, PanelRegistry, editor, studio, console)
+            try:
+                check(len(view.frames()) == 5 and view.title == "Studio", "Studio seed composition")
+                check(len(view.layout(100, 30)) == 5, "Studio pane geometry")
+                studio.selection = (1, 0)
+                studio.key("r")
+                for c in "label":
+                    studio.key(c)
+                studio.key("\n")
+                check(studio.dirty and len(parse_layout(studio.draft.raw)[1]) == 4,
+                      "Studio keyboard nested row")
+                studio.key("s")
+                check(call("get #SITE:index.tmpl").is_failure(), "Draft save published")
+                check(call("get $studio:draft").require_success().value == studio.draft.raw,
+                      "Draft save did not use STATE")
+                studio.key("p")
+                check(call("get #SITE:index.tmpl").is_failure(), "Implicit publish")
+                studio.key("p")
+                check(call("get #SITE:index.tmpl").require_success().value == studio.draft.raw,
+                      "Explicit publication failed")
+                check(not studio.key("\x1b"), "Studio did not return to console")
+            finally:
+                view.close()
+        finally:
+            boot.close()
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
     ("BUILD.declaration_errors", test_declaration_errors),
@@ -1991,6 +2071,7 @@ BUILD_CASES = (
     ("BUILD.onboarding_system_library", test_onboarding_system_library),
     ("BUILD.module_install", test_module_install),
     ("BUILD.site_local", test_site_local),
+    ("BUILD.studio_layout", test_studio_layout),
     ("BUILD.onboarding_cancel_existing", test_onboarding_cancel_existing),
     ("BUILD.onboarding_publication", test_onboarding_publication),
     ("BUILD.onboarding_full_config_validation", test_onboarding_full_config_validation),

@@ -371,3 +371,18 @@ Read [GUI_ARCHITECTURE.md](GUI_ARCHITECTURE.md) and [HANDOVER.md](HANDOVER.md) f
 - Next: actual reusable Studio panel inventory and graphical placement/
   reorder/resize/binding authoring, authenticated DWH/WebEngine composition
   on the same #SITE data. Preserve existing domain services.
+
+## Recursive table Studio editor (owner execution pending)
+
+- Owner result 318/318 for preceding runtime increment.
+- Existing parse_layout tree is the editor model. Nested table rows/cells,
+  panel placement, relative sizing, reorder, cross-cell move, declared
+  inspector, one-edit undo and .tmpl serialization. Preview uses existing
+  plan_layout. No free pixel placement model.
+- Normal /studio entry uses owner-selected #SITE or single draft,
+  existing View and CS, actual Studio seed .tmpl, selected factories.
+  Save draft and explicit publish remain separate; no autonomous action.
+- Owner tests: BUILD.studio_layout exercises nested edits and real
+  local CS publication. Manual /studio keyboard/editor acceptance pending.
+- No authenticated WebEngine editor yet; selected Coder editor/Q/chat
+  providers and general symbolic bindings remain unimplemented.

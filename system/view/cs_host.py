@@ -67,8 +67,9 @@ class ConsoleSession:
         self.expose_ports = None
         self.expose_port_offset = 0
         self.site_request = None
+        self.studio_request = None
         self.site_title = None
-        self.append("Ready | /help  /expose  /site  /cs  /clear  /greeting  /exit | PgUp/PgDn scroll")
+        self.append("Ready | /help  /expose  /site  /studio  /cs  /clear  /greeting  /exit | PgUp/PgDn scroll")
 
     def append(self, text):
         for line in str(text).split("\n"):
@@ -93,6 +94,13 @@ class ConsoleSession:
             self.expose_message = ""
             self.expose_ports = None
             self.refresh_expose()
+            return
+        if line.strip() == "/studio" or line.strip().startswith("/studio "):
+            args = line.strip().split()[1:] or ["index.tmpl"]
+            if len(args) not in (1, 2) or (len(args) == 2 and args[1] != "draft"):
+                self.append("Usage: /studio [path.tmpl [draft]]")
+            else:
+                self.studio_request = (args[0], len(args) == 2)
             return
         if line.strip() == "/site" or line.strip().startswith("/site "):
             args = line.strip().split()[1:] or ["index.tmpl"]
@@ -275,11 +283,15 @@ class ConsolePanel:
         return ViewFrame(self.kind, "", lines)
 
 
-def compose_console(engine_type, registry_type, template, session):
-    registry = registry_type()
-    for kind, expected in (("monitor", {"target": "|"}),
-                           ("label", {"input": "|:title"}),
-                           ("cs", {"target": "|"})):
+CONSOLE_BINDINGS = {"monitor": {"target": "|"},
+                    "label": {"input": "|:title"},
+                    "cs": {"target": "|"}}
+PANEL_STYLE = {"border": ("0", "1"), "align": ("left", "center", "right"),
+               "flow": ("top", "middle", "bottom")}
+
+
+def register_console_panels(registry, session):
+    for kind, expected in CONSOLE_BINDINGS.items():
         def factory(attrs, kind=kind, expected=expected):
             binding = {key: value for key, value in attrs.items()
                        if key not in ("border", "align", "flow")}
@@ -287,6 +299,11 @@ def compose_console(engine_type, registry_type, template, session):
                 raise ValueError("Unsupported console panel binding")
             return ConsolePanel(kind, session)
         registry.register(kind, factory)
+
+
+def compose_console(engine_type, registry_type, template, session):
+    registry = registry_type()
+    register_console_panels(registry, session)
     registry.seal()
     view = engine_type(registry).compose(template)
     try:
@@ -343,11 +360,12 @@ def splash(screen, tick):
     screen.refresh()
 
 
-def run_console(view, session, load_site=None):
+def run_console(view, session, load_site=None, load_studio=None):
     active = view
+    studio = None
 
     def run(screen):
-        nonlocal active
+        nonlocal active, studio
         screen.keypad(True)
         screen.timeout(10)
         splash(screen, session.tick)
@@ -363,6 +381,21 @@ def run_console(view, session, load_site=None):
 
         while not session.closed:
             session.tick()
+            if session.studio_request is not None:
+                request, session.studio_request = session.studio_request, None
+                try:
+                    if load_studio is None:
+                        raise ValueError("Studio not selected")
+                    replacement, controller = load_studio(*request)
+                except Error as error:
+                    session.append(diagnostic(error))
+                except ValueError as error:
+                    session.append("[error] " + str(error))
+                else:
+                    if active is not view:
+                        active.close()
+                    active, studio = replacement, controller
+                    previous = None
             if session.site_request is not None:
                 request, session.site_request = session.site_request, None
                 try:
@@ -415,6 +448,10 @@ def run_console(view, session, load_site=None):
                             cursor_position = (y+h-1, min(x+w-1, x+cells(prompt)+cursor))
                             continue
                         lines = by_id[identity].lines if identity is not None else (attrs["text"],)
+                        if identity is not None:
+                            fitted = getattr(active.panel(identity), "frame_for", None)
+                            if callable(fitted):
+                                lines = fitted(w, h).lines
                         if kind == "monitor" and not session.expose_mode:
                             end = max(0, len(lines) - session.scroll)
                             lines = lines[:end]
@@ -451,7 +488,14 @@ def run_console(view, session, load_site=None):
                 key = screen.get_wch()
             except curses.error:
                 continue
-            session.key(key, max(1, height-4))
+            if studio is not None:
+                if not studio.key(key):
+                    active.close()
+                    active, studio = view, None
+                    session.site_title = None
+                    previous = None
+            else:
+                session.key(key, max(1, height-4))
         return int(session.failed)
 
     try:

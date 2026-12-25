@@ -1,9 +1,9 @@
-# Studio — local layout preview and publication increment
+# Studio — recursive table layout editor
 
 UNLOCKED development, owner tests pending. One ordinary AIGMos instance.
-The seed is a .tmpl composition of the currently registered console panels,
-not a new renderer. The actual graphical Studio editor and authenticated
-WebEngine/DWH wiring are subsequent work.
+The keyboard-operated terminal layout editor is itself a .tmpl composition.
+It uses the existing View host, parser, layout planner and local CS publication.
+Authenticated WebEngine/DWH wiring is still subsequent work.
 
 ## Explicit local setup
 
@@ -25,7 +25,7 @@ site once from the ordinary in-place checkout:
 ```text
 import.code library/metamodules/studio/site #SITE
 site.tree
-/site index.tmpl
+/studio index.tmpl
 ```
 
 The existing import replaces its selected target tree; do not reimport this
@@ -33,7 +33,55 @@ seed on a populated site. On installations with a separate root, copy the
 selected seed to that installation first or use the draft workflow below.
 No source-file write is implied by STATE publication.
 
-## Draft and preview
+## Studio editor
+
+Start in normal CS:
+
+```text
+/studio index.tmpl
+```
+
+The left pane is the actual recursive table tree; a layout contains rows,
+rows contain cells, and a cell contains panes or nested rows. The middle pane
+uses shared `plan_layout` geometry (non-executing placeholders); the right
+pane lists selected panel types and their declared parameters.
+
+| Key | Action |
+| --- | --- |
+| Up / Down | Select tree node |
+| R | Insert row into layout/cell, or after selected row; type panel type and Enter |
+| C | Insert cell into selected row, or after selected cell; type panel type and Enter |
+| A | Insert panel into selected cell, or after selected content |
+| + / - | Adjust selected row height / cell width by five percentage points |
+| [ / ] | Reorder selected sibling |
+| M / V | Mark selected panel, then select target cell and move |
+| E | Edit parameter as `key=value`; empty value removes optional parameter |
+| D / U | Delete selected subtree / undo last structural edit |
+| O | Open selected template by root-relative path |
+| N | New template: `path.tmpl explicit-page-id` (omit ID for fragment) |
+| S | Save and validate the single draft slot, not publication |
+| P, P | Explicitly validate and publish to selected #SITE |
+| Esc | Return to CS (twice if edits are unsaved) |
+
+Use `/studio path.tmpl draft` to explicitly reopen the single saved draft
+as that selected path. The current palette contains only the actual selected
+console bindings and Studio panes; arbitrary new symbol binding behavior is
+not implemented. Syntax of other existing panels remains intact but they
+cannot be added or their undeclared parameters changed. Source templates
+containing includes are not flattened or edited in this first editor;
+open the included fragment source independently. Preview is geometry,
+not live target execution.
+
+The editor bootstrap is `site/studio.tmpl`. The loader uses the selected
+published `#SITE:studio.tmpl` when present, otherwise the bundled seed.
+Studio can open its own source with `/studio studio.tmpl` when selected;
+its live host requires exactly the five declared Studio parts. Existing
+sites are never reimported automatically. If an old site needs the editor
+seed explicitly, copy its exact source into the draft slot and publish
+`studio.tmpl` via the existing commands; the bundled fallback works without
+that publication.
+
+## Draft and preview through CS
 
 ```text
 state.copy #SITE:index.tmpl $studio:draft
@@ -61,6 +109,6 @@ WebEngine public HTTP remains read-only transport.
 
 ## Owner tests
 
-From normal CS: `test build` (includes BUILD.site_local and BUILD.real_closure),
-then `test boot`. The coding bot did not run these. This is a local preview/
-publication backend and TUI shell; the graphical editor is not complete.
+From normal CS: `test build` (includes BUILD.studio_layout, BUILD.site_local and BUILD.real_closure),
+then `test boot`. The coding bot did not run these. This is the first terminal graphical layout editor. Browser rendering and
+authenticated editing over WebEngine remain open.

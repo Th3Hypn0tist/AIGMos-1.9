@@ -549,6 +549,8 @@ def main(argv=None):
         if interactive:
             from system.view.engine import ViewEngine, PanelRegistry, resolve_template
             from system.view.cs_host import ConsoleSession, compose_console, run_console
+            from system.view.layout_edit import LayoutDraft
+            from system.view.studio_host import StudioSession, compose_studio
             session = ConsoleSession(boot.execute, boot.step,
                                      view_info["name"] + " | AIGMos 1.9 | CS")
             template = (SOURCE_ROOT / "system/library/views/cs/view.tmpl").read_text(
@@ -566,8 +568,21 @@ def main(argv=None):
                 return compose_console(ViewEngine, PanelRegistry,
                                        resolve_template(selected, path), session)
 
+            def load_studio(path, draft):
+                from system.library.commands.site.support import symbol
+                package = SOURCE_ROOT / "library/metamodules/studio/site"
+                controller = StudioSession(boot.execute, LayoutDraft, symbol, path, draft,
+                                           (package / "index.tmpl").read_text(encoding="utf-8"))
+                if "studio.tmpl" in controller.inventory:
+                    templates = {name: boot.execute("get " + symbol(name)).require_success().value
+                                 for name in controller.inventory}
+                    raw = resolve_template(templates, "studio.tmpl")
+                else:
+                    raw = (package / "studio.tmpl").read_text(encoding="utf-8")
+                return compose_studio(ViewEngine, PanelRegistry, raw, controller, session), controller
+
             status = run_console(compose_console(ViewEngine, PanelRegistry, template, session),
-                                 session, load_site)
+                                 session, load_site, load_studio)
         else:
             status = console(boot, sys.stdin.fileno())
     except KeyboardInterrupt:

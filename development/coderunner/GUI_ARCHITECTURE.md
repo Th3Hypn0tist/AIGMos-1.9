@@ -154,3 +154,38 @@ injected STATE facade is not a forbidden direct HC.STATE dependency.
 INSTALL header, module manifest and provisional interface inventory agree.
 No HardCore rule is weakened. Owner still must run `test build` and
 `test boot`, including BUILD.real_closure and BUILD.site_local.
+
+## Studio recursive table editor (owner verification pending)
+
+Owner reported the previous `test all` result TOTAL 318 | OK 318 | ERROR 0.
+Owner clarification: layouts are tables nested inside tables, not a free
+pixel-placement canvas. The first Studio editor uses the actual normalized
+recursive layout/row/cell tree from parse_layout in `system/view/layout_edit.py`.
+Every edit serializes back to .tmpl and validates through that same parser;
+stable IDs become explicit. Rows may be nested inside cells. Insert rows,
+cells and panels, reorder siblings, move existing panels between cells,
+resize relative h/w, edit declared fields, delete and undo. Invalid changes
+do not modify the existing source. Included layouts are never silently
+flattened: edit the reusable fragment file separately. Formatting is
+normalized on edit; no second canonical layout schema.
+
+`/studio [path.tmpl [draft]]` opens the ordinary CP terminal View host
+with the Studio .tmpl seed. Its five reusable Studio parts (tree, preview,
+inspector, status, help) are selected factories; geometry preview only uses
+the existing shared plan_layout and placeholder measures, no target
+panel execution. The current palette comes from actual selected ConsolePanel
+bindings plus Studio parts. Panel identity, declared parameter values and
+existing bindings are preserved. Other pane types and general symbol/event
+binding behavior need actual selected providers before offering them.
+Draft edits stay local until S, then existing $studio:draft and site.preview;
+P twice explicitly uses existing site.publish. One source slot, not concurrent
+editing or an automatic install. The published Studio seed may itself be
+edited in the same editor. Existing configurations and source trees are
+not silently migrated or seeded. No additional dependencies, no cloud tests.
+
+See library/metamodules/studio/README.md for keys and limitations.
+Owner runs test build (BUILD.studio_layout) and test boot, then manually
+opens /studio on the selected #SITE mount. This is a working candidate
+terminal editor pending owner runtime verification, not the browser editor.
+Actual protected WebEngine composition and the general pane inventory/binder
+remain next; public HTTP transport is unchanged.
