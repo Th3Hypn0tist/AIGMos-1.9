@@ -535,3 +535,20 @@ Each package is the complete `library/metamodules/<module>/` directory, not the 
 ## Web-first authoring increment
 
 See `development/coderunner/WEB_FIRST_INCREMENT.md` for opt-in single-machine browser setup, six selected component document bindings, test plan and native `.cs`/`cp` migration limitations. No owner tests executed. Protected remote authoring/Chat and native routine migration remain open.
+
+## Current priority — provider/model separation (2026-12-25)
+
+Supersedes earlier conflicting alias/model assumptions. See JEEVES_NEXT_WORK_PACKAGE.md, new owner architecture decision.
+
+- [ ] Verify current HEAD, Q contracts, profiles, worker, chat, Ollama adapter, owner configuration, CS registrations, WebEngine and package bindings. Map dependencies against pinned CW/CCF; distinguish actual implementation from historical notes.
+- [ ] Specify provider alias independently of model selection. Define explicit per-chat model/profile and parameter binding, validation, migration of existing default alias without losing history or silently changing other chats. No parallel registry.
+- [ ] Implement provider Alias Editor and independent Model Selector using existing Q ownership. List provider-native installed models/ModelFile tags; switch model for next turn without restart or changing other chats. Snapshot selection for in-flight requests; controlled errors for unavailable models. Preserve role, prompts, tools, memory and history.
+- [ ] Separate provider-specific load options from generation options; preserve explicit settings and presence_penalty=0 for local profiles where supported. No invented provider capabilities.
+- [ ] Reuse context telemetry from actual inference; correlate provider/model/request and requested capacity, mark stale on switch; unknown when unsupported. No tokenizer dependency or extra inference for counting. Real-time only where provider supplies valid metadata.
+- [ ] Generalize Prompt Editor from current Jeeves scope into reusable MetaModule, system RO/user RW, explicit ordered prompt bindings, compact development prompt; no implicit grants.
+- [ ] Complete reusable Routine (.cs, one CS per line), Role, Tool, MCP, Symbolic Memory, Bot/Chat and Layout editors. Tool/MCP binding before bot-callable execution. Reuse existing CS/TER/STATE and selected adapters; reconcile legacy symbols against contracts rather than invent aliases. Compose every completed capability into Jeeves #SITE and Studio.
+- [ ] Review complete MetaModule directories, ownership, explicit shared references and installer selection; backup complete changed packages to AIGMos-metamodules with provenance. No private state/config/history in backup.
+- [ ] Extend existing regression tests; owner runs locally: build validation, browser login/chat, model switch A/B and two chats sharing provider, history/prompt persistence, telemetry, invalid model, denied operations, restart. No autonomous execution.
+- [ ] Report actual verification and blockers; commit only within explicit owner authorization, no force/main merge.
+
+Reference policy: study Unsloth workflows and failure modes, never copy code or add compatibility dependencies. Web first, normal Expose/WebEngine reads selected #SITE; no separate app. Preserve working Jeeves.
