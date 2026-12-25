@@ -130,9 +130,21 @@ def test_real_closure():
     cp = selection(snap, "CP")
     mp = selection(snap, "MP")
     check(cp["selected"] == mp["selected"], "Shared source selection changed")
-    check(set(cp["selected"]) == {p for p, owner in OWNERSHIP.items()
-          if owner not in ("STATIC_HTML", "EXPOSE_CONTROL", "FILE", "SQLITE", "IMPORT.CODE", "PANEL_LIB", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "SETUP", "ONBOARD_CONFIG", "HELP", "CS_VIEW", "EXPOSE_PORTS", "TEST", "TEST_RUNNER")},
-          "Unexpected closure")
+    # Assert the minimal closure positively. Adding an optional module to
+    # OWNERSHIP must not make it an implicit member of the base build.
+    base_owners = {"BOOT", "HC.CS", "HC.STATE", "HC.INPUT", "HC.TER",
+                   "HC.EXPOSE", "SYMBOL_SYNTAX", "DIAGNOSTIC_BUFFER", "ERROR",
+                   "LOGGING", "ADAPTER_REGISTRY", "MOUNT_REGISTRY", "BASIC", "MEM"}
+    expected = {p for p, owner in OWNERSHIP.items() if owner in base_owners}
+    check(set(cp["selected"]) == expected,
+          "Unexpected closure: added=" + str(sorted(set(cp["selected"]) - expected)) +
+          " missing=" + str(sorted(expected - set(cp["selected"]))))
+    from system.lib.build.local_profile import WEBENGINE_CP_ROOTS
+    web = selection(snap, "CP", ROOTS + WEBENGINE_CP_ROOTS)
+    check(set(web["selected"]) - expected ==
+          {p for p, owner in OWNERSHIP.items() if owner in ("WEBENGINE", "WEB_PUBLIC_ASSETS")},
+          "WebEngine optional closure")
+    rejects(lambda: selection(snap, "MP", ROOTS + WEBENGINE_CP_ROOTS), "Incompatible target")
     check("system/cm/q/worker.py" in cp["excluded"], "Q inclusion")
     check("system/cm/accesscore/engine.py" in cp["excluded"], "AC inclusion")
     check("system/library/adapters/file.py" in selection(snap,"CP",ROOTS+("FILE",))["selected"],
