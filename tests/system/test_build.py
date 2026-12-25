@@ -2374,7 +2374,7 @@ def test_metamodule_views():
             from AIGMos import expose_options, make_definition_projection
             rejects(lambda: expose_options({"instances":{">webengine":{
                 "type":"webengine","bind_ip":"0.0.0.0","port":8885,"authoring":True}},
-                "boot_order":[]}), "Remote authoring selected")
+                "boot_order":[]}), "Authoring requires explicit loopback WebEngine")
             projection = make_definition_projection(root, SOURCE_ROOT, 8885, ErrorSystem(),
                                               call, call)
             assets = projection.assets()
