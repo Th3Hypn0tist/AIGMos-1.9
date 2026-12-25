@@ -1,5 +1,5 @@
-# deps: ["HC.CS", "INSTALL", "VIEW_ENGINE", "WEBENGINE"]
-# libs: ["ERROR", "REST", "WEB_PUBLIC_ASSETS"]
+# deps: ["HC.CS"]
+# libs: ["ERROR", "REST"]
 # target: CP
 """Explicit trusted local authoring projection; no arbitrary remote CS or paths."""
 import json
@@ -7,11 +7,8 @@ import re
 import secrets
 from pathlib import Path
 from system.hc.cs.outcome import success
-from system.library.commands.install import installed_views
 from system.library.expose.rest import Rest
 from system.library.expose.rest_http_cp import LocalRESTBinding
-from system.library.expose.webengine import public_assets
-from system.view.engine import resolve_template, project_web_layout
 
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*\Z")
 _SEG = r"[A-Za-z0-9_-]+"
@@ -40,21 +37,20 @@ class DefinitionProjection:
     """One selected document per installed component. Only fixed CS heads;
     request suffixes select existing declarations, never symbolic addresses.
     """
-    def __init__(self, root, source, port, errors, execute, restricted, composition="studio"):
+    def __init__(self, root, source, port, errors, execute, restricted, *, selected_layouts, public_assets, composition="studio"):
         self.root, self.source = Path(root), Path(source)
         self.execute, self.restricted, self.errors = execute, restricted, errors
         self.composition = composition
+        self.selected_layouts, self.public_assets = selected_layouts, public_assets
         self.docs = {}
         mapping = Rest("#", self.read, errors, self.write, lambda _: False,
                        max_body_bytes=60000)
         self.binding = LocalRESTBinding(mapping, port, public_assets=self.assets)
 
     def assets(self):
-        records = self.restricted("get $system.install:modules").require_success().value
-        templates = installed_views(records, self.composition)
-        plan = records[self.composition]
+        layouts = self.selected_layouts(self.composition)
         docs, pages = {}, []
-        for module in plan["components"]:
+        for module, layout in layouts:
             if not _NAME.fullmatch(module):
                 raise ValueError("Invalid selected component")
             # Trusted package-definition file, never selected by a request.
@@ -73,7 +69,6 @@ class DefinitionProjection:
                     or type(spec["title"]) is not str or not 1 <= len(spec["title"]) <= 80
                     or type(spec["body"]) is not str):
                 raise ValueError("Invalid authoring declaration")
-            layout = project_web_layout(resolve_template(templates, module + "/view.tmpl"))
             ids = []
             def visit(node):
                 if node["type"] == "panel":
@@ -90,7 +85,7 @@ class DefinitionProjection:
         payload = _encode(pages)
         data = ("export default JSON.parse(" + _encode(payload) + ");\n").encode("ascii")
         web = self.source / "system/library/web"
-        result = public_assets(self.source, {
+        result = self.public_assets(self.source, {
             "/": ("text/html; charset=utf-8", _HTML),
             "/authoring.js": ("text/javascript; charset=utf-8", (web / "authoring.js").read_bytes()),
             "/authoring.css": ("text/css; charset=utf-8", (web / "authoring.css").read_bytes()),

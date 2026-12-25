@@ -428,7 +428,7 @@ def compose(root, profile, provider, policy, token, endpoint, selection="all",
         if authoring:
             page = page.replace('id="editor-mode" hidden', 'id="editor-mode"').replace('id="authoring-chat" hidden', 'id="authoring-chat"')
         if authoring and jeeves:
-            page = page.replace('id="jeeves-chat" hidden', 'id="jeeves-chat"')
+            page = page.replace("<!-- CHAT_ROLES -->", '<option value="jeeves">Jeeves</option>')
         assets["/"] = (mime,page.encode("utf-8"))
         if console_docs is not None:
             assets = public_assets(HERE.parents[1], assets)

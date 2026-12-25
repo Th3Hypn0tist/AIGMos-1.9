@@ -151,6 +151,11 @@ def test_real_closure():
           {p for p, owner in OWNERSHIP.items() if owner in ("WEBENGINE", "WEB_PUBLIC_ASSETS")},
           "WebEngine optional closure")
     rejects(lambda: selection(snap, "MP", ROOTS + WEBENGINE_CP_ROOTS), "Incompatible target")
+    from system.lib.build.local_profile import WEB_AUTHORING_CP_ROOTS
+    authoring = selection(snap, "CP", ROOTS + WEB_AUTHORING_CP_ROOTS)
+    check(set(authoring["selected"]) - expected ==
+          {p for p, owner in OWNERSHIP.items() if owner in ("WEB_AUTHORING", "REST", "WEB_PUBLIC_ASSETS")},
+          "Authoring must not depend on sibling SYSTEM modules")
     check("system/cm/q/worker.py" in cp["excluded"], "Q inclusion")
     check("system/cm/accesscore/engine.py" in cp["excluded"], "AC inclusion")
     check("system/library/adapters/file.py" in selection(snap,"CP",ROOTS+("FILE",))["selected"],
@@ -2365,13 +2370,12 @@ def test_metamodule_views():
                 view.close()
             # Explicit selected local authoring projection uses existing
             # REST/CS in the cooperative scheduler, not a second runtime.
-            from system.library.expose.definition_projection import DefinitionProjection
             from system.lib.contracts.errors import ErrorSystem
-            from AIGMos import expose_options
+            from AIGMos import expose_options, make_definition_projection
             rejects(lambda: expose_options({"instances":{">webengine":{
                 "type":"webengine","bind_ip":"0.0.0.0","port":8885,"authoring":True}},
                 "boot_order":[]}), "Remote authoring selected")
-            projection = DefinitionProjection(root, SOURCE_ROOT, 8885, ErrorSystem(),
+            projection = make_definition_projection(root, SOURCE_ROOT, 8885, ErrorSystem(),
                                               call, call)
             assets = projection.assets()
             check(b"AIGMos Studio" in assets["/"][1], "Local authoring shell")

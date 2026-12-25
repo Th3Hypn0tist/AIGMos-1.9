@@ -71,7 +71,10 @@ setInterval(refresh,1000);
 const editorEnabled=!$("editor").hidden;
 const authoringEnabled=!$("editor-mode").hidden;
 let editorKind="routine",steps=[],textDraft="",editorBusy=false,editorReady=false,editorDirty=false;
-let chatGeneration=0,chatLoading=false,chatSending=false,chatHistory={};
+let chatGeneration=0,chatLoading=false,chatSending=false,chatHistory={},chatRole="editor";
+function chatRoute(){return chatRole==="jeeves"?"jeeves/chat/":editorRoute()+"/chat/"}
+function chatSymbol(){return "$Q:coder:"+(chatRole==="jeeves"?"jeeves":editorKind)+":ch"}
+function resetChat(){chatHistory={};++chatGeneration;renderChat();$("chat-symbol").textContent=chatSymbol();$("chat-message").value="";$("chat-send").disabled=true;$("chat-status").textContent="";}
 const editorControls=["editor-load","editor-system","editor-import","editor-add","editor-save","editor-validate"];
 function editorRoute(){return editorKind==="prompt"?"prompt-editor":"editor"}
 function editorMessage(message){$("editor-message").textContent=message}
@@ -80,6 +83,8 @@ function editorButtons(){
   $("editor-load").disabled=editorBusy||!token;
   $("connect").disabled=editorBusy||submitting||chatSending;
   $("editor-kind").disabled=editorBusy||chatSending;
+  $("chat-role").disabled=chatSending;
+  if(chatRole==="jeeves")$("editor-import").disabled=true;
   $("editor-validate").disabled=editorBusy||!editorReady||editorDirty;
   $("editor-system").hidden=editorKind==="prompt";
   $("editor-add").hidden=editorKind==="prompt";
@@ -139,7 +144,7 @@ function renderChat(){
   const container=$("chat-history");
   container.replaceChildren();
   for(const row of historyRows()){
-    for(const [label,value] of [["You",row.prompt],["Coder",row.response]]){
+    for(const [label,value] of [["You",row.prompt],[chatRole==="jeeves"?"Jeeves":"Coder",row.response]]){
       const entry=document.createElement("div"), heading=document.createElement("strong"), body=document.createElement("pre");
       heading.textContent=label;body.textContent=value;
       entry.append(heading,body);container.append(entry);
@@ -148,7 +153,7 @@ function renderChat(){
 }
 async function chatRefresh(){
   if(!authoringEnabled||!token||chatLoading||chatSending)return;
-  const g=chatGeneration, route=editorRoute()+"/chat/";
+  const g=chatGeneration, route=chatRoute();
   chatLoading=true;
   try{
     const status=await api(route+"status");
@@ -169,9 +174,8 @@ if(editorEnabled){
       $("editor-kind").value=editorKind;return
     }
     editorKind=$("editor-kind").value;editorDirty=false;editorReady=false;
-    steps=[];textDraft="";chatHistory={};++chatGeneration;renderEditor();renderChat();
-    $("chat-symbol").textContent="$Q:coder:"+editorKind+":ch";
-    $("chat-message").value="";$("chat-send").disabled=true;
+    steps=[];textDraft="";renderEditor();
+    if(chatRole==="editor")resetChat();
     await editorLoad();await chatRefresh();
   };
   $("editor-system").onclick=async()=>{
@@ -184,6 +188,7 @@ if(editorEnabled){
     finally{editorBusy=false;renderEditor()}
   };
   $("editor-import").onclick=()=>{
+    if(chatRole==="jeeves")return;
     if(editorDirty&&!confirm("Replace unsaved changes?"))return;
     const rows=historyRows(), result=rows.length?rows[rows.length-1].response:$("result").textContent;
     try{editValue(editorKind==="prompt"?result:JSON.parse(result),true);editorMessage("Result loaded as a draft.")}
@@ -222,10 +227,14 @@ if(editorEnabled){
     finally{editorBusy=false;renderEditor()}
   };
   if(authoringEnabled){
-    $("chat-symbol").textContent="$Q:coder:routine:ch";
+    $("chat-symbol").textContent=chatSymbol();
+    $("chat-role").onchange=async()=>{
+      if(chatSending){$("chat-role").value=chatRole;return}
+      chatRole=$("chat-role").value;resetChat();editorButtons();await chatRefresh();
+    };
     $("chat-send").onclick=async()=>{
-      if(chatSending||!token)return;
-      const message=$("chat-message").value,route=editorRoute()+"/chat/";
+      if(chatSending||chatLoading||!token)return;
+      const message=$("chat-message").value,route=chatRoute();
       if(!message.trim())return;
       chatSending=true;$("chat-send").disabled=true;editorButtons();
       try{
@@ -241,41 +250,3 @@ if(editorEnabled){
   renderEditor();
 }
 
-if(!$("jeeves-chat").hidden){
-  const route="jeeves/chat/";
-  let loading=false,sending=false;
-  async function jeevesRefresh(){
-    if(!token||loading||sending)return;
-    const credential=token;
-    loading=true;
-    try{
-      const status=await api(route+"status"), history=await api(route+"history");
-      if(token!==credential)return;
-      const container=$("jeeves-history");container.replaceChildren();
-      for(const key of Object.keys(history).sort((a,b)=>Number(a)-Number(b))){
-        const row=history[key];
-        for(const [label,value] of [["You",row.prompt],["Jeeves",row.response]]){
-          const entry=document.createElement("div"), heading=document.createElement("strong"), body=document.createElement("pre");
-          heading.textContent=label;body.textContent=value;entry.append(heading,body);container.append(entry);
-        }
-      }
-      $("jeeves-status").textContent=status;
-      $("jeeves-send").disabled=status==="queued"||status==="running";
-    }catch(e){$("jeeves-status").textContent=e.message;$("jeeves-send").disabled=true}
-    finally{loading=false}
-  }
-  $("jeeves-send").onclick=async()=>{
-    if(sending||loading||!token)return;
-    const message=$("jeeves-message").value;
-    if(!message.trim())return;
-    sending=true;$("jeeves-send").disabled=true;$("connect").disabled=true;
-    try{
-      const status=await api(route+"status");
-      if(status==="queued"||status==="running")throw Error("Jeeves turn already active");
-      await api(route+"message",message);await api(route+"run","queued");
-      $("jeeves-message").value="";$("jeeves-status").textContent="queued";
-    }catch(e){$("jeeves-status").textContent=e.message}
-    finally{sending=false;$("connect").disabled=false;await jeevesRefresh()}
-  };
-  setInterval(jeevesRefresh,1000);
-}

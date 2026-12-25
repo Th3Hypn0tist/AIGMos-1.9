@@ -38,6 +38,23 @@ MAX_LINE_BYTES = 65536
 POLL_SECONDS = 0.01
 
 
+def make_definition_projection(root, source, port, errors, execute, restricted):
+    """Host composition of selected SYSTEM interfaces; no peer imports."""
+    from system.library.commands.install import installed_views
+    from system.view.engine import resolve_template, project_web_layout
+    from system.library.expose.webengine import public_assets
+    from system.library.expose.definition_projection import DefinitionProjection
+
+    def selected_layouts(composition):
+        records = restricted("get $system.install:modules").require_success().value
+        templates = installed_views(records, composition)
+        return tuple((module, project_web_layout(resolve_template(templates, module + "/view.tmpl")))
+                     for module in records[composition]["components"])
+
+    return DefinitionProjection(root, source, port, errors, execute, restricted,
+                                selected_layouts=selected_layouts, public_assets=public_assets)
+
+
 def default_exposes():
     """Both installed public Expose types are available, neither autostarts."""
     return {"instances": {">static": {"type": "static"},
@@ -499,8 +516,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True):
             if kind == "static":
                 result[name] = StaticHTMLBinding(str(root), bind, port, errors)
             elif rows[name].get("authoring") is True:
-                from system.library.expose.definition_projection import DefinitionProjection
-                result[name] = DefinitionProjection(root, SOURCE_ROOT, port, errors, execute, restricted).binding
+                result[name] = make_definition_projection(root, SOURCE_ROOT, port, errors, execute, restricted).binding
             else:
                 result[name] = WebEngineBinding(SOURCE_ROOT, bind, port, errors,
                     site_provider=published_site if rows[name].get("site") is True else None)
