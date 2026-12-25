@@ -1826,6 +1826,7 @@ def test_module_install():
         source = SOURCE_ROOT / "library/metamodules/coder"
         import shutil
         shutil.copytree(source, package)
+        shutil.copytree(SOURCE_ROOT / "library/metamodules/jeeves_chat", root / "library/metamodules/jeeves_chat")
         for folder in ("routines", "prompts", "roles"):
             for definition in (package / folder).iterdir():
                 if definition.suffix == ".cs":
@@ -1849,6 +1850,10 @@ def test_module_install():
             boot.start()
             check(boot.execute("get &coder:routine.save").is_failure(), "Implicit routine install")
             check(boot.execute("install nonexistent").is_failure(), "Unknown module installed")
+            rejected = boot.execute("install jeeves_chat")
+            check(rejected.is_failure() and "Selected #SITE mount required" in rejected.error.record["message"],
+                  "Missing SITE prerequisite not diagnosed")
+            check(boot.execute("get $system.install:modules").is_failure(), "Missing SITE mutated installation records")
             bad = root / "library/metamodules/bad"
             bad.mkdir()
             plan = {"module":"bad","version":1,"routines":{"&bad:save":"#R:bad.draft"},

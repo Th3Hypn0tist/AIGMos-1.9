@@ -229,6 +229,10 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False):
         try:
             module, = parse_arguments(raw, exact=1)
             plan = read_plan(root, module)
+            if "site" in plan and not site_enabled:
+                errors.fail("INSTALL_DEFINITION",
+                    "Selected #SITE mount required; provision the SITE owner configuration and restart AIGMos",
+                    "INSTALL", cs=context)
             previous = _records(state)
             record = dict(plan)
             if plan["version"] == 2:
@@ -272,8 +276,6 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False):
                 ter.validate_routine(routine)
             site_missing = {}
             if "site" in plan:
-                if not site_enabled:
-                    raise ValueError("Selected SITE mount required")
                 # Preserve the selected installed includes under the owning SITE root.
                 selected = {path[len(module)+1:] if path.startswith(module + "/") else path: raw
                             for path, raw in templates.items()}
