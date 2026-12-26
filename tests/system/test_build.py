@@ -2813,7 +2813,11 @@ def test_metamodule_chat_composition():
         def invoke(self, request, deadline):
             raise AssertionError("Unexpected structured inference")
         def chat(self, request, deadline):
-            assert request["role"]["role_id"] == "jeeves"
+            if request["messages"][-1]["content"] == "coder-test":
+                assert request["role"]["role_id"] == "coder"
+                assert "AIGMos module development guide" in request["role"]["system"]
+            else:
+                assert request["role"]["role_id"] == "jeeves"
             profile = request["profile"]
             assert self.check_pin(profile)
             if request["messages"][-1]["content"] in ("next", "provider-next", "runner", "queued-a"):
@@ -3010,7 +3014,16 @@ def test_metamodule_chat_composition():
                 status, payload = request(prompts + "prompts")
                 check(status == 200 and json.loads(payload)["active"] == "fixture", "Prompt inventory")
                 check(request(prompts + "prompt_delete", "fixture")[0] != 204, "Active prompt deleted")
-                check(request(cs + "execute", "world")[0] == 200, "Q turn not admitted")
+                status, payload = request(cs + "prompts")
+                check(status == 200 and json.loads(payload)["active"] == "fixture", "Compact prompt selector")
+                check(request(cs + "prompt_bind", "fixture")[0] == 204, "Compact prompt binding")
+                check(request(cs + "prompt_save", {"name":"unexpected","text":"bad"})[0] != 204,
+                      "Compact composer acquired structural editor")
+                check(request(cs + "execute", {"command":"set $fixture:human true"})[0] == 200,
+                      "Explicit human Run not admitted")
+                status, payload = request(cs + "execute", {"command":"get $fixture:human"})
+                check(status == 200 and json.loads(payload) is True, "Human Run did not use ordinary CS")
+                check(request(cs + "send", "world")[0] == 204, "Literal Q turn not admitted")
                 deadline = time.monotonic() + 8
                 while time.monotonic() < deadline:
                     status, payload = request(settings + "status")
@@ -3268,6 +3281,20 @@ def test_metamodule_chat_composition():
                   "Migrated history append failed")
             check(call("get $Q:jeeves_chat:ch").require_success().value == old,
                   "Legacy history changed after migration")
+            coder = json.loads((SOURCE_ROOT / "library/metamodules/coder/bot.example.json").read_text())
+            call("set #BOT:coder " + json.dumps(coder)).require_success()
+            check(call("get #BOT:coder:chat").require_success().value == {}, "Coder history not independent")
+            second_bot = call('q.send {"chat":"coder","prompt":"coder-test"}').require_success()
+            deadline = time.monotonic() + 8
+            while second_bot.poll() is None and time.monotonic() < deadline:
+                boot.step()
+                time.sleep(.002)
+            check(second_bot.poll() is not None, "Independent Coder did not complete")
+            second_bot.poll().require_success()
+            check(call("get #BOT:coder:chat").require_success().value["1"]["response"] ==
+                  "Hello coder-test", "Coder selected prompt/role/history")
+            check(call("get #BOT:jeeves_chat:chat").require_success().value == updated,
+                  "Coder changed Jeeves history")
         finally:
             boot.close()
         boot = build(root, q_provider=providers)

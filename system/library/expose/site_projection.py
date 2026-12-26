@@ -80,6 +80,9 @@ class SiteProjection:
                         ref = attrs["symbol"]
                         if not ref.startswith(("#", "$", "&")) or any(c.isspace() for c in ref):
                             raise ValueError("Invalid selected symbol")
+                        if (ref == "#BOT:SM" and self.runtime_chats and not
+                                any(row.get("root", "").startswith("#BOT:") for row in self.chats.values())):
+                            continue
                         alias = None
                         symbols[target] = ref
                     elif set(attrs) in ({"alias"}, {"instance"}) and self._chat_identity(attrs) in self.chats:
@@ -92,6 +95,8 @@ class SiteProjection:
                     projectors[page][panel] = {"kind":kind,"route":target,
                         "role":self.chats[alias]["label"] if alias is not None else None,
                         "chat":alias is not None}
+                    if kind == "cs" and alias is not None:
+                        projectors[page][panel]["prompt_selector"] = bool(self.chats[alias].get("prompt_scope"))
                     continue
                 if kind == "chat_actions":
                     if (set(attrs) not in ({"alias"}, {"alias", "export"}, {"instance"}, {"instance", "export"})
@@ -187,8 +192,18 @@ class SiteProjection:
                 if alias is not None and (alias not in self.chats or
                         self.runtime_chats and self.binding.declared_endpoint().get("visibility") not in ("local", "lan")):
                     self.errors.fail("EXP_MISSING", "Unselected chat instance", "WEBENGINE")
-                if kind == "cs" and parts[1] == "execute" and self.binding.declared_endpoint().get("visibility") in ("local", "lan"):
-                    return alias, parts[1]
+                if kind == "cs" and self.binding.declared_endpoint().get("visibility") in ("local", "lan"):
+                    operation = parts[1]
+                    if operation == "execute":
+                        return alias, operation
+                    if alias is not None:
+                        if (prefix == "#REST:panel:" and operation == "send" or
+                                prefix == "?REST:panel:" and operation == "status"):
+                            return alias, operation
+                        if self.chats[alias].get("prompt_scope") and (
+                                prefix == "?REST:panel:" and operation == "prompts" or
+                                prefix == "#REST:panel:" and operation == "prompt_bind"):
+                            return alias, operation
                 if kind == "symbolviewer" and prefix == "?REST:panel:" and parts[1] == "symbol" and self.binding.declared_endpoint().get("visibility") in ("local", "lan"):
                     return alias, parts[1]
                 local = self.binding.declared_endpoint().get("visibility") in ("local", "lan")
@@ -548,7 +563,15 @@ class SiteProjection:
             if self.binding.declared_endpoint().get("visibility") not in ("local", "lan"):
                 raise ValueError("CS requires trusted local/LAN ingress")
             self._cs_response = None
-            result = self._submit_cs(alias, value)
+            if type(value) is dict:
+                # Explicit human Run action, not provider output or a BOT grant.
+                if (set(value) != {"command"} or type(value["command"]) is not str
+                        or not value["command"].strip() or len(value["command"].encode("utf-8")) > 16384
+                        or any(c in value["command"] for c in ("\r", "\n", "\x00"))):
+                    raise ValueError("Invalid human CS input")
+                result = self.execute(value["command"].strip()).require_success()
+            else:
+                result = self._submit_cs(alias, value)
             self._cs_response = ("?" + address[1:], result.cso())
             return success()
         if operation == "routine_save":

@@ -1,0 +1,15 @@
+{
+  "alias": "default",
+  "root": "#BOT:coder",
+  "input": "$coder:input",
+  "role": "#ROLE:system:coder",
+  "prompt_scope": "#P:coder",
+  "tool_scope": "#T:coder",
+  "mcp_scope": "#MCP:coder",
+  "system_prompts": [
+    "#P:system:system_definition",
+    "#P:system:roles:coder",
+    "#P:system:development",
+    "#P:system:bot:coder"
+  ]
+}

@@ -1,3 +1,7 @@
+## Current OneShot composition
+
+The primary SITE selects chat navigation, actual context, the completed history SymbolViewer, compact prompt selection, literal Send and explicit human Run CS. Model settings are a separate optional page using the generic Chat Settings projector; shared memory is a native BOT-only SymbolViewer of `#BOT:SM`. Existing structural editor pages remain until operator acceptance of the Studio replacements. New installations explicitly bind `#P:system:system_definition` and `#P:system:roles:jeeves`; existing owner-admitted definitions are not silently replaced (use Chat Editor to select these refs). New prompt files must be present in the selected System Library. For existing installed SITE snapshots stop Expose and run `install jeeves_chat site`; local edits are protected.
+
 ## Current workspace update — 2026-12-26
 
 Three-column .tmpl with selected chat navigation, independent Context Meter,

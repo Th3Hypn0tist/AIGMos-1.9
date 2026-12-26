@@ -1,0 +1,982 @@
+{
+  "source_commit": "7f5018cd572548b5c751131c0e91faadb13c534e",
+  "canonical_status": "unlocked source evidence, no formal CW validation",
+  "source_records": [
+    {
+      "path": "Model/CTRCT/BOOT/BOOT_CS_SCRIPT.cw",
+      "sha": "eac79f7da7e08a12eece3459af6b43d66d173f72",
+      "requirement_ids": [
+        "A19-066"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/BOOT/BOOT_HARD_FAIL.cw",
+      "sha": "2667b76cfeda94406ede02b6d4a337d3a227ca87",
+      "requirement_ids": [
+        "BOOT-02",
+        "BOOT-04"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/BOOT/EARLY_BOOT_ERROR.cw",
+      "sha": "900dbaa8c2914388059daa087133bd17bc4639e2",
+      "requirement_ids": [
+        "BOOT-01",
+        "BOOT-03"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/BUILD/BUILDER_ROLE.cw",
+      "sha": "db7321704bfdd137b12b2077e8d54767c2d5af02",
+      "requirement_ids": [
+        "A19-039",
+        "A19-040"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/BUILD/BUILD_TARGET_PROVISIONING.cw",
+      "sha": "f59e0fd76b93f51a659e8bc0b3380b3913d79b44",
+      "requirement_ids": [
+        "A19-041",
+        "A19-042",
+        "A19-043"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/BUILD/CODEMARKUP_SOURCE_CONTRACT.cw",
+      "sha": "38cddc6f9f0bc7de6567d25e8a1cdeaca896436c",
+      "requirement_ids": [
+        "CMI-001",
+        "CMI-002",
+        "CMI-003",
+        "CMI-004",
+        "CMI-005",
+        "CMI-006",
+        "CMI-007"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/BUILD/PRUNE_OPTIONAL_Q_AND_AC.cw",
+      "sha": "b3239cfbec5306367d2861d012961066fc288107",
+      "requirement_ids": [
+        "CLEAN-008"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/BUILD/SOURCE_DEPENDENCY_AUTHORITY.cw",
+      "sha": "794a37cb5b122e1e2a9a27779375372629990269",
+      "requirement_ids": [
+        "A19-020",
+        "A19-049",
+        "A19-050",
+        "A19-051",
+        "A19-052"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/BUILD/TARGET_PRUNING.cw",
+      "sha": "ca453f5ca63ef53fdbd8b4a4d7b213a23b3e095e",
+      "requirement_ids": [
+        "A19-071"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/CONFIG/PROTECTED_CONFIG_ACCESS.cw",
+      "sha": "54fb635c3224d4c580d46b21f7d9d5037dea4439",
+      "requirement_ids": [
+        "CLEAN-005"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/CONFIG/ROOT_CONFIG.cw",
+      "sha": "5b9446b1dd4790d70b66f6b7eebf268332e20750",
+      "requirement_ids": [
+        "A19-016"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/CS/CSO_TRANSPORT.cw",
+      "sha": "6ecb8673009b726b037aeab038b82378f3475974",
+      "requirement_ids": [
+        "CSO-06"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/CS/CS_HARD_FAIL.cw",
+      "sha": "ad44e8b585fea0c9feec157933a1738bd744ad9d",
+      "requirement_ids": [
+        "CSO-04",
+        "CSO-05"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/CS/INTERNAL_RESULT.cw",
+      "sha": "0102112f901c55f0db9bfb09d19a8bf980412bb2",
+      "requirement_ids": [
+        "CSO-01"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/CS/UNWRAPPED_CSO.cw",
+      "sha": "0f9f7d1d7d16cb949208361f3e0b1409b78ed81e",
+      "requirement_ids": [
+        "CSO-02",
+        "CSO-03"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/ERROR/ERROR_AC_ACTOR.cw",
+      "sha": "a7d32b178b75660b346f5d9274701059cf08cd6b",
+      "requirement_ids": [
+        "ERROR-05"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/ERROR/ERROR_BUFFER_OWNERSHIP.cw",
+      "sha": "3b06a35c574056f8c8b49cd8a5700311fe1aca4e",
+      "requirement_ids": [
+        "ERROR-03"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/ERROR/ERROR_CS_CONTEXT.cw",
+      "sha": "ef01a08e63592cafac4b32b49614fb9c1cf4a3b7",
+      "requirement_ids": [
+        "ERROR-04"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/ERROR/HARD_FAIL.cw",
+      "sha": "9a7154691d78ea1a47e1f4e3698a7f332d08569f",
+      "requirement_ids": [
+        "ERROR-01",
+        "ERROR-06"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/ERROR/SHARED_ERROR_LIBRARY.cw",
+      "sha": "07d95517c8c7f32dabb2db525654058f5d4c1b5d",
+      "requirement_ids": [
+        "ERROR-02"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/EXP/EXP_CLASSIFICATION.cw",
+      "sha": "a140cb27a578572b1438a89e5298fd2d7e15b531",
+      "requirement_ids": [
+        "A19-025",
+        "A19-026"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/EXP/EXP_DEFINITION_SOURCE.cw",
+      "sha": "1dc7473f8539d62a35e1fc2d495e6489726707ff",
+      "requirement_ids": [
+        "A19-027"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/EXP/EXP_EFFECT_BOUNDARY.cw",
+      "sha": "14d92b4bd28bf1b6f0b59a56d8f7eb4f9477b591",
+      "requirement_ids": [
+        "A19-031"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/EXP/EXP_EVALUATION.cw",
+      "sha": "d5ba94eeb66f213e771add5240a943b58abfcf30",
+      "requirement_ids": [
+        "A19-028",
+        "A19-029",
+        "A19-030"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/FOUNDATION/MIGRATION_PARITY.cw",
+      "sha": "6c7c7eb0da0edd9054e67fe843f06f9ae191227e",
+      "requirement_ids": [
+        "A19-002",
+        "A19-003"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/FOUNDATION/STANDARD_BOUNDARY.cw",
+      "sha": "c2cb9796a30f35e0e1b4481c82d52379392b377f",
+      "requirement_ids": [
+        "A19-001",
+        "A19-024",
+        "A19-047"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/HARDCORE/CS_EXECUTION.cw",
+      "sha": "25046fe45c50390c819310f3e4780d75b70308ea",
+      "requirement_ids": [
+        "A19-011"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/HARDCORE/EXPOSE_BOUNDARY.cw",
+      "sha": "da6f486d3c1c04347dab700de6ab117191597575",
+      "requirement_ids": [
+        "A19-013"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/HARDCORE/EXPOSE_OSC_OWNERSHIP.cw",
+      "sha": "c041e4a0686ca55b3d247ae31542d0a4f77ceac4",
+      "requirement_ids": [
+        "OSC-DIR-001"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/HARDCORE/EXPOSE_TRANSPORT_PRUNING.cw",
+      "sha": "071edeccb867683e436cfaa01bd91d7f9935f15a",
+      "requirement_ids": [
+        "A19-015"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/HARDCORE/HARDCORE_SET.cw",
+      "sha": "f1f404d908925d6ba9f90a8ae4308235a7d981f2",
+      "requirement_ids": [
+        "A19-005"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/HARDCORE/INPUT_STATE_GATE.cw",
+      "sha": "8ac6fd1f1ac70a0489940103e7754b389967dda0",
+      "requirement_ids": [
+        "A19-006",
+        "A19-054"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/HARDCORE/STATE_ACCESS.cw",
+      "sha": "db58dd3881f285a1e31a455f836e0f1b37877621",
+      "requirement_ids": [
+        "A19-007"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/HARDCORE/TER_CS_BOUNDARY.cw",
+      "sha": "e3d68aa0d5e5c580e1b5882451d36f85c43d4bf9",
+      "requirement_ids": [
+        "A19-009"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/HARDCORE/TER_EXECUTION.cw",
+      "sha": "ead79e2c43641a6fc093ddeaf68fa59dfdc8d285",
+      "requirement_ids": [
+        "A19-008"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/HARDCORE/TRIGGER_PREDICATES.cw",
+      "sha": "05c9e12c5286e1d381de09f99c0f4397a9eba8b5",
+      "requirement_ids": [
+        "A19-010"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/LOGGING/AUDIT_EXCLUSION.cw",
+      "sha": "357d1ae3b0eaac417aecb2fdd3ee406fd3eceab1",
+      "requirement_ids": [
+        "LOG-06"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/LOGGING/BUFFER_CAPACITY.cw",
+      "sha": "3c3c7cfd7759293318fce51584c0c32b24b5e6b6",
+      "requirement_ids": [
+        "LOG-05"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/LOGGING/FAILED_CS_LOG.cw",
+      "sha": "dae82bccdbce23df124c359b2b3e80a49da8a645",
+      "requirement_ids": [
+        "LOG-03"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/LOGGING/LOGGING_MODE.cw",
+      "sha": "0e7d1a8f333cfb50bb9cdea6db045e63e980cec7",
+      "requirement_ids": [
+        "LOG-02"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/LOGGING/LOG_BUFFER_OWNERSHIP.cw",
+      "sha": "64d1de1548554b90a19b429f44f1852b967dc825",
+      "requirement_ids": [
+        "LOG-01"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/LOGGING/MODE_DEPENDENCIES.cw",
+      "sha": "a3ab4a544edb357085c976e0181768accf7e3dc9",
+      "requirement_ids": [
+        "LOG-04"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/MODULES/BACKEND.cw",
+      "sha": "56c024f0abfc9029aa928d6a1d233750be134d53",
+      "requirement_ids": [
+        "BEM-003",
+        "BEM-004",
+        "BEM-005",
+        "BEM-006",
+        "BEM-007",
+        "BEM-008",
+        "BEM-009",
+        "BEM-010",
+        "BEM-011",
+        "BEM-012",
+        "BEM-013"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/MODULES/COMMON_MANIFEST.cw",
+      "sha": "052337159c3a819f4642fa35d7b7c8c4251d34ed",
+      "requirement_ids": [
+        "CMM-001",
+        "CMM-002",
+        "CMM-003",
+        "CMM-004",
+        "CMM-005",
+        "CMM-006",
+        "CMM-007",
+        "CMM-008",
+        "CMM-009",
+        "CMM-010",
+        "CMM-011",
+        "CMM-012",
+        "CMM-013"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/MODULES/EXTERNAL_COMMUNICATION.cw",
+      "sha": "b5fdea416fe5cbebd1fce13743f174e20d55aea8",
+      "requirement_ids": [
+        "MEC-001",
+        "MEC-002",
+        "MEC-003",
+        "MEC-004",
+        "MEC-005",
+        "MEC-006"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/MODULES/MODULE_DEPENDENCY_CLASSES.cw",
+      "sha": "96298648b97d7598b715ba1295f51a69478f37e7",
+      "requirement_ids": [
+        "A19-017",
+        "A19-018",
+        "A19-019",
+        "A19-053"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/MODULES/MODULE_PRIMITIVES.cw",
+      "sha": "ee35fd22e27255574f5a5319fa1cf824f3fc674e",
+      "requirement_ids": [
+        "BEM-001",
+        "BEM-002",
+        "A19-023"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/MODULES/ONE_EIGHT_PARITY.cw",
+      "sha": "d8cc486baa8a19486a80dc52bf5857888e060da5",
+      "requirement_ids": [
+        "CLEAN-001"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/MODULES/OPTIONAL_STRUCTURE.cw",
+      "sha": "cfccdfe48a0dae988af50458649335514adae521",
+      "requirement_ids": [
+        "A19-021"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/NODEMANAGER/SERIAL_CS.cw",
+      "sha": "70b43d0126ec93568334fb1473a686965462531e",
+      "requirement_ids": [
+        "NODEMANAGER-001"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/PLATFORM/COOPERATIVE_SCHEDULER.cw",
+      "sha": "3a9fbb6eac5b0e950646d7017b1a27bcfb856e6f",
+      "requirement_ids": [
+        "A19-068"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/PLATFORM/ESP8266_OSC_OUT_ONLY.cw",
+      "sha": "582c5a1d4209b00ee91aa36cf5c907c8108cdea6",
+      "requirement_ids": [
+        "ESP8266-004"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/PLATFORM/MINIMAL_MP_NO_STRUCTURE.cw",
+      "sha": "038f93091f1e9973240a22e1ca9c6355f010451f",
+      "requirement_ids": [
+        "CLEAN-004"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/PLATFORM/TARGET_MP_CP.cw",
+      "sha": "dae8ba670df7d6b6f8cde8bc2d3d6102f7dfcfa8",
+      "requirement_ids": [
+        "A19-004",
+        "A19-070"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/Q/OPTIONAL_Q_BOOT.cw",
+      "sha": "5970e5ed78659273a7463594f93572caebb2cadb",
+      "requirement_ids": [
+        "CLEAN-006"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/REST/REST_GET.cw",
+      "sha": "7948e03b48ccd534e38526244922f08749830a51",
+      "requirement_ids": [
+        "A19-032",
+        "A19-033"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/REST/REST_MODES.cw",
+      "sha": "6ebf1648c8ce85a178e95b0f3da12de6e4f32900",
+      "requirement_ids": [
+        "A19-034",
+        "A19-035",
+        "A19-036"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/REST/REST_SECURITY_AND_SELECTION.cw",
+      "sha": "440589ba190262e0e6f1b28470652a3b6f2a1102",
+      "requirement_ids": [
+        "A19-037",
+        "A19-038"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/SECURITY/AC_ACTIVATION_BOUNDARY.cw",
+      "sha": "ceeab3926320fb67b50fae43c0d7f2de838c1323",
+      "requirement_ids": [
+        "A19-073",
+        "A19-074",
+        "A19-075"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/SECURITY/AC_CONFIG_EXCEPTION.cw",
+      "sha": "81f929e454e8da1a63484266dfacdee7dc18f417",
+      "requirement_ids": [
+        "CLEAN-007"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/SECURITY/AC_CS_CHOKEPOINT.cw",
+      "sha": "a7b26576951fb38e0e68a2c9834b53d407ebd84f",
+      "requirement_ids": [
+        "A19-012",
+        "A19-072"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/STATE/KV_SYMBOL_ROOT.cw",
+      "sha": "fd2df8a5bdf149f3e8d04642899aa4befdc8ed06",
+      "requirement_ids": [
+        "CLEAN-003"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/STORAGE/ATOMIC_FILE_SAVE.cw",
+      "sha": "98d787661cab3fcd9c4e8ff9f04d43985d359100",
+      "requirement_ids": [
+        "A19-057"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/STORAGE/MEM_FILE_DEFINITIONS.cw",
+      "sha": "eea5130ab4f99c21040d9859320e8c06970d5378",
+      "requirement_ids": [
+        "A19-055"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/STORAGE/MOUNT_BINDINGS.cw",
+      "sha": "c8f61e24ee956f11c101f0c1863ac04f2038389a",
+      "requirement_ids": [
+        "A19-058"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/STORAGE/TER_DEFINITION_DOCUMENTS.cw",
+      "sha": "719635b28f0e9a7cff00e104645ec2f823fb45ac",
+      "requirement_ids": [
+        "A19-056"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/SYSTEM/DATA_OWNER_ISOLATION.cw",
+      "sha": "ab71b1d52a3c38cdd67762a98fe1ea504fd729d3",
+      "requirement_ids": [
+        "CLEAN-002"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/SYSTEM/SYSTEM_OWNERSHIP.cw",
+      "sha": "af056d0cebf3cc8ff851db58b97d0b96e7236109",
+      "requirement_ids": [
+        "A19-078"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/TER/EVENT_QUEUE.cw",
+      "sha": "ff0cceda3d4f9e110bfa52efc5ee194385ee7440",
+      "requirement_ids": [
+        "A19-061",
+        "A19-062"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/TER/PERSISTED_REFERENCE_CLOSURE.cw",
+      "sha": "b1e015f74bc422d30a9f22b80ae04be7cdd27864",
+      "requirement_ids": [
+        "A19-045"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/TER/RELOAD_ATOMICITY.cw",
+      "sha": "96925cfe3e2c16952e7175064eb9c5ea77c53d45",
+      "requirement_ids": [
+        "A19-059",
+        "A19-060"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/TER/RUNNER_CONTROL.cw",
+      "sha": "52e1f21dae888e031d46dd4b79af40043b0d4182",
+      "requirement_ids": [
+        "A19-064",
+        "A19-065"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/TER/RUNNER_QUEUE.cw",
+      "sha": "74025a1a1944a0ab5032e43bf5e2fdb5986926d9",
+      "requirement_ids": [
+        "A19-063"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/TER/RUNNER_TARGET_MODES.cw",
+      "sha": "3fb410426d3a5dcdc06c9ddfb4807333e03b7e25",
+      "requirement_ids": [
+        "A19-067"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "Model/CTRCT/TER/TER_PERSISTENCE_CLOSURE.cw",
+      "sha": "243f368c31687744f936e3952ce347a0b6afaae1",
+      "requirement_ids": [
+        "A19-044"
+      ],
+      "web_rule_count": 0
+    },
+    {
+      "path": "library/metamodules/alias_editor/install.json",
+      "sha": "4d6274c45ad1c0396f8449360d623e39bea7a565",
+      "requirement_ids": [],
+      "web_rule_count": 0,
+      "manifest": {
+        "module": "alias_editor",
+        "version": 2,
+        "components": []
+      }
+    },
+    {
+      "path": "library/metamodules/chat_editor/install.json",
+      "sha": "0c4118ca6cfd2d2bee3d55dda9a5921c849e4ca9",
+      "requirement_ids": [],
+      "web_rule_count": 0,
+      "manifest": {
+        "module": "chat_editor",
+        "version": 2,
+        "components": []
+      }
+    },
+    {
+      "path": "library/metamodules/coder/install.json",
+      "sha": "b422f5cfc1de6be2596ccf3db08e735870cc2f52",
+      "requirement_ids": [],
+      "web_rule_count": 0,
+      "manifest": {
+        "module": "coder",
+        "version": 1,
+        "components": []
+      }
+    },
+    {
+      "path": "library/metamodules/jeeves_chat/install.json",
+      "sha": "060423b18dbade9d38e9c55a8e406a61c7446522",
+      "requirement_ids": [],
+      "web_rule_count": 0,
+      "manifest": {
+        "module": "jeeves_chat",
+        "version": 2,
+        "components": []
+      }
+    },
+    {
+      "path": "library/metamodules/layout_editor/install.json",
+      "sha": "066ac03e7776b4c3221f2ee92c1821f28db447bb",
+      "requirement_ids": [],
+      "web_rule_count": 0,
+      "manifest": {
+        "module": "layout_editor",
+        "version": 2,
+        "components": []
+      }
+    },
+    {
+      "path": "library/metamodules/mcp_editor/install.json",
+      "sha": "a05e5bcceb308599fbceabf06e08e8e322e09de7",
+      "requirement_ids": [],
+      "web_rule_count": 0,
+      "manifest": {
+        "module": "mcp_editor",
+        "version": 2,
+        "components": []
+      }
+    },
+    {
+      "path": "library/metamodules/prompt_editor/install.json",
+      "sha": "59c73af5b53a9825b503cddefd6ec02f15f585fc",
+      "requirement_ids": [],
+      "web_rule_count": 0,
+      "manifest": {
+        "module": "prompt_editor",
+        "version": 2,
+        "components": []
+      }
+    },
+    {
+      "path": "library/metamodules/role_editor/install.json",
+      "sha": "683bc18ddd80ff2224c292797ec2cba494c76224",
+      "requirement_ids": [],
+      "web_rule_count": 0,
+      "manifest": {
+        "module": "role_editor",
+        "version": 2,
+        "components": []
+      }
+    },
+    {
+      "path": "library/metamodules/routine_editor/install.json",
+      "sha": "45b135a54c243d7de2a03f33abba30200d6b5be5",
+      "requirement_ids": [],
+      "web_rule_count": 0,
+      "manifest": {
+        "module": "routine_editor",
+        "version": 2,
+        "components": []
+      }
+    },
+    {
+      "path": "library/metamodules/studio/install.json",
+      "sha": "61a924179abd609837bc47a88ea30842d5823e04",
+      "requirement_ids": [],
+      "web_rule_count": 0,
+      "manifest": {
+        "module": "studio",
+        "version": 2,
+        "components": [
+          "layout_editor",
+          "routine_editor",
+          "prompt_editor",
+          "tool_editor",
+          "mcp_editor",
+          "symbolic_memory",
+          "alias_editor",
+          "role_editor",
+          "chat_editor"
+        ]
+      }
+    },
+    {
+      "path": "library/metamodules/symbolic_memory/install.json",
+      "sha": "7b6950ad6e1d1334aeaca095f0d74035eb8a8eac",
+      "requirement_ids": [],
+      "web_rule_count": 0,
+      "manifest": {
+        "module": "symbolic_memory",
+        "version": 2,
+        "components": []
+      }
+    },
+    {
+      "path": "library/metamodules/tool_editor/install.json",
+      "sha": "c4dbb0de65ce87d43b9870271ddc369fd507efdf",
+      "requirement_ids": [],
+      "web_rule_count": 0,
+      "manifest": {
+        "module": "tool_editor",
+        "version": 2,
+        "components": []
+      }
+    },
+    {
+      "path": "system/library/WebLayoutMONO/Style/Contracts/00-style-contract.json",
+      "sha": "63bea7202eea60e2c4de6ad1e01715f2e93f4b76",
+      "requirement_ids": [],
+      "web_rule_count": 0
+    },
+    {
+      "path": "system/library/WebLayoutMONO/Style/Contracts/01-presentation-contract.json",
+      "sha": "982530ef06abe070385438619754fca7b3e44c3f",
+      "requirement_ids": [],
+      "web_rule_count": 4
+    },
+    {
+      "path": "system/library/WebLayoutMONO/Style/Contracts/02-theme-contract.json",
+      "sha": "f021e872479e3af41b575f0ed657c981fb08e42b",
+      "requirement_ids": [],
+      "web_rule_count": 0
+    },
+    {
+      "path": "system/library/WebLayoutMONO/Style/Contracts/03-token-contract.json",
+      "sha": "3747c6ed4f3d0cabf9a473763eb477072b8a8a55",
+      "requirement_ids": [],
+      "web_rule_count": 3
+    },
+    {
+      "path": "system/library/WebLayoutMONO/Style/Contracts/manifest.json",
+      "sha": "e75e3f863d9cac73ebbfb412083c49888e41ca11",
+      "requirement_ids": [],
+      "web_rule_count": 0
+    },
+    {
+      "path": "system/library/WebLayoutMONO/WebEngine/Contracts/00-engine-contract.json",
+      "sha": "318a12938869e76500c9c07345e55011e293af70",
+      "requirement_ids": [],
+      "web_rule_count": 0
+    },
+    {
+      "path": "system/library/WebLayoutMONO/WebEngine/Contracts/01-domain-layout.json",
+      "sha": "2b83a38c1680f07d25b2c70dfc2cbcf3a19be07c",
+      "requirement_ids": [],
+      "web_rule_count": 6
+    },
+    {
+      "path": "system/library/WebLayoutMONO/WebEngine/Contracts/02-projector-contract.json",
+      "sha": "29d5c0d596075c7a8ad95be2800d0310a26b8b51",
+      "requirement_ids": [],
+      "web_rule_count": 7
+    },
+    {
+      "path": "system/library/WebLayoutMONO/WebEngine/Contracts/03-renderer-contract.json",
+      "sha": "b0da1d40774225ffe24e1b15bc3f1b35785c5307",
+      "requirement_ids": [],
+      "web_rule_count": 8
+    },
+    {
+      "path": "system/library/WebLayoutMONO/WebEngine/Contracts/04-content-contract.json",
+      "sha": "5842658e11cc5279f013d2983c03e19e2cbd4739",
+      "requirement_ids": [],
+      "web_rule_count": 7
+    },
+    {
+      "path": "system/library/WebLayoutMONO/WebEngine/Contracts/05-access-contract.json",
+      "sha": "f6e6615f7cc6066fec95c71c1a31402d713688c3",
+      "requirement_ids": [],
+      "web_rule_count": 0
+    },
+    {
+      "path": "system/library/WebLayoutMONO/WebEngine/Contracts/06-navigation-contract.json",
+      "sha": "beb29a8cff0d5c6bd780404d9a6155ae0a58a2ac",
+      "requirement_ids": [],
+      "web_rule_count": 12
+    },
+    {
+      "path": "system/library/WebLayoutMONO/WebEngine/Contracts/07-actions-contract.json",
+      "sha": "48588a600afc550ca4b52b111d5c5b6f63a5c784",
+      "requirement_ids": [],
+      "web_rule_count": 8
+    },
+    {
+      "path": "system/library/WebLayoutMONO/WebEngine/Contracts/08-site-tree-contract.json",
+      "sha": "b1579d7881ae89e2ebded09ebb2b8a1efb2c4947",
+      "requirement_ids": [],
+      "web_rule_count": 13
+    },
+    {
+      "path": "system/library/WebLayoutMONO/WebEngine/Contracts/09-presentation-contract.json",
+      "sha": "3f44cecd28d47d26b36758afd26c5ae2562ec74a",
+      "requirement_ids": [],
+      "web_rule_count": 8
+    },
+    {
+      "path": "system/library/WebLayoutMONO/WebEngine/Contracts/10-composition-contract.json",
+      "sha": "8ac28b91e4ae440db16684e136293cc439f839cc",
+      "requirement_ids": [],
+      "web_rule_count": 10
+    },
+    {
+      "path": "system/library/WebLayoutMONO/WebEngine/Contracts/11-identity-context-contract.json",
+      "sha": "4c76369290a4e983037a246de19938556a93f8da",
+      "requirement_ids": [],
+      "web_rule_count": 8
+    },
+    {
+      "path": "system/library/WebLayoutMONO/WebEngine/Contracts/12-accesscore-preflight-contract.json",
+      "sha": "3980fce43e8197f5310ada055ae795108404c0b8",
+      "requirement_ids": [],
+      "web_rule_count": 8
+    },
+    {
+      "path": "system/library/WebLayoutMONO/WebEngine/Contracts/13-instance-root-contract.json",
+      "sha": "b7e10831a42744905feb384cb0584e92a96a9970",
+      "requirement_ids": [],
+      "web_rule_count": 8
+    },
+    {
+      "path": "system/library/WebLayoutMONO/WebEngine/Contracts/14-dwh-consumer-contract.json",
+      "sha": "c5a6d7422331cf2e9e9baf68c233e7224df4a869",
+      "requirement_ids": [],
+      "web_rule_count": 7
+    },
+    {
+      "path": "system/library/WebLayoutMONO/WebEngine/Contracts/15-metamodule-catalog-contract.json",
+      "sha": "7283b9542de00a08f4257c620a340882c441f3a0",
+      "requirement_ids": [],
+      "web_rule_count": 6
+    },
+    {
+      "path": "system/library/WebLayoutMONO/WebEngine/Contracts/manifest.json",
+      "sha": "64a5c52fcb91bb6559ef056361a9967385be0ded",
+      "requirement_ids": [],
+      "web_rule_count": 0
+    },
+    {
+      "path": "system/library/WebLayoutMONO/WebGUI/Contracts/00-framework-contract.json",
+      "sha": "d0b8608a0e91c5d85acbc62506285db062db13c9",
+      "requirement_ids": [],
+      "web_rule_count": 0
+    },
+    {
+      "path": "system/library/WebLayoutMONO/WebGUI/Contracts/01-public-surface.json",
+      "sha": "3100041a484968fee30179337a3427e416a4e439",
+      "requirement_ids": [],
+      "web_rule_count": 4
+    },
+    {
+      "path": "system/library/WebLayoutMONO/WebGUI/Contracts/02-theme-contract.json",
+      "sha": "61f446b238c0ec52e5d5b2f16ba5fe7d3aae9571",
+      "requirement_ids": [],
+      "web_rule_count": 4
+    },
+    {
+      "path": "system/library/WebLayoutMONO/WebGUI/Contracts/manifest.json",
+      "sha": "84b7b7635079d2b83f064a5ca1ec9f3c00bb2d3f",
+      "requirement_ids": [],
+      "web_rule_count": 0
+    }
+  ],
+  "prompt_selection": {
+    "system_definition": "shared runtime guidance",
+    "roles": "reusable role instruction supplements; not #ROLE replacements",
+    "coder": "explicitly select task shards, total 32768 bytes per system selection"
+  },
+  "gaps": [
+    "Web contracts without rules arrays read but not summarized as rules; inspect full source for those APIs.",
+    "Full per-module runtime/code conformance and canonical validation not executed.",
+    "AC-active BOT, model tool dispatch and multimodal capability remain unverified."
+  ]
+}

@@ -279,3 +279,16 @@
 .wg-message { line-height: 1.65; }
 .wg-message pre { overflow: auto; font-family: var(--font-family-mono); font-size: var(--font-size-sm); }
 .wg-editor-panel textarea { font-family: var(--font-family-mono); line-height: 1.6; }
+
+/* Compact reusable CS/chat composer. Actions are controls, not authority. */
+.wg-cs-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.wg-cs-toolbar .wg-select { flex: 1 1 10rem; min-width: 0; max-width: 22rem; }
+.wg-cs-toolbar .wg-button { flex: 0 0 auto; width: auto; }
+.wg-cs-panel { min-width: 0; overflow: auto; }
+.wg-cs-panel textarea { width: 100%; box-sizing: border-box; }
+.wg-cs-panel pre:empty { display: none; }
+.wg-panel, .wg-settings-panel, .wg-context-strip { min-width: 0; overflow-wrap: anywhere; }
+.wg-context-strip { flex-wrap: wrap; }
+.wg-symbolviewer .wg-message { max-width: 56rem; width: 100%; margin-inline: auto; box-sizing: border-box; }
+.wg-settings-panel .wg-composer-toolbar { flex-wrap: wrap; }
+@media (max-width: 700px) { .wg-cs-toolbar .wg-select { flex-basis: 100%; max-width: none; } }

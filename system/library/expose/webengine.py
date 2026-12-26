@@ -426,12 +426,45 @@ export function mountSiteProjector(slot, spec) {
   }
   if(spec.kind==='cs'){
     const input=document.createElement('textarea'),send=document.createElement('button'),status=document.createElement('pre');
-    slot.classList.add('wg-cs-panel');input.className='wg-input';input.rows=2;input.setAttribute('aria-label',spec.chat?'Message':'CS');input.placeholder=spec.chat?'Message or run <command>':'CS command';
-    send.className='wg-button';send.dataset.variant='primary';send.textContent=spec.chat?'Send':'Execute';status.setAttribute('role','status');slot.append(input,send,status);
-    send.onclick=async()=>{if(send.disabled||!input.value.trim())return;send.disabled=true;try{
-      const result=await request('execute',input.value);status.textContent=typeof result==='string'?result:JSON.stringify(result,null,2);input.value='';
-    }catch(error){status.textContent=error.message;}finally{send.disabled=false;}};
-    input.onkeydown=event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();send.click();}};return true;
+    const bar=document.createElement('div'),run=document.createElement('button');
+    slot.classList.add('wg-cs-panel');bar.className='wg-cs-toolbar';
+    input.className='wg-input';input.rows=2;input.setAttribute('aria-label',spec.chat?'Message or CS command':'CS command');
+    input.placeholder=spec.chat?'Write a message...':'CS command';
+    send.className='wg-button';send.dataset.variant='primary';send.textContent=spec.chat?'Send':'Execute';
+    run.className='wg-button';run.textContent='Run CS';run.title='Execute the input as a human CS command';
+    status.setAttribute('role','status');slot.append(input,bar,status);
+    let picker=null,working=false,polling=false;
+    if(spec.prompt_selector){
+      picker=document.createElement('select');picker.className='wg-select';picker.setAttribute('aria-label','Prompt');
+      picker.append(new Option('No extra prompt',''));bar.append(picker);picker.disabled=true;
+      async function refreshPrompt(){try{const data=await request('prompts');
+        picker.replaceChildren(new Option('No extra prompt',''),...data.names.map(name=>new Option(name,name)));
+        picker.value=data.active;picker.disabled=false;
+      }catch(error){status.textContent=error.message;}}
+      refreshPrompt();
+      picker.onchange=async()=>{if(working)return;picker.disabled=true;send.disabled=true;run.disabled=true;
+        try{await request('prompt_bind',picker.value);}catch(error){status.textContent=error.message;}
+        finally{await refreshPrompt();send.disabled=false;run.disabled=false;}};
+    }
+    bar.append(send);if(spec.chat)bar.append(run);
+    async function poll(){if(polling||!spec.chat)return;polling=true;try{
+      const state=await request('status');
+      if(!working&&typeof state==='string'&&state!=='ready'&&status.dataset.turn==='true')status.textContent=state;
+    }catch(error){if(status.dataset.turn==='true')status.textContent=error.message;}finally{polling=false;}}
+    async function submit(human){
+      if(working||!input.value.trim())return;working=true;send.disabled=true;run.disabled=true;
+      if(picker)picker.disabled=true;status.dataset.turn='false';
+      try{
+        if(spec.chat&&!human){await request('send',input.value);status.dataset.turn='true';status.textContent='pending';}
+        else {const result=await request('execute',{command:input.value});status.textContent=typeof result==='string'?result:JSON.stringify(result,null,2);}
+        input.value='';
+      }catch(error){status.textContent=error.message;}
+      finally{working=false;send.disabled=false;run.disabled=false;if(picker)picker.disabled=false;}
+      if(!human)poll();
+    }
+    send.onclick=()=>submit(!spec.chat);run.onclick=()=>submit(true);
+    input.onkeydown=event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();send.click();}};
+    if(spec.chat)setInterval(poll,1000);return true;
   }
   if (spec.kind !== 'chat' && spec.kind !== 'chat_settings') return false;
   const settingsOnly=spec.kind==='chat_settings';

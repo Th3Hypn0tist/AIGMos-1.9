@@ -6,5 +6,9 @@
   "prompt_scope": "#P:jeeves_chat",
   "model_selection": "$jeeves_chat:model",
   "tool_scope": "#T:jeeves_chat",
-  "mcp_scope": "#MCP:jeeves_chat"
+  "mcp_scope": "#MCP:jeeves_chat",
+  "system_prompts": [
+    "#P:system:system_definition",
+    "#P:system:roles:jeeves"
+  ]
 }
