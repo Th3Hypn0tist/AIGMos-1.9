@@ -257,10 +257,16 @@ def installed_definitions(state):
 def bind(errors, state, ter, root, resolve_view=None, site_enabled=False):
     def handle(raw, context):
         created = []
+        replaced = {}
+        updated = []
         record_written = False
         previous = None
         try:
-            module, = parse_arguments(raw, exact=1)
+            args = parse_arguments(raw, min_args=1, max_args=2)
+            module = args[0]
+            upgrade = len(args) == 2 and args[1] == "site"
+            if len(args) == 2 and not upgrade:
+                raise ValueError("Invalid installation migration")
             plan = read_plan(root, module)
             if "site" in plan and not site_enabled:
                 errors.fail("INSTALL_DEFINITION",
@@ -272,9 +278,17 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False):
                 if not callable(resolve_view):
                     raise ValueError("View installation capability not selected")
                 record["view_snapshots"] = _read_views(root, module, plan["views"])
-            if (module in previous and previous[module] != record
-                    and not _view_only_routine_upgrade(previous[module], record)):
-                raise ValueError("An explicit migration is required")
+            if module in previous and previous[module] != record:
+                old = previous[module]
+                view_fields = {"views", "view_snapshots"}
+                site_upgrade = (upgrade and old.get("site") == record.get("site") == module
+                    and set(old["views"]).issubset(record["views"])
+                    and {k:v for k,v in old.items() if k not in view_fields} ==
+                        {k:v for k,v in record.items() if k not in view_fields})
+                if not site_upgrade and not _view_only_routine_upgrade(old, record):
+                    raise ValueError("An explicit migration is required")
+            if upgrade and (module not in previous or plan.get("site") != module):
+                raise ValueError("No installed SITE selected for migration")
             records = dict(previous, **{module: record})
             if len(records) > 256:
                 raise ValueError("Installed module limit")
@@ -323,11 +337,20 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False):
                         site_missing[target] = raw
                     elif module not in previous and existing != raw:
                         raise ValueError("Existing SITE source requires explicit migration")
+                    elif upgrade and existing != raw:
+                        old_raw = previous[module]["view_snapshots"].get(path)
+                        if old_raw is None or existing != old_raw:
+                            raise ValueError("Published SITE has local edits; migrate manually")
+                        replaced[target] = existing
+                        site_missing[target] = raw
             if module in previous and previous[module] == record and not missing and not site_missing:
                 return success({"module": module, "routines": len(staged), "installed": True})
             for target, raw in site_missing.items():
                 state.set(target, raw)
-                created.append(target)
+                if target not in replaced:
+                    created.append(target)
+                else:
+                    updated.append(target)
             for target in missing:
                 state.set(target, staged[target])
                 created.append(target)
@@ -345,6 +368,8 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False):
                     state.delete(_RECORD)
             for target in reversed(created):
                 state.delete(target)
+            for target in reversed(updated):
+                state.set(target, replaced[target])
             if isinstance(error, (OSError, ValueError)):
                 errors.fail("INSTALL_DEFINITION", "Module installation rejected", "INSTALL", cs=context)
             raise

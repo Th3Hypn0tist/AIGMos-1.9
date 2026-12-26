@@ -12,7 +12,12 @@
     "jeeves_chat:chat": "&jeeves_chat:chat"
   },
   "views": [
-    "index.tmpl"
+    "index.tmpl",
+    "prompt_editor.tmpl",
+    "tool_editor.tmpl",
+    "mcp_editor.tmpl",
+    "provider_alias.tmpl",
+    "routine_editor.tmpl"
   ],
   "components": [],
   "site": "jeeves_chat"

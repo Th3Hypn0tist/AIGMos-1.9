@@ -767,3 +767,9 @@ This section supersedes conflicting historical worklist directions. First correc
 
 ### Constraints and deferred scope
 Contract is SSOT for implementation and tests. Test by type and ownership; personalized instance is fixture. No undeclared requirements/dependencies, assertion weakening, error masking, special cases, unnecessary abstractions, parallel implementations, locked contract changes or silent user data overwrite. Existing mechanisms first, KISS. Report real gaps and assumptions. Deferred: AIGMos MCP server for external Unsloth delegation, scoped #UNSLOTH RW, new AC integration layer, OSC runtime trace. No new external dependencies. Exact #CHAT schema, project/chat binding, geometry root cause, full CS reference comparison and assertion-level audit remain open; do not invent solutions. The width split is a proposed default, not a locked contract.
+
+### OneShot implementation checkpoint
+See [ONESHOT_IMPLEMENTATION.md](ONESHOT_IMPLEMENTATION.md) for implemented scope,
+test-only commit, exact legacy comparison evidence, outstanding contract gaps
+and local SITE migration. Do not mark the entire OneShot complete until owner
+verification and the explicitly remaining features are closed.

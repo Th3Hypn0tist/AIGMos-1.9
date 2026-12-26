@@ -134,6 +134,16 @@ try {
       slot.classList.add('we-layout-unbound');
     }
   }
+  for(const row of composition.page.querySelectorAll('.we-layout-row')){
+    const cells=Array.from(row.children).filter(el=>el.classList.contains('we-layout-cell'));
+    if(cells.length!==3)continue;
+    for(const [cell,label] of [[cells[0],'Left pane'],[cells[2],'Right pane']]){
+      const button=document.createElement('button');button.className='wg-button we-pane-toggle';button.textContent=label;
+      button.setAttribute('aria-expanded','true');button.onclick=()=>{
+        const hidden=cell.classList.toggle('we-pane-collapsed');button.setAttribute('aria-expanded',String(!hidden));
+      };composition.header.append(button);
+    }
+  }
   document.title = node.label;
   host.replaceWith(composition.root);
 } catch {
@@ -142,7 +152,7 @@ try {
 """
 
 
-_SITE_PROJECTORS = b"""import { mountDefinitionEditor } from './definition-editor.js';
+_SITE_PROJECTORS = br"""import { mountDefinitionEditor } from './definition-editor.js';
 
 function mountScopedEditor(slot,request,mode){
   const title=mode==='tool'?'Tool Editor':'MCP Editor';
@@ -189,6 +199,97 @@ function mountProviderEditor(slot,request,before=null){
     return box;
   }
 
+function mountPromptEditor(slot,request){
+    const box=document.createElement('details'), summary=document.createElement('summary');
+    const select=document.createElement('select'), name=document.createElement('input'), body=document.createElement('textarea');
+    const save=document.createElement('button'), remove=document.createElement('button'), bind=document.createElement('button');
+    const unbind=document.createElement('button'), create=document.createElement('button'), note=document.createElement('p');
+    summary.textContent='Prompts'; select.setAttribute('aria-label','Prompt'); name.setAttribute('aria-label','Prompt name');
+    name.placeholder='New prompt name'; body.rows=8; body.setAttribute('aria-label','Prompt text');
+    save.textContent='Save'; remove.textContent='Delete'; bind.textContent='Bind to chat'; unbind.textContent='Unbind';
+    create.textContent='New'; note.setAttribute('role','status');
+    box.append(summary,select,create,name,body,save,remove,bind,unbind,note);
+    slot.append(box);box.open=true;
+    let active='', editing=false;
+    async function guarded(fn){
+      if(editing)return;
+      editing=true;
+      try{await fn();}catch(error){note.textContent=error.message;}finally{editing=false;}
+    }
+    function draft(){
+      select.value=''; name.value=''; name.readOnly=false; body.value=''; body.readOnly=false;
+      save.disabled=false; remove.disabled=true; bind.disabled=true;
+    }
+    async function open(id){
+      if(!id){draft();return;}
+      const text=await request('prompt-'+id);
+      name.value=id; body.value=text; name.readOnly=true;
+      body.readOnly=id==='system.development'; save.disabled=body.readOnly;
+      remove.disabled=body.readOnly; bind.disabled=false;
+    }
+    async function list(id){
+      const data=await request('prompts'); active=data.active; select.replaceChildren(new Option('New prompt',''));
+      for(const item of data.names)select.append(new Option(item,item));
+      note.textContent='Active: '+(active||'none');
+      select.value=id||active||''; await open(select.value);
+    }
+    box.ontoggle=()=>{if(box.open)guarded(()=>list());};
+    select.onchange=()=>guarded(()=>open(select.value));
+    create.onclick=draft;
+    save.onclick=()=>guarded(async()=>{await request('prompt_save',{name:name.value,text:body.value});await list(name.value);});
+    remove.onclick=()=>guarded(async()=>{if(!confirm('Delete this prompt?'))return;await request('prompt_delete',name.value);await list();});
+    bind.onclick=()=>guarded(async()=>{await request('prompt_bind',select.value);await list(select.value);});
+    unbind.onclick=()=>guarded(async()=>{await request('prompt_bind','');await list(select.value); });
+    draft();guarded(()=>list());
+  }
+
+function renderMessage(host,value){
+  // Text-only Markdown subset. Never interpret HTML or execute code.
+  const text=String(value??'');
+  const chunks=text.split(/(```[^\n]*\n[\s\S]*?```)/g);
+  for(const chunk of chunks){
+    if(chunk.startsWith('```')&&chunk.endsWith('```')){
+      const code=chunk.slice(chunk.indexOf('\n')+1,-3);
+      const pre=document.createElement('pre'),body=document.createElement('code'),copy=document.createElement('button');
+      body.textContent=code;copy.textContent='Copy code';copy.className='wg-button';
+      copy.onclick=async()=>{try{await navigator.clipboard.writeText(code);copy.textContent='Copied';}catch{copy.textContent='Copy failed';}};
+      pre.append(body);host.append(copy,pre);continue;
+    }
+    for(const line of chunk.split('\n')){
+      const heading=/^(#{1,6}) +(.+)$/.exec(line);
+      const el=document.createElement(heading?'h'+heading[1].length:'p');
+      const content=heading?heading[2]:line;
+      for(const token of content.split(/(\*\*[^*]+\*\*|`[^`]+`)/g)){
+        if(token.startsWith('**')&&token.endsWith('**')){const b=document.createElement('strong');b.textContent=token.slice(2,-2);el.append(b);}
+        else if(token.startsWith('`')&&token.endsWith('`')){const c=document.createElement('code');c.textContent=token.slice(1,-1);el.append(c);}
+        else el.append(document.createTextNode(token));
+      }
+      host.append(el);
+    }
+  }
+}
+
+function mountRoutineEditor(slot,request){
+  const tree=document.createElement('select'),name=document.createElement('input'),body=document.createElement('textarea');
+  const create=document.createElement('button'),save=document.createElement('button'),note=document.createElement('p');
+  tree.className='wg-select';name.className='wg-input';body.className='wg-input';body.rows=18;
+  tree.setAttribute('aria-label','Routines');name.setAttribute('aria-label','Routine name');body.setAttribute('aria-label','Ordered CS commands');
+  create.textContent='New';save.textContent='Save';note.setAttribute('role','status');
+  slot.classList.add('wg-editor-panel');slot.append(tree,create,name,body,save,note);
+  let rows=[],busy=false;
+  async function guard(fn){if(busy)return;busy=true;try{await fn();}catch(e){note.textContent=e.message;}finally{busy=false;}}
+  async function load(ref){
+    rows=await request('routines');tree.replaceChildren(new Option('Select routine',''),...rows.map(r=>new Option(r.name,r.key)));
+    const row=rows.find(r=>r.name===ref);
+    if(row){tree.value=row.key;await open(row);}else if(!name.value){name.value='&';}
+  }
+  async function open(row){name.value=row.name;name.readOnly=true;body.value=(await request('routine-'+row.key)).join('\n');body.readOnly=row.read_only;save.disabled=row.read_only;}
+  tree.onchange=()=>guard(async()=>{const row=rows.find(r=>r.key===tree.value);if(row)await open(row);});
+  create.onclick=()=>{tree.value='';name.value='&';name.readOnly=false;body.value='';body.readOnly=false;save.disabled=false;name.focus();};
+  save.onclick=()=>guard(async()=>{await request('routine_save',{name:name.value,text:body.value});note.textContent='Saved';await load(name.value);});
+  guard(()=>load());
+}
+
 async function siteRequest(route,operation,value){
   const options=value===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)};
   const reply=await fetch('/rest/panel/'+route+'/'+operation, options);
@@ -197,12 +298,30 @@ async function siteRequest(route,operation,value){
 }
 export function mountSiteProjector(slot, spec) {
   const request=(operation,value)=>siteRequest(spec.route,operation,value);
-  if(spec.kind==='provider_alias'){mountProviderEditor(slot,request);return true;}
+  if(spec.kind==='provider_alias'){mountProviderEditor(slot,request).open=true;return true;}
+  if(spec.kind==='prompt_editor'){mountPromptEditor(slot,request);return true;}
+  if(spec.kind==='routine_editor'){mountRoutineEditor(slot,request);return true;}
+  if(spec.kind==='chat_navigation'){
+    const title=document.createElement('h3'),list=document.createElement('nav'),note=document.createElement('p');
+    title.textContent='Chats';slot.append(title,list,note);
+    request('chats').then(rows=>{for(const row of rows){const a=document.createElement('a');a.textContent=row.label;a.href='/';if(row.active)a.setAttribute('aria-current','page');list.append(a);}}).catch(e=>note.textContent=e.message);
+    return true;
+  }
+  if(spec.kind==='context_meter'){
+    const label=document.createElement('span'),meter=document.createElement('progress');meter.setAttribute('aria-label','Context usage');
+    slot.classList.add('wg-context-strip');slot.append(label,meter);
+    let busy=false;
+    async function refresh(){if(busy)return;busy=true;try{const info=await request('context'),m=info.measurement;
+      meter.hidden=!m;if(m){meter.max=m.capacity;meter.value=m.used;}
+      label.textContent=m?m.used+' / '+m.capacity+' tokens'+(Number.isFinite(m.tokens_per_second)?' | '+m.tokens_per_second.toFixed(1)+' tok/s':'')+(info.stale?' (previous turn)':''):'Context: unknown'+(info.capacity?' / '+info.capacity:'');
+    }catch(e){label.textContent=e.message;meter.hidden=true;}finally{busy=false;}}
+    refresh();setInterval(refresh,1000);return true;
+  }
   if(spec.kind==='tool_editor'||spec.kind==='mcp_editor'){
     mountScopedEditor(slot,request,spec.kind.split('_')[0]);return true;
   }
   if(spec.kind==='symbolviewer'){
-    const view=document.createElement('div');view.className='wg-conversation-log';view.setAttribute('role','log');slot.append(view);
+    const view=document.createElement('div');slot.classList.add('wg-symbolviewer');view.className='wg-conversation-log';view.setAttribute('role','log');slot.append(view);
     let last='',busy=false;
     async function refresh(){
       if(busy)return;busy=true;
@@ -210,8 +329,8 @@ export function mountSiteProjector(slot, spec) {
         view.replaceChildren();
         if(spec.chat){for(const key of Object.keys(data).sort((a,b)=>Number(a)-Number(b))){
           for(const [name,value] of [['You',data[key].prompt],[spec.role,data[key].response]]){
-            const entry=document.createElement('div'),title=document.createElement('strong'),body=document.createElement('p');
-            entry.className='wg-message';entry.dataset.speaker=name==='You'?'user':'assistant';title.textContent=name;body.textContent=value;entry.append(title,body);view.append(entry);
+            const entry=document.createElement('div'),title=document.createElement('strong'),body=document.createElement('div');
+            entry.className='wg-message';entry.dataset.speaker=name==='You'?'user':'assistant';title.textContent=name;renderMessage(body,value);entry.append(title,body);view.append(entry);
           }
         }}else{const body=document.createElement('pre');body.textContent=typeof data==='string'?data:JSON.stringify(data,null,2);view.append(body);}
         view.scrollTop=view.scrollHeight;
@@ -221,7 +340,7 @@ export function mountSiteProjector(slot, spec) {
   }
   if(spec.kind==='cs'){
     const input=document.createElement('textarea'),send=document.createElement('button'),status=document.createElement('pre');
-    input.className='wg-input';input.rows=3;input.setAttribute('aria-label','CS');input.placeholder=spec.chat?'Message or run <command>':'CS command';
+    slot.classList.add('wg-cs-panel');input.className='wg-input';input.rows=2;input.setAttribute('aria-label','CS');input.placeholder=spec.chat?'Message or run <command>':'CS command';
     send.className='wg-button';send.textContent='Execute';status.setAttribute('role','status');slot.append(input,send,status);
     send.onclick=async()=>{if(send.disabled||!input.value.trim())return;send.disabled=true;try{
       const result=await request('execute',input.value);status.textContent=typeof result==='string'?result:JSON.stringify(result,null,2);input.value='';
@@ -256,7 +375,7 @@ export function mountSiteProjector(slot, spec) {
   settingsToggle.onclick=()=>{const hidden=slot.classList.toggle('wg-settings-hidden');settingsToggle.setAttribute('aria-expanded',String(!hidden));};
   top.append(context,meter,settingsToggle); composer.append(label,toolbar,status);toolbar.append(send);
   center.append(top,history,composer); settings.append(settingsTitle);
-  if(settingsOnly){slot.append(context,meter,toolbar,settings);send.remove();}else{slot.append(center,settings);}
+  if(settingsOnly){slot.append(toolbar,settings,status);send.remove();}else{slot.append(rail,center,settings);}
 
   let busy=false, loading=false, modelChanging=false, last='';
   function editorLink(box,title){
@@ -278,6 +397,12 @@ export function mountSiteProjector(slot, spec) {
     const options=document.createElement('details'), optionsTitle=document.createElement('summary');
     const ctx=document.createElement('input'), budget=document.createElement('input'), apply=document.createElement('button');
     const ctxLabel=document.createElement('label'), budgetLabel=document.createElement('label'), optionNote=document.createElement('p');
+    const sampling={};
+    for(const [key,min,max] of [['temperature',0,2],['top_p',0,1],['presence_penalty',-2,2]]){
+      const label=document.createElement('label'),input=document.createElement('input');label.textContent=key;
+      input.type='number';input.min=min;input.max=max;input.step='0.05';input.className='wg-input';input.placeholder='Provider default';
+      label.append(input);sampling[key]={input,label};
+    }
     box.className='wg-picker'; summary.className='wg-picker-trigger'; summary.textContent='Select model';
     panel.className='wg-picker-panel wg-stack'; list.className='wg-choice-list';
     search.className='wg-input'; search.type='search'; search.placeholder='Search installed models'; search.setAttribute('aria-label','Search installed models');
@@ -289,7 +414,7 @@ export function mountSiteProjector(slot, spec) {
     ctx.type='number';ctx.min=1;ctx.max=16777216;ctx.className='wg-input';ctxLabel.className='wg-field';ctxLabel.textContent='Context capacity';ctxLabel.append(ctx);
     budget.type='number';budget.min=1;budget.max=1048576;budget.className='wg-input';budgetLabel.className='wg-field';budgetLabel.textContent='Output token limit';budgetLabel.append(budget);
     apply.className='wg-button';apply.textContent='Apply parameters';apply.disabled=true;
-    options.append(optionsTitle,ctxLabel,budgetLabel,apply,optionNote);settings.prepend(options);settings.prepend(settingsTitle);
+    options.append(optionsTitle,ctxLabel,budgetLabel,...Object.values(sampling).map(row=>row.label),apply,optionNote);settings.prepend(options);settings.prepend(settingsTitle);
     let selected=null, rows=[], working=false;
     function setWorking(value){
       working=value;provider.disabled=value;search.disabled=value;ctx.disabled=value;budget.disabled=value;
@@ -314,6 +439,7 @@ export function mountSiteProjector(slot, spec) {
     function showSelected(data){
       selected=data;summary.textContent=data.model+' / '+data.provider;
       ctx.value=data.capacity;budget.value=data.max_tokens;
+      for(const [key,row] of Object.entries(sampling))row.input.value=key==='presence_penalty'?(data.presence_penalty??0):(data.sampling?.[key]??'');
     }
     async function readModels(){
       if(working)return;
@@ -343,8 +469,15 @@ export function mountSiteProjector(slot, spec) {
       }
       modelChanging=true;send.disabled=true;setWorking(true);
       try{
-        await request('model_select',{provider:alias,model,num_ctx:capacity,max_tokens:max});
-        showSelected({...selected,provider:alias,model,capacity,max_tokens:max});
+        const params={};
+        for(const [key,row] of Object.entries(sampling)){
+          if(row.input.value==='')continue;
+          const val=Number(row.input.value);
+          if(!Number.isFinite(val)||val<Number(row.input.min)||val>Number(row.input.max))throw Error('Invalid '+key);
+          params[key]=val;
+        }
+        await request('model_select',{provider:alias,model,num_ctx:capacity,max_tokens:max,...params});
+        showSelected({...selected,provider:alias,model,capacity,max_tokens:max,sampling:params,presence_penalty:params.presence_penalty??0});
         meter.hidden=true;context.textContent='Context: unknown';
         message.textContent='Selected for next turn; history retained.';
         if(close)box.open=false;
@@ -353,49 +486,6 @@ export function mountSiteProjector(slot, spec) {
     }
     apply.onclick=()=>{if(selected)selectModel(selected.provider,selected.model,Number(ctx.value),Number(budget.value),optionNote,false);};
     readModels();
-  }
-  if(spec.prompts){
-    const box=document.createElement('details'), summary=document.createElement('summary');
-    const select=document.createElement('select'), name=document.createElement('input'), body=document.createElement('textarea');
-    const save=document.createElement('button'), remove=document.createElement('button'), bind=document.createElement('button');
-    const unbind=document.createElement('button'), create=document.createElement('button'), note=document.createElement('p');
-    summary.textContent='Prompts'; select.setAttribute('aria-label','Prompt'); name.setAttribute('aria-label','Prompt name');
-    name.placeholder='New prompt name'; body.rows=8; body.setAttribute('aria-label','Prompt text');
-    save.textContent='Save'; remove.textContent='Delete'; bind.textContent='Bind to chat'; unbind.textContent='Unbind';
-    create.textContent='New'; note.setAttribute('role','status');
-    box.append(summary,select,create,name,body,save,remove,bind,unbind,note);
-    settings.append(box);editorLink(box,'Prompts');
-    let active='', editing=false;
-    async function guarded(fn){
-      if(editing)return;
-      editing=true;
-      try{await fn();}catch(error){note.textContent=error.message;}finally{editing=false;}
-    }
-    function draft(){
-      select.value=''; name.value=''; name.readOnly=false; body.value=''; body.readOnly=false;
-      save.disabled=false; remove.disabled=true; bind.disabled=true;
-    }
-    async function open(id){
-      if(!id){draft();return;}
-      const text=await request('prompt-'+id);
-      name.value=id; body.value=text; name.readOnly=true;
-      body.readOnly=id==='system.development'; save.disabled=body.readOnly;
-      remove.disabled=body.readOnly; bind.disabled=false;
-    }
-    async function list(id){
-      const data=await request('prompts'); active=data.active; select.replaceChildren(new Option('New prompt',''));
-      for(const item of data.names)select.append(new Option(item,item));
-      note.textContent='Active: '+(active||'none');
-      select.value=id||active||''; await open(select.value);
-    }
-    box.ontoggle=()=>{if(box.open)guarded(()=>list());};
-    select.onchange=()=>guarded(()=>open(select.value));
-    create.onclick=draft;
-    save.onclick=()=>guarded(async()=>{await request('prompt_save',{name:name.value,text:body.value});await list(name.value);});
-    remove.onclick=()=>guarded(async()=>{if(!confirm('Delete this prompt?'))return;await request('prompt_delete',name.value);await list();});
-    bind.onclick=()=>guarded(async()=>{await request('prompt_bind',select.value);await list(select.value);});
-    unbind.onclick=()=>guarded(async()=>{await request('prompt_bind','');await list(select.value); });
-    draft();
   }
   async function refresh(){
     if(loading||busy)return;

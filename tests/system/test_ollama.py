@@ -125,16 +125,17 @@ def test_plain_chat():
         calls.append((route,payload))
         return {"model":"fixture","done":True,"done_reason":"stop",
                 "message":{"role":"assistant","content":"answer","thinking":"not stored"},
-                "prompt_eval_count":10,"eval_count":2}
+                "prompt_eval_count":10,"eval_count":2,"eval_duration":1000000000}
     adapter=Ollama(transport,clock=lambda:0)
     chat_request={"request_id":7,"profile":profile(),"role":{"system":"Same editor"},
                   "messages":[{"role":"user","content":"one"},
                               {"role":"assistant","content":"first"},
                               {"role":"user","content":"two"}]}
     assert adapter.chat(chat_request,10)=={"request_id":7,"model":"fixture","digest":"a"*64,"text":"answer",
-                                            "usage":{"prompt_eval_count":10,"eval_count":2}}
+                                            "usage":{"prompt_eval_count":10,"eval_count":2,"eval_duration":1000000000}}
     route,payload=calls[0]
     assert route=="/api/chat" and "tools" not in payload and "format" not in payload
+    assert payload["options"]["presence_penalty"] == 0
     assert payload["messages"]==[{"role":"system","content":"Same editor"}]+chat_request["messages"]
     rejects(lambda: adapter.chat(dict(chat_request,messages=[{"role":"system","content":"override"}]),10))
     assert len(calls)==1

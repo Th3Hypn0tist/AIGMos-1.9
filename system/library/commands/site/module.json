@@ -84,9 +84,9 @@
     "owned_state": "No separate store. Published .tmpl text is selected #SITE; a path-scoped draft is $studio:drafts:<template path segments>. Actual STATE facade and shared View projection are injected."
   },
   "tests": [
-    "BUILD.site_local",
-    "BUILD.studio_layout",
-    "EXPOSE.studio_action_bridge"
+    "SITE.local",
+    "LAYOUT.editor",
+    "SITE.authoring_action_bridge"
   ],
   "dependency_class": "system",
   "external_communication": [],

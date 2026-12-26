@@ -1,3 +1,14 @@
+# Latest OneShot implementation checkpoint — 2026-12-26
+
+Read [ONESHOT_IMPLEMENTATION.md](ONESHOT_IMPLEMENTATION.md) first.
+The test corrections and WebEngine/editor increment are committed separately.
+Existing installations require explicit `install jeeves_chat site`; local
+published edits are protected. No runtime tests executed here. The exact
+#CHAT/project/role schema, full CS recovery, KV model aliases and full Studio
+composition are still open. Verify branch HEAD before continuing.
+
+---
+
 # ACTIVE HANDOVER — 2026-12-26 (supersedes historical status below)
 
 Repository: https://github.com/Th3Hypn0tist/AIGMos-1.9

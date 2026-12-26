@@ -28,6 +28,9 @@ _REQUIRED = {"provider", "model", "digest", "timeout_seconds", "max_tokens",
              "num_ctx", "stream", "think", "view_thinking"}
 
 
+_SAMPLING = {"temperature": (0, 2), "top_p": (0, 1), "presence_penalty": (-2, 2)}
+
+
 class Profiles:
     """Immutable-by-copy profile snapshot; restart/recompose on change."""
 
@@ -41,7 +44,7 @@ class Profiles:
         for alias, row in config.items():
             if (not alias_name(alias) or type(row) is not dict
                     or not _REQUIRED.issubset(row)
-                    or not set(row).issubset(_REQUIRED | {"remote_enabled"})
+                    or not set(row).issubset(_REQUIRED | {"remote_enabled"} | set(_SAMPLING))
                     or not _text(row["provider"]) or row["provider"] not in providers
                     or not _text(row["model"])):
                 raise ValueError("Invalid Q profile")
@@ -59,6 +62,9 @@ class Profiles:
             for key in ("stream", "think", "view_thinking"):
                 if type(row[key]) is not bool:
                     raise ValueError("Invalid Q flag")
+            for key, (low, high) in _SAMPLING.items():
+                if key in row and (type(row[key]) not in (int, float) or not low <= row[key] <= high):
+                    raise ValueError("Invalid Q sampling parameter")
             remote = row.get("remote_enabled", False)
             if type(remote) is not bool or (remote and locality != "remote"):
                 raise ValueError("Invalid remote selection")
@@ -92,7 +98,8 @@ def chat_model_profile(base, selection, providers):
     if selection is None:
         return dict(base)
     keys = {"model", "digest", "num_ctx", "max_tokens"}
-    if type(selection) is not dict or set(selection) not in (keys, keys | {"provider"}):
+    if (type(selection) is not dict or not keys.issubset(selection)
+            or not set(selection).issubset(keys | {"provider"} | set(_SAMPLING))):
         raise ValueError("Invalid chat model selection")
     # Earlier local chat overrides were always pinned on the implicit Ollama
     # provider. Never reinterpret that digest under a different endpoint.

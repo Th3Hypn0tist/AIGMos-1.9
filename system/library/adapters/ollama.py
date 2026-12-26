@@ -213,6 +213,7 @@ class Ollama:
                    "think": profile["think"], "format": role["schema"],
                    "options": {"num_ctx": profile["num_ctx"],
                                "num_predict": profile["max_tokens"]}}
+        payload["options"].update({key: profile[key] for key in ("temperature", "top_p", "presence_penalty") if key in profile})
         if self._mode == "generate":
             payload.update({"system": role["system"], "prompt": prompt})
         else:
@@ -262,6 +263,8 @@ class Ollama:
         payload = {"model":profile["model"],"stream":False,"think":profile["think"],
                    "messages":[{"role":"system","content":role["system"]}]+messages,
                    "options":{"num_ctx":profile["num_ctx"],"num_predict":profile["max_tokens"]}}
+        payload["options"]["presence_penalty"] = profile.get("presence_penalty", 0)
+        payload["options"].update({key: profile[key] for key in ("temperature", "top_p") if key in profile})
         response = self._call("/api/chat",payload,deadline)
         message = response.get("message")
         if (response.get("model") != profile["model"] or response.get("done") is not True
@@ -282,4 +285,7 @@ class Ollama:
                   "text":message["content"]}
         if "prompt_eval_count" in response and "eval_count" in response:
             result["usage"] = {key: response[key] for key in ("prompt_eval_count", "eval_count")}
+            duration = response.get("eval_duration")
+            if type(duration) is int and duration > 0:
+                result["usage"]["eval_duration"] = duration
         return result

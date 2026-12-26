@@ -287,16 +287,20 @@ class Worker:
         context = None
         if "usage" in response:
             usage = response["usage"]
-            if (type(usage) is not dict or set(usage) != {"prompt_eval_count", "eval_count"}
+            if (type(usage) is not dict or set(usage) not in ({"prompt_eval_count", "eval_count"},
+                                          {"prompt_eval_count", "eval_count", "eval_duration"})
                     or any(type(n) is not int or n < 0 for n in usage.values())
                     or usage["eval_count"] > profile["max_tokens"]
-                    or sum(usage.values()) > profile["num_ctx"]):
+                    or ("eval_duration" in usage and usage["eval_duration"] <= 0)
+                    or usage["prompt_eval_count"] + usage["eval_count"] > profile["num_ctx"]):
                 self._fail("Q_CORRELATION")
-            used = sum(usage.values())
+            used = usage["prompt_eval_count"] + usage["eval_count"]
             context = dict(usage, provider=profile["provider"], model=profile["model"],
                            digest=profile["digest"], request_id=job.number,
                            capacity=profile["num_ctx"], max_tokens=profile["max_tokens"],
                            used=used, remaining=profile["num_ctx"] - used)
+            if "eval_duration" in usage:
+                context["tokens_per_second"] = usage["eval_count"] * 1_000_000_000 / usage["eval_duration"]
         updated, key = binding.append(history, prompt, response["text"])
         self._allowed(job, "complete", profile, plan)
         if encode(binding.history(self._resolve(job, target))) != snapshot:
@@ -340,3 +344,4 @@ class Worker:
         self._allowed(job, "complete", profile, plan)
         self._check_deadline(deadline)
         return self._publish(job, target, value).require_success()
+

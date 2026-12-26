@@ -61,14 +61,27 @@ class SiteProjection:
                         "role":self.chats[alias]["label"] if alias is not None else None,
                         "chat":alias is not None}
                     continue
-                if kind not in ("chat", "chat_settings", "provider_alias", "tool_editor", "mcp_editor"):
+                if kind not in ("chat", "chat_settings", "provider_alias", "tool_editor", "mcp_editor",
+                                "prompt_editor", "context_meter", "chat_navigation", "routine_editor"):
                     continue
                 if set(attrs) != {"alias"} or attrs["alias"] not in self.chats:
                     raise ValueError("Unselected SITE projector")
                 alias = attrs["alias"]
                 target = str(len(routes))
                 routes[target] = (alias, kind)
+                if kind in ("context_meter", "chat_navigation", "prompt_editor", "routine_editor"):
+                    if self.binding.declared_endpoint().get("visibility") not in ("local", "lan"):
+                        continue
+                    if kind == "prompt_editor" and not self.chats[alias].get("prompt_scope"):
+                        continue
+                    if kind == "routine_editor" and not self.definitions_enabled:
+                        continue
+                    projectors[page][panel] = {"kind":kind, "route":target,
+                                               "role":self.chats[alias]["label"]}
+                    continue
                 if kind == "provider_alias":
+                    if self.binding.declared_endpoint().get("visibility") not in ("local", "lan"):
+                        continue
                     if not self.provider_specs:
                         raise ValueError("Unselected provider editor")
                     projectors[page][panel] = {"kind": kind, "route": target}
@@ -79,12 +92,11 @@ class SiteProjection:
                         projectors[page][panel] = {"kind": kind, "route": target}
                     continue
                 projectors[page][panel] = {"kind": kind, "role": self.chats[alias]["label"], "route": target,
-                                           "definition_editors": [mode for mode in ("tool", "mcp")
-                                                                  if self._definition_allowed(alias, mode)],
-                                           "prompts": bool(self.chats[alias].get("prompt_scope")),
+                                           "definition_editors": [],
+                                           "prompts": False,
                                            "model_selector": all(callable(fn) for fn in
                                                (self.models, self.model_profile, self.model_select)),
-                                           "provider_editor": bool(self.provider_specs)}
+                                           "provider_editor": False}
         self.routes, self.symbols = routes, symbols
         return self.assets(site, projectors)
 
@@ -97,11 +109,27 @@ class SiteProjection:
                     return alias, parts[1]
                 if kind == "symbolviewer" and prefix == "?REST:panel:" and parts[1] == "symbol" and self.binding.declared_endpoint().get("visibility") in ("local", "lan"):
                     return alias, parts[1]
-                if kind == "chat_settings" and parts[1] not in ("send", "execute", "symbol", "history"):
+                local = self.binding.declared_endpoint().get("visibility") in ("local", "lan")
+                operation = parts[1]
+                if kind == "chat_settings" and operation in ("status", "context", "model"):
+                    return alias, operation
+                if local and kind == "chat_settings" and operation == "providers":
+                    return alias, operation
+                if local and kind == "chat_settings" and operation == "model_select":
+                    return alias, operation
+                if local and kind == "chat_settings" and operation.startswith(("models-", "catalog-")):
+                    return alias, operation
+                if local and kind == "context_meter" and prefix == "?REST:panel:" and operation in ("status", "context"):
+                    return alias, operation
+                if local and kind == "chat_navigation" and prefix == "?REST:panel:" and operation == "chats":
+                    return alias, operation
+                if local and kind == "prompt_editor" and (operation == "prompts" or operation.startswith(("prompt-", "prompt_"))):
+                    return alias, operation
+                if local and kind == "routine_editor" and self.definitions_enabled and (operation == "routines" or operation.startswith(("routine-", "routine_"))):
+                    return alias, operation
+                if (kind == "chat" and (local or operation in ("history", "status", "context", "model", "send")) and operation not in ("execute", "symbol")) or (local and kind == "provider_alias" and prefix == "?REST:panel:" and parts[1] == "providers"):
                     return alias, parts[1]
-                if (kind == "chat" and parts[1] not in ("execute", "symbol")) or (kind == "provider_alias" and prefix == "?REST:panel:" and parts[1] == "providers"):
-                    return alias, parts[1]
-                if kind in ("tool_editor", "mcp_editor"):
+                if local and kind in ("tool_editor", "mcp_editor"):
                     mode = kind.split("_", 1)[0]
                     if (self._definition_allowed(alias, mode)
                             and (parts[1] == mode + "s" or parts[1].startswith((mode + "-", mode + "_")))):
@@ -237,8 +265,97 @@ class SiteProjection:
     def _models(self, provider):
         return [row["name"] for row in self._model_catalog(provider)]
 
+    def _routine_inventory(self):
+        names = {}
+        def walk(root, depth=0):
+            if depth > 12 or len(names) >= 512:
+                raise ValueError("Routine inventory exceeds bounds")
+            for name in self.restricted("ls " + root).require_success().value:
+                if not self._routine_name(name):
+                    continue
+                ref = root + ":" + name
+                result = self.restricted("get " + ref)
+                if not result.is_failure() and type(result.value) is list:
+                    names[ref] = root.startswith("#R:system")
+                elif "." not in name and not root.startswith("&"):
+                    walk(ref, depth+1)
+        walk("#R")
+        walk("#R:system")
+        # The existing basic SQLite mount owns unmounted & entries.
+        def native(ref, depth=0):
+            if depth > 12 or len(names) >= 512:
+                raise ValueError("Routine inventory exceeds bounds")
+            result = self.restricted("get " + ref)
+            if not result.is_failure() and type(result.value) is list:
+                names[ref] = False
+            for child in self.restricted("ls " + ref).require_success().value:
+                if self._routine_name(child):
+                    native(ref + ":" + child, depth+1)
+        for name in self.restricted("ls $SQLITE").require_success().value:
+            if name.startswith("&") and self._routine_name(name[1:]):
+                native(name)
+        installed = self.restricted("get $system.install:modules")
+        if not installed.is_failure():
+            for record in installed.value.values():
+                for ref in record.get("runners", {}).values():
+                    if ref in names:
+                        names[ref] = True
+        return names
+
+    @staticmethod
+    def _routine_name(name):
+        return (type(name) is str and 0 < len(name) <= 128 and
+                all(part and all(c.isascii() and (c.isalnum() or c in "_-") for c in part)
+                    for part in name.split(".")))
+
+    def _routine_read(self, operation):
+        inventory = self._routine_inventory()
+        if operation == "routines":
+            return success([{"name": ref, "read_only": readonly, "key": ref.encode("ascii").hex()}
+                            for ref, readonly in sorted(inventory.items())])
+        # Resolve only a current selected inventory entry; never raw browser CS.
+        encoded = operation[len("routine-"):]
+        ref = next((name for name in inventory if name.encode("ascii").hex() == encoded), None)
+        if ref is None:
+            raise ValueError("Unselected routine")
+        return self.restricted("get " + ref)
+
+    def _routine_write(self, value):
+        if type(value) is not dict or set(value) != {"name", "text"} or type(value["text"]) is not str:
+            raise ValueError("Invalid routine document")
+        name, raw = value["name"], value["text"]
+        inventory = self._routine_inventory()
+        if type(name) is not str:
+            raise ValueError("Invalid routine name")
+        if name in inventory:
+            if inventory[name]:
+                raise ValueError("System or admitted runner source is read-only; explicit migration required")
+            ref = name
+        elif name.startswith("&") and self._routine_name(name[1:]) and "-" not in name:
+            ref = name
+        else:
+            raise ValueError("New routine requires &name")
+        lines = raw.splitlines()
+        if len(raw.encode("utf-8")) > 32768 or not lines or any(not line.strip() or "\x00" in line for line in lines):
+            raise ValueError("One command per line required")
+        # Validate on an isolated temporary entry. Existing TER performs validation.
+        import secrets
+        temp = "$definition_editor:routine:" + secrets.token_hex(16)
+        self.execute("set " + temp + " " + json.dumps(lines)).require_success()
+        try:
+            self.execute("run.validate " + temp).require_success()
+        finally:
+            self.execute("delete " + temp).require_success()
+        return self.execute("set " + ref + " " + json.dumps(lines))
+
     def read(self, address):
         operation = address.rsplit(":", 1)[-1]
+        if operation == "chats":
+            alias, _ = self._select(address, "?REST:panel:", (operation,))
+            return success([{"label": self.chats[alias]["label"], "active": True}])
+        if operation == "routines" or operation.startswith("routine-"):
+            alias, _ = self._select(address, "?REST:panel:", (operation,))
+            return self._routine_read(operation)
         if operation == "symbol":
             self._select(address, "?REST:panel:", (operation,))
             return self.restricted("get " + self.symbols[address.split(":")[-2]])
@@ -292,7 +409,9 @@ class SiteProjection:
                             "models": [row["name"] for row in catalog], "catalog": catalog,
                             "providers": sorted(self.provider_specs) or [profile["provider"]],
                             "inventory_available": available,
-                            "capacity": profile["num_ctx"], "max_tokens": profile["max_tokens"]})
+                            "capacity": profile["num_ctx"], "max_tokens": profile["max_tokens"],
+                            "sampling": {key: profile.get(key) for key in ("temperature", "top_p")},
+                            "presence_penalty": profile.get("presence_penalty", 0)})
         if operation == "prompts":
             chat = self.chats[alias]
             if not chat.get("prompt_scope"):
@@ -337,7 +456,7 @@ class SiteProjection:
 
     def write(self, address, value):
         alias, operation = self._select(address, "#REST:panel:", (
-            "execute", "send", "prompt_save", "prompt_delete", "prompt_bind", "model_select",
+            "execute", "send", "routine_save", "prompt_save", "prompt_delete", "prompt_bind", "model_select",
             "tool_save", "tool_delete", "mcp_save", "mcp_delete", "mcp_discover"))
         if operation == "execute":
             if self.binding.declared_endpoint().get("visibility") not in ("local", "lan"):
@@ -346,6 +465,8 @@ class SiteProjection:
             result = self._submit_cs(alias, value)
             self._cs_response = ("?" + address[1:], result.cso())
             return success()
+        if operation == "routine_save":
+            return self._routine_write(value)
         if operation.startswith(("tool_", "mcp_")):
             mode, verb = operation.split("_", 1)
             return self._definition_write(alias, mode, verb, value)

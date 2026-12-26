@@ -2031,7 +2031,7 @@ def test_onboarding_system_library():
         check(changed.read_text() == "changed", "Existing library overwritten")
 
 
-def test_module_install():
+def test_metamodule_install():
     import os
     import json
     from AIGMos import build, SOURCE_ROOT, default_exposes
@@ -2264,7 +2264,7 @@ def test_site_local():
 
 
 
-def test_studio_layout():
+def test_layout_editor():
     import os
     import json
     from AIGMos import build, SOURCE_ROOT, default_exposes
@@ -2757,7 +2757,7 @@ def test_metamodule_chat_composition():
                 assert request["role"]["system"].endswith("MODE = fixture")
             return {"request_id": request["request_id"], "model": profile["model"],
                     "digest": profile["digest"], "text": "Hello " + request["messages"][-1]["content"],
-                    "usage": {"prompt_eval_count": 40, "eval_count": 5}}
+                    "usage": {"prompt_eval_count": 40, "eval_count": 5, "eval_duration": 1000000000}}
 
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
@@ -2765,13 +2765,7 @@ def test_metamodule_chat_composition():
         provision_user_libraries(root)
         package = root / "library/metamodules/jeeves_chat"
         shutil.copytree(SOURCE_ROOT / "library/metamodules/jeeves_chat", package)
-        # Exercise the independent alias-editor panel in the existing SITE,
-        # without requiring a second Expose or granting its route chat rights.
-        template = package / "views/index.tmpl"
-        template.write_text(template.read_text().replace("</layout>",
-            '<row><provider_alias id="providers" alias="default"></row>'
-            '<row><tool_editor id="tools" alias="default"></row>'
-            '<row><mcp_editor id="mcps" alias="default"></row></layout>'))
+        # The package owns the actual SITE pages; no test-only panel ordering.
         cfg = configuration(32, 32)
         cfg["state"]["bindings"].update(base_library_bindings())
         cfg["state"]["bindings"]["#SITE"] = {"adapter": "sqlite", "config": {"path": "site.sqlite"}}
@@ -2825,14 +2819,23 @@ def test_metamodule_chat_composition():
                       "SITE projector leaked symbolic bindings")
                 snapshot = json.loads(json.loads(data.decode("ascii").removeprefix(
                     "export default JSON.parse(").removesuffix(");\n")))
-                panels = snapshot["projectors"]["/"]
+                panels = [row for page in snapshot["projectors"].values() for row in page.values()]
                 def route(kind):
-                    selected = [row["route"] for row in panels.values() if row["kind"] == kind]
+                    selected = [row["route"] for row in panels if row["kind"] == kind]
                     check(len(selected) == 1, "Expected exactly one selected " + kind)
                     return "/rest/panel/" + selected[0] + "/"
-                viewer, cs, settings, provider, tools, mcp_route = (
+                viewer, cs, settings, provider, tools, mcp_route, prompts, routines = (
                     route(kind) for kind in ("symbolviewer", "cs", "chat_settings",
-                                             "provider_alias", "tool_editor", "mcp_editor"))
+                        "provider_alias", "tool_editor", "mcp_editor", "prompt_editor", "routine_editor"))
+                check(request(settings + "prompts")[0] != 200, "Run settings acquired prompt editor")
+                check(request(settings + "tools")[0] != 200, "Run settings acquired tool editor")
+                check(request(routines + "routine_save", {"name":"&fixture.task", "text":"get $fixture"})[0] == 204,
+                      "Native routine save")
+                status, payload = request(routines + "routines")
+                row = next(item for item in json.loads(payload) if item["name"] == "&fixture.task")
+                check(status == 200 and json.loads(request(routines + "routine-" + row["key"])[1]) == ["get $fixture"],
+                      "Native routine inventory/read")
+
                 check(request("/rest/panel/999/send", "bad")[0] == 404, "Unknown panel admitted")
                 check(request(cs + "execute", "run set $fixture 42")[0] == 200, "CS command not dispatched")
                 check(request(viewer + "execute", "run get $fixture")[0] != 200, "Viewer acquired CS write")
@@ -2866,14 +2869,14 @@ def test_metamodule_chat_composition():
                 check(request(mcp_route + "tool_save", {"name":"example","definition":tool})[0] != 204,
                       "MCP projector acquired tool mutation")
                 check(request(mcp_route + "mcp_delete", "fs")[0] == 204, "Owned MCP delete")
-                check(request(settings + "prompt_save", {"name":"fixture","text":"MODE = fixture"})[0] == 204,
+                check(request(prompts + "prompt_save", {"name":"fixture","text":"MODE = fixture"})[0] == 204,
                       "Owned prompt save")
-                check(request(settings + "prompt_save", {"name":"system.development","text":"bad"})[0] != 204,
+                check(request(prompts + "prompt_save", {"name":"system.development","text":"bad"})[0] != 204,
                       "System prompt mutable")
-                check(request(settings + "prompt_bind", "fixture")[0] == 204, "Prompt binding")
-                status, payload = request(settings + "prompts")
+                check(request(prompts + "prompt_bind", "fixture")[0] == 204, "Prompt binding")
+                status, payload = request(prompts + "prompts")
                 check(status == 200 and json.loads(payload)["active"] == "fixture", "Prompt inventory")
-                check(request(settings + "prompt_delete", "fixture")[0] != 204, "Active prompt deleted")
+                check(request(prompts + "prompt_delete", "fixture")[0] != 204, "Active prompt deleted")
                 check(request(cs + "execute", "world")[0] == 200, "Q turn not admitted")
                 deadline = time.monotonic() + 8
                 while time.monotonic() < deadline:
@@ -2886,12 +2889,13 @@ def test_metamodule_chat_composition():
                 status, payload = request(settings + "context")
                 check(status == 200 and json.loads(payload)["measurement"]["used"] == 45
                       and json.loads(payload)["measurement"]["remaining"] == 4051
+                      and json.loads(payload)["measurement"]["tokens_per_second"] == 5
                       and json.loads(payload)["stale"] is False, "Provider context meter")
                 status, payload = request(viewer + "symbol")
                 check(status == 200 and json.loads(payload)["1"]["response"] == "Hello world",
                       "Q history projection")
-                check(request(settings + "prompt_bind", "")[0] == 204, "Prompt unbind")
-                check(request(settings + "prompt_delete", "fixture")[0] == 204, "Owned prompt delete")
+                check(request(prompts + "prompt_bind", "")[0] == 204, "Prompt unbind")
+                check(request(prompts + "prompt_delete", "fixture")[0] == 204, "Owned prompt delete")
                 status, payload = request(settings + "model")
                 check(status == 200 and json.loads(payload)["provider"] == "ollama"
                       and json.loads(payload)["model"] == "fixture", "Provider/model selection")
@@ -2982,6 +2986,18 @@ def test_metamodule_chat_composition():
                   "Installed native routine differs from package")
             check(call("get #SITE:jeeves_chat:index.tmpl").require_success().value ==
                   (package / "views/index.tmpl").read_text(), "Owned SITE not published")
+            # Reinstall does not overwrite local edits, even with explicit SITE upgrade.
+            raw = (package / "views/index.tmpl").read_text()
+            (package / "views/index.tmpl").write_text(raw.replace('title="Jeeves"', 'title="Fixture chat"'))
+            check(call("install jeeves_chat").is_failure(), "Implicit SITE view migration")
+            call("set #SITE:jeeves_chat:index.tmpl " + json.dumps(raw.replace('title="Jeeves"', 'title="Local edit"'))).require_success()
+            check(call("install jeeves_chat site").is_failure(), "Local SITE edit overwritten")
+            call("set #SITE:jeeves_chat:index.tmpl " + json.dumps(raw)).require_success()
+            check(call("install jeeves_chat site").require_success().value["installed"], "Explicit SITE migration")
+            check("Fixture chat" in call("get #SITE:jeeves_chat:index.tmpl").require_success().value,
+                  "SITE migration not published")
+            (package / "views/index.tmpl").write_text(raw)
+            call("install jeeves_chat site").require_success()
             call("expose.start >jeeves_chat").require_success()
             from unittest.mock import patch
             from system.library.commands.mcp import discover as discovery
@@ -3067,11 +3083,11 @@ BUILD_CASES = (
     ("BUILD.onboarding_closure", test_onboarding_closure),
     ("BUILD.onboarding_provision", test_onboarding_provision),
     ("BUILD.onboarding_system_library", test_onboarding_system_library),
-    ("METAMODULE.install", test_module_install),
+    ("METAMODULE.install", test_metamodule_install),
     ("METAMODULE.views", test_metamodule_views),
     ("METAMODULE.chat_composition", test_metamodule_chat_composition),
     ("SITE.local", test_site_local),
-    ("LAYOUT.editor", test_studio_layout),
+    ("LAYOUT.editor", test_layout_editor),
     ("EDITOR.definitions", test_definition_editor),
     ("BUILD.onboarding_cancel_existing", test_onboarding_cancel_existing),
     ("BUILD.onboarding_publication", test_onboarding_publication),

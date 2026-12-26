@@ -139,3 +139,16 @@ body.we-standalone-chat-page { margin: 0; }
 .we-site-preview .wg-settings-panel { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); }
 .we-site-preview .wg-settings-panel .wg-workspace-settings { width: auto; min-width: 0; }
 @media (max-width: 700px) { .we-site-preview .we-site-with-children { grid-template-columns: 1fr; } }
+
+/* Explicit .tmpl cells, rather than intrinsic content, own available space. */
+.we-site-preview .we-layout-cell { overflow: hidden; }
+.we-site-preview .we-layout-row { overflow: hidden; }
+.we-site-preview .we-layout-panel { box-sizing: border-box; max-width: 100%; }
+.we-site-preview .we-layout-cell.we-pane-collapsed { display: none; }
+.we-site-preview .we-page { min-width: 0; min-height: 0; }
+@media (max-width: 700px) {
+  .we-site-preview .we-layout-layout { height: auto; min-height: 0; }
+  .we-site-preview .we-layout-row:has(> .we-layout-cell + .we-layout-cell) { flex-direction: column; overflow: visible; }
+  .we-site-preview .we-layout-row:has(> .we-layout-cell + .we-layout-cell) > .we-layout-cell { flex: 1 1 auto !important; min-height: 10rem; }
+  .we-site-preview .wg-symbolviewer { min-height: 20rem; max-height: 65dvh; }
+}

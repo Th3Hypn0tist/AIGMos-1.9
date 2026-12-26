@@ -777,7 +777,8 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
 
                 def select_model(alias, value):
                     keys = {"model", "num_ctx", "max_tokens"}
-                    if (type(value) is not dict or set(value) not in (keys, keys | {"provider"})
+                    if (type(value) is not dict or not keys.issubset(value)
+                            or not set(value).issubset(keys | {"provider", "temperature", "top_p", "presence_penalty"})
                             or type(value["model"]) is not str):
                         raise ValueError("Invalid chat model selection")
                     provider_alias = value["provider"] if "provider" in value else q.resolve_chat_profile(alias)["provider"]

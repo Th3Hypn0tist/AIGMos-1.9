@@ -1,0 +1,106 @@
+# OneShot implementation — 2026-12-26
+
+This is an implementation increment, not a passed acceptance gate.
+
+## Test ownership and verified drift
+
+- Test-only commit 15499b915baf917b01a81217579c12508cdf18c5 moved mixed
+  chat assertions out of the Expose test identity into METAMODULE.chat_composition.
+  EXPOSE.local_expose tests the real generic WebEngine lifecycle and port ownership.
+  Existing build group remains the storage/selection group; owner subset aliases
+  are available as test local_expose, test metamodule, test site and test editors.
+  test all runs each case once. Browser fixture now resolves declared routes,
+  not incidental panel order, and reports original failure before RPC call count.
+- ShareSession attempt ceiling captures the issued password once before testing
+  exhaustion. The original validation assertion remains.
+- EXPOSE_CONTROL manifest points expose.start to its actual bind factory,
+  not bind_action used by stop. Actual optional mode/result documented; provenance
+  validator unchanged.
+- SITE authoring bridge, install, layout and other runtime case labels now identify
+  the owner rather than BUILD or a branded fixture. This is not yet a complete
+  assertion-level trace audit of every suite. The mixed MetaModule integration
+  deliberately retains all original cross-owner boundary coverage.
+
+## CS reference inspection
+
+Attached new(3).zip SHA-256
+9c4d1a0223549f501eca64e3cc35b01d9cb00cabee2710ee608504f5df5145f9.
+Its README describes **2.0 QA/release-candidate**, so do not claim a pinned 1.8
+comparison from this archive alone.
+
+The legacy rm is not a synonym for delete: it removes a STATE subtree or
+delegates !/@ to trigger/event, % to runner and | to layout. Nested runtime
+fields are separate. Current delete dispatches only through STATE and deletes
+an exact key. Do not alias rm to delete until the required subtree/owner cleanup
+operations are specified and tested. Legacy emit delegates @ to the event
+runtime and ! to the trigger bus; current event.emit delegates both to TER,
+which queues events, so literal spelling restoration is not necessary.
+Existing run, cp, event.emit retained; no redundant command module added.
+
+Legacy inventory by responsibility:
+- STATE CRUD/navigation: add, cat, cp, get, ls, mk, mv, rm, set. Current
+  add/get/ls/set/cp exact and delete are present; cat/mk/mv/rm subtree semantics
+  and structured conversion require operation-by-resource reconciliation.
+- TER: cycle, loop, on, emit, run, trig, trig_reset. Current run, run.start,
+  run.stop, run.flush, run.validate and event.emit cover selected lifecycle and
+  one-shot; runtime definition creation/deletion and cycle/trigger semantics
+  need contract reconciliation.
+- Definition I/O: import_code/file/json/list/table, export/code/file/json,
+  map_files, map_structure, package. Current selected import.code/install
+  are narrower; do not invent file/transport ownership.
+- UI/host: bind, binds, unbind, new, slash, web, reload, echo, test.
+  Current View/Expose/help/test support a subset; no generic hotkey/instance
+  creation recovered in this increment.
+- Inference: q, qc, bot, shopping. Current q role ingress and structured QC
+  selected binding differ; current QC still expects selected TEXT/DEFINITION.
+- Expressions and transports: eval, math, hget, hpost, osc, um. Reconcile
+  with selected expression and transport modules, not a second parser.
+- Legacy run accepts numeric dictionary rows and child rows; current & is
+  typed list with nested symbolic run and hard failures, not silently coerced.
+
+## WebEngine and editors
+
+- Fix legacy workspace grid missing its rail child, constrain flex widths and
+  overflow, add generic side-pane collapse and narrow stacking. Existing SITE
+  breadcrumb/child navigation retained. .tmpl owns 18/60/22 composition.
+- Jeeves SITE now owns independently routed Routine/Prompt/Tool/MCP/provider
+  editor pages; chat settings no longer owns those edit actions. Existing
+  explicit provider endpoint editor stays owner-offline.
+- Context Meter separate from history and CS. SymbolViewer uses safe text-only
+  Markdown subset and copyable code. It never interprets raw HTML/SVG or executes.
+- Routine Editor lists #R user/system definitions and basic-store & lists,
+  displays entire ordered command list and validates through run.validate.
+  Creates native &name lists, edits non-admitted mutable lists. Installed
+  runner source snapshots are read-only pending explicit runner migration.
+- Sampling fields temperature/top_p/presence_penalty use existing chat model
+  selection; actual Ollama chat defaults presence penalty to zero. Native
+  eval_duration in ns yields token/s only when supplied; no extra inference.
+- Chat navigation shows the actual selected chat, not a fabricated project or
+  multi-chat registry. Role editor, general #CHAT/#project ownership, KV model
+  aliases, provider-qualified QC, ordered stateless QC prompt arguments,
+  Unsloth adapter selection and complete Studio composition remain open.
+  Existing six-component Studio authoring stays functional by design.
+  Do not equate provider endpoint alias UI with requested model alias editor.
+- Public share cannot invoke independent authoring/CS capability; no AC
+  bypass or added dependency. Local/LAN selected operator boundary remains.
+
+## Local update
+
+With AIGMos stopped, update checkout and ensure the updated package files are
+present under the instance's library/metamodules/jeeves_chat. For an older
+instance missing tool/MCP mounts, run python3 AIGMos.py --setup-editors and
+restart. Existing installations must explicitly stop the Expose, then run:
+
+    install jeeves_chat site
+    expose.start >jeeves_chat
+
+The optional site migration updates only old pristine published templates
+and adds newly selected pages. Refuses local edits and unrelated changed
+install definitions. No config, history or role migration occurs. New
+installation uses ordinary install jeeves_chat. If there are local SITE edits,
+merge them explicitly rather than deleting the installed record.
+
+Owner: run test all; targeted test local_expose, test metamodule, test site,
+test editors. Check actual browser layout, editor routes and model controls,
+including denied public operations. Assistant checked Python/JS source syntax
+only; no runtime/fixture execution.

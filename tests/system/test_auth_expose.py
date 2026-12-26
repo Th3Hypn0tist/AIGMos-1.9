@@ -253,7 +253,7 @@ def test_guarded_local_control():
         boot.close()
 
 
-def test_studio_action_bridge():
+def test_authoring_action_bridge():
     boot, result, sessions = fixture(studio=True)
     service = result["studio"]
     path = {"path": "index.tmpl"}
@@ -299,4 +299,4 @@ AUTH_EXPOSE_CASES = (("EXPOSE.auth_admission", test_admission),
                      ("EXPOSE.auth_post_event", test_post_event_authority),
                      ("EXPOSE.auth_disabled_tls", test_disabled_and_tls_selection),
                      ("EXPOSE.guarded_local_control", test_guarded_local_control),
-                     ("EXPOSE.studio_action_bridge", test_studio_action_bridge))
+                     ("SITE.authoring_action_bridge", test_authoring_action_bridge))

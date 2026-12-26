@@ -1,3 +1,12 @@
+## Current workspace update — 2026-12-26
+
+Three-column .tmpl with selected chat navigation, independent Context Meter,
+SymbolViewer and CS Panel, and active model settings. Editor pages are separate
+SITE pages. Existing clean published SITE snapshots update only via explicit
+`install jeeves_chat site` with Expose stopped; local modifications are not
+overwritten. The previous chat history and role binding remain unchanged.
+See development/coderunner/ONESHOT_IMPLEMENTATION.md in AIGMos SSOT.
+
 # Jeeves Chat MetaModule
 
 This package selects the existing plain Q chat capability with the portable
@@ -93,3 +102,4 @@ AIGMos and run `python3 AIGMos.py --setup-editors`, then restart. This is
 an explicit owner action, not an automatic BOOT migration. A separate
 installation root also needs the updated chat.json. Authoring is available
 locally or in explicitly selected trusted LAN mode, never public sharing.
+

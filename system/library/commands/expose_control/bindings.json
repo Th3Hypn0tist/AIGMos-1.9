@@ -8,13 +8,22 @@
         {
           "name": "identity",
           "type_ref": "selected Expose identity"
+        },
+        {
+          "name": "mode",
+          "type_ref": "optional local/lan/public visibility (default local)"
         }
       ],
-      "outputs": [],
+      "outputs": [
+        {
+          "name": "invitation",
+          "type_ref": "optional shared start result: visibility, one-time password, expires_seconds; absent for local"
+        }
+      ],
       "result_contract": "CS internal Outcome / CSo",
       "runtime_handler_evidence": {
         "artifact_ref": "system/library/commands/expose/start.py",
-        "factory": "bind_action"
+        "factory": "bind"
       }
     },
     "expose.stop": {

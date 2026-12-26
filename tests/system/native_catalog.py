@@ -210,6 +210,10 @@ def _expose():
     return EXPOSE_CASES
 
 
+def _build_owner(*owners):
+    return tuple(case for case in _build() if case[0].split(".", 1)[0] in owners)
+
+
 def register_native(registry, errors):
     # Trusted, statically declared imports, loaded only for a test request.
     register(registry, errors, {
@@ -255,4 +259,8 @@ def register_native(registry, errors):
         "input": ("hc", _input),
         "ter": ("hc", _ter),
         "expose": ("hc", _expose),
+        "local_expose": ("build", lambda: _build_owner("EXPOSE")),
+        "metamodule": ("build", lambda: _build_owner("METAMODULE")),
+        "site": ("build", lambda: _build_owner("SITE")),
+        "editors": ("build", lambda: _build_owner("EDITOR", "LAYOUT")),
     })

@@ -8,6 +8,10 @@
         {
           "name": "module",
           "type_ref": "exact module package identity"
+        },
+        {
+          "name": "migration",
+          "type_ref": "optional site; explicit unmodified published SITE view update"
         }
       ],
       "outputs": [

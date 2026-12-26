@@ -250,3 +250,15 @@
   .wg-workspace-settings { border: 0; border-top: 1px solid var(--border-color); overflow: visible; }
   .wg-settings-hidden { grid-template-rows: auto minmax(22rem, 1fr); }
 }
+
+.wg-symbolviewer { display: flex; flex-direction: column; }
+.wg-symbolviewer > .wg-conversation-log { flex: 1; overflow: auto; }
+.wg-symbolviewer pre { overflow: auto; white-space: pre; max-width: 100%; }
+.wg-symbolviewer p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.wg-cs-panel, .wg-editor-panel { padding: var(--space-2); display: flex; flex-direction: column; gap: var(--space-2); }
+.wg-cs-panel textarea { min-height: 2.5rem; resize: vertical; }
+.wg-cs-panel pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wg-context-strip { display: flex; align-items: center; gap: var(--space-2); padding-inline: var(--space-2); font-size: var(--font-size-sm); }
+.wg-settings-panel .wg-picker-panel { position: static; width: 100%; max-height: none; box-shadow: none; }
+.wg-settings-panel .wg-workspace-settings { padding: var(--space-2); border: 0; }
+.wg-editor-panel textarea { flex: 1; min-height: 8rem; font-family: monospace; }
