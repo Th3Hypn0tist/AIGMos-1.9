@@ -102,7 +102,8 @@ class _LocalJob:
         return self._active
 
     def command(self, name):
-        return self._active and name in ("get", "set")
+        return self._active and (name in ("get", "set")
+                                 or (self._tool_read is not None and name in ("cat", "ls")))
 
     def authorize(self, action, resource):
         if self._qc_target is not None and action == "write":

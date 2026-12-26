@@ -158,7 +158,10 @@ def test_local_bot_tool_selection():
             return "#BOT", address[5:]
     state = State()
     assert local_tool_rows(state, "coder", [ref]) == {ref: row}
-    for other in ("#BOT:another:data", "#BOT:coder:chat", "#BOT:coder", "$secret"):
+    for head in ("cat", "ls"):
+        row["handler"]["ref"] = head
+        assert local_tool_rows(state, "coder", [ref]) == {ref: row}
+    for other in ("#BOT:coder:data:*", "#BOT:another:data", "#BOT:coder:chat", "#BOT:coder", "$secret"):
         row["handler"]["arguments"][0]["literal"] = other
         row["scope_contract"]["resources"] = [other]
         try:

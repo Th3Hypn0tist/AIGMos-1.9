@@ -219,7 +219,9 @@ def test_native_tool_turn():
     req["messages"] += [{"role": "assistant", "call": first["call"]},
                         {"role": "tool", "id": first["call"]["id"], "content": '"data"'}]
     req["tools"] = []
-    assert adapter.tool_turn(req, 10)["text"] == "done"
+    final = adapter.tool_turn(req, 10)
+    assert final["text"] == "done"
+    assert final["usage"] == {"prompt_eval_count": 24, "eval_count": 4}
     rejected = Ollama(lambda *args: {"model": "fixture", "done": True,
         "prompt_eval_count": 24, "eval_count": 4,
         "message": {"role": "assistant", "content": "", "tool_calls": [

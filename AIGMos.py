@@ -958,7 +958,7 @@ class BotCommandScope:
 
 
 def local_tool_rows(state, identity, grants):
-    """First local #T subset: exact approved read-only get descriptors.
+    """First local #T subset: exact approved read-only get, cat and ls descriptors.
 
     Scope is resolved against the actual SQLite mount. No model-selected
     resource, arbitrary CS, project alias, MCP or write authority.
@@ -974,7 +974,7 @@ def local_tool_rows(state, identity, grants):
         row = Tools({ref: row}).resolve(ref)
         handler = row["handler"]
         args = handler["arguments"]
-        if (row["status"] != "active" or handler["ref"] != "get"
+        if (row["status"] != "active" or handler["ref"] not in ("get", "cat", "ls")
                 or len(args) != 1 or set(args[0]) != {"literal"}
                 or row["input_schema"].get("properties") != {}):
             raise ValueError("Unselected local BOT tool handler")
@@ -1029,6 +1029,8 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                         raise ValueError("BOT tool definition changed")
                     return current
                 targets = {v["scope_contract"]["resources"][0] for v in rows.values()}
+                lines = {v["handler"]["ref"] + " " + v["handler"]["arguments"][0]["literal"]
+                         for v in rows.values()}
                 resources.update(("execute", ref) for ref in rows)
                 resources.update(("read", target) for target in targets)
                 tool_binding = ToolTask(binding.role, binding.digest, grants)
@@ -1052,7 +1054,7 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                 tool_dispatch = SelectedLocalTools(LiveTools(), registry, rows, audit.append,
                                              lambda ref, value: value, errors)
                 def tool_read(line):
-                    return (line in {"get " + target for target in targets}
+                    return (line in lines
                             and bool(current_rows()))
             detached = LocalQContext(execute, restricted, commands, resources, inputs, (binding.target,),
                                      (binding.prompt_scope,) if binding.prompt_scope else (), providers=q.locality)

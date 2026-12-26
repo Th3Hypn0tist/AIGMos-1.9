@@ -21,3 +21,9 @@ See WORKLIST.md and PROMPT_SOURCE_COVERAGE.json for source-level details.
 Select an Ollama model supporting native tool calls, non-streaming profile, a #BOT instance with its own #T scope, and a user #ROLE bearing an exact #T:<instance>:<tool> grant. Manually save the active read-only get descriptor via existing tool.save, using a fixed literal target and identical resource scope under the instance payload or #BOT:SM. Then select the role in Chat Editor and send a prompt requesting the value. Confirm omitted/foreign/changed/inactive descriptors, cross-root and chat-history scope, extra model calls and invalid tool response are denied. Run test all locally. The standard role and ordinary plain Send remain unchanged.
 
 Local tool authority also rejects any BOT definition change or lost selected leaf during a turn. Runtime proof remains an operator acceptance item.
+
+
+### Local BOT tool navigation and context telemetry
+- Selected fixed literal `get`, `cat`, `ls` #T tools use the existing ToolDispatch, restricted CS and exact resolved #BOT payload/shared scope. No wildcard, model-chosen address, other BOT, history, writes or MCP grant.
+- ToolTask accepts optional correlated provider usage; final native Ollama turn reports actual prompt and evaluation counts and optional positive duration to existing Context Meter. No extra inference; earlier provider responses are not summed as context occupancy. Legacy adapters remain valid without usage.
+- Source regression cases updated; syntax checked, no runtime tests executed. General project-relative paths and MCP execution remain open.

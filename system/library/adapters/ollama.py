@@ -396,5 +396,9 @@ class Ollama:
                     or type(content) is not str or len(content.encode("utf-8")) > 262144):
                 raise ValueError("Invalid final tool response")
             text = content
+        usage = {"prompt_eval_count": prompt, "eval_count": completion}
+        duration = response.get("eval_duration")
+        if type(duration) is int and duration > 0:
+            usage["eval_duration"] = duration
         return {"request_id": number, "model": response["model"], "digest": digest,
-                "text": text, "call": call, "completion_tokens": completion}
+                "text": text, "call": call, "completion_tokens": completion, "usage": usage}

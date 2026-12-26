@@ -29,7 +29,7 @@ class ToolTask:
     def run(self, *args, **kwargs):
         return drive(self.flow(*args, **kwargs))
 
-    def flow(self, number, profile, role, prompt, provider, dispatch, actor, allowed, deadline, history=None):
+    def flow(self, number, profile, role, prompt, provider, dispatch, actor, allowed, deadline, history=None, usage=None):
         if (role["digest"] != self.digest or profile["stream"]
                 or not callable(getattr(provider, "tool_turn", None))
                 or type(prompt) is not str or not prompt.strip()
@@ -77,13 +77,22 @@ class ToolTask:
                                   "schema": row["input_schema"]} for name, row in exposed.items()]}
             reply = yield (provider.tool_turn, (decode(encode(request)), deadline))
             allowed()
-            if (type(reply) is not dict or set(reply) !=
-                    {"request_id", "model", "digest", "text", "call", "completion_tokens"}
+            fields = {"request_id", "model", "digest", "text", "call", "completion_tokens"}
+            if (type(reply) is not dict or set(reply) not in (fields, fields | {"usage"})
                     or type(reply["request_id"]) is not int or reply["request_id"] != number
                     or reply["model"] != profile["model"] or reply["digest"] != profile["digest"]
                     or type(reply["completion_tokens"]) is not int
                     or not 0 <= reply["completion_tokens"] <= remaining):
                 raise ValueError("QT response correlation")
+            measured = reply.get("usage")
+            if "usage" in reply and (type(measured) is not dict
+                    or set(measured) not in ({"prompt_eval_count", "eval_count"},
+                                              {"prompt_eval_count", "eval_count", "eval_duration"})
+                    or any(type(n) is not int or n < 0 for n in measured.values())
+                    or measured["eval_count"] != reply["completion_tokens"]
+                    or measured["prompt_eval_count"] + measured["eval_count"] > profile["num_ctx"]
+                    or ("eval_duration" in measured and measured["eval_duration"] <= 0)):
+                raise ValueError("Invalid QT usage")
             remaining -= reply["completion_tokens"]
             if (yield (provider.check_pin, (dict(profile),))) is not True:
                 raise ValueError("QT model pin changed")
@@ -100,6 +109,8 @@ class ToolTask:
                     raise ValueError("Invalid QT result")
                 if "schema" in role:
                     validate(role["schema"], decode(text))
+                if usage is not None and measured is not None:
+                    usage(dict(measured))
                 return text
             if (reply["text"] is not None or type(call) is not dict
                     or set(call) != {"id", "name", "arguments"}

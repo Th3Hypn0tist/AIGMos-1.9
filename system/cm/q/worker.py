@@ -374,11 +374,14 @@ class Worker:
                 self._allowed(job, "submit", profile, plan)
                 self._check_deadline(deadline)
                 return True
+            usage = {}
             value = yield from tool_binding.flow(job.number, profile, role, prompt, provider,
                                      local_dispatch if local_dispatch is not None else self._tool_dispatch,
-                                     job.context, allowed, deadline, history=messages)
+                                     job.context, allowed, deadline, history=messages, usage=usage.update)
             response = {"request_id": job.number, "model": profile["model"],
                         "digest": profile["digest"], "text": value}
+            if usage:
+                response["usage"] = usage
         self._check_deadline(deadline)
         try:
             plain_response(job, profile, response)

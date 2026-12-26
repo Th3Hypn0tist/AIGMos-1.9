@@ -1261,3 +1261,9 @@ Supersedes conflicting earlier ordering and Jeeves-specific feature assumptions.
 - [x] Native Ollama non-stream tool-turn adapter and shared ToolTask correlation/budget/round checks; explicitly granted instance-owned fixed get tools through existing ToolDispatch, live descriptor and SQLite resource checks; source regressions added (not run).
 - [ ] Operator tests: actual Ollama invocation and selected #T tool, denied foreign scope, changed descriptor, existing plain Q/QC, context meter and browser.
 - [ ] Remaining implementation: general project ls/cat / MCP invocation; model-facing BOT write capability with full mutation closure, AC-active authority, nested/deferred safe execution; attachment transport, Studio replacement acceptance. No claim of full parity.
+
+
+### Local BOT tool navigation and context telemetry
+- Selected fixed literal `get`, `cat`, `ls` #T tools use the existing ToolDispatch, restricted CS and exact resolved #BOT payload/shared scope. No wildcard, model-chosen address, other BOT, history, writes or MCP grant.
+- ToolTask accepts optional correlated provider usage; final native Ollama turn reports actual prompt and evaluation counts and optional positive duration to existing Context Meter. No extra inference; earlier provider responses are not summed as context occupancy. Legacy adapters remain valid without usage.
+- Source regression cases updated; syntax checked, no runtime tests executed. General project-relative paths and MCP execution remain open.
