@@ -522,6 +522,33 @@ def local_chat_row(identity, row, roles):
                         role_name=role["role_id"], model_selection="$" + identity + ":model")
 
 
+def local_chat_seed(root, module):
+    """Read one explicitly selected package template, never discover packages."""
+    directory = root / "library/metamodules" / module
+    path = directory / "chat.json"
+    if not os.path.lexists(path):
+        return None
+    for part in (root / "library", root / "library/metamodules", directory, path):
+        if part.is_symlink():
+            raise ValueError("Linked chat package not selected")
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > 16384:
+            raise ValueError("Unsafe chat declaration")
+        raw = stream.read(16385)
+    if len(raw) > 16384:
+        raise ValueError("Chat declaration too large")
+    def unique(pairs):
+        row = {}
+        for key, value in pairs:
+            if key in row:
+                raise ValueError("Duplicate chat field")
+            row[key] = value
+        return row
+    return json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
+
+
 def local_chat_selection(root, modules, provider=None):
     """Package declarations are only migration seeds, not live Q bindings."""
     from system.cm.q.composition import SelectedQ
@@ -537,15 +564,9 @@ def local_chat_selection(root, modules, provider=None):
     roles = Roles.from_roots(SOURCE_ROOT / "system/library/roles", None)
     chats = {}
     for module in modules:
-        directory = root / "library/metamodules" / module
-        for path in (root / "library", root / "library/metamodules", directory, directory / "chat.json"):
-            if path.is_symlink():
-                raise ValueError("Linked chat package not selected")
-        with (directory / "chat.json").open("rb") as stream:
-            raw = stream.read(16385)
-        if len(raw) > 16384:
-            raise ValueError("Chat declaration too large")
-        row = json.loads(raw.decode("utf-8"))
+        row = local_chat_seed(root, module)
+        if row is None:
+            raise ValueError("Missing selected chat declaration")
         local_chat_row(module, row, roles)
         chats[module] = row
 
@@ -660,6 +681,7 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False):
             raise ValueError("Chat inventory limit")
         if any(other != identity and other.casefold() == identity.casefold() for other in rows):
             raise ValueError("Chat identity collision")
+        previous = rows.get(identity)
         rows[identity] = raw
         binding, row, _, _ = inspect(identity, raw, rows)
         # Stage initialization, rollback ordinary errors; never replace history.
@@ -674,6 +696,44 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False):
             for ref in reversed(created):
                 state.delete(ref)
             raise
+        def undo():
+            if previous is None:
+                state.delete("#CHAT:" + identity)
+            else:
+                state.set("#CHAT:" + identity, previous)
+            for ref in reversed(created):
+                state.delete(ref)
+        return undo
+
+    def prepare_install(identity, raw):
+        if not selected:
+            # Legacy unmounted installations retain their existing selected seed.
+            if identity in seeds:
+                return None
+            raise ValueError("Chat storage not provisioned")
+        rows = raw_rows()
+        if identity in rows:
+            inspect(identity, rows[identity], rows, validate_history=False)
+            return None
+        rows[identity] = raw
+        inspect(identity, raw, rows)
+        def apply():
+            undo = publish(identity, raw)
+            marker = "$Q:chat_migrated:" + identity
+            existed, previous = state.get_entry(marker)
+            try:
+                state.set(marker, True)
+            except Exception:
+                undo()
+                raise
+            def rollback():
+                if existed:
+                    state.set(marker, previous)
+                else:
+                    state.delete(marker)
+                undo()
+            return rollback
+        return apply
 
     def restore():
         for identity, raw in seeds.items():
@@ -693,7 +753,7 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False):
                         state.set(ref, value)
         inventory()
 
-    return inventory, resolve, publish, restore
+    return inventory, resolve, publish, restore, prepare_install
 
 
 def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
@@ -824,7 +884,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
     install_enabled = False
     initial_script = []
     tool_commands = None
-    q, chats = local_chat_selection(root, chat_modules, q_provider) if q_selected else (None, {})
+    q, chats = local_chat_selection(root, (), q_provider) if q_selected else (None, {})
     jobs = {}
     chat_restore = None
     from system.library.commands.install import bind as bind_install, installed_definitions, installed_views
@@ -870,7 +930,22 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
             from system.cm.q.profiles import local_owner
             _, defaults = local_owner(components["q"])
             selected = "#CHAT" in config["state"]["bindings"]
-            q.local_chat_inventory, q.local_chat_resolve, publish, chat_restore = local_chat_store(
+            found, installed = state.get_entry("$system.install:modules")
+            if found and type(installed) is not dict:
+                raise ValueError("Invalid installed module records")
+            for module in chat_modules:
+                if selected:
+                    # Only migrate a previously installed package, once.
+                    if not found or module not in installed or state.get_entry("$Q:chat_migrated:" + module)[0]:
+                        continue
+                    if state.get_entry("#CHAT:" + module)[0]:
+                        state.set("$Q:chat_migrated:" + module, True)
+                        continue
+                seed = local_chat_seed(root, module)
+                if seed is None:
+                    raise ValueError("Missing selected chat declaration")
+                chats[module] = seed
+            q.local_chat_inventory, q.local_chat_resolve, publish, chat_restore, prepare_chat = local_chat_store(
                 q, state, selected, chats, defaults, set(role_library_bindings()).issubset(config["state"]["bindings"]))
             def save_chat(ref, value, context):
                 from system.hc.cs.outcome import success
@@ -907,8 +982,16 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
         install_enabled = set(base_library_bindings()).issubset(config["state"]["bindings"])
         if install_enabled:
             from system.view.engine import resolve_template
+            def prepare_package_chat(module):
+                seed = local_chat_seed(root, module)
+                if seed is None:
+                    return None
+                if q is None:
+                    raise ValueError("Select Q before installing a chat package")
+                return prepare_chat(module, seed)
             registry.register_source("/system/library/commands/install.py",
-                                     bind_install(errors, state, ter, root, resolve_template, "#SITE" in config["state"]["bindings"]), effect="control")
+                                     bind_install(errors, state, ter, root, resolve_template, "#SITE" in config["state"]["bindings"],
+                                                  prepare_chat=prepare_package_chat), effect="control")
         if editors_enabled:
             from system.library.commands.tool.save import bind as bind_tool_save
             from system.library.commands.mcp.save import bind as bind_mcp_save

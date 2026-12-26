@@ -254,13 +254,14 @@ def installed_definitions(state):
     return _definitions(state, _records(state))
 
 
-def bind(errors, state, ter, root, resolve_view=None, site_enabled=False):
+def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *, prepare_chat=None):
     def handle(raw, context):
         created = []
         replaced = {}
         updated = []
         record_written = False
         previous = None
+        undo_chat = None
         try:
             args = parse_arguments(raw, min_args=1, max_args=2)
             module = args[0]
@@ -354,7 +355,10 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False):
                             raise ValueError("Published SITE has local edits; migrate manually")
                         replaced[target] = existing
                         site_missing[target] = raw
+            chat_apply = prepare_chat(module) if callable(prepare_chat) else None
             if module in previous and previous[module] == record and not missing and not site_missing:
+                if chat_apply is not None:
+                    undo_chat = chat_apply()
                 return success({"module": module, "routines": len(staged), "installed": True})
             for target, raw in site_missing.items():
                 state.set(target, raw)
@@ -365,6 +369,8 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False):
             for target in missing:
                 state.set(target, staged[target])
                 created.append(target)
+            if chat_apply is not None:
+                undo_chat = chat_apply()
             state.set(_RECORD, records)
             record_written = True
             ter.reload(*definitions)
@@ -372,6 +378,8 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False):
         except Exception as error:
             # Recover ordinary failed publication; never claim an atomic
             # transaction across separate STATE writes or a process crash.
+            if undo_chat is not None:
+                undo_chat()
             if record_written:
                 if previous:
                     state.set(_RECORD, previous)

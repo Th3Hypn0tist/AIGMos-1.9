@@ -1,3 +1,9 @@
+## Follow-up — install-time chat admission
+
+The Q host now reads chat.json only for an explicitly selected package install or a previous installed legacy migration; new Q-selected builds no longer seed uninstalled chat packages at BOOT. The existing installer invokes a narrow host prepare/apply callback after plan validation. Creation within #CHAT initializes missing symbols only, records migration, preserves existing edited definitions/history, and returns ordinary-error rollback to the installer. Q-free installs of chat packages reject rather than creating unusable definitions. Old unmounted legacy installations remain compatible; #CHAT/role roots are provisioned once, then runtime creation/installation does not require BOOT. This closes the previously recorded install-time admission item. Source syntax parsed; runtime tests not executed.
+
+---
+
 ## OneShot source increment — 2026-12-26
 
 Implemented source changes in the first integrated pass (not runtime-tested):
