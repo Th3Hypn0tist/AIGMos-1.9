@@ -3216,6 +3216,58 @@ def test_metamodule_chat_composition():
         finally:
             boot.close()
 
+        # Explicit owner selection of the existing SQLite adapter migrates
+        # installed chat data without altering the package's routine or role.
+        config_path = root / "config/config.json"
+        cfg = json.loads(config_path.read_text())
+        cfg["state"]["bindings"]["#CHAT"] = {"adapter": "sqlite", "config": {"path": "chat.sqlite"}}
+        config_path.write_text(json.dumps(cfg))
+        boot = build(root, q_provider=providers)
+        try:
+            boot.start()
+            call = boot.execute
+            old = call("get $Q:jeeves_chat:ch").require_success().value
+            check(call("get #CHAT:jeeves_chat").require_success().value["root"] == "$Q:jeeves_chat",
+                  "Legacy chat definition missing")
+        finally:
+            boot.close()
+        cfg["state"]["bindings"]["#BOT"] = {"adapter": "sqlite", "config": {"path": "bot.sqlite"}}
+        config_path.write_text(json.dumps(cfg))
+        boot = build(root, q_provider=providers)
+        try:
+            boot.start()
+            call = boot.execute
+            check(call("get #BOT:jeeves_chat").require_success().value["root"] == "#BOT:jeeves_chat",
+                  "BOT definition not migrated")
+            check(call("get #BOT:jeeves_chat:chat").require_success().value == old,
+                  "BOT history changed during migration")
+            check(call("get $Q:jeeves_chat:ch").require_success().value == old,
+                  "Legacy history removed")
+            call("set #BOT:SM:note " + json.dumps("shared")).require_success()
+            check(call("get #BOT:SM:note").require_success().value == "shared",
+                  "Shared namespace not stored")
+            admitted = call("q $Q:jeeves_chat after-migration").require_success()
+            deadline = time.monotonic() + 8
+            while admitted.poll() is None and time.monotonic() < deadline:
+                boot.step()
+                time.sleep(.002)
+            check(admitted.poll() is not None, "Legacy Q selector did not complete")
+            admitted.poll().require_success()
+            updated = call("get #BOT:jeeves_chat:chat").require_success().value
+            check(len(updated) == len(old) + 1 and all(updated[key] == value for key, value in old.items()),
+                  "Migrated history append failed")
+            check(call("get $Q:jeeves_chat:ch").require_success().value == old,
+                  "Legacy history changed after migration")
+        finally:
+            boot.close()
+        boot = build(root, q_provider=providers)
+        try:
+            boot.start()
+            check(boot.execute("get #BOT:jeeves_chat:chat").require_success().value == updated,
+                  "BOT restart overwrote migrated turns")
+        finally:
+            boot.close()
+
 
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),

@@ -143,11 +143,14 @@ class DefinitionProjection:
     """One selected document per installed component. Only fixed CS heads;
     request suffixes select existing declarations, never symbolic addresses.
     """
-    def __init__(self, root, source, port, errors, execute, restricted, *, selected_layouts, public_assets, composition="studio", tool_commands=None):
+    def __init__(self, root, source, port, errors, execute, restricted, *, selected_layouts, public_assets, composition="studio", tool_commands=None, chat_target="#CHAT"):
         self.root, self.source = Path(root), Path(source)
         self.execute, self.restricted, self.errors = execute, restricted, errors
         self.composition = composition
         self.tool_commands = tool_commands
+        if chat_target not in ("#CHAT", "#BOT"):
+            raise ValueError("Invalid selected chat owner")
+        self.chat_target = chat_target
         self.selected_layouts, self.public_assets = selected_layouts, public_assets
         self.docs = {}
         self._discovery_response = None
@@ -182,6 +185,8 @@ class DefinitionProjection:
                     or type(spec["title"]) is not str or not 1 <= len(spec["title"]) <= 80
                     or type(spec["body"]) is not str):
                 raise ValueError("Invalid authoring declaration")
+            if spec["mode"] == "chat":
+                spec["target"] = self.chat_target
             ids = []
             def visit(node):
                 if node["type"] == "panel":
@@ -238,19 +243,27 @@ class DefinitionProjection:
     def _readonly(mode, name):
         return mode in ("role", "routine", "prompt", "tool") and re.split(r"[:.]", name)[0].casefold() == "system"
 
+    def _root(self, mode):
+        return self.chat_target if mode == "chat" else _COLLECTION_ROOTS.get(mode)
+
+    def _name_allowed(self, mode, name):
+        return (self._collection_name(mode, name) and not
+                (mode == "chat" and self.chat_target == "#BOT" and
+                 name.casefold() in ("system", "q", "sm")))
+
     def _collection(self, address, prefix):
         base, _, suffix = address.rpartition(":")
         if not base.startswith(prefix):
             return None
         spec = self._doc(base, prefix)
-        if spec["target"] != _COLLECTION_ROOTS.get(spec["mode"]):
+        if spec["target"] != self._root(spec["mode"]):
             return None
         if suffix == "list":
             return spec, None
         if not suffix.startswith("item-") or len(suffix) > 517:
             raise ValueError("Invalid collection selection")
         name = bytes.fromhex(suffix[5:]).decode("ascii")
-        if name.encode("ascii").hex() != suffix[5:] or not self._collection_name(spec["mode"], name):
+        if name.encode("ascii").hex() != suffix[5:] or not self._name_allowed(spec["mode"], name):
             raise ValueError("Invalid definition name")
         return spec, name
 
@@ -319,11 +332,11 @@ class DefinitionProjection:
                 prefix = target + ":"
                 return success([{"name": ref[len(prefix):], "read_only": self._readonly(mode, ref[len(prefix):])}
                                 for ref in refs if type(ref) is str and ref.startswith(prefix)
-                                and self._collection_name(mode, ref[len(prefix):])])
+                                and self._name_allowed(mode, ref[len(prefix):])])
             result = self.restricted("cat " + target + ":" + name)
             if result.is_failure() and result.error.record["code"] == "STATE_MISSING":
                 if mode == "chat":
-                    return success({"alias":"default", "root":"$Q:"+name, "input":"$"+name+":input",
+                    return success({"alias":"default", "root":("#BOT:" if target == "#BOT" else "$Q:")+name, "input":"$"+name+":input",
                                     "role":"#ROLE:system:jeeves", "prompt_scope":"#P:"+name,
                                     "tool_scope":"#T:"+name, "mcp_scope":"#MCP:"+name})
                 if mode == "role":
@@ -339,7 +352,7 @@ class DefinitionProjection:
             return result
         spec = self._doc(address, "?REST:document:")
         mode, target = spec["mode"], spec["target"]
-        if target == _COLLECTION_ROOTS.get(mode):
+        if target == self._root(mode):
             raise ValueError("Select an exact collection item")
         if mode == "layout":
             draft = "$studio:drafts:" + target.replace("/", ":")
@@ -398,7 +411,7 @@ class DefinitionProjection:
             return self.execute("set " + target + " " + _encode(value))
         spec = self._doc(address, "#REST:document:")
         mode, target = spec["mode"], spec["target"]
-        if target == _COLLECTION_ROOTS.get(mode):
+        if target == self._root(mode):
             raise ValueError("Select an exact collection item")
         if len(_encode(value)) > 60000 or (type(value) is str and len(value.encode("utf-8")) > _LIMIT):
             raise ValueError("Authoring document too large")

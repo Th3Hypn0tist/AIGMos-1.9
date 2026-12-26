@@ -102,6 +102,24 @@ def test_chat_history_validation():
             raise AssertionError("Invalid history accepted")
 
 
+def test_bot_history_binding():
+    legacy = setup_and_close()[-1]
+    binding = Chat("#BOT:jeeves", legacy.role, legacy.digest)
+    assert binding.target == "#BOT:jeeves:chat"
+    assert binding.append({}, "hello", "world")[0] == {
+        "1": {"prompt": "hello", "response": "world", "done": 1}}
+    for root, history in (("#BOT:SM", None), ("#BOT:sm", None),
+                          ("#BOT:jeeves:child", None), ("#BOT:jeeves", "$Q:jeeves:ch"),
+                          ("#BOT:jeeves", "#BOT:SM:chat"),
+                          ("#BOT:jeeves", "#BOT:other:chat:child")):
+        try:
+            Chat(root, legacy.role, legacy.digest, history=history)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid BOT binding accepted")
+
+
 def setup_and_close():
     result = setup()
     result[0].close()
@@ -110,4 +128,5 @@ def setup_and_close():
 
 CHAT_CASES = (("CHAT.turns", test_chat_turns),
               ("CHAT.failures", test_chat_failures),
-              ("CHAT.history_validation", test_chat_history_validation))
+              ("CHAT.history_validation", test_chat_history_validation),
+              ("CHAT.bot_history_binding", test_bot_history_binding))

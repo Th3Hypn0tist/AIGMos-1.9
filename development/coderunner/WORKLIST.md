@@ -1,3 +1,17 @@
+## BOT OneShot — implementation increment 1 (2026-12-26)
+
+P1 storage/binding slice implemented; **P1 remains PARTIAL**.
+- Selected SQLite `#BOT` mount via existing adapter and owner setup; new setup selects `bot.sqlite`. Existing deployments without that mount retain legacy behavior. To upgrade, stop the runtime and explicitly select `#BOT` with `{"adapter":"sqlite","config":{"path":"bot.sqlite"}}` in config/state/bindings (or repeat existing chat setup with the same selected model/profile). Retain any legacy #CHAT binding and database. Do not copy or delete legacy keys manually.
+- Native owner-admitted definitions at `#BOT:<id>`, completed history at `#BOT:<id>:chat`; SM reserved case-insensitively as an identity. Existing owner validation and exact role/alias/profile lookup remain. The root declaration is authority-bearing; no BOT-origin actor may modify it. Legacy package seeds and existing `q $Q:<id> ...` routines continue to resolve to the selected native binding.
+- Additive boot migration validates turns and selected declarations, checks conflicting destination history/definition, keeps source history/definitions, and marks per-identity completion. Ordinary errors roll back entries created by the migration. Not a cross-database atomic transaction; interrupted migration relies on conflict checks and idempotent markers. Legacy explicit shared-history references are preserved through the existing operator-authorized Q publication path; no new model-origin grant.
+- Generic Studio Chat Editor follows the selected owner mount, excludes reserved identities from native BOT selection, and creates the correct native root. No package definition changes; no backup package delta for this increment.
+- Existing operator STATE writes can use `#BOT:SM` and descendants. This is storage only, not BOT-origin shared-memory authorization or the actor-local `#` alias.
+- Regression source additions: native binding and reserved identity validation, legacy SQLite migration and legacy selector, preserved old turns, append to new history, restart preservation. Python syntax checked only; no native tests or project runtime executed. Operator: pull coderunner, run `test all`, verify old and new exact histories and UI. Additional collision/interrupted-migration acceptance still required.
+
+Remaining gates: P1 trusted BOT ingress/resolved mutation guard, AC-active composition and complete mutation closure; P2 actor-local shared symbol translation and reusable memory UI; P3/P4 prompt definitions and source coverage; P5/P6 Settings/Input; P7/P8 GUI/acceptance/backup. Do not grant delegated BOT writes or tool invocation yet. No locked contract or dependency change. No claim of full OneShot completion.
+
+---
+
 ## BOT OneShot — bounded implementation gate (2026-12-26)
 
 Owner reconfirmed #BOT in SQLite. Do not reopen storage placement or invent a separate configuration store. Existing owner admission remains mandatory; runtime definitions are not raw protected component configuration. Preserve existing exact declaration validation; authority-bearing fields must not become self-grantable by BOT.

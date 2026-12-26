@@ -186,7 +186,8 @@ class QCService:
         if selector in rows:
             return selector, rows[selector]
         matches = [(identity, row) for identity, row in rows.items()
-                   if selector in (row["root"], row["role_name"])]
+                   if selector in (row["root"], row["role_name"])
+                   or (row["root"] == "#BOT:" + identity and selector == "$Q:" + identity)]
         if len(matches) != 1:
             self._fail("Q_ARGUMENT")
         return matches[0]

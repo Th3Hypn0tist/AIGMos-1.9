@@ -8,24 +8,35 @@ in STATE, not the queue or adapter. Only complete turns are committed.
 No layout resolver, tool loop, stream cache or implicit history reset.
 """
 from system.cm.q.profiles import _digest
+from system.cm.q.queue import alias_name
 from system.lib.structured import encode, decode
 
 from system.hc.cs.parser import is_hierarchical_name
 
+def bot_identity(value):
+    return (alias_name(value) and len(value) <= 64
+            and value.casefold() not in ("system", "q", "sm"))
+
 
 class Chat:
     def __init__(self, root, role, digest, *, prompt_selection=None, prompt_scope=None, history=None):
-        if (type(root) is not str or not root.startswith("$Q")
-                or not root or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$-:." for c in root)
-                or any(not p for p in root.split(":"))
+        bot = type(root) is str and root.startswith("#BOT:")
+        legacy = (type(root) is str and root.startswith("$Q")
+                  and all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$-:." for c in root)
+                  and all(root.split(":")))
+        if (not (bot and bot_identity(root[5:]) or legacy)
                 or type(role) is not str or not (role.startswith("#ROLE:")
                     or (role.startswith("#ROLES:") and role.endswith(".role"))) or not _digest(digest) or len(digest) != 64):
             raise ValueError("Invalid selected chat binding")
         self.root, self.role, self.digest = root, role, digest
-        self.target = root + ":ch" if history is None else history
-        if history is not None and (type(self.target) is not str or not self.target.startswith("$Q:")
-                or not self.target.endswith(":ch")
-                or not is_hierarchical_name(self.target[3:-3])):
+        self.own_target = root + (":chat" if bot else ":ch")
+        self.target = self.own_target if history is None else history
+        valid_history = (type(self.target) is str and
+                         (self.target.startswith("#BOT:") and self.target.endswith(":chat")
+                          and bot_identity(self.target[5:-5]) if bot else
+                          self.target.startswith("$Q:") and self.target.endswith(":ch")
+                          and is_hierarchical_name(self.target[3:-3])))
+        if history is not None and not valid_history:
             raise ValueError("Invalid chat history symbol")
         self.prompt_selection, self.prompt_scope = prompt_selection, prompt_scope
 
@@ -40,7 +51,8 @@ class Chat:
                 return value
         raise ValueError("Unselected chat prompt")
 
-    def history(self, value):
+    @staticmethod
+    def history(value):
         value = decode(encode(value), 1048576)
         if type(value) is not dict or len(value) >= 128:
             raise ValueError("Chat history exceeds bound or is invalid")

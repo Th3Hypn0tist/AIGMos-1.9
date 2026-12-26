@@ -37,7 +37,7 @@ function open(page) {
     const options={title:page.title,fixed:page.target,read:()=>request(page),
                    save:(_name,value)=>request(page,value,true)};
     const roots={chat:'#CHAT',role:'#ROLE',alias:'Q',routine:'#R',prompt:'#P',tool:'#T',mcp:'#MCP',memory:'$studio:memory'};
-    if(page.target===roots[page.mode]){
+    if(page.target===roots[page.mode]||(page.mode==='chat'&&page.target==='#BOT')){
       const item=name=>'/item-'+Array.from(name,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
       delete options.fixed;
       options.list=()=>request(page,undefined,false,'/list');
