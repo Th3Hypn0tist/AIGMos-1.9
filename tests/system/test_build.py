@@ -763,9 +763,10 @@ def test_expose_share_session():
     check(invite.redeem(invite.take_password()) is None, "Expired invitation admitted")
     clock[0] = 0
     invite = ShareSession(lambda: clock[0])
+    password = invite.take_password()
     for _ in range(8):
         check(invite.redeem("wrong") is None, "Wrong password admitted")
-    check(invite.redeem(invite.password) is None, "Attempt ceiling bypassed")
+    check(invite.redeem(password) is None, "Attempt ceiling bypassed")
 
     simple = local_site_sharing({})
     check(simple["lan"]["bind_ip"] == "0.0.0.0" and simple["lan"]["scheme"] == "http"
@@ -1853,7 +1854,7 @@ def test_manifest_real_test():
 
 
 
-def test_webengine_expose():
+def test_local_expose():
     import os
     import socket
     import http.client
@@ -2685,8 +2686,11 @@ def test_metamodule_views():
             boot.close()
 
 
-def test_local_jeeves_expose():
-    """Ordinary BOOT, actual local WebEngine/REST and Q; scripted provider only."""
+def test_metamodule_chat_composition():
+    """Selected MetaModule integration: Q, CS, definitions and SITE boundaries.
+
+    The installed chat package is a fixture, not an Expose requirement.
+    """
     import os
     import json
     import shutil
@@ -2819,126 +2823,136 @@ def test_local_jeeves_expose():
                 status, data = request("/lib/webengine/site-data.js")
                 check(status == 200 and b"Jeeves" in data and b"$Q:" not in data,
                       "SITE projector leaked symbolic bindings")
+                snapshot = json.loads(json.loads(data.decode("ascii").removeprefix(
+                    "export default JSON.parse(").removesuffix(");\n")))
+                panels = snapshot["projectors"]["/"]
+                def route(kind):
+                    selected = [row["route"] for row in panels.values() if row["kind"] == kind]
+                    check(len(selected) == 1, "Expected exactly one selected " + kind)
+                    return "/rest/panel/" + selected[0] + "/"
+                viewer, cs, settings, provider, tools, mcp_route = (
+                    route(kind) for kind in ("symbolviewer", "cs", "chat_settings",
+                                             "provider_alias", "tool_editor", "mcp_editor"))
                 check(request("/rest/panel/999/send", "bad")[0] == 404, "Unknown panel admitted")
-                check(request("/rest/panel/1/execute", "run set $fixture 42")[0] == 200, "CS command not dispatched")
-                check(request("/rest/panel/0/execute", "run get $fixture")[0] != 200, "Viewer acquired CS write")
-                status, payload = request("/rest/panel/4/tool-example")
+                check(request(cs + "execute", "run set $fixture 42")[0] == 200, "CS command not dispatched")
+                check(request(viewer + "execute", "run get $fixture")[0] != 200, "Viewer acquired CS write")
+                status, payload = request(tools + "tool-example")
                 check(status == 200 and json.loads(payload)["id"] == "jeeves_chat:example",
                       "Owned tool starter")
                 tool = json.loads(payload)
-                check(request("/rest/panel/2/tool_save", {"name":"example","definition":tool})[0] == 204,
+                check(request(tools + "tool_save", {"name":"example","definition":tool})[0] == 204,
                       "Jeeves tool save")
-                check(request("/rest/panel/4/tools")[0] == 200 and
-                      json.loads(request("/rest/panel/4/tools")[1]) == ["example"], "Tool inventory")
+                check(request(tools + "tools")[0] == 200 and
+                      json.loads(request(tools + "tools")[1]) == ["example"], "Tool inventory")
                 bad = dict(tool, handler=dict(tool["handler"], ref="set"))
-                check(request("/rest/panel/4/tool_save", {"name":"example","definition":bad})[0] != 204,
+                check(request(tools + "tool_save", {"name":"example","definition":bad})[0] != 204,
                       "Write handler admitted")
-                check(request("/rest/panel/4/tool_save", {"name":"system:unsafe","definition":tool})[0] != 204,
+                check(request(tools + "tool_save", {"name":"system:unsafe","definition":tool})[0] != 204,
                       "Cross-scope tool save")
-                check(json.loads(request("/rest/panel/4/tool-example")[1]) == tool, "Rejected tool mutated definition")
-                check(request("/rest/panel/4/send", "bad")[0] != 204, "Tool projector acquired chat route")
-                check(request("/rest/panel/4/tool_delete", "example")[0] == 204, "Owned tool delete")
-                check(request("/rest/panel/4/tools")[1] == b"[]", "Tool not deleted")
+                check(json.loads(request(tools + "tool-example")[1]) == tool, "Rejected tool mutated definition")
+                check(request(tools + "send", "bad")[0] != 204, "Tool projector acquired chat route")
+                check(request(tools + "tool_delete", "example")[0] == 204, "Owned tool delete")
+                check(request(tools + "tools")[1] == b"[]", "Tool not deleted")
                 mcp = {"endpoint":"http://127.0.0.1:9999/mcp","tools":["read_file","missing"]}
-                check(request("/rest/panel/5/mcp_save", {"name":"fs","definition":mcp})[0] == 204, "Owned MCP save")
-                check(request("/rest/panel/5/mcp_save", {"name":"fs","definition":dict(mcp, endpoint="http://example.test:9999/mcp")})[0] != 204,
+                check(request(mcp_route + "mcp_save", {"name":"fs","definition":mcp})[0] == 204, "Owned MCP save")
+                check(request(mcp_route + "mcp_save", {"name":"fs","definition":dict(mcp, endpoint="http://example.test:9999/mcp")})[0] != 204,
                       "External MCP endpoint admitted")
-                check(request("/rest/panel/5/mcp_discover")[0] != 200, "GET triggered MCP discovery")
-                code, payload = request("/rest/panel/5/mcp_discover", "fs")
+                check(request(mcp_route + "mcp_discover")[0] != 200, "GET triggered MCP discovery")
+                code, payload = request(mcp_route + "mcp_discover", "fs")
                 found = json.loads(payload)
                 check(code == 200 and found["missing"] == ["missing"] and found["tools"][0]["name"] == "read_file",
                       "MCP discovery projection")
-                check(json.loads(request("/rest/panel/2/mcp-fs")[1]) == mcp, "Discovery modified selection")
-                check(request("/rest/panel/5/tool_save", {"name":"example","definition":tool})[0] != 204,
+                check(json.loads(request(mcp_route + "mcp-fs")[1]) == mcp, "Discovery modified selection")
+                check(request(mcp_route + "tool_save", {"name":"example","definition":tool})[0] != 204,
                       "MCP projector acquired tool mutation")
-                check(request("/rest/panel/5/mcp_delete", "fs")[0] == 204, "Owned MCP delete")
-                check(request("/rest/panel/2/prompt_save", {"name":"fixture","text":"MODE = fixture"})[0] == 204,
+                check(request(mcp_route + "mcp_delete", "fs")[0] == 204, "Owned MCP delete")
+                check(request(settings + "prompt_save", {"name":"fixture","text":"MODE = fixture"})[0] == 204,
                       "Owned prompt save")
-                check(request("/rest/panel/2/prompt_save", {"name":"system.development","text":"bad"})[0] != 204,
+                check(request(settings + "prompt_save", {"name":"system.development","text":"bad"})[0] != 204,
                       "System prompt mutable")
-                check(request("/rest/panel/2/prompt_bind", "fixture")[0] == 204, "Prompt binding")
-                status, payload = request("/rest/panel/2/prompts")
+                check(request(settings + "prompt_bind", "fixture")[0] == 204, "Prompt binding")
+                status, payload = request(settings + "prompts")
                 check(status == 200 and json.loads(payload)["active"] == "fixture", "Prompt inventory")
-                check(request("/rest/panel/2/prompt_delete", "fixture")[0] != 204, "Active prompt deleted")
-                check(request("/rest/panel/1/execute", "world")[0] == 200, "Q turn not admitted")
+                check(request(settings + "prompt_delete", "fixture")[0] != 204, "Active prompt deleted")
+                check(request(cs + "execute", "world")[0] == 200, "Q turn not admitted")
                 deadline = time.monotonic() + 8
                 while time.monotonic() < deadline:
-                    status, payload = request("/rest/panel/2/status")
+                    status, payload = request(settings + "status")
                     if status == 200 and json.loads(payload) == "complete":
                         break
                     time.sleep(.02)
                 else:
                     raise AssertionError("Local Q turn not completed")
-                status, payload = request("/rest/panel/2/context")
+                status, payload = request(settings + "context")
                 check(status == 200 and json.loads(payload)["measurement"]["used"] == 45
                       and json.loads(payload)["measurement"]["remaining"] == 4051
                       and json.loads(payload)["stale"] is False, "Provider context meter")
-                status, payload = request("/rest/panel/0/symbol")
+                status, payload = request(viewer + "symbol")
                 check(status == 200 and json.loads(payload)["1"]["response"] == "Hello world",
                       "Q history projection")
-                check(request("/rest/panel/2/prompt_bind", "")[0] == 204, "Prompt unbind")
-                check(request("/rest/panel/2/prompt_delete", "fixture")[0] == 204, "Owned prompt delete")
-                status, payload = request("/rest/panel/2/model")
+                check(request(settings + "prompt_bind", "")[0] == 204, "Prompt unbind")
+                check(request(settings + "prompt_delete", "fixture")[0] == 204, "Owned prompt delete")
+                status, payload = request(settings + "model")
                 check(status == 200 and json.loads(payload)["provider"] == "ollama"
                       and json.loads(payload)["model"] == "fixture", "Provider/model selection")
                 check(json.loads(payload)["catalog"] == [{"name":"fixture"}, {"name":"fixture:second"}],
                       "Legacy inventory catalog")
-                check(request("/rest/panel/2/model_select", {"model":"missing","num_ctx":8192,"max_tokens":2048})[0] != 204,
+                check(request(settings + "model_select", {"model":"missing","num_ctx":8192,"max_tokens":2048})[0] != 204,
                       "Uninstalled model selected")
-                check(request("/rest/panel/2/model_select", {"model":"fixture:second","num_ctx":100,"max_tokens":2048})[0] != 204,
+                check(request(settings + "model_select", {"model":"fixture:second","num_ctx":100,"max_tokens":2048})[0] != 204,
                       "Invalid budget selected")
-                check(request("/rest/panel/2/model_select", {"model":"fixture:second","num_ctx":8192,"max_tokens":2048})[0] == 204,
+                check(request(settings + "model_select", {"model":"fixture:second","num_ctx":8192,"max_tokens":2048})[0] == 204,
                       "Live model selection")
-                status, payload = request("/rest/panel/2/context")
+                status, payload = request(settings + "context")
                 check(status == 200 and json.loads(payload)["measurement"] is None
                       and json.loads(payload)["model"] == "fixture:second", "Old context survived switch")
-                check(request("/rest/panel/1/execute", "next")[0] == 200, "Switched Q turn not admitted")
+                check(request(cs + "execute", "next")[0] == 200, "Switched Q turn not admitted")
                 deadline = time.monotonic() + 8
                 while time.monotonic() < deadline:
-                    status, payload = request("/rest/panel/2/status")
+                    status, payload = request(settings + "status")
                     if status == 200 and json.loads(payload) == "complete":
                         break
                     time.sleep(.02)
                 else:
                     raise AssertionError("Switched Q turn not completed")
-                status, payload = request("/rest/panel/2/context")
+                status, payload = request(settings + "context")
                 measurement = json.loads(payload)["measurement"]
                 check(status == 200 and measurement["digest"] == alternate
                       and measurement["remaining"] == 8147, "Switched model context")
-                status, payload = request("/rest/panel/0/symbol")
+                status, payload = request(viewer + "symbol")
                 check(status == 200 and json.loads(payload)["1"]["response"] == "Hello world"
                       and json.loads(payload)["2"]["response"] == "Hello next", "History reset on model switch")
-                status, payload = request("/rest/panel/2/providers")
+                status, payload = request(settings + "providers")
                 check(status == 200 and [row["alias"] for row in json.loads(payload)] == ["ollama", "second"],
                       "Provider aliases missing")
-                check(request("/rest/panel/3/providers")[0] == 200, "Independent provider panel unavailable")
-                check(request("/rest/panel/3/send", "bad")[0] != 204, "Provider panel admitted chat command")
-                status, payload = request("/rest/panel/2/models-second")
+                check(request(provider + "providers")[0] == 200, "Independent provider panel unavailable")
+                check(request(provider + "send", "bad")[0] != 204, "Provider panel admitted chat command")
+                status, payload = request(settings + "models-second")
                 check(status == 200 and json.loads(payload) == ["fixture:second"], "Wrong provider inventory")
-                check(request("/rest/panel/2/models-unselected")[0] != 200, "Unknown provider inventory")
-                status, payload = request("/rest/panel/2/catalog-second")
+                check(request(settings + "models-unselected")[0] != 200, "Unknown provider inventory")
+                status, payload = request(settings + "catalog-second")
                 check(status == 200 and json.loads(payload) == [{"name":"fixture:second", "parameter_size":"20B",
                       "quantization":"Q4", "size_bytes":1234}], "Provider catalog metadata or pin leak")
-                check(request("/rest/panel/2/catalog-unselected")[0] != 200 and
-                      request("/rest/panel/3/catalog-second")[0] != 200, "Unselected catalog access")
-                check(request("/rest/panel/2/model_select", {"provider":"unselected","model":"fixture:second",
+                check(request(settings + "catalog-unselected")[0] != 200 and
+                      request(provider + "catalog-second")[0] != 200, "Unselected catalog access")
+                check(request(settings + "model_select", {"provider":"unselected","model":"fixture:second",
                      "num_ctx":8192,"max_tokens":2048})[0] != 204, "Unknown provider selected")
-                check(request("/rest/panel/2/model_select", {"provider":"second","model":"fixture:second",
+                check(request(settings + "model_select", {"provider":"second","model":"fixture:second",
                      "num_ctx":8192,"max_tokens":2048})[0] == 204, "Live provider selection")
-                check(request("/rest/panel/1/execute", "provider-next")[0] == 200, "Provider turn not admitted")
+                check(request(cs + "execute", "provider-next")[0] == 200, "Provider turn not admitted")
                 deadline = time.monotonic() + 8
                 while time.monotonic() < deadline:
-                    status, payload = request("/rest/panel/2/status")
+                    status, payload = request(settings + "status")
                     if status == 200 and json.loads(payload) == "complete":
                         break
                     time.sleep(.02)
                 else:
                     raise AssertionError("Provider turn not completed")
-                status, payload = request("/rest/panel/2/context")
+                status, payload = request(settings + "context")
                 measurement = json.loads(payload)["measurement"]
                 check(status == 200 and measurement["provider"] == "second"
                       and measurement["digest"] == other_digest, "Provider/model pin correlation")
-                status, payload = request("/rest/panel/0/symbol")
+                status, payload = request(viewer + "symbol")
                 check(status == 200 and json.loads(payload)["3"]["response"] == "Hello provider-next",
                       "Provider switch reset history")
             except BaseException as error:
@@ -2987,10 +3001,10 @@ def test_local_jeeves_expose():
                 while not finished.is_set() and time.monotonic() < deadline:
                     boot.step()
                     time.sleep(.002)
-            check(methods == ["initialize","notifications/initialized","tools/list"], "Unselected discovery operation")
             check(finished.is_set(), "Local chat browser timed out")
             if errors:
                 raise errors[0]
+            check(methods == ["initialize","notifications/initialized","tools/list"], "Unselected discovery operation")
             check(call("get $Q:jeeves_chat:ch").require_success().value["1"]["response"] ==
                   "Hello world", "Chat not written to normal STATE")
         finally:
@@ -3040,35 +3054,35 @@ BUILD_CASES = (
     ("BUILD.real_closure", test_real_closure),
     ("BUILD.emit_isolation", test_emit_and_isolation),
     ("BUILD.emit_rejects", test_emit_rejects),
-    ("BUILD.local_runtime_restart", test_local_runtime_restart),
-    ("BUILD.local_runtime_fail_closed", test_local_runtime_fail_closed),
-    ("BUILD.local_runtime_cs_failure", test_local_runtime_cs_failure),
-    ("BUILD.local_diagnostic_config", test_local_diagnostic_config),
-    ("BUILD.local_import_code", test_local_import_code),
-    ("BUILD.local_import_rejects", test_local_import_rejects),
-    ("BUILD.local_import_protected_config", test_local_import_protected_config),
+    ("BOOT.local_runtime_restart", test_local_runtime_restart),
+    ("BOOT.local_runtime_fail_closed", test_local_runtime_fail_closed),
+    ("CS.local_runtime_failure", test_local_runtime_cs_failure),
+    ("BOOT.local_diagnostic_config", test_local_diagnostic_config),
+    ("IMPORT.local_code", test_local_import_code),
+    ("IMPORT.local_rejects", test_local_import_rejects),
+    ("IMPORT.protected_config", test_local_import_protected_config),
     ("BUILD.import_selected_source_policy", test_import_selected_source_policy),
     ("BUILD.panel_closure", test_panel_closure),
     ("BUILD.view_closure", test_view_closure),
     ("BUILD.onboarding_closure", test_onboarding_closure),
     ("BUILD.onboarding_provision", test_onboarding_provision),
     ("BUILD.onboarding_system_library", test_onboarding_system_library),
-    ("BUILD.module_install", test_module_install),
-    ("BUILD.metamodule_views", test_metamodule_views),
-    ("BUILD.local_jeeves_expose", test_local_jeeves_expose),
-    ("BUILD.site_local", test_site_local),
-    ("BUILD.studio_layout", test_studio_layout),
-    ("BUILD.definition_editor", test_definition_editor),
+    ("METAMODULE.install", test_module_install),
+    ("METAMODULE.views", test_metamodule_views),
+    ("METAMODULE.chat_composition", test_metamodule_chat_composition),
+    ("SITE.local", test_site_local),
+    ("LAYOUT.editor", test_studio_layout),
+    ("EDITOR.definitions", test_definition_editor),
     ("BUILD.onboarding_cancel_existing", test_onboarding_cancel_existing),
     ("BUILD.onboarding_publication", test_onboarding_publication),
     ("BUILD.onboarding_full_config_validation", test_onboarding_full_config_validation),
     ("BUILD.onboarding_start_menu", test_onboarding_start_menu),
-    ("BUILD.local_cs_view_help", test_local_cs_view_help),
-    ("BUILD.local_native_test_command", test_local_native_test_command),
-    ("BUILD.expose_menu_ports", test_expose_menu_ports),
-    ("BUILD.expose_share_session", test_expose_share_session),
-    ("BUILD.static_html", test_static_html),
-    ("BUILD.webengine_expose", test_webengine_expose),
+    ("CS.local_view_help", test_local_cs_view_help),
+    ("TEST.native_command", test_local_native_test_command),
+    ("PANEL.expose_menu_ports", test_expose_menu_ports),
+    ("EXPOSE.share_session", test_expose_share_session),
+    ("EXPOSE.static_html", test_static_html),
+    ("EXPOSE.local_expose", test_local_expose),
     ("BUILD.protected_configuration_layout", test_protected_configuration_layout),
     ("BUILD.onboarding_missing_root", test_onboarding_missing_root),
     ("BUILD.manifest_schema_fixtures", test_manifest_schema_fixtures),
