@@ -1,3 +1,9 @@
+# Latest owner decision — runtime chat lifecycle
+
+Read the new owner decision in SYSTEM_GUI_AGREEMENTS.md and priority implementation delta in WORKLIST.md. Chat creation/edit is runtime, binding resolution at execution start, existing queue shared by alias; no restart fallback. Source changes and owner tests pending. Remaining GUI/canonical/admission gates still open.
+
+---
+
 # Latest preparation handover — 2026-12-26
 
 Read the new OneShot preparation checkpoint at the top of WORKLIST.md. Audit evidence and file-level implementation order are preserved there. Readiness remains FALSE pending the explicit gates. No implementation or runtime tests performed; no changed MetaModule packages to back up. Verify live HEAD before continuing.
