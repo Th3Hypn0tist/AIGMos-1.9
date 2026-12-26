@@ -1,3 +1,11 @@
+## Owner regression report — 2026-12-26
+
+- METAMODULE.views: restored the missing System Library view mirrors for Studio bindings and the three new editor components and included them in the explicit provision selection. Fixture installs all nine components and uses the selected collection item REST addresses, not obsolete singleton endpoints.
+- METAMODULE.chat_composition: the former fixture expected enqueue-time model binding for an unstarted request, contradicting the agreed start-time snapshot. The test now observes first provider invocation, queues a second turn before changing the model, then verifies that the first retains its active binding and the waiting turn uses the new one. The native Q execution path is unchanged. The reported generic Q_EXECUTION was consistent with the outdated mock assertion; exact failing line was not supplied.
+- Owner rerun pending; no runtime tests executed by assistant.
+
+---
+
 ## Follow-up — shared editor collections and Style
 
 Studio authoring now selects named definitions via the existing shared definition editor, not hardcoded example documents: routines (native & and #R, admitted/system rows read-only), prompts (#P), tools (#T, selected command inventory and inactive schema draft), MCP (#MCP and item-specific discovery), symbolic memory (selected $studio:memory scope only), role/chat collections and alias installed-model selection. Exact owner CS reads/writes/deletes; routine validation and inventory shared with the existing SITE editor. Alias Editor chooses an installed model pin through the Q-selected provider inventory, not external provider configuration. Studio adds a bindings.tmpl view while preserving existing view snapshots; component migration remains explicit/additive.

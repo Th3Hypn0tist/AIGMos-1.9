@@ -2489,7 +2489,8 @@ def test_metamodule_views():
         import_system_library(root, SOURCE_ROOT)
         provision_user_libraries(root)
         for module in ("routine_editor", "prompt_editor", "layout_editor", "tool_editor",
-                       "mcp_editor", "symbolic_memory", "studio"):
+                       "mcp_editor", "symbolic_memory", "alias_editor", "role_editor",
+                       "chat_editor", "studio"):
             package = root / "library/metamodules" / module
             import shutil
             source = SOURCE_ROOT / "library/metamodules" / module
@@ -2533,7 +2534,8 @@ def test_metamodule_views():
             check(call("install studio").is_failure(), "Implicit Studio component install")
             check(call("get $system.install:modules").is_failure(), "Failed install mutated records")
             for module in ("routine_editor", "prompt_editor", "layout_editor", "tool_editor",
-                           "mcp_editor", "symbolic_memory"):
+                           "mcp_editor", "symbolic_memory", "alias_editor", "role_editor",
+                           "chat_editor"):
                 call("install " + module).require_success()
             check(call("install undeclared").is_failure(), "Undeclared include admitted")
             check(call("install bad_cycle").is_failure(), "Cycle admitted")
@@ -2666,35 +2668,43 @@ def test_metamodule_views():
                                               call, call)
             assets = projection.assets()
             check(b"AIGMos Studio" in assets["/"][1], "Local authoring shell")
-            check(len(projection.docs) == 6, "Missing authoring selections")
+            check(set(projection.docs) == {"layout_editor", "routine_editor", "prompt_editor",
+                  "tool_editor", "mcp_editor", "symbolic_memory", "alias_editor",
+                  "role_editor", "chat_editor"}, "Missing or unexpected authoring selections")
             check("/lib/webengine/definition-editor.js" in assets, "Shared definition editor missing")
             mapping = projection.binding._mapping
-            status, _ = mapping.handle("GET", "/rest/document/mcp_editor/discover")
+            def item(editor, name):
+                return "/rest/document/" + editor + "/item-" + name.encode("ascii").hex()
+            discovery_route = item("mcp_editor", "filesystem:FS") + "/discover"
+            routine_route = item("routine_editor", "#R:studio.example")
+            prompt_route = item("prompt_editor", "studio.example")
+            memory_route = item("symbolic_memory", "architecture")
+            status, _ = mapping.handle("GET", discovery_route)
             check(status != 200, "Studio GET admitted discovery")
             methods.clear()
             with patch.object(discovery, "_rpc", fake_rpc):
-                status, body = mapping.handle("POST", "/rest/document/mcp_editor/discover", b"{}", "application/json")
+                status, body = mapping.handle("POST", discovery_route, b"{}", "application/json")
             check(status == 200 and json.loads(body)["tools"][0]["name"] == "read_file"
                   and methods == ["initialize","notifications/initialized","tools/list"],
                   "Studio did not share MCP discovery boundary")
-            status, body = mapping.handle("GET", "/rest/document/routine_editor")
+            status, body = mapping.handle("GET", routine_route)
             check(status == 200 and json.loads(body) == "", "New routine draft projection")
-            status, _ = mapping.handle("POST", "/rest/document/routine_editor",
+            status, _ = mapping.handle("POST", routine_route,
                 json.dumps("get $example\n").encode(), "application/json")
             check(status == 204 and call("get #R:studio.example").require_success().value ==
                   ["get $example"], "Routine line save")
-            status, _ = mapping.handle("POST", "/rest/document/prompt_editor",
+            status, _ = mapping.handle("POST", prompt_route,
                 json.dumps("Draft prompt").encode(), "application/json")
             check(status == 204 and call("get #P:studio.example").require_success().value ==
                   "Draft prompt", "Prompt projection save")
-            status, _ = mapping.handle("POST", "/rest/document/symbolic_memory",
+            status, _ = mapping.handle("POST", memory_route,
                 b'{"value":7}', "application/json")
             check(status == 204 and call("get $studio:memory:architecture").require_success().value ==
                   {"value":7}, "Module-owned memory")
             status, _ = mapping.handle("POST", "/rest/document/unknown",
                 b'{"anything":1}', "application/json")
             check(status != 204, "Unselected route admitted")
-            status, _ = mapping.handle("POST", "/rest/document/routine_editor",
+            status, _ = mapping.handle("POST", routine_route,
                 json.dumps("unselected.command").encode(), "application/json")
             check(status != 204 and call("get #R:studio.example").require_success().value ==
                   ["get $example"], "Invalid routine replaced saved value")
@@ -2789,6 +2799,7 @@ def test_metamodule_chat_composition():
     digest = "a" * 64
     alternate = "b" * 64
     other_digest = "c" * 64
+    queued_a_started = threading.Event()
     class Provider:
         def __init__(self, alias):
             self.alias = alias
@@ -2809,6 +2820,8 @@ def test_metamodule_chat_composition():
                 assert profile["max_tokens"] == 2048
             if request["messages"][-1]["content"] in ("provider-next", "runner", "queued-a"):
                 assert profile["provider"] == "second" and profile["digest"] == other_digest
+            if request["messages"][-1]["content"] == "queued-a":
+                queued_a_started.set()
             if request["messages"][-1]["content"] == "queued-b":
                 assert profile["model"] == "fixture" and profile["num_ctx"] == 4096
             if request["messages"][-1]["content"] == "world":
@@ -3176,8 +3189,20 @@ def test_metamodule_chat_composition():
             check(history.get("4", {}).get("response") == "Hello runner",
                   "Event/runner routine failed to complete Q turn")
             first = boot.execute("q $Q:jeeves_chat queued-a").require_success()
-            boot.execute('set $jeeves_chat:model null').require_success()
+            # Wait for the first request to reach the provider, so its
+            # immutable start-time binding is already captured. No extra
+            # scheduler step after observing the event before rebinding.
+            deadline = time.monotonic() + 8
+            while not queued_a_started.is_set() and time.monotonic() < deadline:
+                boot.step()
+                if first.poll() is not None:
+                    first.poll().require_success()
+                    break
+                queued_a_started.wait(.002)
+            check(queued_a_started.is_set() and first.poll() is None,
+                  "First queued Q turn did not reach active execution")
             second = boot.execute("q $Q:jeeves_chat queued-b").require_success()
+            boot.execute('set $jeeves_chat:model null').require_success()
             deadline = time.monotonic() + 8
             while time.monotonic() < deadline and (first.poll() is None or second.poll() is None):
                 boot.step()
@@ -3187,7 +3212,7 @@ def test_metamodule_chat_composition():
                   and first.poll().value["context"]["digest"] == other_digest
                   and second.poll().require_success().value["context"]["provider"] == "ollama"
                   and second.poll().value["context"]["model"] == "fixture",
-                  "Queued model selection changed after admission")
+                  "Active model snapshot or waiting-job start-time binding changed")
         finally:
             boot.close()
 
