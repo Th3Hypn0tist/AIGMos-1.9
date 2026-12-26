@@ -1,3 +1,25 @@
+## OneShot source implementation checkpoint — 2026-12-26
+
+Source increments on coderunner: e8f7d804 (runtime Q/chat, roles, Studio), e357e65a (install-time admission), f2e5b6b6 (shared editor collections and scoped Style). See [ONESHOT_IMPLEMENTATION.md](ONESHOT_IMPLEMENTATION.md) for current behavior and migration.
+
+- [x] Local runtime #CHAT owner admission, immutable at-start Q binding snapshot, existing alias queue and live SymbolViewer selection.
+- [x] Install-time chat declaration admission and explicit additive migration using existing selected adapters.
+- [x] Studio nine-component composition and shared selected definition editor; aliases select installed model pins.
+- [x] WebEngine selected projection and scoped package Style tokens/CSS; default Style refinements.
+- [ ] Owner runs native tests and browser acceptance; verify live second chat, shared and independent histories, stale alias, denied operations and migration.
+- [ ] Protected AC-enabled runtime composition: existing static paths preserved, not converted.
+- [ ] Complete CS operation coverage and formal canonical correspondence; existing selected CS only, no locked model changes.
+- [ ] Project memory selection/grants and complete GUI acceptance.
+- [ ] Refresh one-way MetaModule source backup for latest package changes (previous backup 8d1fd7b9; latest cross-repository write blocked by automated review, awaiting approval).
+
+IMPLEMENTATION = PARTIAL_SOURCE_IMPLEMENTED
+CANONICAL_VALIDATION = NOT_EXECUTED
+RUNTIME_TESTING = OWNER_ONLY / NOT_EXECUTED
+
+The older preparation checkpoint below is historical. Implementation is not an acceptance pass.
+
+---
+
 ## FINAL OneShot implementation gate — 2026-12-26
 
 The four remaining preparation items have been completed as a source audit and translated into a single executable worklist: [FINAL_ONESHOT.md](FINAL_ONESHOT.md). This is the controlling implementation order; older unchecked audit gates and restart fallback proposals below are historical, not remaining tasks.
