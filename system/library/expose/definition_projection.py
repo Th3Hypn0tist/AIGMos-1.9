@@ -187,6 +187,8 @@ class DefinitionProjection:
                 raise ValueError("Invalid authoring declaration")
             if spec["mode"] == "chat":
                 spec["target"] = self.chat_target
+            elif spec["mode"] == "memory" and spec["target"] == "$studio:memory" and self.chat_target == "#BOT":
+                spec["target"] = "#BOT:SM"
             ids = []
             def visit(node):
                 if node["type"] == "panel":
@@ -244,9 +246,17 @@ class DefinitionProjection:
         return mode in ("role", "routine", "prompt", "tool") and re.split(r"[:.]", name)[0].casefold() == "system"
 
     def _root(self, mode):
-        return self.chat_target if mode == "chat" else _COLLECTION_ROOTS.get(mode)
+        if mode == "chat":
+            return self.chat_target
+        if mode == "memory" and self.chat_target == "#BOT":
+            return "#BOT:SM"
+        return _COLLECTION_ROOTS.get(mode)
 
     def _name_allowed(self, mode, name):
+        if mode == "memory" and self.chat_target == "#BOT":
+            return (name == "#" or (type(name) is str and len(name) <= 256
+                    and re.fullmatch(_SEG + r"(?::" + _SEG + r")*", name) is not None
+                    and all(len(part) <= 64 for part in name.split(":"))))
         return (self._collection_name(mode, name) and not
                 (mode == "chat" and self.chat_target == "#BOT" and
                  name.casefold() in ("system", "q", "sm")))
@@ -266,6 +276,12 @@ class DefinitionProjection:
         if name.encode("ascii").hex() != suffix[5:] or not self._name_allowed(spec["mode"], name):
             raise ValueError("Invalid definition name")
         return spec, name
+
+    @staticmethod
+    def _item_target(spec, name):
+        if spec["mode"] == "memory" and spec["target"] == "#BOT:SM" and name == "#":
+            return spec["target"]
+        return spec["target"] + ":" + name
 
     def _discover_target(self, address, prefix):
         base = address[:-9]
@@ -330,10 +346,13 @@ class DefinitionProjection:
             if name is None:
                 refs = self.restricted("ls " + target + "*").require_success().value
                 prefix = target + ":"
-                return success([{"name": ref[len(prefix):], "read_only": self._readonly(mode, ref[len(prefix):])}
-                                for ref in refs if type(ref) is str and ref.startswith(prefix)
-                                and self._name_allowed(mode, ref[len(prefix):])])
-            result = self.restricted("cat " + target + ":" + name)
+                entries = [{"name": ref[len(prefix):], "read_only": self._readonly(mode, ref[len(prefix):])}
+                           for ref in refs if type(ref) is str and ref.startswith(prefix)
+                           and self._name_allowed(mode, ref[len(prefix):])]
+                if mode == "memory" and target == "#BOT:SM":
+                    entries.insert(0, {"name": "#", "read_only": False})
+                return success(entries)
+            result = self.restricted("cat " + self._item_target(spec, name))
             if result.is_failure() and result.error.record["code"] == "STATE_MISSING":
                 if mode == "chat":
                     return success({"alias":"default", "root":("#BOT:" if target == "#BOT" else "$Q:")+name, "input":"$"+name+":input",
@@ -386,7 +405,7 @@ class DefinitionProjection:
             mode = spec["mode"]
             if name is None or len(_encode(value)) > _LIMIT or self._readonly(mode, name):
                 raise ValueError("Invalid writable definition")
-            target = spec["target"] + ":" + name
+            target = self._item_target(spec, name)
             if mode == "routine":
                 inventory = routine_inventory(self.restricted)
                 if inventory.get(name, False) or name.casefold().startswith("#r:system:"):

@@ -64,15 +64,28 @@ class _LocalJob:
         self._model_resource = model_resource
         self._active = True
         self._qc_target, self._qc_refs = None, frozenset()
+        self._bot_execute = None
 
-    def bind_chat(self, context, model_resource):
+    def bind_chat(self, context, model_resource, *, bot_execute=None):
         """One execution-scoped local capability; never union chat scopes."""
         if not self._active or self._model_resource is not None or self._qc_target is not None:
             raise ValueError("Q job already bound")
         if not isinstance(context, LocalQContext):
             raise ValueError("Invalid local Q context")
+        if bot_execute is not None and not callable(bot_execute):
+            raise ValueError("Invalid BOT execution capability")
         self._context = context
         self._model_resource = model_resource
+        self._bot_execute = bot_execute
+
+    def execute_bot(self, line):
+        """Private selected BOT capability, not operator result publication.
+
+        Never invoked by provider text or the existing ToolDispatch loop.
+        """
+        if not self._active or self._bot_execute is None:
+            raise ValueError("Unselected BOT operation")
+        return self._bot_execute(line)
 
     def valid(self):
         return self._active
@@ -100,3 +113,4 @@ class _LocalJob:
 
     def close(self):
         self._active = False
+        self._bot_execute = None

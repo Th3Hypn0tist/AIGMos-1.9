@@ -25,10 +25,12 @@ from system.library.commands.run.validate import bind as bind_run_validate
 from system.library.commands.event.emit import bind as bind_event_emit
 
 
-def register(registry, errors, state, ter, expose, expressions=None, *, writers=None):
+def register(registry, errors, state, ter, expose, expressions=None, *, writers=None, scoped_publish=None):
     owners = dict(writers or {})
 
     def publish(address, value, context):
+        if scoped_publish is not None and scoped_publish(address, value):
+            return
         owner = owners.get(address.split(":", 1)[0])
         if owner is not None:
             owner(address, value, context).require_success()

@@ -37,7 +37,8 @@ function open(page) {
     const options={title:page.title,fixed:page.target,read:()=>request(page),
                    save:(_name,value)=>request(page,value,true)};
     const roots={chat:'#CHAT',role:'#ROLE',alias:'Q',routine:'#R',prompt:'#P',tool:'#T',mcp:'#MCP',memory:'$studio:memory'};
-    if(page.target===roots[page.mode]||(page.mode==='chat'&&page.target==='#BOT')){
+    const sharedMemory=page.mode==='memory'&&page.target==='#BOT:SM';
+    if(page.target===roots[page.mode]||(page.mode==='chat'&&page.target==='#BOT')||sharedMemory){
       const item=name=>'/item-'+Array.from(name,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
       delete options.fixed;
       options.list=()=>request(page,undefined,false,'/list');
@@ -46,6 +47,7 @@ function open(page) {
       options.hierarchy=!['chat','alias','memory'].includes(page.mode);
       options.maxName=256;
       options.validateName=name=>{
+        if(sharedMemory)return name==='#'||(/^[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*$/.test(name)&&name.split(':').every(part=>part.length<=64));
         if(page.mode==='alias'||/^system(?:[:.]|$)/i.test(name))return false;
         if(page.mode==='routine')return /^&[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/.test(name)||/^#R:(?!system(?:[:.]|$))[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*(?:\.[A-Za-z0-9_-]+)*$/i.test(name);
         if(['chat','memory'].includes(page.mode))return /^[A-Za-z0-9_-]{1,64}$/.test(name);

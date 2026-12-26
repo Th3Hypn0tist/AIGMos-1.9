@@ -1,3 +1,16 @@
+## BOT OneShot — implementation increment 2 (2026-12-26)
+
+**P1/P2 PARTIAL — local selected actor capability and shared Studio memory.**
+- Selected AC-free native BOT jobs capture a private execution capability at actual Q start from the owner-admitted identity and a current definition snapshot. No identity in CS arguments, no new command or provider-text execution. Closed jobs and revoked/changed definitions cannot exercise it. Human Q history publication remains separately selected.
+- Existing BASIC registry/dispatcher handles exact get/set/cp/state.copy/delete; the selected state facade resolves mutation destinations through STATE resource identity, requires exact #BOT mount plus own payload or shared SM, and bypasses authority-bearing owner writers only after that guard. The own declaration and the Q-owned completed-turn chat branch are reserved from BOT mutation. Cross-BOT reads remain ordinary selected STATE reads (future AC policy). All other heads including add, run, event, import, installation and external tool/MCP invocation are unselected. No nested/deferred BOT execution or tree/input capability admitted; restricted dispatcher ceiling unchanged.
+- Only inside that private scoped execution, exact # and #:descendant address #BOT:SM and its descendants. Existing explicit JSON set/get/cp/delete work; legacy bare-alias assignment sugar (# = ...) and add are not enabled. Human CS continues to interpret # normally.
+- Existing Studio Symbolic Memory authoring collection selects #BOT:SM when the BOT mount is selected, exposes the exact root as item # and named/nested descendants, and uses ordinary human CS. Without BOT selection it retains $studio:memory. Existing project and legacy Studio memory are not deleted or copied; legacy Studio memory remains reachable by ordinary CS when the editor selects BOT memory. Current local SITE SymbolViewer already accepts an explicit symbol #BOT:SM; no package layout change in this increment.
+- Regression source covers private capability lifecycle, owner-writer isolation, resolved mount mismatch, exact prefix collision, own/shared writes, cross-BOT/owner/Q-history denial, nested/control/external command rejection, legacy restricted ceiling, unchanged human path, shared root and nested Studio editor routing. Python/JS syntax checked only; no runtime tests executed. No new dependency or locked contract changes.
+
+Remaining: actual supported model-facing dispatch binding (provider text remains inert), AC-active actor composition, nested/deferred BOT-safe admission if needed, full mutation closure and operator acceptance. P3/P4 system/Coder prompts and remaining GUI composition/backup still open. No changed MetaModule package in this increment.
+
+---
+
 ## BOT OneShot — implementation increment 1 (2026-12-26)
 
 P1 storage/binding slice implemented; **P1 remains PARTIAL**.

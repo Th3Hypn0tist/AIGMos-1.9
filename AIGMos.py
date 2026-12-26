@@ -856,6 +856,91 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, 
     return inventory, resolve, publish, restore, prepare_install
 
 
+class BotCommandScope:
+    """Trusted CP composition of existing BASIC commands, never model CSi ingress.
+
+    A selected job can receive this private capability. The original registry,
+    dispatcher and STATE owners remain authoritative. No general tool, event,
+    runner, nested execution or atomic-tree capability is selected here.
+    """
+    _HEADS = frozenset(("get", "set", "cp", "state.copy", "delete"))
+
+    def __init__(self, state, errors):
+        from contextvars import ContextVar
+        self._state, self._errors = state, errors
+        self._actor = ContextVar("aigmos_bot_actor", default=None)
+
+    def capture(self, identity, execute):
+        from system.cm.q.chat import bot_identity
+        from system.hc.cs.parser import parse_line
+        if not bot_identity(identity) or self._actor.get() is not None:
+            raise ValueError("Invalid selected BOT actor")
+        root = "#BOT:" + identity
+        present, definition = self._state.get_entry(root)
+        if (not present or type(definition) is not dict or definition.get("root") != root
+                or self._state.resource_identity(root, "storage") != ("#BOT", identity)):
+            raise ValueError("Unselected BOT actor")
+
+        def admitted(line):
+            if self._actor.get() is not None:
+                raise ValueError("Nested BOT execution is not selected")
+            name, _ = parse_line(line)
+            if name not in self._HEADS:
+                raise ValueError("Unselected BOT command")
+            if self._state.get_entry(root) != (True, definition):
+                raise ValueError("BOT admission changed")
+            token = self._actor.set(identity)
+            try:
+                return execute(line)
+            finally:
+                self._actor.reset(token)
+        return admitted
+
+    def _address(self, address):
+        if self._actor.get() is not None:
+            if address == "#":
+                return "#BOT:SM"
+            if address.startswith("#:"):
+                return "#BOT:SM" + address[1:]
+        return address
+
+    def _destination(self, address):
+        actor = self._actor.get()
+        address = self._address(address)
+        if actor is not None:
+            mount, key = self._state.resource_identity(address, "storage")
+            parts = key.split(":")
+            own_data = (len(parts) > 1 and parts[0] == actor and parts[1] != "chat")
+            shared = parts[0] == "SM"
+            if (mount != "#BOT" or address != "#BOT:" + key
+                    or not (own_data or shared)):
+                self._errors.fail("BOT_SCOPE", "BOT write destination rejected", "Q")
+        return address
+
+    def get_entry(self, address):
+        return self._state.get_entry(self._address(address))
+
+    def set(self, address, value):
+        self._state.set(self._destination(address), value)
+
+    def delete(self, address):
+        self._state.delete(self._destination(address))
+
+    def publish(self, address, value):
+        """Guard selected BOT payload before any authority-bearing owner writer."""
+        if self._actor.get() is None:
+            return False
+        self.set(address, value)
+        return True
+
+    def __getattr__(self, name):
+        # Human BASIC composition retains the existing selected state facade.
+        # BOT gets only the explicit operations above, never tree/input writes.
+        if self._actor.get() is not None:
+            raise AttributeError("Unselected BOT state operation")
+        return getattr(self._state, name)
+
+
 def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
     from system.cm.q.local import LocalQContext
     from system.cm.q.profiles import Profiles, local_owner
@@ -880,7 +965,10 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
             model = q.resource("model", profile)
             detached = LocalQContext(execute, restricted, commands, resources, inputs, (binding.target,),
                                      (binding.prompt_scope,) if binding.prompt_scope else (), providers=q.locality)
-            job.context.bind_chat(detached, model)
+            scope = getattr(q, "local_bot_scope", None)
+            bot_execute = (scope.capture(row["identity"], execute)
+                           if scope is not None and binding.root == "#BOT:" + row["identity"] else None)
+            job.context.bind_chat(detached, model, bot_execute=bot_execute)
             return binding, profile, roles
         except (ValueError, KeyError, TypeError):
             errors.fail("Q_CONFIG", "Chat admission changed or invalid", "Q")
@@ -1086,7 +1174,13 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                     state.set(ref, value)
                     return success()
                 writers["#ROLE"] = save_role
-        names = register(registry, errors, state, ter, expose, writers=writers)
+        # Only the selected local Q/#BOT composition gets the private BOT
+        # capability. Human ingress and other command owners retain state.
+        scope = BotCommandScope(state, errors) if q is not None and "#BOT" in config["state"]["bindings"] else None
+        if q is not None:
+            q.local_bot_scope = scope
+        names = register(registry, errors, scope if scope is not None else state, ter, expose, writers=writers,
+                         scoped_publish=scope.publish if scope is not None else None)
         register_expose(registry, errors, expose)
         register_help(registry, errors)
         if test_enabled:

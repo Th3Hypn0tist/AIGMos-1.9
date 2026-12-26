@@ -3269,8 +3269,114 @@ def test_metamodule_chat_composition():
             boot.close()
 
 
+def test_bot_command_scope():
+    from AIGMos import BotCommandScope
+    from system.cm.q.local import LocalQContext
+    from system.hc.cs.dispatcher import Dispatcher
+    from system.hc.cs.command_registry import CommandRegistry
+    from system.lib.contracts.errors import ErrorSystem
+    from system.lib.contracts.logging import LogSystem
+    from system.library.commands.basic import register
+
+    class StateFixture:
+        def __init__(self):
+            self.rows = {"#BOT:alpha": {"root": "#BOT:alpha"},
+                         "#BOT:beta": {"root": "#BOT:beta"},
+                         "#BOT:alpha:chat": {"history": "operator-owned"}}
+
+        def resource_identity(self, address, profile):
+            assert profile == "storage"
+            if address == "#BOT:alpha:redirect":
+                return "#OTHER", "alpha:redirect"
+            if address.startswith("#BOT:"):
+                return "#BOT", address[5:]
+            return "$SQLITE", address
+
+        def get_entry(self, address):
+            return address in self.rows, self.rows.get(address)
+
+        def set(self, address, value):
+            self.rows[address] = value
+
+        def delete(self, address):
+            self.rows.pop(address, None)
+
+        def list_references(self, prefix):
+            return sorted(address for address in self.rows if address.startswith(prefix))
+
+    state, errors = StateFixture(), ErrorSystem()
+    scope = BotCommandScope(state, errors)
+    registry = CommandRegistry()
+    owner_writes = []
+
+    def owner(ref, value, context):
+        from system.hc.cs.outcome import success
+        owner_writes.append(ref)
+        state.set(ref, value)
+        return success()
+
+    register(registry, errors, scope, None, None, writers={"#BOT": owner},
+             scoped_publish=scope.publish)
+    registry.seal()
+    cs = Dispatcher(registry, errors, LogSystem())
+    context = LocalQContext(cs.execute, cs.execute_restricted, ("q",), (), (), ())
+    alpha = context.capture_deferred("q")
+    alpha.bind_chat(context, "model:ollama:fixture", bot_execute=scope.capture("alpha", cs.execute))
+    beta = context.capture_deferred("q")
+    beta.bind_chat(context, "model:ollama:fixture", bot_execute=scope.capture("beta", cs.execute))
+
+    alpha.execute_bot('set # {"shared":true}').require_success()
+    alpha.execute_bot('set #:note "shared note"').require_success()
+    check(beta.execute_bot("get #").require_success().value == {"shared": True}, "Shared BOT alias")
+    beta.execute_bot("cp #:note #BOT:beta:note").require_success()
+    check(state.rows["#BOT:beta:note"] == "shared note", "BOT copy destination")
+    alpha.execute_bot("cp #BOT:beta:note #BOT:alpha:note").require_success()
+    for line in ('set #BOT:beta:note 1', 'set #BOT:alpha2:note 1',
+                 'set #BOT:alpha {}', 'set #BOT:alpha:chat {}',
+                 'set #BOT:alpha:redirect 1', 'set $outside 1',
+                 'cp #:note #BOT:beta:note', 'state.copy #:note $outside',
+                 'delete #BOT:beta:note', 'delete #BOT:alpha'):
+        check(alpha.execute_bot(line).is_failure(), "BOT boundary accepted " + line)
+    for line in ("run nested", "event.emit nested", "import.code x #BOT:alpha",
+                 "add #BOT:alpha:note value", "tool.invoke x"):
+        rejects(lambda line=line: alpha.execute_bot(line), "Unselected BOT command")
+    check(not owner_writes, "BOT invoked owner writer")
+    check(state.rows["#BOT:beta:note"] == "shared note", "Rejected BOT changed other state")
+    check(state.rows["#BOT:alpha:chat"] == {"history": "operator-owned"}, "BOT rewrote history")
+    alpha.execute_bot("delete #BOT:alpha:note").require_success()
+    check("#BOT:alpha:note" not in state.rows, "Own BOT delete")
+    check(cs.execute_restricted("set #BOT:alpha:note 1").is_failure(), "Restricted ceiling widened")
+    cs.execute('set #BOT:beta:note "human"').require_success()
+    check(owner_writes == ["#BOT:beta:note"], "Human owner writer changed")
+    check(cs.execute("get #").is_failure(), "BOT alias leaked into human ingress")
+    # The existing Studio definition editor addresses the same SQLite symbol,
+    # including the root value, without reinterpreting human CS "#".
+    from system.library.expose.definition_projection import DefinitionProjection
+    projection = DefinitionProjection(".", ".", 8885, errors, cs.execute, cs.execute_restricted,
+                                      selected_layouts=lambda _: (), public_assets=lambda *_: {},
+                                      chat_target="#BOT")
+    projection.docs["symbolic_memory"] = {"mode": "memory", "target": "#BOT:SM"}
+    listing = projection.read("?REST:document:symbolic_memory:list").require_success().value
+    check({row["name"] for row in listing} == {"#", "note"}, "Shared memory editor listing")
+    root_item = "symbolic_memory:item-23"
+    check(projection.read("?REST:document:" + root_item).require_success().value ==
+          {"shared": True}, "Shared memory editor root")
+    projection.write("#REST:document:" + root_item, {"studio": True}).require_success()
+    check(beta.execute_bot("get #").require_success().value == {"studio": True}, "Studio BOT memory sharing")
+    nested = "symbolic_memory:item-" + "project:note".encode("ascii").hex()
+    projection.write("#REST:document:" + nested, "nested").require_success()
+    check(alpha.execute_bot("get #:project:note").require_success().value == "nested",
+          "Studio BOT nested memory sharing")
+    alpha.close()
+    rejects(lambda: alpha.execute_bot("get #"), "Unselected BOT operation")
+    state.delete("#BOT:beta")
+    rejects(lambda: beta.execute_bot("get #"), "BOT admission changed")
+    beta.close()
+
+
 BUILD_CASES = (
     ("BUILD.dialects", test_dialects),
+    ("BOT.command_scope", test_bot_command_scope),
     ("BUILD.declaration_errors", test_declaration_errors),
     ("BUILD.closure_cycles", test_closure_and_cycles),
     ("BUILD.import_target", test_import_and_target),
