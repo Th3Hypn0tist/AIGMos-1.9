@@ -1,3 +1,27 @@
+## Integrated audit checkpoint — 2026-12-26
+
+Source-confirmed findings (not runtime-tested):
+- Q worker already snapshots history, resolves prompt/history before provider invocation, validates model pin and response correlation, reauthorizes completion and rejects concurrent history mutation with Q_CHAT_CHANGED. Preserve these mechanisms.
+- AIGMos.py local_chat_selection rejects duplicate aliases and derives package-owned root/input/scopes; attach_local_q builds static resource sets and role-to-alias mapping. Replace BOOT-only chat selection with runtime owner admission, not unrestricted symbol access.
+- LocalQContext uses frozen command/resource/input/output sets; _LocalJob pins model resource. Refactor to exact execution-scoped admission, retaining AC-free local operator boundary and separate live AC authorization.
+- Concurrent.step reserves backend group before Worker.start; ensure resolved execution profile and reserved group agree. Do not bypass capacity or cancellation fencing.
+- WebEngine symbolviewer branch has refresh() and setInterval(refresh,1000); retain projection mechanism, verify selected symbol and authorization for new instances.
+- WebGUI framework contract is concept-free structural DOM, no application state or host-domain dependencies; root webgui.js public entry. Style owns visual tokens/themes and .wg-/.we- presentation, not behavior or domain selectors. WebEngine owns composition semantics. Scoped package overrides must not mutate shared defaults.
+- CS existing registry, typed routing and cp remain the implementation path. Studio remains composition of independent editors; Chat Editor owns bindings, Layout Editor owns .tmpl. Installer migration must preserve local edits and history.
+
+### Remaining preparation / implementation gates
+- [ ] Verify runtime owner admission and DWH mount mapping for chat definitions, history and scopes; no speculative symbol changes.
+- [ ] Verify exact CS adapter operation permissions and canonical compatibility against actual CCF/NodeTypes/Dependency Rules contents and repository pins. Earlier claims of complete canonical verification are not substantiated by recorded tool reads.
+- [ ] Inspect WebEngine selected action admission, Studio component migration and scoped style asset path; retain compatibility routes until replacements and safe migration exist.
+- [ ] Consolidate final OneShot sequence and owner acceptance cases; no autonomous runtime tests.
+
+ONESHOT_READY = FALSE
+IMPLEMENTATION_AUDIT = PARTIAL
+RUNTIME_TESTING = NOT_EXECUTED
+No source changes or package backup required for this documentation checkpoint.
+
+---
+
 ## Owner decision — runtime chat composition and Q execution boundary (2026-12-26)
 
 Supersedes earlier BOOT-bound chat selection and proposed restart fallback.
