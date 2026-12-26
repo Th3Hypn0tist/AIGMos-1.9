@@ -426,3 +426,6 @@ See latest WORKLIST section. BASIC cat, typed navigation roots and prefix, TER r
 
 ### Owner-reported source validation correction
 - Fixed forbidden direct SYMBOL_SYNTAX imports in Q chat/local and WEB_AUTHORING SITE projection: use the existing HC.CS parser interface, which already owns the allowed SYMBOL_SYNTAX edge. The same shared lexical validator is retained. No dependency-rule changes and no additional implementation. Runtime verification remains owner-run.
+
+### Jeeves capability expansion — next implementation backlog (2026-12-26)
+Owner requested functional coverage of Unsloth-style chat capabilities in the existing AIGMos architecture. See WORKLIST.md, "Jeeves Chat capability parity — composition-first backlog", C0–C10: shared prerequisites, dynamic admitted action menu, saved/enhanced prompts, Tools/MCP/apps/search/browser, attachments/Library, file chat, symbolic memory/skills, character/assistant/compare chat, research/image composition, exports and acceptance/backup. Native presentation, reusable MetaModules, explicit bindings and owner admission; no copied UI, additional runtime or invented contract. Prior outstanding OneShot gates remain open. No implementation or tests in this planning commit. Owner runs runtime verification locally.
