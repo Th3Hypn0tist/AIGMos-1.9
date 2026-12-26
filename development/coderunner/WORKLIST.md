@@ -773,3 +773,45 @@ See [ONESHOT_IMPLEMENTATION.md](ONESHOT_IMPLEMENTATION.md) for implemented scope
 test-only commit, exact legacy comparison evidence, outstanding contract gaps
 and local SITE migration. Do not mark the entire OneShot complete until owner
 verification and the explicitly remaining features are closed.
+
+
+## Active OneShot — CS navigation and project-scoped memory tools (2026-12-26)
+
+Latest owner direction; supersedes conflicting editor inventory and navigation proposals. Previous OneShot remains partially verified. Owner reported METAMODULE.chat_composition: Native routine save HTTP 500 REST_EXECUTION after c6303b730cbd2ce9ddab6cf5d1e11c78ea598dd4. Exact failing operation not confirmed. Source inspection confirms site_projection.py _routine_inventory recursively walks #R and #R:system, scans ls $SQLITE and uses require_success before saving. Current ls delegates almost entirely to state.list_entries; this is structural drift, not proof of the exact HTTP failure. Do not patch around it in the editor.
+
+### 1. Semantic reference
+- [ ] Reopen AIGMos 1.8 new(3).zip (original ls.py, cat.py, state_ops.py, symbol_rules.py, COMMANDS.md, SYMBOLS.md); compare exact behavior and result shapes to current branch. If archive unavailable, report blocker rather than reconstruct from assumptions.
+- [ ] Preserve intentional 1.9 changes, existing parser, STATE/DWH/TER/Expose owners and authority boundaries. Command delegates by resource type, not generic stored data.
+
+### 2. Restore ls
+- [ ] Restore no-argument primitive inventory; typed roots $, #, &, !, @, |; preserve current > Expose inventory. Verify exact supported types against reference.
+- [ ] Restore immediate children, prefix search (e.g. ls $foo*), colon hierarchy and dot-as-name semantics; distinguish missing from existing empty. Verify exact result shapes.
+- [ ] Delegate trigger/event/layout and other resource navigation to their actual owners. No physical adapter address required by callers, no parallel registry.
+
+### 3. Restore cat
+- [ ] Register cat as universal typed inspection; preserve ordered routine contents, inspect active resources via their owners, verify all reference-supported types.
+- [ ] Compare get/cat semantics and share implementation where equivalent without breaking existing consumers.
+- [ ] Update BASIC registration, manifests, bindings and read effects. Single parser, no new AC integration.
+
+### 4. Correct Routine Editor and other projections
+- [ ] Replace editor-owned recursive inventory and ls $SQLITE with ls & and existing library mechanisms; cat for inspection. Preserve system library RO, admitted runner protection, TER validation, ordered .cs commands and all routine visibility.
+- [ ] Trace exact Native routine save failure; retain safe REST response and useful internal diagnosis, no error masking or weakened assertions.
+- [ ] Audit Prompt (#P), Alias (KV), Tool (#TOOL), MCP (#MCP), Role (ChatRole), Symbolic Memory and SymbolViewer; use shared ls/cat where semantically appropriate, preserve resource ownership and routine-based editor actions. No duplicate mechanisms.
+
+### 5. Project-scoped #TOOL ls and cat
+- [ ] Add two read-only System Library tool definitions using existing TOOL format and Q/TOOL binding mechanism. System CS ls/cat navigate authorized system resources; AI tools navigate ONLY the bound project's symbolic memory.
+- [ ] Root is bound by trusted system/project context, never supplied or changed by AI. Use existing project binding; inspect actual mechanism before choosing address/schema. No general CS execution grant.
+- [ ] Proposed relative argument examples (not locked syntax): root #project:coder; tool ls -> CS ls #project:coder; ls tasks -> ls #project:coder:tasks; cat tasks:current -> cat #project:coder:tasks:current.
+- [ ] Validate relative references structurally; reject absolute symbols, command injection, traversal, wildcard escape, alias/mount redirection outside project. Enforce scope at execution boundary, not prompt. Same CS parser and command implementation. No writes, no new AC requirement; existing AC authority remains when active. Preserve optional role/bot tool bindings.
+- [ ] Secure by limitations: restrict addressable capability before authorization. No new dependencies or separate memory API.
+
+### 6. Contract-owned tests and local verification
+- [ ] Audit tests first, by resource type/contract owner; personalized instances are fixtures. Cover typed ls/cat, hierarchy, prefix, empty/missing, routine read/save and RO, project tools and scope escape/injection/write rejection, manifest evidence, error integrity. Preserve valid assertions; do not make tests define architecture.
+- [ ] Owner runs test all locally; no autonomous test execution or cloud runtime tests. Report actual remaining failures.
+
+### 7. Delivery
+- [ ] Update command documentation, WORKLIST, HANDOVER and implementation evidence; record gaps and decisions.
+- [ ] Commit coherent implementation to coderunner; AIGMos-1.9 remains SSOT. Backup complete changed MetaModule packages to AIGMos-metamodules with source commit/blob provenance, no runtime dependency/private state.
+- [ ] No new dependencies, parallel mechanisms, personalized exceptions, locked contract changes, silent installed SITE overwrite or new AC integration. Fill existing structure, KISS. Report blockers, commit and owner verification instructions.
+
+Status: documentation only. No ls/cat implementation or project tools committed by this note. Exact legacy result shapes, project binding and tool placement, and first failing HTTP operation remain to verify.
