@@ -131,7 +131,49 @@ try {
 """
 
 
-_SITE_PROJECTORS = b"""export function mountSiteProjector(slot, spec) {
+_SITE_PROJECTORS = b"""function mountProviderEditor(slot,request,before=null){
+    const box=document.createElement('details'), summary=document.createElement('summary');
+    const aliases=document.createElement('select'), name=document.createElement('input'), port=document.createElement('input');
+    const prepare=document.createElement('button'), command=document.createElement('textarea'), note=document.createElement('p');
+    const aliasLabel=document.createElement('label'), nameLabel=document.createElement('label'), portLabel=document.createElement('label');
+    summary.textContent='Provider aliases'; aliasLabel.textContent='Configured aliases'; aliasLabel.append(aliases);
+    nameLabel.textContent='Alias'; nameLabel.append(name); name.maxLength=64;
+    portLabel.textContent='Ollama loopback port'; portLabel.append(port); port.type='number';port.min=1;port.max=65535;
+    prepare.textContent='Prepare owner command'; command.readOnly=true; command.rows=2;
+    command.setAttribute('aria-label','Offline provider owner command'); note.setAttribute('role','status');
+    box.append(summary,aliasLabel,nameLabel,portLabel,prepare,command,note);slot.insertBefore(box,before);
+    let rows=[];
+    function fill(){
+      const row=rows.find(item=>item.alias===aliases.value);
+      name.value=row?row.alias:'';port.value=row?row.port:11434;command.value='';
+    }
+    box.ontoggle=async()=>{
+      if(!box.open)return;
+      try{
+        rows=await request('providers');
+        aliases.replaceChildren(new Option('New alias',''),...rows.map(row=>new Option(row.alias+' :'+row.port,row.alias)));
+        fill();note.textContent='Endpoint edits are offline owner operations. Stop AIGMos before applying.';
+      }catch(error){note.textContent=error.message;}
+    };
+    aliases.onchange=fill;
+    prepare.onclick=()=>{
+      const n=Number(port.value);
+      if(!/^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$/.test(name.value)||!Number.isInteger(n)||n<1||n>65535){
+        note.textContent='Invalid alias or port';return;
+      }
+      command.value='python3 AIGMos.py --q-provider '+name.value+' '+n;
+    };
+  }
+
+async function siteRequest(route,operation,value){
+  const options=value===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)};
+  const reply=await fetch('/rest/panel/'+route+'/'+operation, options);
+  if(!reply.ok)throw Error('Request rejected ('+reply.status+')');
+  return reply.status===204?null:reply.json();
+}
+export function mountSiteProjector(slot, spec) {
+  const request=(operation,value)=>siteRequest(spec.route,operation,value);
+  if(spec.kind==='provider_alias'){mountProviderEditor(slot,request);return true;}
   if (spec.kind !== 'chat') return false;
   const heading=document.createElement('h2'), history=document.createElement('div'), label=document.createElement('label');
   const input=document.createElement('textarea'), send=document.createElement('button'), status=document.createElement('p');
@@ -142,48 +184,59 @@ _SITE_PROJECTORS = b"""export function mountSiteProjector(slot, spec) {
   context.textContent='Context: unknown'; meter.hidden=true; meter.setAttribute('aria-label','Context usage');
   slot.append(heading,context,meter,history,label,send,status);
   let busy=false, loading=false, last='';
-  async function request(operation, value){
-    const options=value===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)};
-    const reply=await fetch('/rest/panel/'+spec.route+'/'+operation, options);
-    if(!reply.ok)throw Error('Request rejected ('+reply.status+')');
-    return reply.status===204?null:reply.json();
-  }
+  if(spec.provider_editor)mountProviderEditor(slot,request,history);
   if(spec.model_selector){
     const box=document.createElement('details'), summary=document.createElement('summary');
     const models=document.createElement('select'), ctx=document.createElement('input'), budget=document.createElement('input');
-    const apply=document.createElement('button'), note=document.createElement('p'), provider=document.createElement('p');
-    const modelLabel=document.createElement('label'), ctxLabel=document.createElement('label'), budgetLabel=document.createElement('label');
-    summary.textContent='Model settings'; modelLabel.textContent='Installed model'; modelLabel.append(models);
+    const apply=document.createElement('button'), note=document.createElement('p'), provider=document.createElement('select');
+    const providerLabel=document.createElement('label'), modelLabel=document.createElement('label'), ctxLabel=document.createElement('label'), budgetLabel=document.createElement('label');
+    summary.textContent='Model settings';providerLabel.textContent='Provider alias';providerLabel.append(provider);
+    modelLabel.textContent='Installed model'; modelLabel.append(models);
     ctx.type='number'; ctx.min=1; ctx.max=16777216; ctxLabel.textContent='Context capacity'; ctxLabel.append(ctx);
     budget.type='number'; budget.min=1; budget.max=1048576; budgetLabel.textContent='Output token limit'; budgetLabel.append(budget);
     apply.textContent='Select model'; apply.disabled=true; note.setAttribute('role','status');
-    box.append(summary,provider,modelLabel,ctxLabel,budgetLabel,apply,note); slot.insertBefore(box,history);
+    box.append(summary,providerLabel,modelLabel,ctxLabel,budgetLabel,apply,note); slot.insertBefore(box,history);
+    let selected=null, generation=0;
+    function modelOptions(names, model=''){
+      models.replaceChildren(new Option('Select model',''),...names.map(name=>new Option(name,name)));
+      models.value=names.includes(model)?model:'';apply.disabled=!models.value;
+    }
     async function readModels(){
-      apply.disabled=true;
+      const ticket=++generation;apply.disabled=true;
       try{
         const data=await request('model');
-        provider.textContent='Provider: '+data.provider;
-        models.replaceChildren(...data.models.map(model=>new Option(model,model)));
-        models.value=data.model; ctx.value=data.capacity; budget.value=data.max_tokens;
-        note.textContent=models.value?'Selected: '+data.model:'Selected model is not installed';
-        apply.disabled=false;
-      }catch(error){note.textContent=error.message;}
+        if(ticket!==generation)return;
+        selected=data;provider.replaceChildren(...data.providers.map(alias=>new Option(alias,alias)));
+        provider.value=data.provider;ctx.value=data.capacity;budget.value=data.max_tokens;
+        modelOptions(data.models,data.model);
+        note.textContent=data.inventory_available?(models.value?'Selected: '+data.model:'Selected model is not installed'):'Provider inventory unavailable';
+      }catch(error){if(ticket===generation)note.textContent=error.message;}
     }
     box.ontoggle=()=>{if(box.open)readModels();};
+    provider.onchange=async()=>{
+      const ticket=++generation,alias=provider.value;modelOptions([]);
+      try{
+        const names=await request('models-'+alias);
+        if(ticket!==generation)return;
+        modelOptions(names,selected&&selected.provider===alias?selected.model:'');
+        note.textContent=names.length?'Choose a model from '+alias:'No installed models';
+      }catch(error){if(ticket===generation)note.textContent=error.message;}
+    };
+    models.onchange=()=>{apply.disabled=!models.value;};
     apply.onclick=async()=>{
       const capacity=Number(ctx.value), max=Number(budget.value);
-      if(!models.value||!Number.isInteger(capacity)||!Number.isInteger(max)||
+      if(!provider.value||!models.value||!Number.isInteger(capacity)||!Number.isInteger(max)||
          capacity<1||capacity>16777216||max<1||max>1048576||max>capacity){
         note.textContent='Invalid model or token budget';return;
       }
-      apply.disabled=true;
+      apply.disabled=true;provider.disabled=true;models.disabled=true;
       try{
-        await request('model_select',{model:models.value,num_ctx:capacity,max_tokens:max});
+        await request('model_select',{provider:provider.value,model:models.value,num_ctx:capacity,max_tokens:max});
         meter.hidden=true; context.textContent='Context: unknown';
-        note.textContent='Selected for next turn; history retained.';
+        await readModels();note.textContent='Selected for next turn; history retained.';
         await refresh();
       }catch(error){note.textContent=error.message;}
-      finally{apply.disabled=false;}
+      finally{apply.disabled=!models.value;provider.disabled=false;models.disabled=false;}
     };
   }
   if(spec.prompts){

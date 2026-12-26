@@ -9,7 +9,7 @@ from system.boot import Boot
 from system.lib.contracts.errors import Error, ErrorSystem
 from system.library.adapters.mem import create_adapter as mem
 from system.library.commands.basic import register
-from system.cm.q.profiles import Profiles, owner_validator
+from system.cm.q.profiles import Profiles, owner_validator, local_owner, chat_model_profile
 from system.cm.q.roles import Roles
 
 
@@ -54,6 +54,28 @@ def test_profiles():
     assert Profiles(config, PROVIDERS).resolve("cloud")["digest"] is None
     assert Profiles({"default": profile(digest="sha256:" + "a" * 64)},
                     PROVIDERS).resolve("default")["digest"] == "a" * 64
+
+
+def test_local_provider_owner():
+    defaults = {"default": profile(), "second_chat": profile()}
+    specs, rows = local_owner(defaults)
+    assert specs == {"ollama":{"type":"ollama","port":11434}} and rows == defaults
+    specs["other"] = {"type":"ollama","port":11435}
+    config = {"version":2, "providers":specs, "profiles":defaults}
+    selected, rows = local_owner(config)
+    assert selected == specs and rows == defaults
+    locality = {name:"local" for name in selected}
+    base = Profiles(rows, locality).resolve("default")
+    model = {"provider":"other","model":"fixture:2","digest":"b"*64,"num_ctx":4096,"max_tokens":512}
+    assert chat_model_profile(base, model, locality)["provider"] == "other"
+    assert chat_model_profile(base, model, locality)["digest"] == "b"*64
+    assert Profiles(rows, locality).resolve("second_chat")["provider"] == "ollama"
+    legacy = {key:value for key,value in model.items() if key != "provider"}
+    assert chat_model_profile(base, legacy, locality)["provider"] == "ollama"
+    rejects(lambda: chat_model_profile(base, dict(model, provider="unselected"), locality))
+    rejects(lambda: local_owner(dict(config, providers={"ollama":{"type":"ollama","port":False}})))
+    rejects(lambda: local_owner(dict(config, providers={"ollama":{"type":"ollama","port":11434,
+                                                                 "host":"example.test"}})))
 
 
 def test_invalid_profiles():
@@ -186,6 +208,7 @@ def test_role_sources():
 
 Q_PROFILE_CASES = (("Q_PROFILE.exact_selection", test_profiles),
                    ("Q_PROFILE.invalid_config", test_invalid_profiles),
+                   ("Q_PROFILE.local_provider_owner", test_local_provider_owner),
                    ("Q_PROFILE.boot_selection", test_boot_selection),
                    ("Q_ROLE.pins_prompt", test_role_pins_and_prompt),
                    ("Q_ROLE.sources", test_role_sources))

@@ -9,6 +9,13 @@ Read CURRENT_ARCHITECTURE.md first. This list supersedes conflicting historical 
 - [ ] Owner runs regressions and verifies live browser behavior.
 - [ ] Provider Alias Editor, multi-chat shared provider setup, separate load/generation profiles, locked-contract migration and remaining P0/P1 closure.
 
+## Provider alias increment — 2026-12-26 (owner tests pending)
+- [x] One existing Q owner document supports separate local provider definitions and legacy queue/default model profiles. Explicit offline migration; no provider registry or BOOT write.
+- [x] Provider Alias Editor MetaModule view and reusable WebEngine projector, composed in Jeeves; endpoint add/update via offline owner command, loopback Ollama only.
+- [x] Per-chat provider/model selection among configured aliases, provider-specific inventory and digest, snapshot across queue and restart, existing chat history unchanged.
+- [x] Extend scripted BUILD and Ollama tests for provider alias isolation, migration, invalid selections and provider switching.
+- [ ] Owner runs regressions and live WebEngine check. Alias deletion, LAN/remote provider policy, Studio composition, independent multi-chat provisioning and load/generation profiles remain open.
+
 ## P0 — structural closure
 - [ ] Verify HEAD, pinned CCF/CW/NodeTypes/Dependency Rules, selected manifests and current source. Record actual CS registrations, providers, effects and duplicate commands.
 - [ ] Map Q provider alias, independent model/profile, parameter ownership, chat bindings and migration; preserve history and other chats.

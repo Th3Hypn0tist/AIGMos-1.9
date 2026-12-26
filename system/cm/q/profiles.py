@@ -91,9 +91,44 @@ def chat_model_profile(base, selection, providers):
     """
     if selection is None:
         return dict(base)
-    if type(selection) is not dict or set(selection) != {"model", "digest", "num_ctx", "max_tokens"}:
+    keys = {"model", "digest", "num_ctx", "max_tokens"}
+    if type(selection) is not dict or set(selection) not in (keys, keys | {"provider"}):
         raise ValueError("Invalid chat model selection")
-    return Profiles({"default": dict(base, **selection)}, providers).resolve("default")
+    # Earlier local chat overrides were always pinned on the implicit Ollama
+    # provider. Never reinterpret that digest under a different endpoint.
+    chosen = dict(selection)
+    chosen.setdefault("provider", "ollama")
+    if providers.get(chosen["provider"]) != "local":
+        raise ValueError("Unselected local provider")
+    return Profiles({"default": dict(base, **chosen)}, providers).resolve("default")
+
+
+def local_owner(config):
+    """Unpack the explicit local Q owner format; legacy maps stay valid.
+
+    The provider map describes adapters, not chat models. The profiles map
+    retains existing queue/boot defaults and is what the legacy Q core sees.
+    This format is selected only by the AC-free CP composition.
+    """
+    if type(config) is not dict:
+        raise ValueError("Invalid local Q owner")
+    if type(config.get("version")) is int:
+        if config["version"] != 2 or set(config) != {"version", "providers", "profiles"}:
+            raise ValueError("Invalid local Q owner version")
+        providers = config["providers"]
+        profiles = config["profiles"]
+    else:
+        providers = {"ollama": {"type": "ollama", "port": 11434}}
+        profiles = config
+    if (type(providers) is not dict or not 1 <= len(providers) <= 32
+            or any(not alias_name(alias) or len(alias) > 64 or alias.startswith("-") or type(row) is not dict
+                   or set(row) != {"type", "port"} or row["type"] != "ollama"
+                   or type(row["port"]) is not int or not 1 <= row["port"] <= 65535
+                   for alias, row in providers.items())):
+        raise ValueError("Invalid local provider aliases")
+    Profiles(profiles, {alias: "local" for alias in providers})
+    return ({alias: dict(row) for alias, row in providers.items()},
+            {alias: dict(row) for alias, row in profiles.items()})
 
 
 def owner_validator(providers):

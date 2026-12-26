@@ -69,3 +69,23 @@ existing Jeeves WebEngine Model settings panel to switch between two already
 installed models. The extended BUILD.local_jeeves_expose covers selection
 validation, profile snapshots, native usage, history and restart persistence.
 The assistant did not run application code or tests.
+
+## Provider alias increment — 2026-12-26
+
+The explicit local config/q.json version 2 wrapper separates provider alias
+definitions (type=ollama, loopback port) from the unchanged queue profiles.
+Legacy raw profile maps are valid. Only an explicit offline owner edit migrates
+the file; BOOT does not write or consult a parallel registry. The selected
+local composition validates the wrapper and passes the legacy profiles to Q.
+No active-AC contract change. Provider inventory and inference use the exact
+selected adapter identity; the chat's model selection now stores its provider
+alias as well as native model/digest/budgets.
+
+The shared WebEngine projector in Jeeves lists provider aliases and prepares
+the offline owner command. Its independent alias_editor MetaModule view can
+be composed into an interactive #SITE that selects a chat; the dedicated
+provider panel route is read-only and cannot send a chat command. Model settings
+switches between configured aliases and installed models live. Alias deletion,
+non-loopback endpoints, Studio's general editor composition, independent
+multi-chat setup and separate load/generation profiles remain pending.
+Native tests have been extended, not run; owner acceptance pending.

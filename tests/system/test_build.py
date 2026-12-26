@@ -2685,7 +2685,7 @@ def test_local_jeeves_expose():
     import threading
     import time
     import http.client
-    from AIGMos import build, SOURCE_ROOT, default_exposes, expose_options
+    from AIGMos import build, SOURCE_ROOT, default_exposes, expose_options, edit_local_provider
     from system.lib.onboarding import configuration, import_system_library, provision_user_libraries, library_bindings
     from system.lib.build.local_profile import Q_CP_ROOTS
     if os.name != "posix":
@@ -2695,20 +2695,27 @@ def test_local_jeeves_expose():
     check("system/cm/accesscore/engine.py" not in selected["selected"], "Local Q selected AC")
     digest = "a" * 64
     alternate = "b" * 64
+    other_digest = "c" * 64
     class Provider:
+        def __init__(self, alias):
+            self.alias = alias
         def installed(self):
+            if self.alias == "second":
+                return [("fixture:second", other_digest)]
             return [("fixture", digest), ("fixture:second", alternate)]
         def check_pin(self, profile):
-            return (profile["model"], profile["digest"]) in self.installed()
+            return profile["provider"] == self.alias and (profile["model"], profile["digest"]) in self.installed()
         def invoke(self, request, deadline):
             raise AssertionError("Unexpected structured inference")
         def chat(self, request, deadline):
             assert request["role"]["role_id"] == "jeeves"
             profile = request["profile"]
-            assert (profile["model"], profile["digest"]) in self.installed()
-            if request["messages"][-1]["content"] in ("next", "runner", "queued-a"):
+            assert self.check_pin(profile)
+            if request["messages"][-1]["content"] in ("next", "provider-next", "runner", "queued-a"):
                 assert profile["model"] == "fixture:second" and profile["num_ctx"] == 8192
                 assert profile["max_tokens"] == 2048
+            if request["messages"][-1]["content"] in ("provider-next", "runner", "queued-a"):
+                assert profile["provider"] == "second" and profile["digest"] == other_digest
             if request["messages"][-1]["content"] == "queued-b":
                 assert profile["model"] == "fixture" and profile["num_ctx"] == 4096
             if request["messages"][-1]["content"] == "world":
@@ -2723,6 +2730,11 @@ def test_local_jeeves_expose():
         provision_user_libraries(root)
         package = root / "library/metamodules/jeeves_chat"
         shutil.copytree(SOURCE_ROOT / "library/metamodules/jeeves_chat", package)
+        # Exercise the independent alias-editor panel in the existing SITE,
+        # without requiring a second Expose or granting its route chat rights.
+        template = package / "views/index.tmpl"
+        template.write_text(template.read_text().replace("</layout>",
+            '<row><provider_alias id="providers" alias="default"></row></layout>'))
         cfg = configuration(32, 32)
         cfg["state"]["bindings"].update(library_bindings())
         cfg["state"]["bindings"]["#SITE"] = {"adapter": "sqlite", "config": {"path": "site.sqlite"}}
@@ -2741,7 +2753,16 @@ def test_local_jeeves_expose():
         (root / "config/q.json").write_text(json.dumps({"default": {"provider": "ollama",
             "model": "fixture", "digest": digest, "num_ctx": 4096, "max_tokens": 1024,
             "timeout_seconds": 10, "stream": False, "think": False, "view_thinking": False}}))
-        boot = build(root, q_provider=Provider())
+        legacy_q = json.loads((root / "config/q.json").read_text())
+        edit_local_provider(root, "second", 11435)
+        migrated_q = json.loads((root / "config/q.json").read_text())
+        check(migrated_q["profiles"] == legacy_q and migrated_q["providers"] ==
+              {"ollama":{"type":"ollama","port":11434}, "second":{"type":"ollama","port":11435}},
+              "Provider migration changed model defaults")
+        rejects(lambda: edit_local_provider(root, "second", 0), "Invalid provider port")
+        check(json.loads((root / "config/q.json").read_text()) == migrated_q, "Rejected provider edit mutated owner")
+        providers = {alias: Provider(alias) for alias in ("ollama", "second")}
+        boot = build(root, q_provider=providers)
         errors = []
         finished = threading.Event()
         def request(path, value=None):
@@ -2814,6 +2835,34 @@ def test_local_jeeves_expose():
                 status, payload = request("/rest/panel/0/history")
                 check(status == 200 and json.loads(payload)["1"]["response"] == "Hello world"
                       and json.loads(payload)["2"]["response"] == "Hello next", "History reset on model switch")
+                status, payload = request("/rest/panel/0/providers")
+                check(status == 200 and [row["alias"] for row in json.loads(payload)] == ["ollama", "second"],
+                      "Provider aliases missing")
+                check(request("/rest/panel/1/providers")[0] == 200, "Independent provider panel unavailable")
+                check(request("/rest/panel/1/send", "bad")[0] != 204, "Provider panel admitted chat command")
+                status, payload = request("/rest/panel/0/models-second")
+                check(status == 200 and json.loads(payload) == ["fixture:second"], "Wrong provider inventory")
+                check(request("/rest/panel/0/models-unselected")[0] != 200, "Unknown provider inventory")
+                check(request("/rest/panel/0/model_select", {"provider":"unselected","model":"fixture:second",
+                     "num_ctx":8192,"max_tokens":2048})[0] != 204, "Unknown provider selected")
+                check(request("/rest/panel/0/model_select", {"provider":"second","model":"fixture:second",
+                     "num_ctx":8192,"max_tokens":2048})[0] == 204, "Live provider selection")
+                check(request("/rest/panel/0/send", "provider-next")[0] == 204, "Provider turn not admitted")
+                deadline = time.monotonic() + 8
+                while time.monotonic() < deadline:
+                    status, payload = request("/rest/panel/0/status")
+                    if status == 200 and json.loads(payload) == "complete":
+                        break
+                    time.sleep(.02)
+                else:
+                    raise AssertionError("Provider turn not completed")
+                status, payload = request("/rest/panel/0/context")
+                measurement = json.loads(payload)["measurement"]
+                check(status == 200 and measurement["provider"] == "second"
+                      and measurement["digest"] == other_digest, "Provider/model pin correlation")
+                status, payload = request("/rest/panel/0/history")
+                check(status == 200 and json.loads(payload)["3"]["response"] == "Hello provider-next",
+                      "Provider switch reset history")
             except BaseException as error:
                 errors.append(error)
             finally:
@@ -2844,7 +2893,7 @@ def test_local_jeeves_expose():
             call("expose.start >jeeves_chat").require_success()
             worker = threading.Thread(target=browser, daemon=True)
             worker.start()
-            deadline = time.monotonic() + 24
+            deadline = time.monotonic() + 32
             while not finished.is_set() and time.monotonic() < deadline:
                 boot.step()
                 time.sleep(.002)
@@ -2855,7 +2904,7 @@ def test_local_jeeves_expose():
                   "Hello world", "Chat not written to normal STATE")
         finally:
             boot.close()
-        boot = build(root, q_provider=Provider())
+        boot = build(root, q_provider=providers)
         try:
             boot.start()
             check(boot.execute("get $Q:jeeves_chat:ch").require_success().value["1"]["response"] ==
@@ -2869,10 +2918,10 @@ def test_local_jeeves_expose():
             while time.monotonic() < deadline:
                 boot.step()
                 history = boot.execute("get $Q:jeeves_chat:ch").require_success().value
-                if "3" in history:
+                if "4" in history:
                     break
                 time.sleep(.002)
-            check(history.get("3", {}).get("response") == "Hello runner",
+            check(history.get("4", {}).get("response") == "Hello runner",
                   "Event/runner routine failed to complete Q turn")
             first = boot.execute("q $Q:jeeves_chat queued-a").require_success()
             boot.execute('set $jeeves_chat:model null').require_success()
@@ -2882,8 +2931,10 @@ def test_local_jeeves_expose():
                 boot.step()
                 time.sleep(.002)
             check(first.poll() is not None and second.poll() is not None, "Queued model turns timed out")
-            check(first.poll().require_success().value["context"]["model"] == "fixture:second"
-                  and second.poll().require_success().value["context"]["model"] == "fixture",
+            check(first.poll().require_success().value["context"]["provider"] == "second"
+                  and first.poll().value["context"]["digest"] == other_digest
+                  and second.poll().require_success().value["context"]["provider"] == "ollama"
+                  and second.poll().value["context"]["model"] == "fixture",
                   "Queued model selection changed after admission")
         finally:
             boot.close()

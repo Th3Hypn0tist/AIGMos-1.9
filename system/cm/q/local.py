@@ -7,12 +7,14 @@ No IAM identity, policy, credentials or AC emulation. The host chooses
 the only chat bindings and model resources. Never selected with AC.
 """
 class LocalQContext:
-    def __init__(self, execute, restricted, commands, resources, inputs, outputs, prompt_scopes=()):
+    def __init__(self, execute, restricted, commands, resources, inputs, outputs, prompt_scopes=(),
+                 providers=("ollama",)):
         self._execute, self._restricted = execute, restricted
         self._commands = frozenset(commands)
         self._resources = frozenset(resources)
         self._inputs, self._outputs = frozenset(inputs), frozenset(outputs)
         self._prompt_scopes = tuple(prompt_scopes)
+        self._providers = frozenset(providers)
 
     def can_read(self, target):
         if target in self._inputs:
@@ -30,7 +32,9 @@ class LocalQContext:
 
     def capture_chat(self, name, model_resource):
         """Trusted Q admission pins one local model resource to this job."""
-        if name not in self._commands or type(model_resource) is not str or not model_resource.startswith("model:ollama:"):
+        parts = model_resource.split(":", 2) if type(model_resource) is str else ()
+        if (name not in self._commands or len(parts) != 3 or parts[0] != "model"
+                or parts[1] not in self._providers or not parts[2]):
             raise ValueError("Unselected local chat model")
         return _LocalJob(self, model_resource)
 

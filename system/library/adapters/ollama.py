@@ -13,6 +13,7 @@ import json
 import time
 from system.lib.structured import decode, encode
 from system.cm.q.profiles import _digest
+from system.cm.q.queue import alias_name
 
 
 _ROUTES = {"/api/tags", "/api/ps", "/api/generate", "/api/chat", "/v1/systemone"}
@@ -126,8 +127,8 @@ class LocalHTTP:
 
 class Ollama:
     def __init__(self, transport=None, *, mode="generate", port=11434,
-                 inventory_timeout=10, clock=None):
-        if (mode not in ("generate", "chat")
+                 inventory_timeout=10, clock=None, provider_alias="ollama"):
+        if (not alias_name(provider_alias) or mode not in ("generate", "chat")
                 or type(inventory_timeout) is not int or not 1 <= inventory_timeout <= 60
                 or (transport is not None and not callable(transport))):
             raise ValueError("Invalid Ollama selection")
@@ -135,6 +136,7 @@ class Ollama:
         self._transport = LocalHTTP(port, self._clock) if transport is None else transport
         self._timeout = inventory_timeout
         self._mode = mode
+        self._provider_alias = provider_alias
 
     def _call(self, route, payload, deadline):
         if self._clock() >= deadline:
@@ -154,7 +156,7 @@ class Ollama:
         return rows
 
     def check_pin(self, profile):
-        if profile.get("provider") != "ollama":
+        if profile.get("provider") != self._provider_alias:
             return False
         digest = _normalized(profile.get("digest"))
         if digest is None:
@@ -194,7 +196,7 @@ class Ollama:
         data = request["input"]
         number = request["request_id"]
         if (type(number) is not int or number < 1
-                or profile.get("provider") != "ollama"
+                or profile.get("provider") != self._provider_alias
                 or _normalized(profile.get("digest")) != profile.get("digest")
                 or profile.get("digest") is None
                 or profile.get("stream") is not False
@@ -242,7 +244,7 @@ class Ollama:
         profile, role = request["profile"], request["role"]
         number, messages = request["request_id"], request["messages"]
         if (type(number) is not int or number < 1
-                or profile.get("provider") != "ollama"
+                or profile.get("provider") != self._provider_alias
                 or _normalized(profile.get("digest")) != profile.get("digest")
                 or profile.get("digest") is None
                 or profile.get("stream") is not False

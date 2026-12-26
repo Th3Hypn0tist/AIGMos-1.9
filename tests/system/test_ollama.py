@@ -58,6 +58,10 @@ def test_inventory():
     assert adapter.check_pin(profile(digest="b"*64)) is False
     assert adapter.check_pin(profile(model="remote:cloud")) is False
     assert adapter.check_pin(profile(model="fixture:latest")) is False
+    second = Ollama(transport, clock=lambda: 0, provider_alias="second")
+    assert second.check_pin(profile()) is False
+    assert second.check_pin(profile(provider="second")) is True
+    assert adapter.check_pin(profile(provider="second")) is False
 
 
 def test_unknown_and_ambiguous():

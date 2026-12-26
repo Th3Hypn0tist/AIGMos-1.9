@@ -16,13 +16,14 @@ from system.library.expose.rest_http_cp import ShareableRESTBinding
 
 class SiteProjection:
     def __init__(self, port, errors, execute, restricted, select, assets, chats, jobs, sharing=None, models=None,
-                 model_profile=None, model_select=None):
+                 model_profile=None, model_select=None, provider_specs=None):
         self.errors, self.execute, self.restricted = errors, execute, restricted
         self.select, self.assets, self.chats, self.jobs = select, assets, chats, jobs
         self.routes = {}
         self.metrics = {}
         self.models = models
         self.model_profile, self.model_select = model_profile, model_select
+        self.provider_specs = {name: dict(row) for name, row in (provider_specs or {}).items()}
         self.binding = ShareableRESTBinding(Rest("#", self.read, errors, self.write,
             lambda _: False, max_body_bytes=65536), port, self.project, sharing or {})
 
@@ -32,17 +33,23 @@ class SiteProjection:
         for page, panels in specs.items():
             projectors[page] = {}
             for kind, panel, attrs in panels:
-                if kind != "chat":
+                if kind not in ("chat", "provider_alias"):
                     continue
                 if set(attrs) != {"alias"} or attrs["alias"] not in self.chats:
-                    raise ValueError("Unselected chat projector")
+                    raise ValueError("Unselected SITE projector")
                 alias = attrs["alias"]
                 target = str(len(routes))
-                routes[target] = alias
+                routes[target] = (alias, kind)
+                if kind == "provider_alias":
+                    if not self.provider_specs:
+                        raise ValueError("Unselected provider editor")
+                    projectors[page][panel] = {"kind": kind, "route": target}
+                    continue
                 projectors[page][panel] = {"kind": "chat", "role": self.chats[alias]["label"], "route": target,
                                            "prompts": bool(self.chats[alias].get("prompt_scope")),
                                            "model_selector": all(callable(fn) for fn in
-                                               (self.models, self.model_profile, self.model_select))}
+                                               (self.models, self.model_profile, self.model_select)),
+                                           "provider_editor": bool(self.provider_specs)}
         self.routes = routes
         return self.assets(site, projectors)
 
@@ -50,7 +57,9 @@ class SiteProjection:
         if address.startswith(prefix):
             parts = address[len(prefix):].split(":")
             if len(parts) == 2 and parts[0] in self.routes and parts[1] in operations:
-                return self.routes[parts[0]], parts[1]
+                alias, kind = self.routes[parts[0]]
+                if kind == "chat" or (prefix == "?REST:panel:" and parts[1] == "providers"):
+                    return alias, parts[1]
         self.errors.fail("EXP_MISSING", "Unselected SITE panel route", "WEBENGINE")
 
     def _status(self, alias):
@@ -84,20 +93,49 @@ class SiteProjection:
         return [name for name in names if type(name) is str and 1 <= len(name) <= 64
                 and all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in name)]
 
+    def _models(self, provider):
+        if not callable(self.models):
+            raise ValueError("Unselected model inventory")
+        if self.provider_specs:
+            if provider not in self.provider_specs:
+                raise ValueError("Unselected provider alias")
+            rows = self.models(provider)
+        else:
+            rows = self.models()
+        return sorted({name for name, _ in rows})
+
     def read(self, address):
         operation = address.rsplit(":", 1)[-1]
+        if operation.startswith("models-"):
+            alias, _ = self._select(address, "?REST:panel:", (operation,))
+            if self._status(alias) == "pending":
+                raise ValueError("Chat busy")
+            provider = operation[len("models-"):]
+            if not self.provider_specs or provider not in self.provider_specs:
+                raise ValueError("Unselected provider alias")
+            return success(self._models(provider))
         if operation.startswith("prompt-"):
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             return self.restricted("get " + self._prompt_ref(alias, operation[7:]))
-        alias, operation = self._select(address, "?REST:panel:", ("history", "status", "context", "prompts", "model"))
+        alias, operation = self._select(address, "?REST:panel:", ("history", "status", "context", "prompts", "model", "providers"))
+        if operation == "providers":
+            if not self.provider_specs:
+                raise ValueError("Unselected provider editor")
+            return success([dict(row, alias=name) for name, row in sorted(self.provider_specs.items())])
         if operation == "model":
             if not all(callable(fn) for fn in (self.models, self.model_profile, self.model_select)):
                 raise ValueError("Unselected model selector")
             if self._status(alias) == "pending":
                 raise ValueError("Chat busy")
             profile = self.model_profile(alias)
-            names = sorted({name for name, _ in self.models()})
+            try:
+                names = self._models(profile["provider"])
+                available = True
+            except Exception:
+                names, available = [], False
             return success({"provider": profile["provider"], "model": profile["model"], "models": names,
+                            "providers": sorted(self.provider_specs) or [profile["provider"]],
+                            "inventory_available": available,
                             "capacity": profile["num_ctx"], "max_tokens": profile["max_tokens"]})
         if operation == "prompts":
             chat = self.chats[alias]

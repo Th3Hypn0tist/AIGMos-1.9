@@ -27,22 +27,32 @@ without replacing its SITE or chat history. To exercise the runner from CS, set
 
 ## Model, context and prompt controls
 
-Open **Model settings** in the shared chat projector, choose an installed model
-from the selected local Ollama provider and set the context/output budgets.
+Open **Model settings** in the shared chat projector, choose a configured
+provider alias, then an installed model and the context/output budgets.
 Select model applies to the next admitted turn, with no restart or history
 reset. The selection is persisted in the chat's ordinary STATE:
-`$jeeves_chat:model` = {model, digest, num_ctx, max_tokens}. The server resolves
-the digest from installed inventory; the browser cannot select a provider
-endpoint or supply a pin. Each admitted turn snapshots its exact profile.
-An invalid selection leaves the previous selection unchanged.
+`$jeeves_chat:model` = {provider, model, digest, num_ctx, max_tokens}.
+The server resolves the digest from the selected provider inventory; the
+browser cannot supply a provider endpoint or a pin. Each admitted turn
+snapshots its exact profile. Invalid selections leave previous selection intact.
 
-The legacy Q owner config remains the boot fallback and the CS alias retains
-its existing queue/command identity during this compatibility increment.
+**Provider aliases** lists existing provider definitions and prepares the
+explicit offline owner edit. Stop AIGMos and run for example:
+
+    python3 AIGMos.py --q-provider local2 11435
+    python3 AIGMos.py --q-providers
+    python3 AIGMos.py --q-models --q-provider-name local2
+
+The first provider edit migrates the existing config/q.json owner to version 2
+with separate providers and profiles maps; the old profile map stays valid as
+boot fallback/CS queue defaults. Provider endpoints are currently loopback
+Ollama ports only; no alias deletion or remote endpoints. Restart after an
+owner endpoint edit. Chat provider/model switching among configured providers
+does not require restart. The old four-field model selection continues to
+mean the original implicit ollama provider.
 `set $jeeves_chat:model null` explicitly returns to the boot default.
-`python3 AIGMos.py --q-models` and the offline `--q-alias` owner edit
-are still available; offline repinning changes the boot fallback, not an
-existing chat override. Provider Alias Editor and separate load/generation
-profile schemas remain future work.
+`--q-default-model` (legacy `--q-alias`) changes the boot fallback, not an
+existing chat override. Separate load and generation profiles remain open.
 
 The context meter uses native prompt_eval_count + eval_count against requested
 num_ctx, not estimated text length or guaranteed next-turn count. Results are

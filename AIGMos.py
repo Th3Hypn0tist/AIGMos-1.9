@@ -455,15 +455,54 @@ def selected_chat_modules(root):
                          if row.get("interactive") is True}))
 
 
+def local_q_document(root):
+    """Read the explicit Q owner, without following a linked config path."""
+    path = root / "config/q.json"
+    if path.parent.is_symlink() or path.is_symlink():
+        raise ValueError("Linked Q owner configuration")
+    with path.open("rb") as stream:
+        raw = stream.read(262145)
+    if len(raw) > 262144:
+        raise ValueError("Q owner configuration too large")
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("Duplicate Q owner member")
+            result[key] = value
+        return result
+
+    return json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
+
+
+def local_provider_adapters(specs, supplied=None):
+    from system.library.adapters.ollama import Ollama
+    if supplied is not None:
+        if type(supplied) is dict:
+            if set(supplied) != set(specs):
+                raise ValueError("Fixture provider selection differs")
+            return dict(supplied)
+        if set(specs) != {"ollama"}:
+            raise ValueError("Fixture requires exact provider mapping")
+        return {"ollama": supplied}
+    return {alias: Ollama(port=row["port"], provider_alias=alias)
+            for alias, row in specs.items()}
+
+
 def local_chat_selection(root, modules, provider=None):
     """The package owns role, chat, input and Q alias references."""
     from system.cm.q.composition import SelectedQ
     from system.cm.q.chat import Chat
     from system.cm.q.roles import Roles
     from system.cm.q.queue import alias_name
-    from system.library.adapters.ollama import Ollama
+    from system.cm.q.profiles import local_owner
     from system.cm.q.service import address
 
+    try:
+        specs, _ = local_owner(local_q_document(root))
+    except FileNotFoundError:
+        specs = {"ollama": {"type": "ollama", "port": 11434}}
+    providers = local_provider_adapters(specs, provider)
     roles = Roles.from_roots(SOURCE_ROOT / "system/library/roles", None)
     bindings, chats = {}, {}
     for module in modules:
@@ -501,15 +540,20 @@ def local_chat_selection(root, modules, provider=None):
         if kind in ("role", "target"):
             return value
         raise ValueError("Unselected local Q resource")
-    q = SelectedQ({"ollama": Ollama() if provider is None else provider}, {"ollama": "local"}, roles, {}, resource,
-                  lambda plan, value: True, chats=bindings, parallelism=1)
+    q = SelectedQ(providers, {alias: "local" for alias in specs}, roles, {}, resource,
+                  lambda plan, value: True, chats=bindings, parallelism=1,
+                  backend_groups={alias: "local" for alias in specs})
+    q.local_provider_specs = specs
     return q, chats
 
 
 def attach_local_q(q, chats, registry, execute, restricted, components, errors):
     from system.cm.q.local import LocalQContext
-    from system.cm.q.profiles import Profiles, chat_model_profile
-    profiles = Profiles(components["q"], q.locality)
+    from system.cm.q.profiles import Profiles, chat_model_profile, local_owner
+    specs, defaults = local_owner(components["q"])
+    if specs != q.local_provider_specs:
+        raise ValueError("Q provider selection changed during BOOT")
+    profiles = Profiles(defaults, q.locality)
     commands, resources, inputs, outputs, scopes = set(), set(), set(), set(), set()
     for alias, row in chats.items():
         commands.add(row["command"])
@@ -523,7 +567,8 @@ def attach_local_q(q, chats, registry, execute, restricted, components, errors):
         if row.get("prompt_scope"):
             inputs.update((row["prompt_selection"], "#P:system:development"))
             scopes.add(row["prompt_scope"])
-    context = LocalQContext(execute, restricted, commands, resources, inputs, outputs, scopes)
+    context = LocalQContext(execute, restricted, commands, resources, inputs, outputs, scopes,
+                            providers=q.locality)
 
     def selected_model(alias, base):
         result = restricted("get " + chats[alias]["model_selection"])
@@ -532,7 +577,7 @@ def attach_local_q(q, chats, registry, execute, restricted, components, errors):
         return chat_model_profile(base, result.require_success().value, q.locality)
 
     q.chat_profile = selected_model
-    q(registry, context, components, errors)
+    q(registry, context, dict(components, q=defaults), errors)
     return q
 
 
@@ -549,7 +594,7 @@ def local_site_sharing(sharing):
 
 
 def make_site_projection(source, port, errors, execute, restricted, target, chats, jobs, sharing=None, models=None,
-                         model_profile=None, model_select=None):
+                         model_profile=None, model_select=None, provider_specs=None):
     from system.library.expose.site_projection import SiteProjection
     from system.library.expose.webengine import public_assets
     from system.view.engine import resolve_template, parse_layout
@@ -574,7 +619,7 @@ def make_site_projection(source, port, errors, execute, restricted, target, chat
                           lambda site, projectors: public_assets(source, site=site, projectors=projectors),
                           {alias: row for alias, row in chats.items()
                            if row["root"] == "$Q:" + target[len("#SITE:"):]}, jobs, local_site_sharing(sharing), models,
-                           model_profile, model_select)
+                           model_profile, model_select, provider_specs)
 
 
 def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provider=None):
@@ -714,17 +759,26 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 result[name] = StaticHTMLBinding(str(root), bind, port, errors)
             elif rows[name].get("interactive") is True:
                 from system.cm.q.profiles import chat_model_profile
-                inventory = getattr(q.providers["ollama"], "installed", None)
+                def inventory(provider_alias):
+                    adapter = q.providers.get(provider_alias)
+                    installed = getattr(adapter, "installed", None)
+                    if not callable(installed):
+                        raise ValueError("Unselected provider inventory")
+                    return installed()
 
                 def select_model(alias, value):
-                    if (type(value) is not dict or set(value) != {"model", "num_ctx", "max_tokens"}
-                            or type(value["model"]) is not str or not callable(inventory)):
+                    keys = {"model", "num_ctx", "max_tokens"}
+                    if (type(value) is not dict or set(value) not in (keys, keys | {"provider"})
+                            or type(value["model"]) is not str):
                         raise ValueError("Invalid chat model selection")
-                    matches = [digest for model, digest in inventory() if model == value["model"]]
+                    provider_alias = value["provider"] if "provider" in value else q.resolve_chat_profile(alias)["provider"]
+                    if type(provider_alias) is not str or provider_alias not in q.providers:
+                        raise ValueError("Unselected provider")
+                    matches = [digest for model, digest in inventory(provider_alias) if model == value["model"]]
                     if len(matches) != 1:
                         raise ValueError("Select an exact installed model")
                     base = q.profiles.resolve(alias)
-                    selection = dict(value, digest=matches[0])
+                    selection = dict(value, provider=provider_alias, digest=matches[0])
                     checked = chat_model_profile(base, selection, q.locality)
                     selection = {key: checked[key] for key in selection}
                     return execute("set " + chats[alias]["model_selection"] + " " +
@@ -732,7 +786,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
 
                 result[name] = make_site_projection(SOURCE_ROOT, port, errors, execute, restricted,
                     rows[name]["site"], chats, jobs, expose_sharing(rows[name].get("sharing", {})),
-                    inventory, q.resolve_chat_profile, select_model).binding
+                    inventory, q.resolve_chat_profile, select_model, q.local_provider_specs).binding
             elif rows[name].get("authoring") is True:
                 result[name] = make_definition_projection(root, SOURCE_ROOT, port, errors, execute, restricted).binding
             else:
@@ -750,7 +804,16 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
 
     owners = {"exposes": validate_exposes}
     if q is not None:
-        owners["q"] = q.validator()
+        from system.cm.q.profiles import local_owner
+        validate_profiles = q.validator()
+
+        def validate_q_owner(value):
+            try:
+                specs, defaults = local_owner(value)
+                return specs == q.local_provider_specs and validate_profiles(defaults)
+            except (ValueError, TypeError, KeyError):
+                return False
+        owners["q"] = validate_q_owner
 
     return Boot("CP", str(root), ("$SQLITE", "$MEM", "#SETUPS", "#SITE", *library_bindings()), (), "$SQLITE",
                 {"mem": (mem, ("storage", "navigation", "atomic_tree")),
@@ -855,8 +918,7 @@ def chat_expose_entry(module, existing, port=None):
 def setup_local_chat(root, module, model, *, port=None, context=8192, max_tokens=4096):
     """Explicit owner action, never a CS operation or an implicit BOOT write."""
     from system.library.commands.install import read_plan
-    from system.library.adapters.ollama import Ollama
-    from system.cm.q.profiles import Profiles
+    from system.cm.q.profiles import Profiles, local_owner
     import tempfile
     if read_plan(root, module).get("site") != module:
         raise ValueError("Selected package has no owned SITE")
@@ -864,13 +926,23 @@ def setup_local_chat(root, module, model, *, port=None, context=8192, max_tokens
     _, chats = local_chat_selection(root, (module,))
     if set(chats) != {"default"}:
         raise ValueError("Setup expects one default chat profile")
-    matches = [digest for name, digest in Ollama().installed() if name == model]
+    try:
+        existing = local_q_document(root)
+        specs, defaults = local_owner(existing)
+        provider_alias = defaults["default"]["provider"]
+    except FileNotFoundError:
+        existing = None
+        specs = {"ollama": {"type": "ollama", "port": 11434}}
+        provider_alias = "ollama"
+    adapter = local_provider_adapters(specs)[provider_alias]
+    matches = [digest for name, digest in adapter.installed() if name == model]
     if len(matches) != 1:
         raise ValueError("Select an exact installed local Ollama model")
-    qdoc = {"default": {"provider": "ollama", "model": model, "digest": matches[0],
+    qdoc = {"default": {"provider": provider_alias, "model": model, "digest": matches[0],
              "timeout_seconds": 900, "max_tokens": max_tokens, "num_ctx": context,
              "stream": False, "think": False, "view_thinking": False}}
-    Profiles(qdoc, {"ollama": "local"})
+    locality = {alias: "local" for alias in specs}
+    Profiles(qdoc, locality)
     paths = {name: root / "config" / (name + ".json") for name in ("config", "exposes", "q")}
     if (root / "config").is_symlink() or any(path.is_symlink() for path in paths.values()):
         raise ValueError("Linked owner configuration rejected")
@@ -887,9 +959,8 @@ def setup_local_chat(root, module, model, *, port=None, context=8192, max_tokens
     expose["instances"][name] = entry
     if not _local_dependencies(root, config, {"exposes": expose}):
         raise ValueError("Invalid selected owner configuration")
-    if paths["q"].exists():
-        existing = json.loads(paths["q"].read_text(encoding="utf-8"))
-        if Profiles(existing, {"ollama": "local"}).resolve("default") != Profiles(qdoc, {"ollama": "local"}).resolve("default"):
+    if existing is not None:
+        if Profiles(defaults, locality).resolve("default") != Profiles(qdoc, locality).resolve("default"):
             raise ValueError("Existing Q model/profile differs; edit the Q owner explicitly")
         qdoc = existing
     # Stage all documents before publication. Expose is the final selection;
@@ -915,33 +986,25 @@ def setup_local_chat(root, module, model, *, port=None, context=8192, max_tokens
     print("Selected " + name + " → " + entry["site"] + " at http://127.0.0.1:" + str(entry["port"]))
 
 
-def select_local_q_model(root, alias, model, *, context=None, max_tokens=None, provider=None):
-    """Explicit offline Q-owner edit; never callable from CS or WebEngine."""
-    from system.cm.q.profiles import Profiles
-    from system.library.adapters.ollama import Ollama
+def editable_local_q_owner(root):
+    from system.cm.q.profiles import local_owner
+    config_path = root / "config/config.json"
+    if (config_path.parent.is_symlink() or config_path.is_symlink()
+            or json.loads(config_path.read_text(encoding="utf-8")).get("ac", {}).get("enabled", False)):
+        raise ValueError("Local Q owner edit unavailable")
+    doc = local_q_document(root)
+    specs, profiles = local_owner(doc)
+    return doc, specs, profiles
+
+
+def write_local_q_owner(root, expected, doc):
+    """Owner-only offline publication; no browser or CS configuration writes."""
+    from system.cm.q.profiles import local_owner
     import tempfile
-    path = root / "config/q.json"
-    if path.parent.is_symlink() or path.is_symlink() or not path.is_file():
-        raise ValueError("Selected Q owner configuration required")
-    if json.loads((root / "config/config.json").read_text(encoding="utf-8")).get("ac", {}).get("enabled", False):
-        raise ValueError("Local alias editor does not change active AccessCore")
-    doc = json.loads(path.read_text(encoding="utf-8"))
-    profiles = Profiles(doc, {"ollama": "local"})
-    profiles.resolve(alias)
-    original = dict(doc[alias])
-    adapter = Ollama() if provider is None else provider
-    matches = [digest for name, digest in adapter.installed() if name == model]
-    if len(matches) != 1:
-        raise ValueError("Select an exact installed local Ollama model")
-    row = dict(doc[alias], model=model, digest=matches[0])
-    if context is not None:
-        row["num_ctx"] = context
-    if max_tokens is not None:
-        row["max_tokens"] = max_tokens
-    doc[alias] = row
-    Profiles(doc, {"ollama": "local"})
-    if row == original:
+    local_owner(doc)
+    if doc == expected:
         return
+    path = root / "config/q.json"
     staged = None
     try:
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as out:
@@ -950,11 +1013,47 @@ def select_local_q_model(root, alias, model, *, context=None, max_tokens=None, p
             out.write("\n")
             out.flush()
             os.fsync(out.fileno())
+        if local_q_document(root) != expected:
+            raise ValueError("Q owner changed; retry explicitly")
         os.replace(staged, path)
         staged = None
     finally:
         if staged is not None:
             staged.unlink(missing_ok=True)
+
+
+def edit_local_provider(root, alias, port):
+    """Create/update an explicit loopback Ollama alias, without repinning models."""
+    from system.cm.q.queue import alias_name
+    if (not alias_name(alias) or len(alias) > 64 or alias.startswith("-")
+            or type(port) is not int or not 1 <= port <= 65535):
+        raise ValueError("Invalid local provider alias or port")
+    original, specs, profiles = editable_local_q_owner(root)
+    specs[alias] = {"type": "ollama", "port": port}
+    updated = {"version": 2, "providers": specs, "profiles": profiles}
+    write_local_q_owner(root, original, updated)
+
+
+def select_local_q_model(root, alias, model, *, context=None, max_tokens=None, provider=None):
+    """Explicit offline Q-owner default-model edit; never callable from WebEngine."""
+    from system.cm.q.profiles import Profiles
+    original, specs, defaults = editable_local_q_owner(root)
+    locality = {name: "local" for name in specs}
+    profile = Profiles(defaults, locality).resolve(alias)
+    adapter = local_provider_adapters(specs)[profile["provider"]] if provider is None else provider
+    matches = [digest for name, digest in adapter.installed() if name == model]
+    if len(matches) != 1:
+        raise ValueError("Select an exact installed local Ollama model")
+    row = dict(defaults[alias], model=model, digest=matches[0])
+    if context is not None:
+        row["num_ctx"] = context
+    if max_tokens is not None:
+        row["max_tokens"] = max_tokens
+    defaults[alias] = row
+    Profiles(defaults, locality)
+    updated = (dict(original, profiles=defaults) if type(original.get("version")) is int
+               else defaults)
+    write_local_q_owner(root, original, updated)
 
 
 def main(argv=None):
@@ -965,8 +1064,12 @@ def main(argv=None):
                         help="Set WebEngine port explicitly (new instance default: 80; existing port retained)")
     parser.add_argument("--chat-context", type=int, default=None)
     parser.add_argument("--chat-max-tokens", type=int, default=None)
-    parser.add_argument("--q-models", action="store_true", help="List installed local Ollama models")
-    parser.add_argument("--q-alias", nargs=2, metavar=("ALIAS", "MODEL"),
+    parser.add_argument("--q-models", action="store_true", help="List installed models from a selected local provider")
+    parser.add_argument("--q-provider-name", help="Provider alias for --q-models")
+    parser.add_argument("--q-providers", action="store_true", help="List selected local provider aliases")
+    parser.add_argument("--q-provider", nargs=2, metavar=("ALIAS", "PORT"),
+                        help="Offline Q owner edit: create/update loopback Ollama provider alias")
+    parser.add_argument("--q-default-model", "--q-alias", dest="q_alias", nargs=2, metavar=("QUEUE", "MODEL"),
                         help="Offline Q owner edit: repin a boot fallback to an installed model")
     parser.add_argument("--root", default=str(SOURCE_ROOT),
                         help="Installation root containing config/config.json, config/exposes.json and optional boot.cs")
@@ -979,14 +1082,31 @@ def main(argv=None):
     status = 1
     try:
         root = Path(args.root).resolve()
-        if sum((args.setup_chat is not None, args.q_alias is not None, args.q_models)) > 1:
+        if sum((args.setup_chat is not None, args.q_alias is not None, args.q_models,
+                args.q_providers, args.q_provider is not None)) > 1:
             parser.error("Select one owner operation")
-        if args.q_models or args.q_alias is not None:
+        if args.q_provider_name is not None and not args.q_models:
+            parser.error("--q-provider-name requires --q-models")
+        if args.q_models or args.q_alias is not None or args.q_providers or args.q_provider is not None:
             try:
-                if args.q_models:
-                    from system.library.adapters.ollama import Ollama
-                    for model, digest in sorted(Ollama().installed()):
-                        print(model + " " + digest)
+                if args.q_provider is not None:
+                    edit_local_provider(root, args.q_provider[0], int(args.q_provider[1]))
+                    print("Provider alias saved. Restart AIGMos to apply; no model was selected.")
+                elif args.q_models or args.q_providers:
+                    from system.cm.q.profiles import local_owner
+                    try:
+                        specs, defaults = local_owner(local_q_document(root))
+                        fallback = defaults["default"]["provider"]
+                    except FileNotFoundError:
+                        specs = {"ollama": {"type": "ollama", "port": 11434}}
+                        fallback = "ollama"
+                    if args.q_providers:
+                        for alias, spec in sorted(specs.items()):
+                            print(alias + " " + spec["type"] + " 127.0.0.1:" + str(spec["port"]))
+                    else:
+                        alias = args.q_provider_name or fallback
+                        for model, digest in sorted(local_provider_adapters(specs)[alias].installed()):
+                            print(model + " " + digest)
                 else:
                     select_local_q_model(root, *args.q_alias, context=args.chat_context,
                                          max_tokens=args.chat_max_tokens)

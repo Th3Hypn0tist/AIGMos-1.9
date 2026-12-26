@@ -1,0 +1,26 @@
+{
+  "version": 2,
+  "providers": {
+    "ollama": {
+      "type": "ollama",
+      "port": 11434
+    },
+    "local2": {
+      "type": "ollama",
+      "port": 11435
+    }
+  },
+  "profiles": {
+    "default": {
+      "provider": "ollama",
+      "model": "REPLACE_LOCAL_MODEL",
+      "digest": "REPLACE_WITH_EXACT_SHA256",
+      "timeout_seconds": 600,
+      "max_tokens": 4096,
+      "num_ctx": 8192,
+      "stream": false,
+      "think": false,
+      "view_thinking": false
+    }
+  }
+}
