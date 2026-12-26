@@ -1,3 +1,28 @@
+## Owner decision — runtime chat composition and Q execution boundary (2026-12-26)
+
+Supersedes earlier BOOT-bound chat selection and proposed restart fallback.
+
+- Q runtime, configured providers and existing queue/worker initialize at BOOT. Chat instances are consumers, not Q runtime components.
+- Chat creation and editing occur during runtime, without restarting Q or interrupting active jobs. Validate definitions and explicit scoped bindings on creation/edit and again at execution start.
+- Queue requests retain chat identity and actor context. Resolve current bindings at actual execution start, not enqueue. Each active execution uses an immutable validated binding snapshot; edits affect subsequent executions, including waiting requests not yet started. Authorization remains live; snapshot is not an authorization grant.
+- Multiple chat instances may consume the same Q alias and existing queue. No per-chat worker, new queue, parallel registry or hot reload. Preserve existing queue capacity, completion identity and cancellation semantics.
+- Creating jeeves2 while jeeves is running must not interrupt the active job. A new question using the same Q alias joins its existing queue. On completion publish through existing CS to the selected history symbol; SymbolViewer projects that symbol, including results completed after the viewer was created. Independent history symbols remain independent; explicitly shared projections show the same admitted symbol.
+- No new canonical primitive or contract change authorized.
+
+```ini
+Q_RUNTIME_INITIALIZATION = BOOT
+CHAT_INSTANCE_CREATION = RUNTIME
+CHAT_BINDING_VALIDATION = CREATE | EDIT | EXECUTE
+Q_BINDING_RESOLUTION = AT_EXECUTION_START
+Q_BINDING_SNAPSHOT = IMMUTABLE_DURING_EXECUTION
+Q_BINDING_CHANGE_EFFECT = NEXT_EXECUTION
+CHAT_INSTANCE_REQUIRES_RESTART = FALSE
+Q_QUEUE = EXISTING
+SYMBOLVIEWER = SYMBOL_PROJECTION
+```
+
+---
+
 # System and GUI composition agreements — 2026-12-26
 Status: owner-directed development agreements; not locked CCF amendments or proof of implementation.
 ## System definition
