@@ -1,3 +1,35 @@
+# Next OneShot — BOT, shared symbolic memory, system prompts and chat composition (2026-12-26)
+
+STATUS = OWNER_DIRECTION_RECORDED / SOURCE_AUDIT_PENDING
+This checkpoint controls the next implementation order and supersedes conflicting historical plans below. Locked canonical contracts remain unchanged; audit correspondence before implementation and escalate actual conflicts rather than silently amend contracts.
+
+Previous regression fix f0c1031: owner reported tests passing. Exact count not supplied. Browser acceptance remains open (crowded Jeeves layout). No autonomous runtime tests.
+
+## Owner decisions
+- BOT is the actor, not CHAT or MODEL. Replace the overly narrow #CHAT actor definition with the existing #BOT mechanism where compatible; system-visible chat history #BOT:<id>:chat. Preserve existing definitions/history through explicit safe migration.
+- Shared symbolic memory is #BOT:SM, exposed to Jeeves and Coder as #. Both use the same resource, not copied/synchronized memories. Bot may write under #BOT:<ownid> and shared #BOT:SM only. Enforce resolved resource identity structurally, including descendants; no prefix collision, alias bypass, caller-supplied identity or context escalation. Cross-bot reads are deferred to AccessCore; do not introduce a parallel ACL.
+- CS itself is not BOT-bound. Apply BOT write boundary only to BOT-origin execution; non-BOT CS is not subject to that boundary. Human Input Run uses trusted human origin even within a bot chat; normal system/AC constraints remain. Nested routines and delegated operations must not escape BOT context. Audit external tool/MCP side effects; do not claim containment where enforcement is absent.
+- Chat Settings is an independent optional MetaModule, detailed configuration of admitted chat capabilities. Chat Editor owns structural composition; Chat Input contains compact selection lists (tools and MCP included) and submission/attachments, not detailed editors. All chat instances can consume these capabilities; Jeeves is a composition, not a special implementation.
+- Unsloth Settings is a functional/visual reference, not a dependency or architecture to copy. Inspect actual documentation/source before claiming coverage.
+- Prioritize symbolic memory for Jeeves and Coder and comprehensive native Coder guidance before GUI expansion. Populate #P:system:roles as reusable role prompts; inspect existing #ROLE bindings to avoid duplicate role systems.
+
+## Ordered implementation checklist
+- [ ] P0 source audit: existing #BOT/#CHAT/#ROLE/#P, DWH/CS routing, Q, Runner, tool/MCP context, symbolic memory and canonical pins. Identify safe migration, reserved SM identity, exact operation boundaries and existing adapters. Stop for owner decision only on genuine contract conflict or unresolved security boundary.
+- [ ] P1 BOT actor migration and trusted execution context; preserve Q alias queues, runtime admission, immutable execution-start binding snapshot, live authorization, history and local edits. No restart per bot. BOT write scope enforcement at actual mutation boundary; Human Input Run trusted human context. No new CS dialect or duplicate execution engine.
+- [ ] P2 shared symbolic memory #BOT:SM -> # for Jeeves and Coder; reuse existing memory mechanism and SymbolViewer; separate history and shared memory. Verify actual read/write path, no new adapter unless explicitly approved.
+- [ ] P3 populate System Definition Prompt and #P:system:roles. Derive guidance from actual current contracts and implementation: symbols, CS, routines, Trigger/Event/Runner, IAM/AC/DWH, Q, tools/MCP, MetaModules, WebEngine/WebGUI/Style, canonical model and development protocol. Role prompt is not authority.
+- [ ] P4 #P:system:bot:coder: comprehensive module creation guidance with authoritative contract references. Prefer reusable module-specific prompt composition using existing mechanisms; no parallel SSOT. Audit all module coverage and explicitly mark missing or contradictory source material. Exact prompt composition/role inventory is implementation proposal pending source audit.
+- [ ] P5 independent Chat Settings MetaModule; detailed admitted tool/MCP/model/prompt/routine/memory settings as supported. Inspect Unsloth reference. Reuse shared editor and settings components, no duplicate persistence or grant mechanism.
+- [ ] P6 compact Chat Input selection lists from explicit bindings; tools/MCP at composer, no structural editor navigation in Jeeves. Keep settings optional and capability-driven. Audit model/image/file support; use existing admitted resource references and provider translation if supported, no invented symbol type or base64 history duplication. Unsupported capabilities must not be presented as working.
+- [ ] P7 refine default Style and Jeeves layout: clear chat navigation, SymbolViewer/history and composer, compact context/model controls, settings on demand. Reuse WebGUI and scoped MetaModule overrides; no Jeeves-specific global CSS. Safe installed SITE migration; preserve local edits.
+- [ ] P8 source-level acceptance coverage, documentation/handover, incremental commits, one-way changed MetaModule package backup with exact source commit/blob identifiers. Owner runs runtime tests and browser acceptance; include BOT scope, alias/indirect write rejection, nested routine context, Human Input Run, shared memory, history migration, Q queue/snapshot and GUI selection cases. Formal canonical validation remains pending; protected AC integration and prior blocked backup remain open.
+
+KISS = TRUE; COMPOSITION_FIRST = TRUE; REUSE_EXISTING_CAPABILITIES = TRUE; NO_REDUNDANT_IMPLEMENTATIONS = TRUE; NO_NEW_DEPENDENCIES = TRUE; NO_UNAPPROVED_CONTRACT_CHANGES = TRUE; AUTONOMOUS_RUNTIME_TESTING = FALSE; RUNTIME_TEST_OWNER = OPERATOR.
+
+No runtime implementation or canonical validation performed by this documentation checkpoint.
+
+---
+
 ## OneShot source implementation checkpoint — 2026-12-26
 
 Source increments on coderunner: e8f7d804 (runtime Q/chat, roles, Studio), e357e65a (install-time admission), f2e5b6b6 (shared editor collections and scoped Style). See [ONESHOT_IMPLEMENTATION.md](ONESHOT_IMPLEMENTATION.md) for current behavior and migration.
