@@ -1,3 +1,40 @@
+## Owner decision — runtime chat composition and Q execution boundary (2026-12-26)
+
+Supersedes earlier BOOT-bound chat selection and proposed restart fallback.
+
+- Q runtime, configured providers and existing queue/worker initialize at BOOT. Chat instances are consumers, not Q runtime components.
+- Chat creation and editing occur during runtime, without restarting Q or interrupting active jobs. Validate definitions and explicit scoped bindings on creation/edit and again at execution start.
+- Queue requests retain chat identity and actor context. Resolve current bindings at actual execution start, not enqueue. Each active execution uses an immutable validated binding snapshot; edits affect subsequent executions, including waiting requests not yet started. Authorization remains live; snapshot is not an authorization grant.
+- Multiple chat instances may consume the same Q alias and existing queue. No per-chat worker, new queue, parallel registry or hot reload. Preserve existing queue capacity, completion identity and cancellation semantics.
+- Creating jeeves2 while jeeves is running must not interrupt the active job. A new question using the same Q alias joins its existing queue. On completion publish through existing CS to the selected history symbol; SymbolViewer projects that symbol, including results completed after the viewer was created. Independent history symbols remain independent; explicitly shared projections show the same admitted symbol.
+- No new canonical primitive or contract change authorized.
+
+```ini
+Q_RUNTIME_INITIALIZATION = BOOT
+CHAT_INSTANCE_CREATION = RUNTIME
+CHAT_BINDING_VALIDATION = CREATE | EDIT | EXECUTE
+Q_BINDING_RESOLUTION = AT_EXECUTION_START
+Q_BINDING_SNAPSHOT = IMMUTABLE_DURING_EXECUTION
+Q_BINDING_CHANGE_EFFECT = NEXT_EXECUTION
+CHAT_INSTANCE_REQUIRES_RESTART = FALSE
+Q_QUEUE = EXISTING
+SYMBOLVIEWER = SYMBOL_PROJECTION
+```
+
+## Priority implementation delta — approved runtime chat lifecycle
+
+- [ ] AIGMos.py: inspect selected_chat_modules/local_chat_selection/attach_local_q/build/restore and local Q context. Remove exclusive BOOT dependency of chat instances; retain provider provisioning. Reuse existing owner admission for newly created definitions, history and scoped resources. No broad grants.
+- [ ] system/cm/q/service.py: _role_chat/_handler currently resolve static alias-to-chat mapping; enqueue at line 213 can capture dynamic profile early. Separate chat identity from scheduling alias and defer chat binding/profile resolution to actual start. Preserve existing ordered QC semantics unless separately approved.
+- [ ] system/cm/q/queue.py: retain AliasQueue and private Job identity; carry explicit chat reference as needed without a second queue. Existing alias capacity and active ticket checks remain.
+- [ ] system/cm/q/worker.py: _chat currently uses self._chats.get(job.alias) and job.profile. Resolve admitted chat definition and validate role digest, profile, prompt, tool/MCP selection and target at start; use execution-local snapshot. Preserve live authorization and existing publication. Review concurrent.py backend scheduling against resolved profile; no bypass of backend limits.
+- [ ] system/cm/q/composition.py and local.py: reuse preflight and owner checks for runtime definitions; distinguish static provider validation from per-execution chat validation. Verify actual symbol mapping before changes; no speculative #CHAT/#ROLE migration.
+- [ ] WebEngine/SymbolViewer: verify existing projection refresh after completion and newly created viewer. Do not bind result publication to GUI lifetime.
+- [ ] Owner-run acceptance: create jeeves2 during active jeeves request; enqueue second question on same alias; edit waiting request bindings before start; verify active snapshot unchanged, next job sees latest validated bindings, correct history publication, independent histories and explicitly shared projections, cancellation and AC revocation. No autonomous runtime testing.
+
+Architecture decision resolved; implementation and full admission/GUI/canonical conformance still unverified. ONESHOT_READY remains FALSE until remaining gates are completed.
+
+---
+
 # OneShot preparation checkpoint — 2026-12-26
 
 STATUS = PREPARATION_PARTIAL
