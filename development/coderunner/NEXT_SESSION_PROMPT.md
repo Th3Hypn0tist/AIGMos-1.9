@@ -1,6 +1,32 @@
 Continue AIGMos 1.9 on coderunner: https://github.com/Th3Hypn0tist/AIGMos-1.9/tree/coderunner.
 
-Read the latest sections of development/coderunner/HANDOVER.md, WORKLIST.md and JEEVES_NEXT_WORK_PACKAGE.md first, then STUDIO_COMPOSITION.md, ROUTINE_COMPOSITION.md and pinned contracts. Verify actual HEAD and inspect existing Q/CS/adapter/WebEngine/package code. Latest owner decision: q.alias = provider; model is independent per chat. Implement the ordered current worklist, beginning with provider/model separation and dynamic model selection, preserving chat history and existing authority. Study Unsloth workflows only; no copied code. Web first, normal Expose/WebEngine and #SITE; every new feature also composed into Jeeves, complete MetaModule packages backed up. Reuse existing primitives; no new dependencies, parallel mechanisms or locked contract edits. No autonomous tests or cloud code execution. Owner validates locally. Commit only with explicit owner authorization; no force/main merge. Avoid intermediate status-only replies; report concrete work, blockers and verification. Historical notes do not override the newest owner decisions.
+Read ACTIVE HANDOVER at the top of development/coderunner/HANDOVER.md,
+CURRENT_ARCHITECTURE.md, GUI_ARCHITECTURE.md (latest SITE navigation decision)
+and WORKLIST.md (current priority) first. Verify actual branch HEAD; last
+implementation baseline 2689fe890a53ef29c6117dd63de9d7e9d58261bb. The handover commit records decisions
+only. Latest backup 1f29f5ca640efa6ffb84da913bb30224a8dc5589, 96/96 package definition blobs verified.
+
+Start with generic SITE navigation: the selected #SITE directory/page
+hierarchy alone generates a root-to-current breadcrumb (colon separators)
+immediately above page content, and left navigation shows only the current
+page's immediate children, omitted at leaves. Center = current .tmpl content;
+right pane optional by layout. Reuse existing projectBreadcrumbs and
+projectLocalNavigation, shared WebEngine composition and Style. Replace
+duplicate/special chat navigation without losing existing chat/model/editor
+actions; do not introduce a menu registry, new hierarchy, app or authority.
+
+Then continue WORKLIST.md and JEEVES_NEXT_WORK_PACKAGE.md; read
+STUDIO_COMPOSITION.md, ROUTINE_COMPOSITION.md and pinned contracts before
+touching runtime. #WEB static, #SITE WebEngine; q.alias provider, model
+independent per chat. Live model selector, context usage and owned Prompt/Tool/MCP
+controls exist in Jeeves. Preserve history and existing authority. No new
+dependencies, duplicate mechanisms, copied Unsloth code or locked contract
+edits. Web first, normal Expose/WebEngine; every completed editor capability
+also composed into Jeeves, complete changed MetaModule definitions backed up
+with provenance. No autonomous runtime tests or cloud code execution; owner
+tests locally. Commit only with explicit owner authorization, no force/main
+merge. Report concrete implementation status and verification, not assumptions.
+Historical instructions below remain for context only.
 
 ---
 

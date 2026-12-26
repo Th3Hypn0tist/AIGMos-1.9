@@ -1,3 +1,85 @@
+# ACTIVE HANDOVER — 2026-12-26 (supersedes historical status below)
+
+Repository: https://github.com/Th3Hypn0tist/AIGMos-1.9
+Branch: `coderunner`
+Last implementation baseline at handover: `2689fe890a53ef29c6117dd63de9d7e9d58261bb`.
+The next commit is documentation only; verify live HEAD before editing.
+MetaModule backup: https://github.com/Th3Hypn0tist/AIGMos-metamodules/tree/main
+Last backup: `1f29f5ca640efa6ffb84da913bb30224a8dc5589` (96/96 source-definition blob identities verified
+against the implementation baseline; no private data/runtime code in backup).
+
+## Immediate next task
+
+Implement the owner-approved **generic SITE navigation shell** recorded in
+[GUI_ARCHITECTURE.md](GUI_ARCHITECTURE.md) and
+[CURRENT_ARCHITECTURE.md](CURRENT_ARCHITECTURE.md). Read the top of
+[WORKLIST.md](WORKLIST.md) for acceptance and priorities. This decision is not
+yet implemented. One breadcrumb above content (root : ... : current page),
+left sidebar only current page's direct children, hidden on leaves. Current
+page .tmpl owns content; optional right panel by layout. No separate menus,
+no duplicate SITE hierarchy, no special Jeeves navigation. Keep actual
+package actions working while moving navigation into the shared shell.
+
+## What exists now (inspect source; not a claim of full acceptance)
+
+- Normal AIGMos.py, named Expose/WebEngine reads selected #SITE; independent
+  StaticHTML #WEB. Local Jeeves MetaModule selects the shared portable role,
+  owns its chat history, prompt/model settings and native .cs routine/TER
+  bindings. Local Q without AC works in selected configuration; active AC
+  still requires normal authorization, and this interactive projection is
+  not a substitute for AC-authorized ingress.
+- `5f8a5b2` live per-chat model selection; `b11277e` provider alias separation:
+  q.alias is provider, model independent. Server resolves native installed
+  digest and snapshots exact admitted profile, selection persisted in
+  `$jeeves_chat:model`, history retained. Existing provider config is owner
+  controlled, only selected loopback Ollama endpoints. Changing configured
+  provider/model in chat is live; adding/editing endpoint remains offline
+  owner action. Old q.json profiles remain supported. No new dependencies.
+- `dbf8148` shared scoped Tool/MCP authoring through selected CS; manual
+  discovery only (no tools/call, no implicit grants). Legacy installations
+  may require explicit `--setup-editors` plus restart; inspect package and
+  config versions. Scoped Prompt editor and System development prompt are
+  available; general ordered prompt/role/tool bindings remain open.
+- `76d33b0` shared three-area chat workbench and installed model picker:
+  searchable names/family/parameter size/quantization, native size metadata
+  when available, explicit context and output token settings; no downloads.
+  Existing native token-usage telemetry uses prompt_eval_count + eval_count,
+  correlated to exact request/provider/model/digest. Unknown when unavailable,
+  invalidated on model switch; no tokenizer dependency.
+- `2689fe8` removes redundant title/navigation for single-chat SITE, neutral
+  chat composer and labels. Do not equate this patch with the new general
+  SITE navigation decision.
+- Owner screenshot after 76d33b0 demonstrated the chat layout, model
+  profile-gpt-oss-20b:128k / ollama, conversation and a real context reading
+  2566/8192 tokens (31.3%). This is browser evidence of that session, not a
+  full test pass or proof of model switching, all editors, or current
+  single-chat cleanup. Raw Markdown appeared in a response; rendering
+  remains a UX task. No automated runtime tests executed by assistant.
+- Standalone editor packages exist at library/metamodules; not all are live
+  in WebEngine or composed into Studio. Symbolic Memory existing local
+  editor is not general chat-memory integration. Sampling/load parameters,
+  hardware monitor, true multi-chat management, tool invocation, general
+  role/Bot/Chat editors and active-AC web admission remain pending.
+  Earlier owner reports of errors must be verified, not assumed resolved.
+
+## Constraints / priorities
+
+AIGMos remains SSOT; complete changed MetaModule definitions only backed up to
+AIGMos-metamodules with commit/blob provenance. Routines are .cs, one CS per
+line; use cp, retain event.emit; no duplicate state.copy or execution engine.
+Web first; TUI shares semantic hierarchy. Every completed editor capability
+also selectable in Jeeves; keep Studio composition reusable. Study Unsloth
+workflow and layout concepts only; original AIGMos theme, no copied code.
+Do not invent commands, grants, capabilities or alter locked contracts.
+No autonomous test/application execution or cloud execution; owner runs tests
+locally. Work from actual HEAD and existing source; no force/main merge.
+Commit only within explicit owner authorization. Report actual verification,
+blockers and required operator actions.
+
+---
+
+# Historical handover (retained for evidence; superseded where conflicting)
+
 # AIGMos 1.9 — Coder / Studio handover (current)
 Date: 2026-12-25 | UNLOCKED development, owner decisions and implementation evidence
 Repository: https://github.com/Th3Hypn0tist/AIGMos-1.9

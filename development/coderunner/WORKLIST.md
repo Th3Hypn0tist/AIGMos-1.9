@@ -2,6 +2,38 @@
 
 Read CURRENT_ARCHITECTURE.md first. This list supersedes conflicting historical ordering. All items pending unless verified against current source and owner results.
 
+## Current owner priority — SITE navigation shell (2026-12-26)
+
+- [ ] Inspect existing `projectBreadcrumbs`, `projectLocalNavigation`,
+  `createWebEngineShell`, selected SITE publication/routes and Style.
+  Do not add a parallel hierarchy or menu definition.
+- [ ] Place a single root-to-current ` : ` breadcrumb in the shared top bar,
+  immediately before content; link published ancestors, mark current.
+  Remove duplicate root/page titles and old global nav in this shell.
+- [ ] Render current page's immediate children as the only left navigation;
+  omit pane for leaves. Keep navigation structural, not a hard-coded
+  chat/editor action list. Content is current page's .tmpl, right pane
+  only when its layout includes it. TUI uses same semantics.
+- [ ] Reconcile the current chat action rail and editor sections with
+  declared SITE pages/explicit panel controls without losing functionality.
+  No implicit changes to installed package snapshots or editor permissions.
+  Keep alias/model, context meter, prompt CRUD, Tool/MCP authoring and chat
+  history functioning. One shared generic implementation.
+- [ ] Local owner verification: root/child/grandchild/deeper hierarchy,
+  sibling exclusion, ancestor navigation, leaf with no left sidebar, selected
+  separate SITE targets, ordinary pages without chat, chat at root and nested
+  chat, narrow/wide layout, no duplicate page/role labels, reserved route and
+  unselected access rejection, history/session intact during navigation.
+  Add regression source using existing test harness; do not run autonomously.
+- [ ] Continue prior work after shell is accepted: general reusable
+  Routine/Prompt/Tool/MCP/Alias/Symbolic Memory/Role/Bot/Chat editor
+  composition, typed model settings and explicit tool grants/invocation.
+  No fabricated sampling controls, monitors or capabilities.
+
+Current implementation baseline 2689fe890a53ef29c6117dd63de9d7e9d58261bb; see ACTIVE HANDOVER.
+Previous worklist entries describe incremental source work, not runtime
+acceptance. No implementation code changed by this documentation decision.
+
 ## First implementation increment — live model selector (source prepared 2026-12-26)
 - [x] Local Jeeves model/budget selection through the existing WebEngine panel and scoped STATE, no restart. Legacy boot profile remains fallback, CS queue aliases unchanged.
 - [x] Exact installed digest resolved server-side; per-admission model snapshot, model-specific local deferred authority, history retained, telemetry includes provider/model/digest/request ID.

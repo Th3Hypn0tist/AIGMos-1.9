@@ -2,6 +2,54 @@
 Date: 2026-12-25. Status: UNLOCKED development decisions; not a claim of a locked CW/CCF contract.
 Supersedes earlier Coder-specific HTML, separate site/layout schemas, and "Coder before Studio UI" plans.
 
+## Owner decision: SITE-derived navigation — 2026-12-26 (current)
+
+**Status:** approved architectural direction, documentation only; implementation
+and owner acceptance pending. This supersedes chat-specific/duplicated
+navigation and prior shell presentation assumptions, not locked contracts.
+
+- `#SITE` remains the sole declarative GUI hierarchy consumed by WebEngine.
+  Directory/page structure determines navigation, and the selected page's
+  `.tmpl` determines content and panel layout. `#WEB` remains StaticHTML.
+  Different named SITE targets are independent. No menu file, second route
+  hierarchy, navigation registry, or separate application.
+- Immediately before page content, a single shared header shows the breadcrumb:
+  selected SITE root : ancestor : ... : current page. Ancestors are links to
+  their already-published page routes; current page is identified, not an
+  additional duplicate heading. Use existing selected route/path validation.
+  Do not manufacture routes for non-published filesystem nodes.
+- The left navigation always lists **only the immediate children of the
+  current page**, in the existing projected order. It is not a permanent
+  global app menu, a recursive sitemap, a sibling list, or a chat-specific
+  editor menu. Hide the navigation pane when the current page has no children.
+  Navigate upward through breadcrumbs and downward through child links.
+- Center renders only the selected page's declared layout; any right pane
+  is optional and declared by that page's layout/panel composition. Chat
+  controls are panel content, not SITE shell navigation.
+- WebEngine derives this once from its existing validated selected SiteTree
+  projection; WebGUI/Style provides presentation only. TUI uses the same
+  hierarchy/meaning. No new traversal of host directories, duplicate STATE,
+  privileges or independently writable representation. No new artificial UI
+  depth cap; preserve existing validation and safety bounds.
+- Example: `Studio : Editors` has direct children Routine, Prompt, Tool, MCP,
+  Alias and Symbolic Memory where actually declared. Selecting Prompt leads to
+  `Studio : Editors : Prompt`, with navigation now showing Prompt's children
+  only. At a leaf the left navigation disappears. The example is illustrative,
+  not a requirement to create unselected routes or rename existing packages.
+
+Existing code: `system/library/WebLayoutMONO/WebEngine/core/site-tree-projections.js`
+already implements `projectBreadcrumbs` (root-to-current lineage) and
+`projectLocalNavigation` (current.children only). Reuse both through
+`core/composition.js` and the selected SITE front in
+`system/library/expose/webengine.py`. The current shell still places global
+navigation in the header and breadcrumbs/local links in the page; the chat
+projector has a separate action rail. The single-chat chrome suppression at
+2689fe8 is a temporary presentation patch, not the general navigation
+rule. Replace it with one shared shell without regressing existing chat actions
+or exposing private definitions. Separate actual page links from panel-local
+actions; preserve working editor controls until corresponding SITE pages are
+explicitly composed. Do not silently rewrite installed SITE snapshots.
+
 ## Invariants
 
 - AIGMos is one runtime; a GUI is optional, not part of HardCore or MP's required closure.
