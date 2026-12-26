@@ -683,3 +683,87 @@ configured providers, change token limits, verify history remains, next-turn
 context resets then measures real usage; test denied catalog and selection
 routes, layout on wide/narrow screens, existing editors and missing inventory.
 Regression assertions added; not executed here. Backup full Jeeves package.
+
+
+## Active OneShot — owner direction 2026-12-26
+
+This section supersedes conflicting historical worklist directions. First correct the tests, then the system, then the MetaModule compositions. Existing completed increments are audit/reuse targets, not instructions to reimplement.
+
+### 01 Contract-driven test architecture
+- [ ] Inventory all tests/assertions; trace each to contract, structural owner, operation and requirement; check coverage in reverse.
+- [ ] Generalize all personalized tests by type. Studio, Jeeves and Coder are fixtures for MetaModule or other appropriate type tests, never special requirements for generic mechanisms.
+- [ ] Replace local_jeeves_expose with local_expose; test Expose lifecycle, registration, selection, ports, transport, delegation, visibility, rejection and cleanup only. Move Q, CS, MCP and editor assertions to their owners.
+- [ ] Audit BUILD, BOOT, auth_expose, panel, REST, coderunner vertical/expose and remaining suites; split mixed assertions by actual contract, not filename alone.
+- [ ] Remove incidental panel indices, names, private attributes and implementation coupling unless contract requires them. Preserve distinct coverage; remove redundancy, add missing coverage, verify isolation.
+- [ ] Fix ShareSession test using take_password before attempt exhaustion; preserve original browser failure before discovery assertions. Preserve provenance validator; do not make manifest mismatch pass.
+- [ ] Classify VALID, OWNERSHIP_DRIFT, CONTRACT_DRIFT, IMPLEMENTATION_DRIFT, IMPLEMENTATION_COUPLING, LEGACY_DRIFT, MANIFEST_DRIFT, REDUNDANT, MISSING_COVERAGE, SPECIFICATION_GAP, ERROR_MASKING.
+- [ ] Update existing test registration; retain test all. No new framework/registry. Correct tests before implementation; valid failures remain visible. Owner executes locally.
+
+### 02 CS semantic recovery
+- [ ] Compare latest 1.8 reference (verify archive identity) against current CS; inventory missing, changed and redundant operations. Preserve current approved Q extensions.
+- [ ] Audit operation x resource type; command delegates to owning mechanism, not generic stored data. Trace rm/delete and emit/event.emit before deciding equivalence; verify resource cleanup.
+- [ ] Verify CRUD, list, import/export, mapping, expressions, bindings, TER lifecycle, HTTP/OSC, help/control, packaging/expose against existing contracts.
+- [ ] Verify canonical cp, run <command>, run &routine, nested routines, #/$ stored commands/lists, ordered execution, error propagation, event.emit. No mechanical legacy restoration or parallel parser.
+
+### 03 Runtime and manifest
+- [ ] Correct expose.start binder provenance (actual bind vs declared bind_action); audit declared inputs/outputs against contract. Preserve validator.
+- [ ] Correct verified implementation drifts after test correction. Generic Expose lifecycle, ports, transport, visibility, controlled failures and cleanup; no personalized runtime exceptions or weakened access boundaries.
+
+### 04 Layout/WebEngine/Style
+- [ ] Investigate screenshot geometry: chat squeezed to left, settings occupy center, unused right. Trace .tmpl interpretation, nested row/cell projection and Style; fix actual owner.
+- [ ] Respect declared geometry, independent pane scroll, prevent content-driven width/overflow/overlap; narrow/wide and collapsible side panes with reclaimed space. Layout owns geometry, Style appearance; no Jeeves-specific CSS.
+
+### 05 SITE navigation
+- [ ] One root-to-current breadcrumb with ancestor links; immediate published children only in local SITE navigation, hidden on leaves. No redundant titles/global rail; independent SITE targets, reserved/unselected rejection. Keep project/chat navigation distinct. #SITE WebEngine, #WEB static.
+
+### 06 Three-column workspace
+- [ ] Left projects/chats, center Context Meter + SymbolViewer + CS Panel, right active model settings. Proposed initial widths 18/60/22, both side panes collapsible.
+- [ ] Bind existing project/chat symbols, selection switches history. Verify actual symbol ownership before binding; no new project registry. .tmpl composition reusable by Studio.
+
+### 07 SymbolViewer
+- [ ] Generic bound-symbol projection, no ownership/history store or execution. Independent scrolling, Markdown, readable code blocks/copy, safe SVG projection within existing boundaries.
+
+### 08 CS Panel
+- [ ] Independent existing parser ingress, ordinary CS without default chat; with default chat plain input q <role> <prompt>. run <command> retains existing semantics, not a second parser. Routines via run &name; compact input geometry; shared CLI/TUI/WebEngine execution and history.
+
+### 09 Q/QC
+- [ ] q <role> <prompt>; qc.<alias> <output> <prompt1> ... <promptN>. All arguments after output are ordered prompt parts, #/$ resolution existing; no separate orchestration.
+- [ ] Provider-qualified aliases, default Ollama, independent model/profile selection, history retained, local Q without AC permitted; active AC boundaries preserved.
+
+### 10 Model settings and telemetry
+- [ ] Separate from editors; active provider/model, installed profile picker, context/output independent, temperature/top_p/presence_penalty (default 0).
+- [ ] Actual prompt_eval_count/eval_count correlated with request/model/provider, stale on switch, unknown when unsupported; actual token/s from inference metadata, no extra inference.
+
+### 11 Routine Editor
+- [ ] Independent MetaModule; all routines including editor actions, dot-separated names, full ordered .cs list, one CS command per line, create/edit, subroutines, & symbols, System Library RO. Editor actions via routines; no second registry.
+
+### 12 Prompt Editor
+- [ ] Independent #P-only editor, create/edit, save via routine, QC ordered prompt parts, System Library development prompt, simultaneous Routine Editor use.
+
+### 13 Alias Editor
+- [ ] Independent existing KV alias editor; alias to installed model profile, provider-qualified/default shorthand, rebinding preserves history; remove from chat settings, no duplicate registry.
+
+### 14 Chat/Role
+- [ ] Chat owns ChatRole and history; audit #CHAT migration before selecting schema. Independent Role Editor edits ChatRole including Jeeves; separate model aliases. Verify selection and SymbolViewer binding. Audit Chat/Bot Editor responsibilities; no duplicate resource editors.
+
+### 15 Tool/MCP
+- [ ] Independent editors, resource CRUD via existing CS/routines, remove from Run settings; explicit manual discovery, approval boundaries, no implicit runtime grants or autonomous tool execution. Audit Q/QC bindings.
+
+### 16 Symbolic Memory
+- [ ] Independent MetaModule, # hierarchical and $ KV. Project navigation and symbol viewing/editing through existing owners; no parallel memory. Historical $project memory direction is superseded by owner hierarchy clarification; inspect actual migration.
+
+### 17 Studio
+- [ ] Declaratively compose Layout, Routine, Prompt, Alias, Role, Tool, MCP, Symbolic Memory and necessary generic CS Panel/SymbolViewer. Independent editor use, actions via routines, Layout exports .tmpl only. No duplicate implementations.
+
+### 18 Jeeves
+- [ ] Compose three-column workspace, project/chat selection, SymbolViewer, CS Panel, Context Meter, model settings and independent editors; editable ChatRole, shared CLI/TUI/web history. Preserve user data; explicit publication/reinstall, never silently overwrite installed SITE snapshots.
+
+### 19 Documentation/backup
+- [ ] Update WORKLIST, HANDOVER and affected architecture docs; record test ownership, drifts, gaps and local verification/setup instructions.
+- [ ] AIGMos-1.9 SSOT; one-way backup complete changed MetaModule directories to AIGMos-metamodules with source commit/blob provenance, no runtime dependency or private state.
+
+### 20 Owner verification
+- [ ] Owner runs test all locally after test correction and again after implementation as appropriate; classify remaining failures. Verify three-column workspace, project/chat selection, Routine/Prompt editors and Studio/Jeeves composition. No autonomous test execution.
+
+### Constraints and deferred scope
+Contract is SSOT for implementation and tests. Test by type and ownership; personalized instance is fixture. No undeclared requirements/dependencies, assertion weakening, error masking, special cases, unnecessary abstractions, parallel implementations, locked contract changes or silent user data overwrite. Existing mechanisms first, KISS. Report real gaps and assumptions. Deferred: AIGMos MCP server for external Unsloth delegation, scoped #UNSLOTH RW, new AC integration layer, OSC runtime trace. No new external dependencies. Exact #CHAT schema, project/chat binding, geometry root cause, full CS reference comparison and assertion-level audit remain open; do not invent solutions. The width split is a proposed default, not a locked contract.
