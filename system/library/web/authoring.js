@@ -1,6 +1,6 @@
 import { mountPanelLayout, normalizePanelLayout } from '/lib/webengine/core/panel-layout.js';
 import pages from '/authoring-data.js';
-import { mountDefinitionEditor } from '/lib/webengine/definition-editor.js';
+import { mountDefinitionEditor, commandArguments } from '/lib/webengine/definition-editor.js';
 const app = document.getElementById('app');
 const make = (tag, text, cls) => {
   const x = document.createElement(tag); if (text) x.textContent = text;
@@ -34,21 +34,18 @@ function open(page) {
     const geometry=make('div','','authoring-geometry');
     root.append(geometry);
     const slots=mountPanelLayout(document,geometry,normalizePanelLayout(page.layout,page.panels.map(id=>({id}))));
-    if(page.mode==='tool'||page.mode==='mcp'){
-      const options={title:page.title,fixed:page.target,read:()=>request(page),
-                     save:(_name,value)=>request(page,value,true)};
-      if(page.mode==='mcp')options.discover=()=>request(page,{},true,'/discover');
-      mountDefinitionEditor(slots.get(page.body),options);
-      states.set(page.id,{root});host.replaceChildren(root);
-      for(const [id,button] of tabs) button.setAttribute('aria-current',id===page.id?'page':'false');
-      return;
+    const options={title:page.title,fixed:page.target,read:()=>request(page),
+                   save:(_name,value)=>request(page,value,true)};
+    if(['routine','prompt','layout'].includes(page.mode)){
+      options.format=value=>value;options.parse=text=>text;
+    }else if(page.mode==='memory'){
+      options.parse=text=>JSON.parse(text);
+    }else if(page.mode==='mcp'){
+      options.discover=()=>request(page,{},true,'/discover');
+    }else if(page.mode==='tool'){
+      options.mapping=commandArguments;
     }
-    const editor=make('textarea'); editor.spellcheck=false; editor.setAttribute('aria-label',page.title+' source');
-    const controls=make('div','','authoring-controls');
-    const load=make('button','Load'),save=make('button','Save'), status=make('span','Loading…');
-    status.setAttribute('role','status');
-    controls.append(load,save,status);
-    slots.get(page.body).append(editor,controls);
+    mountDefinitionEditor(slots.get(page.body),options);
     for(const [id,slot] of slots) if(id!==page.body) {
       slot.classList.add('authoring-secondary');
       if(id.endsWith('status')||id==='status') slot.append(make('span',page.title));
@@ -56,23 +53,7 @@ function open(page) {
       else if(id==='inspector') slot.append(make('span','Validated on save'));
       else if(id==='help') slot.append(make('span','Saved as draft; publication is separate.'));
     }
-    const textual=['routine','prompt','layout'].includes(page.mode);
-    let loaded=false,dirty=false,busy=false;
-    const pending = on=>{busy=on;load.disabled=on;save.disabled=on||!loaded;editor.disabled=on||!loaded;};
-    editor.addEventListener('input',()=>{dirty=true;status.textContent='Unsaved';});
-    async function reload() {
-      if(busy||(dirty&&!confirm('Discard unsaved changes?'))) return;
-      pending(true);
-      try {const value=await request(page);editor.value=textual?value:JSON.stringify(value,null,2);loaded=true;dirty=false;status.textContent='Loaded';}
-      catch(e){status.textContent=e.message;} finally{pending(false);}
-    }
-    load.addEventListener('click',reload);
-    save.addEventListener('click',async()=>{
-      if(busy||!loaded)return;pending(true);
-      try{await request(page,textual?editor.value:JSON.parse(editor.value),true);dirty=false;status.textContent='Saved';}
-      catch(e){status.textContent=e.message;}finally{pending(false);}
-    });
-    states.set(page.id,{root});host.replaceChildren(root);reload();
+    states.set(page.id,{root});host.replaceChildren(root);
   }
   for(const [id,button] of tabs) button.setAttribute('aria-current',id===page.id?'page':'false');
 }

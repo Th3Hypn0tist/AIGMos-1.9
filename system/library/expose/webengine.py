@@ -152,7 +152,7 @@ try {
 """
 
 
-_SITE_PROJECTORS = br"""import { mountDefinitionEditor } from './definition-editor.js';
+_SITE_PROJECTORS = br"""import { mountDefinitionEditor, commandArguments } from './definition-editor.js';
 
 function mountScopedEditor(slot,request,mode){
   const title=mode==='tool'?'Tool Editor':'MCP Editor';
@@ -161,6 +161,7 @@ function mountScopedEditor(slot,request,mode){
     save:(name,definition)=>request(mode+'_save',{name,definition}),
     remove:name=>request(mode+'_delete',name)};
   if(mode==='mcp')options.discover=name=>request('mcp_discover',name);
+  else options.mapping=commandArguments;
   mountDefinitionEditor(slot,options);
 }
 
@@ -200,48 +201,20 @@ function mountProviderEditor(slot,request,before=null){
   }
 
 function mountPromptEditor(slot,request){
-    const box=document.createElement('details'), summary=document.createElement('summary');
-    const select=document.createElement('select'), name=document.createElement('input'), body=document.createElement('textarea');
-    const save=document.createElement('button'), remove=document.createElement('button'), bind=document.createElement('button');
-    const unbind=document.createElement('button'), create=document.createElement('button'), note=document.createElement('p');
-    summary.textContent='Prompts'; select.setAttribute('aria-label','Prompt'); name.setAttribute('aria-label','Prompt name');
-    name.placeholder='New prompt name'; body.rows=8; body.setAttribute('aria-label','Prompt text');
-    save.textContent='Save'; remove.textContent='Delete'; bind.textContent='Bind to chat'; unbind.textContent='Unbind';
-    create.textContent='New'; note.setAttribute('role','status');
-    box.append(summary,select,create,name,body,save,remove,bind,unbind,note);
-    slot.append(box);box.open=true;
-    let active='', editing=false;
-    async function guarded(fn){
-      if(editing)return;
-      editing=true;
-      try{await fn();}catch(error){note.textContent=error.message;}finally{editing=false;}
-    }
-    function draft(){
-      select.value=''; name.value=''; name.readOnly=false; body.value=''; body.readOnly=false;
-      save.disabled=false; remove.disabled=true; bind.disabled=true;
-    }
-    async function open(id){
-      if(!id){draft();return;}
-      const text=await request('prompt-'+id);
-      name.value=id; body.value=text; name.readOnly=true;
-      body.readOnly=id==='system.development'; save.disabled=body.readOnly;
-      remove.disabled=body.readOnly; bind.disabled=false;
-    }
-    async function list(id){
-      const data=await request('prompts'); active=data.active; select.replaceChildren(new Option('New prompt',''));
-      for(const item of data.names)select.append(new Option(item,item));
-      note.textContent='Active: '+(active||'none');
-      select.value=id||active||''; await open(select.value);
-    }
-    box.ontoggle=()=>{if(box.open)guarded(()=>list());};
-    select.onchange=()=>guarded(()=>open(select.value));
-    create.onclick=draft;
-    save.onclick=()=>guarded(async()=>{await request('prompt_save',{name:name.value,text:body.value});await list(name.value);});
-    remove.onclick=()=>guarded(async()=>{if(!confirm('Delete this prompt?'))return;await request('prompt_delete',name.value);await list();});
-    bind.onclick=()=>guarded(async()=>{await request('prompt_bind',select.value);await list(select.value);});
-    unbind.onclick=()=>guarded(async()=>{await request('prompt_bind','');await list(select.value); });
-    draft();guarded(()=>list());
-  }
+  let active='';
+  const activeLabel=document.createElement('p');slot.append(activeLabel);
+  mountDefinitionEditor(slot,{
+    title:'Prompt Editor',format:value=>value,parse:text=>text,
+    list:async()=>{const data=await request('prompts');active=data.active;
+      activeLabel.textContent='Active: '+(active||'none');
+      return data.names.map(name=>({name,read_only:name==='system.development'}));},
+    initial:()=>active,read:(name,row)=>row?request('prompt-'+name):'',
+    save:(name,text)=>request('prompt_save',{name,text}),
+    remove:name=>request('prompt_delete',name),
+    actions:[{label:'Bind to chat',run:name=>request('prompt_bind',name)},
+             {label:'Unbind',global:true,run:()=>request('prompt_bind','')}]
+  });
+}
 
 function renderMessage(host,value){
   // Text-only Markdown subset. Never interpret HTML or execute code.
@@ -270,24 +243,14 @@ function renderMessage(host,value){
 }
 
 function mountRoutineEditor(slot,request){
-  const tree=document.createElement('select'),name=document.createElement('input'),body=document.createElement('textarea');
-  const create=document.createElement('button'),save=document.createElement('button'),note=document.createElement('p');
-  tree.className='wg-select';name.className='wg-input';body.className='wg-input';body.rows=18;
-  tree.setAttribute('aria-label','Routines');name.setAttribute('aria-label','Routine name');body.setAttribute('aria-label','Ordered CS commands');
-  create.textContent='New';save.textContent='Save';note.setAttribute('role','status');
-  slot.classList.add('wg-editor-panel');slot.append(tree,create,name,body,save,note);
-  let rows=[],busy=false;
-  async function guard(fn){if(busy)return;busy=true;try{await fn();}catch(e){note.textContent=e.message;}finally{busy=false;}}
-  async function load(ref){
-    rows=await request('routines');tree.replaceChildren(new Option('Select routine',''),...rows.map(r=>new Option(r.name,r.key)));
-    const row=rows.find(r=>r.name===ref);
-    if(row){tree.value=row.key;await open(row);}else if(!name.value){name.value='&';}
-  }
-  async function open(row){name.value=row.name;name.readOnly=true;body.value=(await request('routine-'+row.key)).join('\n');body.readOnly=row.read_only;save.disabled=row.read_only;}
-  tree.onchange=()=>guard(async()=>{const row=rows.find(r=>r.key===tree.value);if(row)await open(row);});
-  create.onclick=()=>{tree.value='';name.value='&';name.readOnly=false;body.value='';body.readOnly=false;save.disabled=false;name.focus();};
-  save.onclick=()=>guard(async()=>{await request('routine_save',{name:name.value,text:body.value});note.textContent='Saved';await load(name.value);});
-  guard(()=>load());
+  mountDefinitionEditor(slot,{
+    title:'Routine Editor',maxName:512,newName:'&',
+    validateName:name=>/^&[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/.test(name),
+    format:value=>value.join('\n'),parse:text=>text,
+    list:()=>request('routines'),
+    read:(name,row)=>row?request('routine-'+row.key):[],
+    save:(name,text)=>request('routine_save',{name,text})
+  });
 }
 
 async function siteRequest(route,operation,value){

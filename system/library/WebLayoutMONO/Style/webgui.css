@@ -262,3 +262,11 @@
 .wg-settings-panel .wg-picker-panel { position: static; width: 100%; max-height: none; box-shadow: none; }
 .wg-settings-panel .wg-workspace-settings { padding: var(--space-2); border: 0; }
 .wg-editor-panel textarea { flex: 1; min-height: 8rem; font-family: monospace; }
+
+/* Shared source editor, ordered bindings and compact controls. */
+.wg-definition-heading { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); }
+.wg-definition-bindings { display: grid; gap: var(--space-2); margin-block: var(--space-3); }
+.wg-definition-controls { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.wg-editor-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.wg-editor-panel details textarea { width: 100%; }
+@media (max-width: 700px) { .wg-definition-heading { grid-template-columns: minmax(0, 1fr); } }
