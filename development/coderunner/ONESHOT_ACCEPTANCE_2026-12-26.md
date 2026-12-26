@@ -27,3 +27,5 @@ Local tool authority also rejects any BOT definition change or lost selected lea
 - Selected fixed literal `get`, `cat`, `ls` #T tools use the existing ToolDispatch, restricted CS and exact resolved #BOT payload/shared scope. No wildcard, model-chosen address, other BOT, history, writes or MCP grant.
 - ToolTask accepts optional correlated provider usage; final native Ollama turn reports actual prompt and evaluation counts and optional positive duration to existing Context Meter. No extra inference; earlier provider responses are not summed as context occupancy. Legacy adapters remain valid without usage.
 - Source regression cases updated; syntax checked, no runtime tests executed. General project-relative paths and MCP execution remain open.
+
+- Follow-up System Library snapshot: `46c400426ab0d0a460331f1722fdcf426e93ebc9` matches 346 selected blobs from `af058612603c4e1f75dc9debf0b902228c3e28c4`. Integration fixture explicitly admits a selected `ls` tool through a user role, checks actual CS result, context telemetry and sibling history isolation; owner-run only.

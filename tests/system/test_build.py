@@ -2837,6 +2837,18 @@ def test_metamodule_chat_composition():
                     "digest": profile["digest"], "text": "Hello " + request["messages"][-1]["content"],
                     "usage": {"prompt_eval_count": 40, "eval_count": 5, "eval_duration": 1000000000}}
 
+        def tool_turn(self, request, deadline):
+            profile = request["profile"]
+            assert self.check_pin(profile)
+            result = {"request_id": request["request_id"], "model": profile["model"],
+                      "digest": profile["digest"], "completion_tokens": 5,
+                      "usage": {"prompt_eval_count": 40, "eval_count": 5}}
+            if request["messages"][-1]["role"] == "user":
+                assert len(request["tools"]) == 1
+                return dict(result, text=None, call={"id": "fixture_1", "name": "t0", "arguments": {}})
+            assert request["messages"][-1] == {"role": "tool", "id": "fixture_1", "content": '["note"]'}
+            return dict(result, text="Listed shared memory", call=None)
+
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         import_system_library(root, SOURCE_ROOT)
@@ -3248,6 +3260,8 @@ def test_metamodule_chat_composition():
         finally:
             boot.close()
         cfg["state"]["bindings"]["#BOT"] = {"adapter": "sqlite", "config": {"path": "bot.sqlite"}}
+        from system.lib.onboarding import role_library_bindings
+        cfg["state"]["bindings"].update(role_library_bindings())
         config_path.write_text(json.dumps(cfg))
         boot = build(root, q_provider=providers)
         try:
@@ -3295,6 +3309,30 @@ def test_metamodule_chat_composition():
                   "Hello coder-test", "Coder selected prompt/role/history")
             check(call("get #BOT:jeeves_chat:chat").require_success().value == updated,
                   "Coder changed Jeeves history")
+            from tests.system.test_tools import definition
+            tool_ref = "#T:coder:shared_list"
+            tool = definition(tool_ref, handler={"kind": "command_module", "ref": "ls",
+                                                 "arguments": [{"literal": "#BOT:SM"}]},
+                              input_schema={"type": "object", "properties": {}, "required": [],
+                                            "additionalProperties": False},
+                              output_schema={"type": "array", "items": {"type": "string"}},
+                              scope_contract={"resources": ["#BOT:SM"]})
+            call("tool.save " + json.dumps({"symbol": tool_ref, "definition": tool})).require_success()
+            role = call("get #ROLE:system:coder").require_success().value
+            role = dict(role, role_id="coder_tools", tool_grants=[tool_ref])
+            call("set #ROLE:coder_tools " + json.dumps(role)).require_success()
+            call("set #BOT:coder " + json.dumps(dict(coder, role="#ROLE:coder_tools"))).require_success()
+            job = call('q.send {"chat":"coder","prompt":"list shared memory"}').require_success()
+            deadline = time.monotonic() + 8
+            while job.poll() is None and time.monotonic() < deadline:
+                boot.step()
+                time.sleep(.002)
+            check(job.poll() is not None, "Local BOT tool job did not complete")
+            result = job.poll().require_success().value
+            check(result["message"] == "Listed shared memory" and result["context"]["used"] == 45,
+                  "Local BOT tool result or context telemetry missing")
+            check(call("get #BOT:jeeves_chat:chat").require_success().value == updated,
+                  "Local BOT tool job changed sibling history")
         finally:
             boot.close()
         boot = build(root, q_provider=providers)
