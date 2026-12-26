@@ -265,7 +265,8 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False):
             args = parse_arguments(raw, min_args=1, max_args=2)
             module = args[0]
             upgrade = len(args) == 2 and args[1] == "site"
-            if len(args) == 2 and not upgrade:
+            compose = len(args) == 2 and args[1] == "composition"
+            if len(args) == 2 and not (upgrade or compose):
                 raise ValueError("Invalid installation migration")
             plan = read_plan(root, module)
             if "site" in plan and not site_enabled:
@@ -285,8 +286,18 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False):
                     and set(old["views"]).issubset(record["views"])
                     and {k:v for k,v in old.items() if k not in view_fields} ==
                         {k:v for k,v in record.items() if k not in view_fields})
-                if not site_upgrade and not _view_only_routine_upgrade(old, record):
+                composition_fields = view_fields | {"components"}
+                composition_upgrade = (compose and old.get("version") == record.get("version") == 2
+                    and "site" not in old and "site" not in record
+                    and set(old["components"]).issubset(record["components"])
+                    and set(old["views"]).issubset(record["views"])
+                    and {k:v for k,v in old.items() if k not in composition_fields} ==
+                        {k:v for k,v in record.items() if k not in composition_fields}
+                    and all(record["view_snapshots"].get(k) == v for k,v in old["view_snapshots"].items()))
+                if not site_upgrade and not composition_upgrade and not _view_only_routine_upgrade(old, record):
                     raise ValueError("An explicit migration is required")
+            if compose and module not in previous:
+                raise ValueError("No installed composition selected for migration")
             if upgrade and (module not in previous or plan.get("site") != module):
                 raise ValueError("No installed SITE selected for migration")
             records = dict(previous, **{module: record})

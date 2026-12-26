@@ -18,6 +18,9 @@ _ADDRESS = {
     "tool": re.compile(r"#T:(?!system:)" + _SEG + ":" + _SEG + r"\Z", re.I),
     "mcp": re.compile(r"#MCP:" + _SEG + ":" + _SEG + r"\Z"),
     "memory": re.compile(r"\$" + _SEG + ":memory:" + _SEG + r"\Z"),
+    "chat": re.compile(r"#CHAT\Z"),
+    "role": re.compile(r"#ROLE\Z"),
+    "alias": re.compile(r"Q\Z"),
     "layout": re.compile(r"[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\.tmpl\Z"),
 }
 _LIMIT = 32768
@@ -106,7 +109,55 @@ class DefinitionProjection:
     def _responds(self, address):
         return address.endswith(":discover") and self._doc(address[:-9], "?REST:document:")["mode"] == "mcp"
 
+    def _collection(self, address, prefix):
+        base, _, suffix = address.rpartition(":")
+        if not base.startswith(prefix):
+            return None
+        spec = self._doc(base, prefix)
+        if spec["mode"] not in ("chat", "role", "alias"):
+            return None
+        if suffix == "list":
+            return spec, None
+        # Hex encodes one exact logical name; no user-controlled CS grammar.
+        if not suffix.startswith("item-") or len(suffix) > 517:
+            raise ValueError("Invalid collection selection")
+        name = bytes.fromhex(suffix[5:]).decode("ascii")
+        if name.encode("ascii").hex() != suffix[5:] or not re.fullmatch(_SEG + r"(?::" + _SEG + r")*", name):
+            raise ValueError("Invalid definition name")
+        if spec["mode"] in ("chat", "alias") and (":" in name or len(name) > 64):
+            raise ValueError("Invalid chat identity")
+        return spec, name
+
     def read(self, address):
+        if address.endswith(":list") or ":item-" in address:
+            selected = self._collection(address, "?REST:document:")
+            if selected is None:
+                raise ValueError("Unselected definition collection")
+            spec, name = selected
+            target, mode = spec["target"], spec["mode"]
+            if mode == "alias":
+                rows = self.restricted("q.aliases").require_success().value
+                if name is None:
+                    return success(sorted(rows))
+                row = rows[name]
+                return success({key: row[key] for key in ("provider", "model", "digest", "num_ctx", "max_tokens",
+                                                          "temperature", "top_p", "presence_penalty") if key in row})
+            if name is None:
+                refs = self.restricted("ls " + target + "*").require_success().value
+                prefix = target + ":"
+                return success([{"name": ref[len(prefix):], "read_only": mode == "role" and
+                                  ref[len(prefix):].split(":")[0].casefold() == "system"}
+                                for ref in refs if type(ref) is str and ref.startswith(prefix)
+                                and re.fullmatch(_SEG + r"(?::" + _SEG + r")*", ref[len(prefix):])])
+            result = self.restricted("cat " + target + ":" + name)
+            if result.is_failure() and result.error.record["code"] == "STATE_MISSING":
+                if mode == "chat":
+                    return success({"alias":"default", "root":"$Q:"+name, "input":"$"+name+":input",
+                                    "role":"#ROLE:system:jeeves", "prompt_scope":"#P:"+name,
+                                    "tool_scope":"#T:"+name, "mcp_scope":"#MCP:"+name})
+                return success({"kind":"AIGMOS_ROLE", "protocol":"AIGMOS_ROLE_V1", "version":1,
+                                "role_id":name.split(":")[-1], "system_prompt":"You are a helpful assistant."})
+            return result
         if address.endswith(":discover"):
             spec = self._doc(address[:-9], "?REST:document:")
             payload, self._discovery_response = self._discovery_response, None
@@ -115,6 +166,8 @@ class DefinitionProjection:
             return success(payload[1])
         spec = self._doc(address, "?REST:document:")
         mode, target = spec["mode"], spec["target"]
+        if mode in ("chat", "role", "alias"):
+            raise ValueError("Select an exact collection item")
         if mode == "layout":
             draft = "$studio:drafts:" + target.replace("/", ":")
             result = self.restricted("cat " + draft)
@@ -130,6 +183,17 @@ class DefinitionProjection:
         return result
 
     def write(self, address, value):
+        if ":item-" in address:
+            selected = self._collection(address, "#REST:document:")
+            if selected is None:
+                raise ValueError("Unselected definition collection")
+            spec, name = selected
+            if (name is None or type(value) is not dict or len(_encode(value)) > _LIMIT
+                    or spec["mode"] == "role" and name.split(":")[0].casefold() == "system"):
+                raise ValueError("Invalid writable definition")
+            if spec["mode"] == "alias":
+                return self.execute("q.alias " + _encode({"alias":name, "selection":value}))
+            return self.execute("set " + spec["target"] + ":" + name + " " + _encode(value))
         if address.endswith(":discover"):
             spec = self._doc(address[:-9], "#REST:document:")
             if spec["mode"] != "mcp" or value != {}:
@@ -140,6 +204,8 @@ class DefinitionProjection:
             return success()
         spec = self._doc(address, "#REST:document:")
         mode, target = spec["mode"], spec["target"]
+        if mode in ("chat", "role", "alias"):
+            raise ValueError("Select an exact collection item")
         if len(_encode(value)) > 60000 or (type(value) is str and len(value.encode("utf-8")) > _LIMIT):
             raise ValueError("Authoring document too large")
         if mode in ("routine", "prompt", "layout") and type(value) is not str:

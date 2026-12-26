@@ -1,0 +1,6 @@
+{
+  "title": "Chat Editor",
+  "mode": "chat",
+  "target": "#CHAT",
+  "body": "chat_body"
+}

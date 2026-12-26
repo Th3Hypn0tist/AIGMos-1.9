@@ -1,3 +1,19 @@
+## OneShot source increment — 2026-12-26
+
+Implemented source changes in the first integrated pass (not runtime-tested):
+- Q selected by owner config independently of interactive Expose. Existing alias queue carries stable chat identity and exact literal input; runtime declaration/profile/role acquired before first provider yield, local job-scoped read/write capability, fixed local backend group, stale alias rejection. Existing AC-enabled static Q paths retained, not converted to dynamic admission.
+- Optional #CHAT SQLite mount and #ROLE LIB roots use existing adapters. Existing .role system files remain read-only via selected LIB suffix (no duplicate system files); user roles are JSON, legacy role spelling normalizes to one identity. Setup provisions roots once, existing histories retained; legacy migration seeds only into missing records and marks migration. New runtime definitions via owner-routed set #CHAT:<id>, no restart after provisioning.
+- Runtime Q alias model overlay uses existing STATE and selected installed model pin. Chat scope/model/prompt rebinding deferred; ordered QC retains enqueue-time profile snapshot. Q literal entry q.send avoids shared scratch, queue capacity unchanged.
+- Jeeves SITE polls selected admitted instance list and SymbolViewer, no pending send/edit blocker for runtime selection, stable selected routes, local/LAN boundary; current context from provider counters. Existing static compatibility retained.
+- Studio independent Role, Chat and Alias authoring via shared definition editor, explicit install studio composition migration (additive, existing snapshots unchanged); existing six components retained. Bounded installed SITE style asset selection (site only, no untrusted CSS authoring). ls help includes >.
+- Added native runtime chat admission scenario for owner execution (two identities, shared queue/history, role rebinding, multiline and literal symbol text). Python source syntax parsed only; no project code imported or executed, no tests/app/provider/linter run.
+
+Owner local acceptance (after pulling): provision optional mounts once with existing --setup-chat flow when absent, restart once, install role_editor, chat_editor and alias_editor, then install studio composition for existing Studio or install studio for fresh. Set a new #CHAT:jeeves2 row with alias default, root $Q:jeeves2, input $jeeves2:input, role #ROLE:system:jeeves and explicit history $Q:jeeves_chat:ch for shared view; omit history for independent. Send while prior job runs; verify live list and history. Run existing native tests manually. Do not claim runtime validation before results.
+
+Remaining: Full protected AC-enabled runtime instance admission (existing protected static paths preserved), selected install-time chat declaration admission independent of Expose seed migration, complete generic routine/tool/prompt/memory editor collection migration, rich Alias Editor installed-model selection widget, composed component-style isolation, full browser/UI verification and canonical correspondence remain open. No source model or locked contract changes. Do not claim entire OneShot complete. Source-only increment, owner acceptance pending.
+
+---
+
 ## Final pre-implementation handover — 2026-12-26
 
 Start the next session on branch coderunner at current HEAD. Read [FINAL_ONESHOT.md](FINAL_ONESHOT.md) first: one controlling ordered file-level implementation worklist covering runtime admission, Q, CS, symbols, MetaModules, Studio, WebEngine, WebGUI, Style and canonical constraints. Then read SYSTEM_GUI_AGREEMENTS.md, WORKLIST.md and the existing related source as needed. Do not spend another session repeating the same audit. Read older documents for context only where not superseded. No source was changed in this audit; no package backup is needed yet.

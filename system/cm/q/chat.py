@@ -14,15 +14,19 @@ from system.hc.cs.parser import is_hierarchical_name
 
 
 class Chat:
-    def __init__(self, root, role, digest, *, prompt_selection=None, prompt_scope=None):
+    def __init__(self, root, role, digest, *, prompt_selection=None, prompt_scope=None, history=None):
         if (type(root) is not str or not root.startswith("$Q")
                 or not root or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$-:." for c in root)
                 or any(not p for p in root.split(":"))
-                or type(role) is not str or not role.startswith("#ROLES:")
-                or not role.endswith(".role") or not _digest(digest) or len(digest) != 64):
+                or type(role) is not str or not (role.startswith("#ROLE:")
+                    or (role.startswith("#ROLES:") and role.endswith(".role"))) or not _digest(digest) or len(digest) != 64):
             raise ValueError("Invalid selected chat binding")
         self.root, self.role, self.digest = root, role, digest
-        self.target = root + ":ch"
+        self.target = root + ":ch" if history is None else history
+        if history is not None and (type(self.target) is not str or not self.target.startswith("$Q:")
+                or not self.target.endswith(":ch")
+                or not is_hierarchical_name(self.target[3:-3])):
+            raise ValueError("Invalid chat history symbol")
         self.prompt_selection, self.prompt_scope = prompt_selection, prompt_scope
 
     def prompt_reference(self, value):

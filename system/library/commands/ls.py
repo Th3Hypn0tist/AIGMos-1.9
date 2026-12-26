@@ -7,7 +7,7 @@ from system.hc.cs.outcome import success
 
 ROOT_HELP = ("$  key-value state", "#  structured address / namespace",
              "&  ordered list", "?  computed definitions", "%  runners runtime",
-             "!  triggers runtime", "@  events runtime", "|  layout runtime")
+             "!  triggers runtime", "@  events runtime", "|  layout runtime", ">  expose runtime")
 
 
 def bind(errors, state, expose, one, ter):

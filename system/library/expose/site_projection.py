@@ -10,6 +10,7 @@ to the selected local chat and its installed provider inventory. No access
 when AC is selected.
 """
 import json
+import hashlib
 from system.hc.cs.outcome import PendingOutcome, success
 from system.hc.cs.parser import is_hierarchical_name
 from system.library.expose.rest import Rest
@@ -19,12 +20,15 @@ from system.library.expose.rest_http_cp import ShareableRESTBinding
 class SiteProjection:
     def __init__(self, port, errors, execute, restricted, select, assets, chats, jobs, sharing=None, models=None,
                  model_profile=None, model_select=None, provider_specs=None, definitions_enabled=False,
-                 queue_profiles=None, tool_commands=None):
+                 queue_profiles=None, tool_commands=None, *, site_identity=None):
         self.errors, self.execute, self.restricted = errors, execute, restricted
-        self.select, self.assets, self.chats, self.jobs = select, assets, chats, jobs
+        self.select, self.assets, self._chats, self.jobs = select, assets, chats, jobs
+        self.site_identity = site_identity
+        self.runtime_chats = callable(chats)
         self.routes = {}
         self.symbols = {}
         self.export_routes = set()
+        self.selectable_routes = set()
         self._cs_response = None
         self.metrics = {}
         self.models = models
@@ -37,16 +41,38 @@ class SiteProjection:
         self.binding = ShareableRESTBinding(Rest("#", self.read, errors, self.write,
             self._responds, max_body_bytes=65536), port, self.project, sharing or {})
 
+    @property
+    def chats(self):
+        return self._chats() if self.runtime_chats else self._chats
+
+    def _chat_identity(self, attrs):
+        if not self.runtime_chats:
+            return attrs.get("alias")
+        # Old SITE alias attributes select that site's stable instance, not
+        # every instance using the same queue. Explicit instance overrides
+        # are admitted only through the trusted local projection.
+        if "instance" in attrs:
+            return attrs["instance"]
+        return self.site_identity
+
     def project(self):
         site, specs = self.select()
-        routes, projectors, symbols, export_routes = {}, {}, {}, set()
+        routes, projectors, symbols, export_routes, selectable = {}, {}, {}, set(), set()
         for page, panels in specs.items():
             projectors[page] = {}
             for kind, panel, attrs in panels:
+                def route_id():
+                    if not self.runtime_chats:
+                        return str(len(routes))
+                    identity = json.dumps([page, panel, kind, attrs, self.site_identity], sort_keys=True)
+                    route = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:24]
+                    if "alias" in attrs:
+                        selectable.add(route)
+                    return route
                 if kind in ("cs", "symbolviewer"):
                     if self.binding.declared_endpoint().get("visibility") not in ("local", "lan"):
                         continue
-                    target = str(len(routes))
+                    target = route_id()
                     if kind == "cs" and not attrs:
                         alias = None
                     elif kind == "symbolviewer" and set(attrs) == {"symbol"}:
@@ -55,8 +81,8 @@ class SiteProjection:
                             raise ValueError("Invalid selected symbol")
                         alias = None
                         symbols[target] = ref
-                    elif set(attrs) == {"alias"} and attrs["alias"] in self.chats:
-                        alias = attrs["alias"]
+                    elif set(attrs) in ({"alias"}, {"instance"}) and self._chat_identity(attrs) in self.chats:
+                        alias = self._chat_identity(attrs)
                         if kind == "symbolviewer":
                             symbols[target] = self.chats[alias]["history"]
                     else:
@@ -67,14 +93,14 @@ class SiteProjection:
                         "chat":alias is not None}
                     continue
                 if kind == "chat_actions":
-                    if (set(attrs) not in ({"alias"}, {"alias", "export"})
-                            or attrs["alias"] not in self.chats
+                    if (set(attrs) not in ({"alias"}, {"alias", "export"}, {"instance"}, {"instance", "export"})
+                            or self._chat_identity(attrs) not in self.chats
                             or ("export" in attrs and attrs["export"] != "true")):
                         raise ValueError("Invalid selected chat actions")
                     if self.binding.declared_endpoint().get("visibility") not in ("local", "lan"):
                         continue
-                    target = str(len(routes))
-                    routes[target] = (attrs["alias"], kind)
+                    target = route_id()
+                    routes[target] = (self._chat_identity(attrs), kind)
                     if attrs.get("export") == "true":
                         export_routes.add(target)
                     projectors[page][panel] = {"kind":kind, "route":target,
@@ -83,10 +109,10 @@ class SiteProjection:
                 if kind not in ("chat", "chat_settings", "provider_alias", "tool_editor", "mcp_editor",
                                 "prompt_editor", "context_meter", "chat_navigation", "routine_editor"):
                     continue
-                if set(attrs) != {"alias"} or attrs["alias"] not in self.chats:
+                if set(attrs) not in ({"alias"}, {"instance"}) or self._chat_identity(attrs) not in self.chats:
                     raise ValueError("Unselected SITE projector")
-                alias = attrs["alias"]
-                target = str(len(routes))
+                alias = self._chat_identity(attrs)
+                target = route_id()
                 routes[target] = (alias, kind)
                 if kind in ("context_meter", "chat_navigation", "prompt_editor", "routine_editor"):
                     if self.binding.declared_endpoint().get("visibility") not in ("local", "lan"):
@@ -133,14 +159,33 @@ class SiteProjection:
                     for panel, target in selected.items()
                     if target["kind"] in kinds and routes[target["route"]][0] == alias
                 ]
-        self.routes, self.symbols, self.export_routes = routes, symbols, export_routes
+        admitted = {spec["route"] for panels in projectors.values() for spec in panels.values()}
+        routes = {route: value for route, value in routes.items() if route in admitted}
+        if self.runtime_chats and self.binding.declared_endpoint().get("visibility") in ("local", "lan"):
+            for panels in projectors.values():
+                for spec in panels.values():
+                    if routes[spec["route"]][0] is not None and spec["route"] in selectable:
+                        spec["instance_selection"] = True
+        self.routes = routes
+        self.symbols = {route: value for route, value in symbols.items() if route in admitted}
+        self.export_routes = export_routes.intersection(admitted)
+        self.selectable_routes = selectable.intersection(admitted)
         return self.assets(site, projectors)
 
     def _select(self, address, prefix, operations):
         if address.startswith(prefix):
             parts = address[len(prefix):].split(":")
-            if len(parts) == 2 and parts[0] in self.routes and parts[1] in operations:
-                alias, kind = self.routes[parts[0]]
+            route, separator, requested = parts[0].partition(".")
+            if len(parts) == 2 and route in self.routes and parts[1] in operations:
+                alias, kind = self.routes[route]
+                if separator:
+                    if (not self.runtime_chats or route not in self.selectable_routes or alias is None or requested not in self.chats
+                            or self.binding.declared_endpoint().get("visibility") not in ("local", "lan")):
+                        self.errors.fail("EXP_MISSING", "Unselected chat instance", "WEBENGINE")
+                    alias = requested
+                if alias is not None and (alias not in self.chats or
+                        self.runtime_chats and self.binding.declared_endpoint().get("visibility") not in ("local", "lan")):
+                    self.errors.fail("EXP_MISSING", "Unselected chat instance", "WEBENGINE")
                 if kind == "cs" and parts[1] == "execute" and self.binding.declared_endpoint().get("visibility") in ("local", "lan"):
                     return alias, parts[1]
                 if kind == "symbolviewer" and prefix == "?REST:panel:" and parts[1] == "symbol" and self.binding.declared_endpoint().get("visibility") in ("local", "lan"):
@@ -152,7 +197,7 @@ class SiteProjection:
                         and (operation == "queue_aliases" or operation.startswith("alias-models-"))):
                     return alias, operation
                 if (local and kind == "chat_actions" and prefix == "?REST:panel:"
-                        and operation == "history" and parts[0] in self.export_routes):
+                        and operation == "history" and route in self.export_routes):
                     return alias, operation
                 if kind == "chat_settings" and operation in ("status", "context", "model"):
                     return alias, operation
@@ -267,7 +312,7 @@ class SiteProjection:
             "audit_contract":{"required":True,"persistent":False}})
 
     def _definition_write(self, alias, mode, verb, value):
-        if self._status(alias) == "pending":
+        if not self.runtime_chats and self._status(alias) == "pending":
             raise ValueError("Chat turn pending")
         if verb == "save":
             if type(value) is not dict or set(value) != {"name", "definition"} or type(value["definition"]) is not dict:
@@ -398,13 +443,17 @@ class SiteProjection:
         operation = address.rsplit(":", 1)[-1]
         if operation == "chats":
             alias, _ = self._select(address, "?REST:panel:", (operation,))
+            if self.runtime_chats:
+                return success([{"id": identity, "label": identity, "active": identity == alias}
+                                for identity in sorted(self.chats)])
             return success([{"label": self.chats[alias]["label"], "active": True}])
         if operation == "routines" or operation.startswith("routine-"):
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             return self._routine_read(operation)
         if operation == "symbol":
-            self._select(address, "?REST:panel:", (operation,))
-            return self.restricted("cat " + self.symbols[address.split(":")[-2]])
+            alias, _ = self._select(address, "?REST:panel:", (operation,))
+            ref = self.chats[alias]["history"] if alias is not None else self.symbols[address.split(":")[-2]]
+            return self.restricted("cat " + ref)
         if operation == "execute":
             self._select(address, "?REST:panel:", (operation,))
             response, self._cs_response = self._cs_response, None
@@ -441,7 +490,7 @@ class SiteProjection:
                             for name, row in sorted(profiles.items())])
         if operation.startswith("alias-models-"):
             alias, _ = self._select(address, "?REST:panel:", (operation,))
-            if self._status(alias) == "pending":
+            if not self.runtime_chats and self._status(alias) == "pending":
                 raise ValueError("Chat busy")
             provider = operation[len("alias-models-"):]
             if provider not in self.provider_specs:
@@ -449,7 +498,7 @@ class SiteProjection:
             return success(self._models(provider))
         if operation.startswith(("models-", "catalog-")):
             alias, _ = self._select(address, "?REST:panel:", (operation,))
-            if self._status(alias) == "pending":
+            if not self.runtime_chats and self._status(alias) == "pending":
                 raise ValueError("Chat busy")
             provider = operation.split("-", 1)[1]
             if not self.provider_specs or provider not in self.provider_specs:
@@ -476,7 +525,7 @@ class SiteProjection:
         if operation == "model":
             if not all(callable(fn) for fn in (self.models, self.model_profile, self.model_select)):
                 raise ValueError("Unselected model selector")
-            if self._status(alias) == "pending":
+            if not self.runtime_chats and self._status(alias) == "pending":
                 raise ValueError("Chat busy")
             profile = self.model_profile(alias)
             try:
@@ -524,8 +573,11 @@ class SiteProjection:
         line = value.strip()
         raw = line == "run" or line.startswith(("run ", "run\t"))
         if alias is not None and (chat_only or not raw):
-            if self._status(alias) == "pending":
+            if not self.runtime_chats and self._status(alias) == "pending":
                 raise ValueError("Chat turn pending")
+            if self.runtime_chats:
+                return self.execute("q.send " + json.dumps({"chat": alias, "prompt": value},
+                                                           ensure_ascii=True)).require_success()
             chat = self.chats[alias]
             if any(c in line for c in "\r\n") or line.startswith(("#", "$")):
                 self.execute("set " + chat["input"] + " " + json.dumps(value, ensure_ascii=True)).require_success()
@@ -552,15 +604,16 @@ class SiteProjection:
             mode, verb = operation.split("_", 1)
             return self._definition_write(alias, mode, verb, value)
         if operation == "model_select":
-            if not callable(self.model_select) or self._status(alias) == "pending":
+            if not callable(self.model_select) or (not self.runtime_chats and self._status(alias) == "pending"):
                 raise ValueError("Unselected model selector or chat busy")
             result = self.model_select(alias, value)
             result.require_success()
-            self.jobs.pop(alias, None)
+            if not self.runtime_chats:
+                self.jobs.pop(alias, None)
             self.metrics.pop(alias, None)
             return success()
         if operation != "send":
-            if self._status(alias) == "pending":
+            if not self.runtime_chats and self._status(alias) == "pending":
                 raise ValueError("Chat turn pending")
             chat = self.chats[alias]
             if not chat.get("prompt_scope"):

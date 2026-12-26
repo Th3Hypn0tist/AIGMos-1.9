@@ -33,13 +33,14 @@ def command_identity(line):
 
 class Job:
     """Private request envelope. Completion is bound to object identity."""
-    def __init__(self, number, family, alias, line, context, profile=None):
+    def __init__(self, number, family, alias, line, context, profile=None, *, chat_id=None, literal=None):
         self.number = number
         self.family = family
         self.alias = alias
         self.line = line
         self.context = context
         self.profile = None if profile is None else dict(profile)
+        self.chat_id, self.literal = chat_id, literal
 
 
 class AliasQueue:
@@ -74,7 +75,7 @@ class AliasQueue:
         if self._closed:
             self._fail("Q_CLOSED")
 
-    def enqueue(self, line, context=None, profile=None):
+    def enqueue(self, line, context=None, profile=None, *, chat_id=None, literal=None):
         """Keep exact raw CSi; resolve symbols only after take()."""
         self._require_open()
         try:
@@ -87,7 +88,7 @@ class AliasQueue:
         if len(waiting) + int(alias in self._active) >= self._capacity:
             self._fail("Q_CAPACITY")
         self._next += 1
-        job = Job(self._next, family, alias, line, context, profile)
+        job = Job(self._next, family, alias, line, context, profile, chat_id=chat_id, literal=literal)
         waiting.append(job)
         return job.number
 
@@ -116,6 +117,7 @@ class AliasQueue:
         job.line = None
         job.context = None
         job.profile = None
+        job.chat_id = job.literal = None
 
     def finish(self, job, status):
         """Only the currently active private ticket can release its slot.

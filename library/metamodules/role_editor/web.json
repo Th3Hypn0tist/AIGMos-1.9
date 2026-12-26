@@ -1,0 +1,6 @@
+{
+  "title": "Role Editor",
+  "mode": "role",
+  "target": "#ROLE",
+  "body": "role_body"
+}

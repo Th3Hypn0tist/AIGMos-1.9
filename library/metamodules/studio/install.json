@@ -16,6 +16,9 @@
     "prompt_editor",
     "tool_editor",
     "mcp_editor",
-    "symbolic_memory"
+    "symbolic_memory",
+    "alias_editor",
+    "role_editor",
+    "chat_editor"
   ]
 }

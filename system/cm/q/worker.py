@@ -61,7 +61,7 @@ def plain_response(job, profile, response):
 class Worker:
     def __init__(self, queue, profiles, roles, providers, prepare, authorize,
                  resolve_symbol, validate_result, publish, errors, clock=None, tasks=None, chats=None, tool_tasks=None, tool_dispatch=None,
-                 chat_tools=None, qc_tools=None, live_open=None, ordered_qc_aliases=()):
+                 chat_tools=None, qc_tools=None, live_open=None, ordered_qc_aliases=(), chat_start=None):
         if (type(providers) is not dict
                 or any(not callable(getattr(p, "check_pin", None))
                        or not (callable(getattr(p, "invoke", None))
@@ -88,6 +88,7 @@ class Worker:
         self._qc_tools = {} if qc_tools is None else dict(qc_tools)
         self._ordered_qc = frozenset(ordered_qc_aliases)
         self._chats = {} if chats is None else dict(chats)
+        self._chat_start = chat_start
         self._tasks = {} if tasks is None else dict(tasks)
         if any(alias not in profiles.aliases() or not all(callable(getattr(task, name, None))
                 for name in ('prepare', 'check_role', 'project')) for alias, task in self._tasks.items()):
@@ -290,12 +291,19 @@ class Worker:
         return self._publish(job, target, text).require_success()
 
     def _chat(self, job):
-        binding = self._chats.get(job.alias)
-        if binding is None:
-            self._fail("Q_FAMILY")
-        profile = self._profiles.resolve(job.alias) if job.profile is None else dict(job.profile)
+        roles = self._roles
+        if job.chat_id is not None:
+            if not callable(self._chat_start):
+                self._fail("Q_FAMILY")
+            binding, profile, roles = self._chat_start(job)
+            tool_binding = None
+        else:
+            binding = self._chats.get(job.alias)
+            if binding is None:
+                self._fail("Q_FAMILY")
+            profile = self._profiles.resolve(job.alias) if job.profile is None else dict(job.profile)
+            tool_binding = self._chat_tools.get(job.alias)
         provider = self._providers.get(profile["provider"])
-        tool_binding = self._chat_tools.get(job.alias)
         streaming = profile["stream"]
         if ((streaming and (tool_binding is not None or not callable(self._live_open)
                            or not callable(getattr(provider, "stream_chat", None))))
@@ -312,12 +320,12 @@ class Worker:
         self._allowed(job, "start", profile, plan)
         self._allowed(job, "submit", profile, plan)
         if tool_binding is None:
-            role = self._roles.chat(binding.role, binding.digest,
+            role = roles.chat(binding.role, binding.digest,
                                     lambda address: self._resolve(job, address))
         else:
             if tool_binding.role != binding.role or tool_binding.digest != binding.digest:
                 self._fail("Q_ROLE")
-            role = self._roles.tool(binding.role, binding.digest,
+            role = roles.tool(binding.role, binding.digest,
                                     lambda address: self._resolve(job, address))
         if binding.prompt_selection is not None:
             ref = binding.prompt_reference(self._resolve(job, binding.prompt_selection))
@@ -328,10 +336,10 @@ class Worker:
                 role["system"] += "\n\n" + extra
         history = binding.history(self._resolve(job, target))
         snapshot = encode(history)
-        prompt = parts[1]
+        prompt = job.literal if job.literal is not None else parts[1]
         # Whole symbol only, resolved at job start. No expansion of
         # model responses or recursive user data.
-        if prompt.startswith(("$", "#")) and not any(c.isspace() for c in prompt):
+        if job.literal is None and prompt.startswith(("$", "#")) and not any(c.isspace() for c in prompt):
             prompt = self._resolve(job, prompt)
         messages = binding.messages(history, prompt)
         if (yield (provider.check_pin, (dict(profile),))) is not True:

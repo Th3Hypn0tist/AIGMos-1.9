@@ -36,7 +36,15 @@ function open(page) {
     const slots=mountPanelLayout(document,geometry,normalizePanelLayout(page.layout,page.panels.map(id=>({id}))));
     const options={title:page.title,fixed:page.target,read:()=>request(page),
                    save:(_name,value)=>request(page,value,true)};
-    if(['routine','prompt','layout'].includes(page.mode)){
+    if(['chat','role','alias'].includes(page.mode)){
+      const item=name=>'/item-'+Array.from(name,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
+      delete options.fixed;
+      options.list=()=>request(page,undefined,false,'/list');
+      options.read=name=>request(page,undefined,false,item(name));
+      options.save=(name,value)=>request(page,value,true,item(name));
+      options.hierarchy=page.mode==='role';
+      options.validateName=name=>page.mode==='alias'?false:page.mode==='role'?/^[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*$/.test(name)&&!/^system(?::|$)/i.test(name):/^[A-Za-z0-9_-]{1,64}$/.test(name);
+    }else if(['routine','prompt','layout'].includes(page.mode)){
       options.format=value=>value;options.parse=text=>text;
     }else if(page.mode==='memory'){
       options.parse=text=>JSON.parse(text);

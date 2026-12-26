@@ -44,6 +44,9 @@ def _path(parts):
 
 
 def _symbol(ref):
+    if type(ref) is str and ref.startswith("#ROLE:"):
+        _path(ref[6:].split(":"))
+        return "#ROLES:" + ref[6:] + ".role"
     if type(ref) is not str or not ref.startswith("#ROLES:") or not ref.endswith(".role"):
         raise ValueError("Exact role reference required")
     _path(ref[7:-5].split(":"))
@@ -86,7 +89,7 @@ class Roles:
         self._rows = {}
         folded = set()
         for ref, row in definitions.items():
-            _symbol(ref)
+            ref = _symbol(ref)
             if ref.casefold() in folded:
                 raise ValueError("Role identity collision")
             folded.add(ref.casefold())
@@ -127,7 +130,7 @@ class Roles:
         return cls(definitions)
 
     def pin(self, ref):
-        _symbol(ref)
+        ref = _symbol(ref)
         if ref not in self._rows:
             raise ValueError("Unknown role")
         return self._rows[ref][0]
@@ -135,7 +138,7 @@ class Roles:
     def resolve(self, ref, digest):
         if self.pin(ref) != digest:
             raise ValueError("Role digest mismatch")
-        return json.loads(self._rows[ref][1])
+        return json.loads(self._rows[_symbol(ref)][1])
 
     def structured(self, ref, digest, resolve_symbol):
         """Resolve trusted prompt references only at request construction.

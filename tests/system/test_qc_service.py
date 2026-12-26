@@ -286,7 +286,102 @@ def test_local_ordered_qc():
         boot.close()
 
 
-QC_SERVICE_CASES = (("QC_SERVICE.local_ordered", test_local_ordered_qc),
+def test_runtime_chat_admission():
+    """Two chat identities share one queue; acquire binding only at start."""
+    from system.cm.q.local import LocalQContext
+    from system.cm.q.chat import Chat
+    role_ref = "#ROLE:system:fixture"
+    digest = "a" * 64
+    profile = {"provider":"ollama", "model":"fixture", "digest":digest,
+               "timeout_seconds":10, "max_tokens":128, "num_ctx":1024,
+               "stream":False, "think":False, "view_thinking":False}
+    config = {"state":{"backend":"mem", "bindings":{"$MEM":{"adapter":"mem","config":{}}}},
+              "event":{"capacity":4}, "runner":{"capacity":4}, "ac":{"enabled":False}}
+    rows = {"one":{"alias":"default","root":"$Q:one","role_name":"shared",
+                    "history":"$Q:one:ch","prompt":"one"}}
+    trace = []
+
+    class Provider:
+        def check_pin(self, row):
+            return True
+
+        def invoke(self, request, deadline):
+            raise AssertionError("Unexpected structured invocation")
+
+        def chat(self, request, deadline):
+            trace.append(request)
+            return {"request_id":request["request_id"], "model":"fixture",
+                    "digest":digest, "text":"answer"}
+
+    def resource(kind, value):
+        return "model:" + value["provider"] + ":" + value["model"] + ":" + value["digest"] if kind == "model" else value
+
+    service = QCService({"ollama":Provider()}, {"ollama":"local"}, Roles({}),
+                        lambda *args: {}, resource, lambda *args: True, qc_aliases=())
+
+    def restore(state, components):
+        state.set("$Q:one:ch", {})
+        return {}, {}, {}
+
+    def local_setup(registry, execute, restricted, components, errors):
+        commands = ("q", "q.default", "q.send")
+        context = LocalQContext(execute, restricted, commands, (), (), ())
+        service.chat_inventory = lambda: rows
+        def start(job):
+            row = rows[job.chat_id]
+            if row["alias"] != job.alias:
+                errors.fail("Q_CONFIG", "Stale queue", "Q")
+            roles = Roles({role_ref:{"kind":"role","protocol":"fixture","version":1,
+                                    "role_id":"shared","system_prompt":row["prompt"]}})
+            binding = Chat(row["root"], role_ref, roles.pin(role_ref), history=row["history"])
+            target = binding.target
+            bound = LocalQContext(execute, restricted, commands,
+                                  (("read", target), ("write", target), ("read", role_ref)),
+                                  (target,), (target,))
+            job.context.bind_chat(bound, resource("model", profile))
+            return binding, dict(profile), roles
+        service.chat_start = start
+        service(registry, context, components, errors)
+        return service
+
+    boot = Boot("CP", ".", ("$MEM",), (), "$MEM", {"mem":(mem,("storage","navigation"))},
+                None, restore, lambda *args:True, owners={"q":service.validator()},
+                reader=lambda path:json.dumps({"default":profile} if path.endswith("/config/q.json") else config),
+                script_reader=lambda root:None,
+                contextual_command_setup=lambda registry, raw, ter, expose, config, components, errors, execute, authorize:
+                    register(registry, errors, raw, ter, expose), local_deferred_setup=local_setup)
+    try:
+        boot.start()
+        first = boot.execute("q.send " + json.dumps({"chat":"one","prompt":"first\nline"})).require_success()
+        flow = service.worker.start("default")
+        fn, args = next(flow)  # acquired snapshot before provider pin
+        rows["two"] = {"alias":"default","root":"$Q:two","role_name":"shared",
+                       "history":"$Q:one:ch","prompt":"old"}
+        second = boot.execute("q.send " + json.dumps({"chat":"two","prompt":"$literal"})).require_success()
+        assert service.queue.inventory() == (("default",1,1),)
+        rows["one"]["prompt"] = "changed"
+        rows["two"]["prompt"] = "new"
+        try:
+            while True:
+                fn, args = flow.send(fn(*args))
+        except StopIteration as end:
+            number, outcome = end.value
+            service._complete(number, outcome, "ok")
+        assert first.poll().require_success().value["chat_key"] == "1"
+        assert trace[0]["role"]["system"] == "one"
+        advance(boot)
+        assert second.poll().require_success().value["chat_key"] == "2"
+        assert trace[1]["role"]["system"] == "new"
+        history = boot.execute("get $Q:one:ch").require_success().value
+        assert history["1"]["prompt"] == "first\nline"
+        assert history["2"]["prompt"] == "$literal"
+        assert boot.execute("get $Q:two:ch").is_failure()
+    finally:
+        boot.close()
+
+
+QC_SERVICE_CASES = (("QC_SERVICE.runtime_chat_admission", test_runtime_chat_admission),
+                    ("QC_SERVICE.local_ordered", test_local_ordered_qc),
                     ("QC_SERVICE.ingress", test_ingress),
                     ("QC_SERVICE.revocation", test_revocation),
                     ("QC_SERVICE.runner", test_runner),

@@ -50,7 +50,7 @@ document.getElementById('engine-status').textContent =
 
 
 
-def public_assets(source_root, selected_pages=None, site=None, *, projectors=None):
+def public_assets(source_root, selected_pages=None, site=None, *, projectors=None, package_style=None):
     """Compose the public library and explicitly selected MetaModule assets.
 
     selected_pages and site are trusted build/host input, not a dynamic
@@ -77,7 +77,7 @@ def public_assets(source_root, selected_pages=None, site=None, *, projectors=Non
                 raise ValueError("Reserved WebEngine public route")
             assets[path] = row
     if site is not None:
-        for path, row in site_assets(site, projectors=projectors).items():
+        for path, row in site_assets(site, projectors=projectors, package_style=package_style).items():
             if path != "/" and path in assets:
                 raise ValueError("Conflicting selected SITE route")
             assets[path] = row
@@ -355,7 +355,8 @@ function mountChatActions(slot,spec,request){
   for(const action of spec.actions??[]){
     if(!Object.hasOwn(labels,action.kind))continue;
     const link=document.createElement('a');link.className='wg-button';link.textContent=labels[action.kind];
-    link.href=action.page+'#site-panel-'+encodeURIComponent(action.panel);links.append(link);
+    const selected=new URLSearchParams(location.hash.slice(1)).get('chat');
+    link.href=action.page+(selected?'#chat='+encodeURIComponent(selected):'#site-panel-'+encodeURIComponent(action.panel));links.append(link);
   }
   actions.append(links);slot.append(actions);
   if(!spec.export)return;
@@ -382,7 +383,9 @@ async function siteRequest(route,operation,value){
   return reply.status===204?null:reply.json();
 }
 export function mountSiteProjector(slot, spec) {
-  const request=(operation,value)=>siteRequest(spec.route,operation,value);
+  const selected=new URLSearchParams(location.hash.slice(1)).get('chat');
+  const route=spec.instance_selection&&selected&&/^[A-Za-z0-9_-]{1,64}$/.test(selected)?spec.route+'.'+selected:spec.route;
+  const request=(operation,value)=>siteRequest(route,operation,value);
   if(spec.kind==='chat_actions'){mountChatActions(slot,spec,request);return true;}
   if(spec.kind==='provider_alias'){mountProviderEditor(slot,request).open=true;if(spec.queue_aliases)mountQueueAliases(slot,request);return true;}
   if(spec.kind==='prompt_editor'){mountPromptEditor(slot,request);return true;}
@@ -390,7 +393,14 @@ export function mountSiteProjector(slot, spec) {
   if(spec.kind==='chat_navigation'){
     const title=document.createElement('h3'),list=document.createElement('nav'),note=document.createElement('p');
     title.textContent='Chats';slot.append(title,list,note);
-    request('chats').then(rows=>{for(const row of rows){const a=document.createElement('a');a.textContent=row.label;a.href='/';if(row.active)a.setAttribute('aria-current','page');list.append(a);}}).catch(e=>note.textContent=e.message);
+    let last='',busy=false;
+    async function refresh(){if(busy)return;busy=true;try{const rows=await request('chats'),serial=JSON.stringify(rows);
+      if(serial===last)return;last=serial;list.replaceChildren();
+      for(const row of rows){const a=document.createElement('a');a.textContent=row.label;
+        a.href=row.id?'/#chat='+encodeURIComponent(row.id):'/';if(row.id)a.onclick=event=>{event.preventDefault();location.hash='chat='+encodeURIComponent(row.id);location.reload();};if(row.active)a.setAttribute('aria-current','page');list.append(a);}
+      note.textContent='';
+    }catch(e){note.textContent=e.message;}finally{busy=false;}}
+    refresh();if(spec.instance_selection)setInterval(refresh,1000);
     return true;
   }
   if(spec.kind==='context_meter'){
@@ -602,12 +612,12 @@ export function mountSiteProjector(slot, spec) {
         last=serial;history.scrollTop=history.scrollHeight;
       }
       status.textContent=state;
-      send.disabled=state==='pending'||modelChanging;
+      send.disabled=(!spec.instance_selection&&state==='pending')||modelChanging;
     }catch(error){status.textContent=error.message; send.disabled=true;}
     finally{loading=false;}
   }
   send.onclick=async()=>{
-    if(busy||loading||modelChanging||!input.value.trim())return;
+    if(busy||modelChanging||!input.value.trim())return;
     busy=true; send.disabled=true; status.textContent='Sending...';
     try{await request('send',input.value); input.value='';}
     catch(error){status.textContent=error.message;}
@@ -619,7 +629,7 @@ export function mountSiteProjector(slot, spec) {
 """
 
 
-def site_assets(site, *, projectors=None):
+def site_assets(site, *, projectors=None, package_style=None):
     """Serialize a trusted public projection; not raw templates or STATE."""
     if type(site) is not dict or set(site) != {"tree", "layouts"}:
         raise ValueError("Invalid public SITE projection")
@@ -644,7 +654,22 @@ def site_assets(site, *, projectors=None):
     # semantics. It is an external module, never interpolated into HTML.
     payload = json.dumps(dict(site, projectors=projectors or {}), ensure_ascii=True, allow_nan=False, separators=(",", ":"))
     data = ("export default JSON.parse(" + json.dumps(payload) + ");\n").encode("ascii")
-    assets = {path: (_HTML, _SITE_INDEX) for path in paths}
+    shell = _SITE_INDEX
+    style_assets = {}
+    if package_style is not None:
+        module, css = package_style
+        if (type(module) is not str or not 1 <= len(module) <= 64
+                or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in module)
+                or type(css) is not bytes or len(css) > 65536):
+            raise ValueError("Invalid selected package style")
+        route = "/module-style/" + module + ".css"
+        if route in paths:
+            raise ValueError("Conflicting package style URL")
+        link = ('<link rel="stylesheet" href="' + route + '">').encode("ascii")
+        shell = shell.replace(b"</head>", link + b"</head>", 1)
+        style_assets[route] = (_CSS, css)
+    assets = {path: (_HTML, shell) for path in paths}
+    assets.update(style_assets)
     assets["/lib/webengine/site-data.js"] = (_JS, data)
     assets["/lib/webengine/site-front.js"] = (_JS, _SITE_FRONT)
     assets["/lib/webengine/site-projectors.js"] = (_JS, _SITE_PROJECTORS)

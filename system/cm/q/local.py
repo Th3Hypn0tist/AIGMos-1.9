@@ -65,6 +65,15 @@ class _LocalJob:
         self._active = True
         self._qc_target, self._qc_refs = None, frozenset()
 
+    def bind_chat(self, context, model_resource):
+        """One execution-scoped local capability; never union chat scopes."""
+        if not self._active or self._model_resource is not None or self._qc_target is not None:
+            raise ValueError("Q job already bound")
+        if not isinstance(context, LocalQContext):
+            raise ValueError("Invalid local Q context")
+        self._context = context
+        self._model_resource = model_resource
+
     def valid(self):
         return self._active
 

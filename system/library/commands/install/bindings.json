@@ -11,7 +11,7 @@
         },
         {
           "name": "migration",
-          "type_ref": "optional site; explicit unmodified published SITE view update"
+          "type_ref": "optional site or composition; explicit unmodified SITE or additive component update"
         }
       ],
       "outputs": [

@@ -74,6 +74,10 @@ class QCService:
         self.queue = None
         self.local_chat_roles = None
         self.local_chat_jobs = None
+        self.chat_inventory = None  # selected local runtime definition reader
+        self.chat_start = None
+        self.alias_profile = None
+        self.alias_selection = None
         self.chat_profile = None  # optional, trusted AC-free local composition only
         self._actors = {}
         self._live = {}
@@ -122,13 +126,26 @@ class QCService:
                              tool_tasks=self.tool_tasks, tool_dispatch=tool_dispatch,
                              chat_tools=self.chat_tools, qc_tools=self.qc_tools,
                              live_open=self._open_live if self.parallelism else None,
-                             ordered_qc_aliases=self.ordered_qc_aliases)
+                             ordered_qc_aliases=self.ordered_qc_aliases, chat_start=self.chat_start)
         for alias in qc_aliases:
             name = "qc" if alias == "default" else "qc." + alias
             registry.register(name, self._handler(name, alias), effect="control")
             if alias == "default":
                 registry.register("qc.default", self._handler("qc.default", alias),
                                   effect="control")
+        if self.chat_inventory is not None:
+            # The local selected provider group is invariant during live rebind.
+            if (not callable(self.chat_start) or len(set(self._groups.values())) != 1
+                    or set(self.aliases).intersection(("send", "models", "live", "alias", "aliases"))
+                    or self.chats or self.chat_tools):
+                self._fail("Q_CONFIG")
+            registry.register("q", self._runtime_chat, effect="control")
+            registry.register("q.send", self._runtime_literal, effect="control")
+            if callable(self.alias_profile) and callable(self.alias_selection):
+                registry.register("q.aliases", self._runtime_aliases, effect="read")
+                registry.register("q.alias", self._runtime_select_alias, effect="write")
+            for alias in self.aliases:
+                registry.register("q." + alias, self._runtime_alias(alias), effect="control")
         for alias, binding in self.chats.items():
             name = "q" if alias == "default" else "q." + alias
             if name != "q" or self.local_chat_roles is None:
@@ -144,7 +161,7 @@ class QCService:
                 registry.register("qt.default", self._handler("qt.default", alias), effect="control")
         registry.register("qc.status", self._status, effect="read")
         registry.register("qc.cancel", self._cancel_command, effect="control")
-        if self.parallelism and self.chats:
+        if self.parallelism and (self.chats or self.chat_inventory is not None):
             registry.register("q.live", self._live_status, effect="read")
         if self.catalog is not None:
             registry.register("q.models", self._models, effect="read")
@@ -162,6 +179,79 @@ class QCService:
         if self.chat_profile is None:
             return base
         return self.chat_profile(alias, base)
+
+    def _runtime_select(self, selector):
+        rows = self.chat_inventory()
+        if selector in rows:
+            return selector, rows[selector]
+        matches = [(identity, row) for identity, row in rows.items()
+                   if selector in (row["root"], row["role_name"])]
+        if len(matches) != 1:
+            self._fail("Q_ARGUMENT")
+        return matches[0]
+
+    def _runtime_enqueue(self, selector, prompt, *, literal=False, alias=None):
+        identity, row = self._runtime_select(selector)
+        selected = row["alias"]
+        if (alias is not None and selected != alias or selected not in self.aliases
+                or type(prompt) is not str or not prompt.strip()
+                or len(prompt.encode("utf-8")) > 262144):
+            self._fail("Q_ARGUMENT")
+        name = "q" if selected == "default" else "q." + selected
+        actor = self.boundary.capture_deferred(name)
+        try:
+            # The immutable literal is private queue data, not a mutable STATE slot.
+            line = name + " " + row["root"] + " " + ("literal" if literal else prompt)
+            number = self.queue.enqueue(line, actor, chat_id=identity,
+                                        literal=prompt if literal else None)
+        except BaseException:
+            actor.close()
+            raise
+        record = {"user": actor.user, "outcome": None, "status": "pending"}
+        self._records[number] = record
+        self._actors[number] = actor
+        pending = PendingOutcome({"request_id": number, "status": "pending"},
+                                 lambda: record["outcome"], lambda: self._cancel(number))
+        if self.local_chat_jobs is not None:
+            self.local_chat_jobs[identity] = pending
+        return pending
+
+    def _runtime_chat(self, raw, context):
+        parts = raw.split(None, 1)
+        if len(parts) != 2:
+            self._fail("Q_ARGUMENT")
+        return self._runtime_enqueue(*parts)
+
+    def _runtime_literal(self, raw, context):
+        try:
+            row = decode(raw)
+            if type(row) is not dict or set(row) != {"chat", "prompt"} or type(row["chat"]) is not str:
+                raise ValueError("Invalid chat request")
+        except (ValueError, TypeError):
+            self._fail("Q_ARGUMENT")
+        return self._runtime_enqueue(row["chat"], row["prompt"], literal=True)
+
+    def _runtime_aliases(self, raw, context):
+        if raw:
+            self._fail("Q_ARGUMENT")
+        return success({alias: self.alias_profile(alias) for alias in self.aliases})
+
+    def _runtime_select_alias(self, raw, context):
+        try:
+            row = decode(raw)
+            if type(row) is not dict or set(row) != {"alias", "selection"} or row["alias"] not in self.aliases:
+                raise ValueError("Invalid selected alias")
+            return self.alias_selection(row["alias"], row["selection"])
+        except (ValueError, KeyError, TypeError):
+            self._fail("Q_CONFIG")
+
+    def _runtime_alias(self, alias):
+        def run(raw, context):
+            parts = raw.split(None, 1)
+            if len(parts) != 2:
+                self._fail("Q_ARGUMENT")
+            return self._runtime_enqueue(*parts, alias=alias)
+        return run
 
     def _role_chat(self, raw, context):
         parts = raw.split(None, 1)
@@ -196,7 +286,9 @@ class QCService:
                 target = parts[0] if chat is None else chat.target
             dynamic = chat is not None and self.chat_profile is not None
             try:
-                profile = self.resolve_chat_profile(alias) if dynamic else self.profiles.resolve(alias)
+                profile = (self.resolve_chat_profile(alias) if dynamic else
+                           self.alias_profile(alias) if ordered and callable(self.alias_profile) else
+                           self.profiles.resolve(alias))
             except (ValueError, TypeError, KeyError):
                 self._fail("Q_CONFIG")
             if ordered:
@@ -325,7 +417,7 @@ class QCService:
         target = self.resource("target", plan["target"])
         if (not self._allow(actor, "submit", profile, plan)
                 or not actor.authorize("read", target)
-                or not self.boundary.authorize_resource("read", target)):
+                or (self.chat_inventory is None and not self.boundary.authorize_resource("read", target))):
             self._fail("AC_DENIED")
         snapshot = live.snapshot()
         return success({"request_id": number, "status": record["status"],

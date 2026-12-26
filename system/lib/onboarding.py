@@ -97,9 +97,17 @@ def library_bindings():
     }
 
 
+def role_library_bindings():
+    """Optional Q authoring roots; historical system role files stay read-only."""
+    return {
+        "#ROLE:system": {"adapter": "lib", "config": {"directory": "system/library/roles", "mode": "R", "suffix": ".role"}},
+        "#ROLE": {"adapter": "lib", "config": {"directory": "library/roles", "mode": "RW"}},
+    }
+
+
 def library_directory(root, relative):
     """Fixed owner-relative paths only; never traverse a linked directory."""
-    if relative not in {spec["config"]["directory"] for spec in library_bindings().values()}:
+    if relative not in {spec["config"]["directory"] for spec in {**library_bindings(), **role_library_bindings()}.values()}:
         raise ValueError("Unselected definition library")
     path = Path(root).resolve()
     for part in relative.split("/"):
@@ -112,7 +120,7 @@ def library_directory(root, relative):
 def provision_user_libraries(root):
     """Create missing user definition directories without replacing content."""
     root = Path(root).resolve()
-    for relative in ("library/routines", "library/prompts", "library/tools", "MCP"):
+    for relative in ("library/routines", "library/prompts", "library/tools", "MCP", "library/roles"):
         path = root
         for part in relative.split("/"):
             path = path / part

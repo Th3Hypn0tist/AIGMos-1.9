@@ -17,6 +17,7 @@ from importlib import import_module
 import os
 from pathlib import Path
 import select
+import stat
 import sys
 import time
 
@@ -31,7 +32,7 @@ from system.library.commands.expose_control import register as register_expose
 from system.library.commands.basic import register
 from system.library.adapters.mem import create_adapter as mem
 from system.library.adapters.sqlite import RootBoundSQLiteFactory
-from system.lib.onboarding import base_library_bindings, library_bindings, library_directory, provision_user_libraries
+from system.lib.onboarding import base_library_bindings, library_bindings, role_library_bindings, library_directory, provision_user_libraries
 
 
 SOURCE_ROOT = Path(__file__).resolve().parent
@@ -192,12 +193,16 @@ def _local_config(config, components):
     bindings = state["bindings"]
     libraries = library_bindings()
     selected_libraries = set(bindings).intersection(libraries)
+    role_libraries = role_library_bindings()
+    selected_roles = set(bindings).intersection(role_libraries)
+    libraries.update(role_libraries)
     if (set(state) - {"backend", "structured", "bindings", "custom"}
             or state.get("backend", "sqlite") != "sqlite"
-            or state.get("structured", False) != (bool({"#SETUPS", "#SITE"}.intersection(bindings)) or bool(selected_libraries))
+            or state.get("structured", False) != (bool({"#SETUPS", "#SITE", "#CHAT"}.intersection(bindings)) or bool(selected_libraries))
             or state.get("custom", [])
-            or set(bindings) - ({"$SQLITE", "$MEM", "#SETUPS", "#SITE"} | set(libraries))
-            or (selected_libraries and selected_libraries not in (set(base_library_bindings()), set(libraries)))
+            or set(bindings) - ({"$SQLITE", "$MEM", "#SETUPS", "#SITE", "#CHAT"} | set(libraries))
+            or (selected_libraries and selected_libraries not in (set(base_library_bindings()), set(library_bindings())))
+            or (selected_roles and selected_roles != set(role_libraries))
             or "$SQLITE" not in bindings
             or set(config["event"]) != {"capacity"}
             or set(config["runner"]) - {"capacity", "modes"}
@@ -213,7 +218,7 @@ def _local_config(config, components):
             for row in components["exposes"].get("instances", {}).values()):
         return False
     if any(row.get("authoring") is True for row in components["exposes"].get("instances", {}).values()):
-        if "#SITE" not in bindings or not set(libraries).issubset(bindings):
+        if "#SITE" not in bindings or not set(library_bindings()).issubset(bindings):
             return False
     for name, binding in bindings.items():
         if type(binding) is not dict or set(binding) != {"adapter", "config"}:
@@ -241,7 +246,7 @@ def _local_dependencies(root, config, components):
     if not _root_valid(config) or not _local_config(config, components):
         return False
     bindings = config["state"]["bindings"]
-    for mount, spec in library_bindings().items():
+    for mount, spec in {**library_bindings(), **role_library_bindings()}.items():
         if mount in bindings:
             try:
                 library_directory(root, spec["config"]["directory"])
@@ -249,9 +254,9 @@ def _local_dependencies(root, config, components):
                 return False
     protected = (root / "config").resolve()
     definition_dirs = tuple((root / spec["config"]["directory"]).resolve()
-                            for name, spec in library_bindings().items() if name in bindings)
+                            for name, spec in {**library_bindings(), **role_library_bindings()}.items() if name in bindings)
     sqlite_paths = []
-    for mount in ("$SQLITE", "#SETUPS", "#SITE"):
+    for mount in ("$SQLITE", "#SETUPS", "#SITE", "#CHAT"):
         if mount not in bindings:
             continue
         path = (root / bindings[mount]["config"]["path"]).resolve()
@@ -489,107 +494,239 @@ def local_provider_adapters(specs, supplied=None):
             for alias, row in specs.items()}
 
 
-def local_chat_selection(root, modules, provider=None):
-    """The package owns role, chat, input and Q alias references."""
-    from system.cm.q.composition import SelectedQ
+def local_chat_row(identity, row, roles):
+    """Validate a bounded instance declaration; identity is not a queue alias."""
     from system.cm.q.chat import Chat
-    from system.cm.q.roles import Roles
     from system.cm.q.queue import alias_name
-    from system.cm.q.profiles import local_owner
-    from system.cm.q.service import address
+    if (not alias_name(identity) or len(identity) > 64 or identity.casefold() in ("system", "q")
+            or type(row) is not dict or not {"alias", "root", "input", "role"}.issubset(row)
+            or set(row) - {"alias", "root", "input", "role", "prompt_scope",
+                          "model_selection", "tool_scope", "mcp_scope", "history"}
+            or not alias_name(row["alias"]) or row["root"] != "$Q:" + identity
+            or row["input"] != "$" + identity + ":input"
+            or row.get("model_selection", "$" + identity + ":model") != "$" + identity + ":model"):
+        raise ValueError("Invalid selected chat declaration")
+    for field, prefix in (("prompt_scope", "#P:"), ("tool_scope", "#T:"), ("mcp_scope", "#MCP:")):
+        if field in row and row[field] != prefix + identity:
+            raise ValueError("Chat scope must be instance-owned")
+    pin = roles.pin(row["role"])
+    role = roles.resolve(row["role"], pin)
+    if "system_prompt" not in role or "output_schema" in role or role.get("tool_grants"):
+        raise ValueError("Selected local chat requires a plain chat role")
+    scope = row.get("prompt_scope")
+    selection = "$" + identity + ":prompt" if scope else None
+    binding = Chat(row["root"], row["role"], pin, prompt_selection=selection,
+                   prompt_scope=scope, history=row.get("history"))
+    return binding, dict(row, identity=identity, history=binding.target,
+                        prompt_selection=selection, label=role["role_id"].title(),
+                        role_name=role["role_id"], model_selection="$" + identity + ":model")
 
+
+def local_chat_selection(root, modules, provider=None):
+    """Package declarations are only migration seeds, not live Q bindings."""
+    from system.cm.q.composition import SelectedQ
+    from system.cm.q.roles import Roles
+    from system.cm.q.profiles import local_owner
     try:
         specs, defaults = local_owner(local_q_document(root))
     except FileNotFoundError:
+        # Only setup's pre-provision validation may reach this branch;
+        # BOOT requires an actual Q configuration.
         specs, defaults = {"ollama": {"type": "ollama", "port": 11434}}, {}
     providers = local_provider_adapters(specs, provider)
     roles = Roles.from_roots(SOURCE_ROOT / "system/library/roles", None)
-    bindings, chats = {}, {}
+    chats = {}
     for module in modules:
         directory = root / "library/metamodules" / module
         for path in (root / "library", root / "library/metamodules", directory, directory / "chat.json"):
             if path.is_symlink():
                 raise ValueError("Linked chat package not selected")
-        raw = (directory / "chat.json").read_bytes()
+        with (directory / "chat.json").open("rb") as stream:
+            raw = stream.read(16385)
         if len(raw) > 16384:
             raise ValueError("Chat declaration too large")
         row = json.loads(raw.decode("utf-8"))
-        required = {"alias", "root", "input", "role"}
-        if (type(row) is not dict or not required.issubset(row)
-                or not set(row).issubset(required | {"prompt_scope", "model_selection", "tool_scope", "mcp_scope"})
-                or row.get("model_selection", "$" + module + ":model") != "$" + module + ":model"
-                or not alias_name(row["alias"]) or row["alias"] in chats
-                or not address(row["input"]) or row["input"] != "$" + module + ":input"
-                or row["root"] != "$Q:" + module):
-            raise ValueError("Invalid selected chat declaration")
-        alias = row["alias"]
-        pin = roles.pin(row["role"])
-        scope = row.get("prompt_scope")
-        if scope is not None and (scope != "#P:" + module or module.casefold() == "system"):
-            raise ValueError("Chat prompt scope must be package-owned")
-        for field, prefix in (("tool_scope", "#T:"), ("mcp_scope", "#MCP:")):
-            owned = row.get(field)
-            if owned is not None and (owned != prefix + module or module.casefold() == "system"):
-                raise ValueError("Chat editor scope must be package-owned")
-        selection = "$" + module + ":prompt" if scope else None
-        binding = Chat(row["root"], row["role"], pin, prompt_selection=selection, prompt_scope=scope)
-        bindings[alias] = binding
-        chats[alias] = dict(row, history=binding.target, prompt_selection=selection,
-            command="q" if alias == "default" else "q." + alias,
-            label=roles.resolve(row["role"], pin)["role_id"].title(),
-            role_name=roles.resolve(row["role"], pin)["role_id"],
-            model_selection="$" + module + ":model")
+        local_chat_row(module, row, roles)
+        chats[module] = row
+
     def resource(kind, value):
         if kind == "model":
             return "model:" + ":".join(value[k] for k in ("provider", "model", "digest"))
         if kind in ("role", "target"):
             return value
         raise ValueError("Unselected local Q resource")
+
     q = SelectedQ(providers, {alias: "local" for alias in specs}, roles, {}, resource,
-                  lambda plan, value: True, chats=bindings, parallelism=1,
-                  ordered_qc_aliases=tuple(sorted(defaults)),
+                  lambda plan, value: True, chats={}, parallelism=1,
+                  ordered_qc_aliases=tuple(sorted(defaults)) or ("default",),
                   backend_groups={alias: "local" for alias in specs})
     q.local_provider_specs = specs
     return q, chats
 
 
-def attach_local_q(q, chats, registry, execute, restricted, components, errors, jobs):
+def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False):
+    """Existing STATE mount is authoritative; legacy unmounted sites are read-only seeds."""
+    from system.cm.q.profiles import Profiles, chat_model_profile
+    profiles = Profiles(defaults, q.locality)
+
+    def alias_profile(alias):
+        found, override = state.get_entry("$Q:alias:" + alias + ":model")
+        return chat_model_profile(profiles.resolve(alias), override if found else None, q.locality)
+
+    def select_alias(alias, selection):
+        from system.hc.cs.outcome import success
+        base = profiles.resolve(alias)
+        if selection is not None:
+            checked = chat_model_profile(base, selection, q.locality)
+            provider = q.providers[checked["provider"]]
+            inventory = getattr(provider, "installed", None)
+            if (not callable(inventory) or (checked["model"], checked["digest"]) not in inventory()):
+                raise ValueError("Select an exact installed model and digest")
+            selection = {key: checked[key] for key in selection}
+        state.set("$Q:alias:" + alias + ":model", selection)
+        return success()
+
+    q.alias_profile, q.alias_selection = alias_profile, select_alias
+
+    def raw_rows():
+        if not selected:
+            return dict(seeds)
+        rows = {}
+        for identity in state.list_entries("#CHAT"):
+            present, raw = state.get_entry("#CHAT:" + identity)
+            if not present or len(rows) >= 256:
+                raise ValueError("Invalid chat inventory")
+            rows[identity] = raw
+        return rows
+
+    def inspect(identity, raw, rows, *, validate_history=True):
+        from system.cm.q.roles import Roles, _symbol
+        roles = q.roles
+        if roles_selected:
+            ref = "#ROLE:" + _symbol(raw["role"])[7:-5]
+            present, definition = state.get_entry(ref)
+            if not present:
+                raise ValueError("Unselected role")
+            roles = Roles({ref: definition})
+        binding, row = local_chat_row(identity, raw, roles)
+        base = alias_profile(row["alias"])
+        found, override = state.get_entry(row["model_selection"])
+        profile = chat_model_profile(base, override if found else None, q.locality)
+        provider = q.providers[profile["provider"]]
+        method = "stream_chat" if profile["stream"] else "chat"
+        if not callable(getattr(provider, method, None)):
+            raise ValueError("Missing selected provider capability")
+        if binding.target != binding.root + ":ch":
+            # Share only an explicitly admitted instance's own history key.
+            owner = binding.target[3:-3]
+            if owner not in rows or type(rows[owner]) is not dict or rows[owner].get("root") != "$Q:" + owner:
+                raise ValueError("Unselected shared history")
+            if not state.get_entry(binding.target)[0]:
+                raise ValueError("Missing shared history")
+        found, history = state.get_entry(binding.target)
+        if found and validate_history:
+            binding.history(history)
+        if binding.prompt_selection:
+            found, ref = state.get_entry(binding.prompt_selection)
+            if found:
+                ref = binding.prompt_reference(ref)
+                if ref:
+                    present, value = state.get_entry(ref)
+                    if not present or type(value) is not str:
+                        raise ValueError("Unselected chat prompt")
+        return binding, row, profile, roles
+
+    def inventory():
+        rows = raw_rows()
+        result = {}
+        for identity, raw in rows.items():
+            try:
+                result[identity] = inspect(identity, raw, rows, validate_history=False)[1]
+            except (ValueError, KeyError, TypeError):
+                # A malformed/deleted role or definition cannot admit work;
+                # it must not prevent unrelated instances from being used.
+                continue
+        return result
+
+    def resolve(identity):
+        rows = raw_rows()
+        return inspect(identity, rows[identity], rows)
+
+    def publish(identity, raw):
+        if not selected:
+            raise ValueError("Provision #CHAT through the selected owner configuration")
+        rows = raw_rows()
+        if identity not in rows and len(rows) >= 256:
+            raise ValueError("Chat inventory limit")
+        if any(other != identity and other.casefold() == identity.casefold() for other in rows):
+            raise ValueError("Chat identity collision")
+        rows[identity] = raw
+        binding, row, _, _ = inspect(identity, raw, rows)
+        # Stage initialization, rollback ordinary errors; never replace history.
+        created = []
+        try:
+            for ref, value in ((binding.target, {}), (row["prompt_selection"], ""), (row["model_selection"], None)):
+                if ref is not None and not state.get_entry(ref)[0]:
+                    state.set(ref, value)
+                    created.append(ref)
+            state.set("#CHAT:" + identity, raw)
+        except Exception:
+            for ref in reversed(created):
+                state.delete(ref)
+            raise
+
+    def restore():
+        for identity, raw in seeds.items():
+            if selected:
+                marker = "$Q:chat_migrated:" + identity
+                done, value = state.get_entry(marker)
+                if done and value is not True:
+                    raise ValueError("Invalid chat migration marker")
+                if not done:
+                    if not state.get_entry("#CHAT:" + identity)[0]:
+                        publish(identity, raw)
+                    state.set(marker, True)
+            else:
+                binding, row, _, _ = inspect(identity, raw, seeds)
+                for ref, value in ((binding.target, {}), (row["prompt_selection"], ""), (row["model_selection"], None)):
+                    if ref is not None and not state.get_entry(ref)[0]:
+                        state.set(ref, value)
+        inventory()
+
+    return inventory, resolve, publish, restore
+
+
+def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
     from system.cm.q.local import LocalQContext
-    from system.cm.q.profiles import Profiles, chat_model_profile, local_owner
+    from system.cm.q.profiles import Profiles, local_owner
     specs, defaults = local_owner(components["q"])
     if specs != q.local_provider_specs:
         raise ValueError("Q provider selection changed during BOOT")
-    profiles = Profiles(defaults, q.locality)
-    commands, resources, inputs, outputs, scopes = set(), set(), set(), set(), set()
-    for alias, row in chats.items():
-        commands.add(row["command"])
-        if alias == "default":
-            commands.add("q.default")
-        profile = profiles.resolve(alias)
-        resources.update({("infer", q.resource("model", profile)),
-                          ("write", row["history"]), ("read", row["history"]), ("read", row["role"])})
-        inputs.update((row["input"], row["history"]))
-        outputs.add(row["history"])
-        if row.get("prompt_scope"):
-            inputs.update((row["prompt_selection"], "#P:system:development"))
-            scopes.add(row["prompt_scope"])
-    for alias in q.ordered_qc_aliases:
-        commands.add("qc." + alias)
-        if alias == "default":
-            commands.add("qc")
-    context = LocalQContext(execute, restricted, commands, resources, inputs, outputs, scopes,
-                            providers=q.locality)
+    aliases = Profiles(defaults, q.locality).aliases()
+    commands = {"q", "q.send", "qc"}
+    commands.update("q." + alias for alias in aliases)
+    commands.update("qc." + alias for alias in q.ordered_qc_aliases)
+    context = LocalQContext(execute, restricted, commands, (), (), (), providers=q.locality)
 
-    def selected_model(alias, base):
-        result = restricted("get " + chats[alias]["model_selection"])
-        if result.is_failure() and result.error.record["code"] == "STATE_MISSING":
-            return base
-        return chat_model_profile(base, result.require_success().value, q.locality)
+    def start(job):
+        try:
+            binding, row, profile, roles = q.local_chat_resolve(job.chat_id)
+            if row["alias"] != job.alias:
+                raise ValueError("Queue alias changed")
+            inputs = {row["input"], binding.target}
+            if binding.prompt_selection:
+                inputs.update((binding.prompt_selection, "#P:system:development"))
+            resources = {("read", binding.target), ("write", binding.target), ("read", binding.role)}
+            model = q.resource("model", profile)
+            detached = LocalQContext(execute, restricted, commands, resources, inputs, (binding.target,),
+                                     (binding.prompt_scope,) if binding.prompt_scope else (), providers=q.locality)
+            job.context.bind_chat(detached, model)
+            return binding, profile, roles
+        except (ValueError, KeyError, TypeError):
+            errors.fail("Q_CONFIG", "Chat admission changed or invalid", "Q")
 
-    q.chat_profile = selected_model
-    q.local_chat_roles = {row["role_name"]: alias for alias, row in chats.items()}
-    if len(q.local_chat_roles) != len(chats):
-        raise ValueError("Duplicate selected chat role")
+    q.chat_start = start
+    q.chat_inventory = q.local_chat_inventory
     q.local_chat_jobs = jobs
     q(registry, context, dict(components, q=defaults), errors)
     return q
@@ -609,7 +746,7 @@ def local_site_sharing(sharing):
 
 def make_site_projection(source, port, errors, execute, restricted, target, chats, jobs, sharing=None, models=None,
                          model_profile=None, model_select=None, provider_specs=None, definitions_enabled=False,
-                         queue_profiles=None, tool_commands=None):
+                         queue_profiles=None, tool_commands=None, *, package_root=None):
     from system.library.expose.site_projection import SiteProjection
     from system.library.expose.webengine import public_assets
     from system.view.engine import resolve_template, parse_layout
@@ -630,11 +767,32 @@ def make_site_projection(source, port, errors, execute, restricted, target, chat
                 raise ValueError("Invalid selected SITE page")
             _, specs[page], _ = parse_layout(resolve_template(templates, candidates[0]))
         return site, specs
+    def assets(site, projectors):
+        # Trusted installed site package only, never a request-selected file.
+        override = None
+        module = target[len("#SITE:"):]
+        if package_root is not None:
+            base = Path(package_root) / "library/metamodules"
+            path = base / module / "style/style.css"
+            if os.path.lexists(path):
+                records = restricted("get $system.install:modules").require_success().value
+                if module not in records or records[module].get("site") != module:
+                    raise ValueError("Unselected package style")
+                if any(part.is_symlink() for part in (base.parent, base, base / module, path.parent, path)):
+                    raise ValueError("Linked package style")
+                fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+                with os.fdopen(fd, "rb") as stream:
+                    info = os.fstat(stream.fileno())
+                    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > 65536:
+                        raise ValueError("Unsafe package style")
+                    css = stream.read(65537)
+                override = (module, css)
+        return public_assets(source, site=site, projectors=projectors, package_style=override)
     return SiteProjection(port, errors, execute, restricted, select,
-                          lambda site, projectors: public_assets(source, site=site, projectors=projectors),
-                          {alias: row for alias, row in chats.items()
-                           if row["root"] == "$Q:" + target[len("#SITE:"):]}, jobs, local_site_sharing(sharing), models,
-                           model_profile, model_select, provider_specs, definitions_enabled, queue_profiles, tool_commands)
+                          assets,
+                          chats, jobs, local_site_sharing(sharing), models,
+                           model_profile, model_select, provider_specs, definitions_enabled, queue_profiles, tool_commands,
+                          site_identity=target[len("#SITE:"):])
 
 
 def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provider=None):
@@ -646,7 +804,8 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
     # The explicit owner catalog selects local interactive packages; malformed
     # owners still fail in the ordinary BOOT configuration loader.
     chat_modules = selected_chat_modules(root)
-    if chat_modules:
+    q_selected = os.path.lexists(root / "config/q.json") or bool(chat_modules)
+    if q_selected:
         from system.lib.build.local_profile import Q_CP_ROOTS
         roots += Q_CP_ROOTS
     if test_enabled:
@@ -665,8 +824,9 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
     install_enabled = False
     initial_script = []
     tool_commands = None
-    q, chats = local_chat_selection(root, chat_modules, q_provider) if chat_modules else (None, {})
+    q, chats = local_chat_selection(root, chat_modules, q_provider) if q_selected else (None, {})
     jobs = {}
+    chat_restore = None
     from system.library.commands.install import bind as bind_install, installed_definitions, installed_views
 
     def dependencies(config, components):
@@ -682,13 +842,8 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 if not state.list_entries("#SETUPS"):
                     initial_script.append("import.code " + shlex.quote(bundled) + " #SETUPS")
                 initial_script.append("set $system.setup:initialized true")
-        for chat in chats.values():
-            if not state.get_entry(chat["history"])[0]:
-                state.set(chat["history"], {})
-            if chat.get("prompt_selection") and not state.get_entry(chat["prompt_selection"])[0]:
-                state.set(chat["prompt_selection"], "")
-            if not state.get_entry(chat["model_selection"])[0]:
-                state.set(chat["model_selection"], None)
+        if chat_restore is not None:
+            chat_restore()
         return installed_definitions(state) if install_enabled else ({}, {}, {})
 
     def scripts(path):
@@ -697,7 +852,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
 
     def commands(registry, state, ter, expose, config, components,
                  errors, execute, authorize):
-        nonlocal setup_enabled, install_enabled, tool_commands
+        nonlocal setup_enabled, install_enabled, tool_commands, chat_restore
         from system.library.commands.help import register as register_help
         editors_enabled = set(library_bindings()).issubset(config["state"]["bindings"])
         writers = {}
@@ -709,6 +864,37 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 "#T": lambda ref, value, context: save_tool(errors, state, registry, ref, value, context),
                 "#MCP": lambda ref, value, context: save_mcp(errors, state, ref, value, context),
             }
+        if q is None and ({"#CHAT", *role_library_bindings()} & set(config["state"]["bindings"])):
+            raise ValueError("Q-owned mount without selected Q")
+        if q is not None:
+            from system.cm.q.profiles import local_owner
+            _, defaults = local_owner(components["q"])
+            selected = "#CHAT" in config["state"]["bindings"]
+            q.local_chat_inventory, q.local_chat_resolve, publish, chat_restore = local_chat_store(
+                q, state, selected, chats, defaults, set(role_library_bindings()).issubset(config["state"]["bindings"]))
+            def save_chat(ref, value, context):
+                from system.hc.cs.outcome import success
+                try:
+                    if not selected or not ref.startswith("#CHAT:"):
+                        raise ValueError("Unselected chat mount")
+                    publish(ref[6:], value)
+                except (ValueError, KeyError, TypeError):
+                    errors.fail("Q_CONFIG", "Invalid chat definition", "Q", cs=context)
+                return success()
+            writers["#CHAT"] = save_chat
+            if set(role_library_bindings()).issubset(config["state"]["bindings"]):
+                def save_role(ref, value, context):
+                    from system.cm.q.roles import Roles
+                    from system.hc.cs.outcome import success
+                    try:
+                        if not ref.startswith("#ROLE:") or ref[6:].split(":")[0].casefold() == "system":
+                            raise ValueError("Read-only role")
+                        Roles({ref: value})
+                    except (ValueError, KeyError, TypeError):
+                        errors.fail("Q_CONFIG", "Invalid role definition", "Q", cs=context)
+                    state.set(ref, value)
+                    return success()
+                writers["#ROLE"] = save_role
         names = register(registry, errors, state, ter, expose, writers=writers)
         register_expose(registry, errors, expose)
         register_help(registry, errors)
@@ -792,31 +978,32 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                         raise ValueError("Unselected provider inventory")
                     return installed()
 
-                def select_model(alias, value):
+                def select_model(identity, value):
                     keys = {"model", "num_ctx", "max_tokens"}
                     if (type(value) is not dict or not keys.issubset(value)
                             or not set(value).issubset(keys | {"provider", "temperature", "top_p", "presence_penalty"})
                             or type(value["model"]) is not str):
                         raise ValueError("Invalid chat model selection")
-                    provider_alias = value["provider"] if "provider" in value else q.resolve_chat_profile(alias)["provider"]
+                    _, row, current, _ = q.local_chat_resolve(identity)
+                    provider_alias = value["provider"] if "provider" in value else current["provider"]
                     if type(provider_alias) is not str or provider_alias not in q.providers:
                         raise ValueError("Unselected provider")
                     matches = [digest for model, digest in inventory(provider_alias) if model == value["model"]]
                     if len(matches) != 1:
                         raise ValueError("Select an exact installed model")
-                    base = q.profiles.resolve(alias)
+                    base = q.alias_profile(row["alias"])
                     selection = dict(value, provider=provider_alias, digest=matches[0])
                     checked = chat_model_profile(base, selection, q.locality)
                     selection = {key: checked[key] for key in selection}
-                    return execute("set " + chats[alias]["model_selection"] + " " +
+                    return execute("set " + row["model_selection"] + " " +
                                    json.dumps(selection, ensure_ascii=True))
 
                 result[name] = make_site_projection(SOURCE_ROOT, port, errors, execute, restricted,
-                    rows[name]["site"], chats, jobs, expose_sharing(rows[name].get("sharing", {})),
-                    inventory, q.resolve_chat_profile, select_model, q.local_provider_specs,
+                    rows[name]["site"], q.local_chat_inventory, jobs, expose_sharing(rows[name].get("sharing", {})),
+                    inventory, lambda identity: q.local_chat_resolve(identity)[2], select_model, q.local_provider_specs,
                     set(library_bindings()).issubset(config["state"]["bindings"]),
-                    lambda: {alias: q.profiles.resolve(alias) for alias in q.profiles.aliases()},
-                    tool_commands).binding
+                    lambda: {alias: q.alias_profile(alias) for alias in q.profiles.aliases()},
+                    tool_commands, package_root=root).binding
             elif rows[name].get("authoring") is True:
                 result[name] = make_definition_projection(root, SOURCE_ROOT, port, errors, execute, restricted).binding
             else:
@@ -829,8 +1016,8 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
     # Library data and pending TER work are never replayed on startup.
     from system.library.adapters.lib import create_adapter as lib
 
-    def open_library(directory, mode, value_type=None):
-        return lib(str(library_directory(root, directory)), mode, value_type)
+    def open_library(directory, mode, value_type=None, suffix=".json"):
+        return lib(str(library_directory(root, directory)), mode, value_type, suffix)
 
     owners = {"exposes": validate_exposes}
     if q is not None:
@@ -845,7 +1032,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 return False
         owners["q"] = validate_q_owner
 
-    return Boot("CP", str(root), ("$SQLITE", "$MEM", "#SETUPS", "#SITE", *library_bindings()), (), "$SQLITE",
+    return Boot("CP", str(root), ("$SQLITE", "$MEM", "#SETUPS", "#SITE", "#CHAT", *library_bindings(), *role_library_bindings()), (), "$SQLITE",
                 {"mem": (mem, ("storage", "navigation", "atomic_tree")),
                  "sqlite": (RootBoundSQLiteFactory(root).open, ("storage", "navigation", "atomic_tree")),
                  "lib": (open_library, ("storage", "navigation"))},
@@ -853,7 +1040,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 script_reader=scripts, expose_setup=expose_setup,
                 owners=owners,
                 local_deferred_setup=(lambda registry, execute, restricted, components, errors:
-                    attach_local_q(q, chats, registry, execute, restricted, components, errors, jobs)) if q else None,
+                    attach_local_q(q, registry, execute, restricted, components, errors, jobs)) if q else None,
                 expose_clock=lambda: time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()),
                 adapter_interfaces=LOCAL_ADAPTER_INTERFACES)
 
@@ -991,7 +1178,7 @@ def setup_local_chat(root, module, model, *, port=None, context=8192, max_tokens
         raise ValueError("Selected package has no owned SITE")
     # Validate selected package and role before changing any owner config.
     _, chats = local_chat_selection(root, (module,))
-    if set(chats) != {"default"}:
+    if set(chats) != {module} or chats[module]["alias"] != "default":
         raise ValueError("Setup expects one default chat profile")
     try:
         existing = local_q_document(root)
@@ -1019,6 +1206,10 @@ def setup_local_chat(root, module, model, *, port=None, context=8192, max_tokens
     if not set(base_library_bindings()).issubset(config["state"]["bindings"]):
         raise ValueError("Install the System Library through onboarding first")
     config["state"]["bindings"].setdefault("#SITE", {"adapter": "sqlite", "config": {"path": "site.sqlite"}})
+    config["state"]["bindings"].setdefault("#CHAT", {"adapter": "sqlite", "config": {"path": "chat.sqlite"}})
+    provision_user_libraries(root)
+    for mount, spec in role_library_bindings().items():
+        config["state"]["bindings"].setdefault(mount, spec)
     config["state"]["structured"] = True
     expose = chat_expose_catalog(expose, config.get("ip", "127.0.0.1"))
     name = ">" + module
