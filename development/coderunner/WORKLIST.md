@@ -2,6 +2,34 @@
 
 Read CURRENT_ARCHITECTURE.md first. This list supersedes conflicting historical ordering. All items pending unless verified against current source and owner results.
 
+## Owner direction — CS semantic recovery and Studio ownership (2026-12-26)
+
+Supersedes conflicting editor/CS composition assumptions below. SITE shell remains required.
+
+### P0 — symbol-directed CS audit and optimization
+- [ ] Use owner-supplied latest 1.8 archive (new(3).zip) as semantic reference, not replacement architecture. Record exact source evidence and archive digest when available.
+- [ ] Inventory actual registered commands; compare operation × symbol type, argument direction, resolution, resource owner delegation, side effects, errors and authorization. Classify equivalent, partial, missing, superseded or unverified.
+- [ ] Symbol type determines resource mechanism. Audit parser/dispatcher, selected adapters and owners as one call chain; runtime resources are not merely stored data. Optimize existing delegation; no parallel parser or registry.
+- [ ] Trace rm → delete through state.delete: KV, subtree, routine, trigger, event, runner, layout and nested resource removal; verify runtime cleanup and persistent definition ownership. No duplicate deletion command.
+- [ ] Trace emit → event.emit through TER: event admission, manual trigger submission, trigger-to-event dispatch and errors. Keep event.emit; restore only missing capabilities.
+- [ ] Verify run <command> executes as-is; run &source executes routine once, ordered, with nested calls and controlled failures. Runner lifecycle commands are not substitutes.
+- [ ] Audit cp <src> <dst> against state.copy; canonical cp, no redundant copy operation.
+- [ ] Audit remaining legacy command families: CRUD/list, import/export, mapping, expressions/math, bindings, TER lifecycle, HTTP/OSC, help/control and packaging/expose. Check exact legacy names and semantics before declaring gaps.
+- [ ] Preserve current Q backend/provider changes. q <role> <prompt>; qc.<alias> <output> <prompt1> ... <promptN>; every operand after output is an ordered prompt part. No obsolete Q ownership.
+
+### P0 — shared primitives and editor boundaries
+- [ ] One CS Panel: optional default chat; ordinary input in chat mode sends q for that role, run <command> uses existing CS semantics; without default chat input is ordinary CS. All paths use existing parser. No separate chat send execution path.
+- [ ] Generic SymbolViewer projects selected symbol, including chat history; no data ownership. Chat owns ChatRole and history; #CHAT is owner-directed address direction, exact storage mapping to verify. Same history across CLI/TUI/WebEngine and model changes.
+- [ ] Routine Editor exposes all & routines including editor actions and its own actions, dot-separated names, .cs one command per line, nested routines, system library RO.
+- [ ] Prompt Editor alongside Routine Editor: edits #P only. Editor actions use routines (run &name); no separate prompt orchestration.
+- [ ] Alias Editor edits KV alias bindings only; default Ollama, explicit provider-qualified aliases, installed profiles, history retained.
+- [ ] Role Editor edits ChatRole only; Jeeves core resides there. Verify existing role adapter and #CHAT mapping before migration.
+- [ ] Tool, MCP, Symbolic Memory and Layout editors each edit only their own resource domain. Layout exports .tmpl. Trace existing save callbacks to parser; no renderer-owned persistence or parallel execution.
+- [ ] Compose independent MetaModules into Studio and Jeeves. Current Studio manifest lacks Alias/Role Editor; routine/prompt/alias manifests have empty routine bindings (not proof of absent backend commands). Audit and fill existing structure.
+- [ ] No new dependencies, runtime abstractions or mechanical legacy restoration. AC integration not required in this increment; retain existing active-AC boundaries. No autonomous tests; owner runs locally. No locked contract changes. Backup changed MetaModule definitions with source provenance after authorized implementation.
+
+Evidence inspected: tree 361d370f891f03129ccc18e40fbf255bbb675cce; system/library/commands/basic.py, delete.py, event/emit.py, basic/bindings.json, system/hc/cs/command_registry.py, Studio and editor manifests. Backend equivalence not established; no confirmed missing-command count. Worklist, not runtime acceptance.
+
 ## Current owner priority — SITE navigation shell (2026-12-26)
 
 - [ ] Inspect existing `projectBreadcrumbs`, `projectLocalNavigation`,
