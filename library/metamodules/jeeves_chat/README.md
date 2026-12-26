@@ -103,3 +103,12 @@ an explicit owner action, not an automatic BOOT migration. A separate
 installation root also needs the updated chat.json. Authoring is available
 locally or in explicitly selected trusted LAN mode, never public sharing.
 
+
+## Shared chat actions
+
+The selected `chat_actions` template panel uses the generic Chat instance projector;
+Jeeves is the first consumer, not a dependency for other chats. It links only to
+the selected instance's actual projected panels. Optional `export="true"` enables
+local JSONL, CSV, Markdown and HTML downloads of its completed history. Omit the
+attribute to disable export. No new tool grants. Existing SITE installations use
+the normal explicit `install jeeves_chat site` migration; local edits are protected.

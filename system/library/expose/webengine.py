@@ -126,6 +126,7 @@ try {
   const slots = mountPanelLayout(document, composition.page,
     normalizePanelLayout(layout, placements));
   for (const [id, slot] of slots) {
+    slot.id = 'site-panel-' + id;
     // No selected projector binding yet; never execute or infer one from ID.
     const projector = snapshot.projectors?.[path]?.[id];
     if (!projector || !mountSiteProjector(slot, projector)) {
@@ -315,6 +316,65 @@ function mountRoutineEditor(slot,request){
   });
 }
 
+// Only completed, visible turns from the selected chat history are exported.
+export function chatExport(history, format){
+  if(!history || typeof history!=='object' || Array.isArray(history))throw Error('Invalid chat history');
+  const rows=[];
+  for(const key of Object.keys(history).sort((a,b)=>Number(a)-Number(b))){
+    const row=history[key];
+    if(!/^[1-9][0-9]{0,11}$/.test(key)||!row||row.done!==1||
+        typeof row.prompt!=='string'||typeof row.response!=='string')throw Error('Invalid chat turn');
+    rows.push({turn:key,role:'user',content:row.prompt},{turn:key,role:'assistant',content:row.response});
+  }
+  if(format==='jsonl')return {mime:'application/x-ndjson',ext:'jsonl',body:rows.map(row=>JSON.stringify(row)).join('\n')+(rows.length?'\n':'')};
+  if(format==='csv'){
+    const quote=value=>{
+      let text=String(value);
+      // Spreadsheet formula protection, including leading control whitespace.
+      if(/^[\s\u0000-\u001f]*[=+\-@]/.test(text)||/^[\t\r\n]/.test(text))text="'"+text;
+      return '"'+text.replaceAll('"','""')+'"';
+    };
+    return {mime:'text/csv;charset=utf-8',ext:'csv',body:'turn,role,content\r\n'+rows.map(row=>[row.turn,row.role,row.content].map(quote).join(',')).join('\r\n')+(rows.length?'\r\n':'')};
+  }
+  if(format==='md'){
+    // Indented code blocks keep message text literal, including HTML and fences.
+    return {mime:'text/markdown;charset=utf-8',ext:'md',body:rows.map(row=>'## '+row.turn+' - '+row.role+'\n\n'+row.content.replace(/\r\n?/g,'\n').split('\n').map(line=>'    '+line).join('\n')).join('\n\n')+'\n'};
+  }
+  if(format==='html'){
+    const esc=value=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+    return {mime:'text/html;charset=utf-8',ext:'html',body:'<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'"><title>Chat history</title><body><h1>Chat history</h1>'+rows.map(row=>'<section><h2>'+row.turn+' - '+row.role+'</h2><pre>'+esc(row.content)+'</pre></section>').join('')+'</body></html>'};
+  }
+  throw Error('Unsupported export format');
+}
+
+function mountChatActions(slot,spec,request){
+  const actions=document.createElement('details'),summary=document.createElement('summary');
+  summary.textContent='Chat actions';actions.append(summary);
+  const links=document.createElement('nav'),labels={chat_settings:'Model settings',prompt_editor:'Saved prompts',
+    provider_alias:'Aliases',tool_editor:'Tools',mcp_editor:'MCP',routine_editor:'Routines',context_meter:'Context usage'};
+  for(const action of spec.actions??[]){
+    if(!Object.hasOwn(labels,action.kind))continue;
+    const link=document.createElement('a');link.className='wg-button';link.textContent=labels[action.kind];
+    link.href=action.page+'#site-panel-'+encodeURIComponent(action.panel);links.append(link);
+  }
+  actions.append(links);slot.append(actions);
+  if(!spec.export)return;
+  const format=document.createElement('select'),button=document.createElement('button'),status=document.createElement('p');
+  format.setAttribute('aria-label','Export format');status.setAttribute('role','status');
+  for(const [key,title] of [['jsonl','JSONL'],['csv','CSV'],['md','Markdown'],['html','HTML']])format.append(new Option(title,key));
+  button.className='wg-button';button.textContent='Export chat';actions.append(format,button,status);
+  button.onclick=async()=>{
+    if(button.disabled)return;button.disabled=true;
+    try{
+      const data=chatExport(await request('history'),format.value);
+      const url=URL.createObjectURL(new Blob([data.body],{type:data.mime}));
+      const link=document.createElement('a');link.href=url;link.download='chat-history.'+data.ext;
+      document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+      status.textContent='Export prepared.';
+    }catch(error){status.textContent=error.message;}finally{button.disabled=false;}
+  };
+}
+
 async function siteRequest(route,operation,value){
   const options=value===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)};
   const reply=await fetch('/rest/panel/'+route+'/'+operation, options);
@@ -323,6 +383,7 @@ async function siteRequest(route,operation,value){
 }
 export function mountSiteProjector(slot, spec) {
   const request=(operation,value)=>siteRequest(spec.route,operation,value);
+  if(spec.kind==='chat_actions'){mountChatActions(slot,spec,request);return true;}
   if(spec.kind==='provider_alias'){mountProviderEditor(slot,request).open=true;if(spec.queue_aliases)mountQueueAliases(slot,request);return true;}
   if(spec.kind==='prompt_editor'){mountPromptEditor(slot,request);return true;}
   if(spec.kind==='routine_editor'){mountRoutineEditor(slot,request);return true;}

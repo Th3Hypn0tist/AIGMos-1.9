@@ -24,6 +24,7 @@ class SiteProjection:
         self.select, self.assets, self.chats, self.jobs = select, assets, chats, jobs
         self.routes = {}
         self.symbols = {}
+        self.export_routes = set()
         self._cs_response = None
         self.metrics = {}
         self.models = models
@@ -38,7 +39,7 @@ class SiteProjection:
 
     def project(self):
         site, specs = self.select()
-        routes, projectors, symbols = {}, {}, {}
+        routes, projectors, symbols, export_routes = {}, {}, {}, set()
         for page, panels in specs.items():
             projectors[page] = {}
             for kind, panel, attrs in panels:
@@ -64,6 +65,20 @@ class SiteProjection:
                     projectors[page][panel] = {"kind":kind,"route":target,
                         "role":self.chats[alias]["label"] if alias is not None else None,
                         "chat":alias is not None}
+                    continue
+                if kind == "chat_actions":
+                    if (set(attrs) not in ({"alias"}, {"alias", "export"})
+                            or attrs["alias"] not in self.chats
+                            or ("export" in attrs and attrs["export"] != "true")):
+                        raise ValueError("Invalid selected chat actions")
+                    if self.binding.declared_endpoint().get("visibility") not in ("local", "lan"):
+                        continue
+                    target = str(len(routes))
+                    routes[target] = (attrs["alias"], kind)
+                    if attrs.get("export") == "true":
+                        export_routes.add(target)
+                    projectors[page][panel] = {"kind":kind, "route":target,
+                        "export":target in export_routes, "actions":[]}
                     continue
                 if kind not in ("chat", "chat_settings", "provider_alias", "tool_editor", "mcp_editor",
                                 "prompt_editor", "context_meter", "chat_navigation", "routine_editor"):
@@ -103,7 +118,22 @@ class SiteProjection:
                                            "model_selector": all(callable(fn) for fn in
                                                (self.models, self.model_profile, self.model_select)),
                                            "provider_editor": False}
-        self.routes, self.symbols = routes, symbols
+        # Navigation only: advertise actual projected panels for the same
+        # selected chat, not every installed definition or a tool grant.
+        kinds = {"chat_settings", "prompt_editor", "provider_alias", "tool_editor",
+                 "mcp_editor", "routine_editor", "context_meter"}
+        for panels in projectors.values():
+            for spec in panels.values():
+                if spec["kind"] != "chat_actions":
+                    continue
+                alias = routes[spec["route"]][0]
+                spec["actions"] = [
+                    {"kind": target["kind"], "page": page, "panel": panel}
+                    for page, selected in projectors.items()
+                    for panel, target in selected.items()
+                    if target["kind"] in kinds and routes[target["route"]][0] == alias
+                ]
+        self.routes, self.symbols, self.export_routes = routes, symbols, export_routes
         return self.assets(site, projectors)
 
     def _select(self, address, prefix, operations):
@@ -120,6 +150,9 @@ class SiteProjection:
                 if (local and kind == "provider_alias" and prefix == "?REST:panel:"
                         and callable(self.queue_profiles)
                         and (operation == "queue_aliases" or operation.startswith("alias-models-"))):
+                    return alias, operation
+                if (local and kind == "chat_actions" and prefix == "?REST:panel:"
+                        and operation == "history" and parts[0] in self.export_routes):
                     return alias, operation
                 if kind == "chat_settings" and operation in ("status", "context", "model"):
                     return alias, operation

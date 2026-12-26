@@ -2746,19 +2746,46 @@ def test_metamodule_chat_composition():
         raise AssertionError("Public authoring reached CS")
     projection = SiteProjection(8886, ErrorSystem(), unavailable, unavailable,
         lambda: (None, {"/":[("chat","chat",{"alias":"default"}),
-                             ("tool_editor","tool",{"alias":"default"})]}),
+                             ("tool_editor","tool",{"alias":"default"}),
+                             ("chat_actions","actions",{"alias":"default","export":"true"})]}),
         lambda site, projectors: projectors,
         {"default":{"label":"Jeeves","tool_scope":"#T:jeeves_chat","mcp_scope":"#MCP:jeeves_chat"}},
         {}, {"public":{"bind_ip":"0.0.0.0","scheme":"https","host":"example.test"}},
         definitions_enabled=True)
     projection.binding.prepare_share("public")
     projected = projection.project()["/"]
-    check(projected["chat"]["definition_editors"] == [] and "tool" not in projected,
+    check(projected["chat"]["definition_editors"] == [] and "tool" not in projected
+          and "actions" not in projected,
           "Public SITE projected authoring")
     public_mapping = projection.binding._mapping
     check(public_mapping.handle("GET", "/rest/panel/0/tools")[0] != 200 and
           public_mapping.handle("POST", "/rest/panel/0/mcp_discover", b'"fs"', "application/json")[0] != 200
           and not operations, "Public authoring invoked CS")
+    from system.hc.cs.outcome import success
+    reads = []
+    def selected_history(line):
+        reads.append(line)
+        return success({"1":{"prompt":"other","response":"reply","done":1}})
+    independent = SiteProjection(8886, ErrorSystem(), unavailable, selected_history,
+        lambda: (None, {"/":[("chat_actions","one",{"alias":"default"}),
+                             ("chat_actions","two",{"alias":"other","export":"true"}),
+                             ("prompt_editor","p",{"alias":"default"}),
+                             ("tool_editor","t",{"alias":"other"})]}),
+        lambda site, projectors: projectors,
+        {"default":{"label":"First","history":"$Q:first:history","prompt_scope":"#P:first"},
+         "other":{"label":"Second","history":"$Q:second:history","tool_scope":"#T:second"}},
+        {}, definitions_enabled=True)
+    selected = independent.project()["/"]
+    check(selected["one"]["actions"] == [{"kind":"prompt_editor","page":"/","panel":"p"}]
+          and selected["two"]["actions"] == [{"kind":"tool_editor","page":"/","panel":"t"}],
+          "Chat capability instance isolation")
+    mapping = independent.binding._mapping
+    one = "/rest/panel/" + selected["one"]["route"] + "/history"
+    two = "/rest/panel/" + selected["two"]["route"] + "/history"
+    check(mapping.handle("GET", one)[0] != 200 and not reads,
+          "Unselected export read history")
+    check(mapping.handle("GET", two)[0] == 200 and reads == ["get $Q:second:history"],
+          "Selected export read a sibling history")
     digest = "a" * 64
     alternate = "b" * 64
     other_digest = "c" * 64
@@ -2865,6 +2892,20 @@ def test_metamodule_chat_composition():
                 viewer, cs, settings, provider, tools, mcp_route, prompts, routines = (
                     route(kind) for kind in ("symbolviewer", "cs", "chat_settings",
                         "provider_alias", "tool_editor", "mcp_editor", "prompt_editor", "routine_editor"))
+                actions = route("chat_actions")
+                selected_actions = next(row for row in panels if row["kind"] == "chat_actions")
+                check(selected_actions["export"] is True
+                      and {"prompt_editor", "tool_editor", "mcp_editor", "routine_editor",
+                           "chat_settings", "provider_alias", "context_meter"} ==
+                          {row["kind"] for row in selected_actions["actions"]},
+                      "Chat actions did not follow selected SITE capabilities")
+                for action in selected_actions["actions"]:
+                    check(snapshot["projectors"][action["page"]][action["panel"]]["kind"] == action["kind"],
+                          "Chat action targeted an unselected panel")
+                check(request(actions + "send", "bad")[0] != 204
+                      and request(actions + "tool_commands")[0] != 200
+                      and request(actions + "history", {})[0] != 204,
+                      "Chat action navigation acquired execution or write authority")
                 check(request(settings + "prompts")[0] != 200, "Run settings acquired prompt editor")
                 check(request(settings + "tools")[0] != 200, "Run settings acquired tool editor")
                 status, payload = request(routines + "routine_save", {"name":"&fixture.task", "text":"get $fixture"})
@@ -2970,6 +3011,9 @@ def test_metamodule_chat_composition():
                 status, payload = request(viewer + "symbol")
                 check(status == 200 and json.loads(payload)["1"]["response"] == "Hello world",
                       "Q history projection")
+                export_status, export_data = request(actions + "history")
+                check(export_status == 200 and json.loads(export_data) == json.loads(payload),
+                      "Chat export did not use the selected completed history")
                 check(request(prompts + "prompt_bind", "")[0] == 204, "Prompt unbind")
                 check(request(prompts + "prompt_delete", "fixture")[0] == 204, "Owned prompt delete")
                 status, payload = request(settings + "model")
