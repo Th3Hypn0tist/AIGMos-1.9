@@ -9,7 +9,7 @@ evaluation and raw structured payloads remain separate owner logic.
 """
 
 
-from system.lib.contracts.symbol_syntax import is_symbol_reference
+from system.lib.contracts.symbol_syntax import is_symbol_reference, is_hierarchical_name
 
 
 def parse_line(line):

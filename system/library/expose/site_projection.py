@@ -1,5 +1,5 @@
 # deps: ["HC.CS"]
-# libs: ["ERROR", "REST", "SYMBOL_SYNTAX"]
+# libs: ["ERROR", "REST"]
 # target: CP
 """One trusted local SITE projection using the existing WebEngine/REST transport.
 
@@ -11,7 +11,7 @@ when AC is selected.
 """
 import json
 from system.hc.cs.outcome import PendingOutcome, success
-from system.lib.contracts.symbol_syntax import is_hierarchical_name
+from system.hc.cs.parser import is_hierarchical_name
 from system.library.expose.rest import Rest
 from system.library.expose.rest_http_cp import ShareableRESTBinding
 

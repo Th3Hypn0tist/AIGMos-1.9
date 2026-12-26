@@ -1,5 +1,5 @@
-# deps: []
-# libs: ["STRUCTURED", "SYMBOL_SYNTAX"]
+# deps: ["HC.CS"]
+# libs: ["STRUCTURED"]
 # target: CP
 """Explicit q target and completed chat history, UNLOCKED.
 
@@ -10,7 +10,7 @@ No layout resolver, tool loop, stream cache or implicit history reset.
 from system.cm.q.profiles import _digest
 from system.lib.structured import encode, decode
 
-from system.lib.contracts.symbol_syntax import is_hierarchical_name
+from system.hc.cs.parser import is_hierarchical_name
 
 
 class Chat:

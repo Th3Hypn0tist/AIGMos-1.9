@@ -1,12 +1,12 @@
-# deps: []
-# libs: ["SYMBOL_SYNTAX"]
+# deps: ["HC.CS"]
+# libs: []
 # target: CP
 """Explicit single-operator Q context for AC-free local BOOT.
 
 No IAM identity, policy, credentials or AC emulation. The host chooses
 the only chat bindings and model resources. Never selected with AC.
 """
-from system.lib.contracts.symbol_syntax import is_hierarchical_name
+from system.hc.cs.parser import is_hierarchical_name
 
 
 class LocalQContext:
