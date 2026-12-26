@@ -410,6 +410,16 @@ class _TERContext:
         except Exception:
             return False
 
+    def authorize_read(self, actor, root, name):
+        b = self._boundary
+        if actor is None or not b._enabled or b._activation_failed:
+            return False
+        try:
+            resource = self._canonical({"!": "trigger", "@": "event", "%": "runner"}[root], name)
+            return b._access.decide(actor, "read", resource) == "allow"
+        except Exception:
+            return False
+
     def execute(self, actor, line):
         b = self._boundary
         if actor is None or not b._enabled or b._activation_failed:
@@ -461,11 +471,22 @@ class _GuardedState:
         self._boundary._errors.fail("AC_DENIED", "Access denied", "AC")
 
     def list_entries(self, address):
-        self._require("read", address, "navigation")
+        bare = address in ("$", "#", "&")
+        if not bare:
+            self._require("read", address, "navigation")
+        elif not self._boundary._active or self._boundary._activation_failed:
+            self._boundary._errors.fail("AC_DENIED", "Access denied", "AC")
         result = self._state.list_entries(address)
-        # Re-resolve every child: nested mounts may change the authority.
         return [item for item in result
-                if self._allowed("read", address + ":" + item, "navigation")]
+                if self._allowed("read", address + ("" if bare else ":") + item, "navigation")]
+
+    def list_references(self, prefix):
+        if prefix not in ("$", "#", "&"):
+            self._require("read", prefix, "navigation")
+        elif not self._boundary._active or self._boundary._activation_failed:
+            self._boundary._errors.fail("AC_DENIED", "Access denied", "AC")
+        return [ref for ref in self._state.list_references(prefix)
+                if self._allowed("read", ref, "storage")]
 
     def list_entries_complete(self, address):
         """Trusted whole-tree validators must not accept filtered children.

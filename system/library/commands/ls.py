@@ -5,9 +5,24 @@
 from system.hc.cs.outcome import success
 
 
-def bind(errors, state, expose, one):
+ROOT_HELP = ("$  key-value state", "#  structured address / namespace",
+             "&  ordered list", "?  computed definitions", "%  runners runtime",
+             "!  triggers runtime", "@  events runtime", "|  layout runtime")
+
+
+def bind(errors, state, expose, one, ter):
     def handle(raw, context):
+        if not raw.strip():
+            return success(list(ROOT_HELP))
         address = one(raw)
+        if address[0] in "!@%":
+            if len(address) != 1 or ter is None:
+                errors.fail("CS_ARGUMENT", "Runtime target not listable", "CS.BASIC")
+            return success(ter.inventory(address))
+        if "*" in address:
+            if address.count("*") != 1 or not address.endswith("*") or len(address) == 1:
+                errors.fail("CS_ARGUMENT", "Invalid prefix wildcard", "CS.BASIC")
+            return success(state.list_references(address[:-1]))
         if address == ">":
             if expose is None:
                 errors.fail("CS_UNAVAILABLE", "Expose unavailable", "CS.BASIC")

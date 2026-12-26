@@ -105,6 +105,17 @@ class State:
         self._call(adapter.delete, key)
 
     def list_entries(self, address):
+        if address in ("$", "#", "&"):
+            if address == "#" and not self._structured:
+                self._fail("STATE_STRUCTURE", "Structured facility not selected")
+            names = {mount[1:].split(":", 1)[0] for mount in self._mounts.names()
+                     if mount.startswith(address)}
+            if address != "#":
+                _, adapter, _ = self._mounts.resolve_typed(self._basic, "navigation")
+                names.update(key[1:] for key in self._call(adapter.list_entries, "")
+                             if key.startswith(address) and len(key) > 1
+                             and self._mounts.match_address(key) is None)
+            return sorted(names)
         _, adapter, key = self._route(address, "navigation")
         result = self._call(adapter.list_entries, key)
         if (type(result) is not list
@@ -114,6 +125,55 @@ class State:
                 or result != sorted(set(result))):
             self._fail("STATE_RESULT", "Invalid navigation result")
         return result
+
+    def project_read_allowed(self, root, address, command):
+        """Trusted ToolDispatch gate: no nested mount or alternate route."""
+        if (type(root) is not str or not root.startswith("#project:")
+                or type(address) is not str or command not in ("ls", "cat")
+                or (address != root and not address.startswith(root + ":"))
+                or (command == "cat" and address == root)
+                or self._mounts.has_descendant_mount(root)):
+            return False
+        try:
+            identity, _, _ = self._route(root, "navigation")
+            selected, _, _ = self._route(address, "navigation" if command == "ls" else "storage")
+            return identity == selected
+        except Error:
+            return False
+
+    def list_references(self, prefix):
+        """Exact address prefix, not a physical store wildcard."""
+        if prefix not in ("$", "#", "&"):
+            self._address(prefix)
+        elif prefix == "#" and not self._structured:
+            self._fail("STATE_STRUCTURE", "Structured facility not selected")
+        refs = set()
+        for mount in self._mounts.names():
+            if "navigation" not in self._mounts.interfaces(mount):
+                continue
+            basic = mount == self._basic
+            if not basic and not (mount.startswith(prefix) or prefix.startswith(mount + ":")
+                                  or prefix == mount):
+                continue
+            adapter = self._mounts.resolve(mount)
+            # Only adapters with the existing explicit enumeration operation.
+            if not callable(getattr(adapter, "list_symbols", None)):
+                continue
+            for key in self._call(adapter.list_symbols):
+                candidates = [mount + ":" + key]
+                if basic and key.startswith(("$", "&")):
+                    candidates.append(key)
+                for ref in candidates:
+                    if not ref.startswith(prefix):
+                        continue
+                    try:
+                        self._address(ref)
+                    except Error:
+                        continue
+                    selected = self._mounts.match_address(ref)
+                    if selected == mount or (basic and selected is None and ref == key):
+                        refs.add(ref)
+        return sorted(refs)
 
     def replace_tree(self, address, entries):
         """Explicit atomic_tree capability; selected local composition only.

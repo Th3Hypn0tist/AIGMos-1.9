@@ -159,6 +159,12 @@ def test_basic_commands():
             check(boot.execute("set $I:sensor:data broken").is_failure(), "Invalid JSON")
             check(boot.execute("get $I:sensor:data").value == [], "Invalid write changed value")
             check(boot.execute("ls $I:sensor").value == ["data"], "Navigation failed")
+            check(boot.execute("cat $I:sensor:data").value == [], "cat typed read")
+            boot.execute('set &sample.part ["get $I:sensor:data"]').require_success()
+            check("sample.part" in boot.execute("ls &").require_success().value, "Logical routine root")
+            check(boot.execute("ls &sample*").require_success().value == ["&sample.part"], "Prefix navigation")
+            check(boot.execute("cat &sample.part").value == ["get $I:sensor:data"], "Routine cat")
+            check(boot.execute("cat &missing").is_failure(), "Missing cat")
             check(boot.execute("ls >").value == [], "Headless EXPOSE inventory")
             # Both ls paths are reads through their respective owners.
             restricted = boot._cs.execute_restricted
@@ -257,7 +263,7 @@ def test_basic_source_bindings():
     registry = CommandRegistry()
     names = register(registry, ErrorSystem(), object(), object(), None)
     registry.seal()
-    expected = ("add", "cp", "delete", "event.emit", "get", "ls", "run", "run.flush",
+    expected = ("add", "cat", "cp", "delete", "event.emit", "get", "ls", "run", "run.flush",
                 "run.start", "run.stop", "run.validate", "set", "state.copy", "state.eq")
     check(registry.names() == expected, "Basic command surface changed")
     for name in expected:
@@ -275,7 +281,7 @@ def test_basic_source_bindings():
     minimal = CommandRegistry()
     register(minimal, ErrorSystem(), object(), None, None)
     minimal.seal()
-    check(minimal.names() == ("add", "cp", "delete", "get", "ls", "set", "state.copy", "state.eq"),
+    check(minimal.names() == ("add", "cat", "cp", "delete", "get", "ls", "set", "state.copy", "state.eq"),
           "Pruned TER command registered")
 
 

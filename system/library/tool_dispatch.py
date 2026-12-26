@@ -14,7 +14,7 @@ from system.lib.structured import encode, decode, validate
 
 
 class ToolDispatch:
-    def __init__(self, tools, registry, bindings, audit, redact, errors, clock=None):
+    def __init__(self, tools, registry, bindings, audit, redact, errors, clock=None, project_gate=None):
         if not callable(audit) or not callable(redact) or type(bindings) is not dict:
             raise ValueError("Explicit tool composition required")
         self._tools, self._registry = tools, registry
@@ -22,6 +22,11 @@ class ToolDispatch:
         self._audit, self._redact, self._errors = audit, redact, errors
         self._clock = time.monotonic if clock is None else clock
         self._active, self._rate = set(), {}
+        self._project_gate = project_gate
+
+    @staticmethod
+    def _project(row):
+        return any("project_relative" in item for item in row["handler"]["arguments"])
 
     def _fail(self):
         self._errors.fail("TOOL_DENIED", "Tool operation rejected", "T")
@@ -37,6 +42,8 @@ class ToolDispatch:
                 or actor.authorize("execute", ref) is not True
                 or any(actor.authorize("read", resource) is not True
                        for resource in row["scope_contract"]["resources"])):
+            self._fail()
+        if self._project(row) and not callable(self._project_gate):
             self._fail()
         return row
 
@@ -57,6 +64,9 @@ class ToolDispatch:
             self._fail()
         row = self._admit(ref, actor)
         name, raw = self._tools.bind_arguments(ref, arguments)
+        if self._project(row) and self._project_gate(
+                row["scope_contract"]["resources"][0], raw, name) is not True:
+            self._fail()
         limits = row["runtime_limits"]
         now = self._clock()
         recent = [t for t in self._rate.get(ref, ()) if now - t < 60]
@@ -79,6 +89,8 @@ class ToolDispatch:
                         or not outcome.require_success().payload_present):
                     self._fail()
                 value = decode(encode(outcome.value), limits["max_output_size"])
+                if self._project(row) and name == "cat":
+                    value = encode(value)
                 validate(row["output_schema"], value)
                 value = decode(encode(self._redact(ref, value)), limits["max_output_size"])
                 validate(row["output_schema"], value)

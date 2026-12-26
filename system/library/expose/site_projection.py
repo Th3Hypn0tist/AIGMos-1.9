@@ -200,7 +200,7 @@ class SiteProjection:
 
     def _definition_read(self, alias, mode, name):
         ref = self._definition_ref(alias, mode, name)
-        outcome = self.restricted("get " + ref)
+        outcome = self.restricted("cat " + ref)
         if not outcome.is_failure() or outcome.error.record["code"] != "STATE_MISSING":
             return outcome
         if mode == "mcp":
@@ -274,26 +274,27 @@ class SiteProjection:
                 if not self._routine_name(name):
                     continue
                 ref = root + ":" + name
-                result = self.restricted("get " + ref)
-                if not result.is_failure() and type(result.value) is list:
-                    names[ref] = root.startswith("#R:system")
-                elif "." not in name and not root.startswith("&"):
+                result = self.restricted("cat " + ref)
+                if not result.is_failure():
+                    if type(result.value) is list:
+                        names[ref] = root.startswith("#R:system")
+                elif "." not in name and result.error.record["code"] == "STATE_MISSING":
                     walk(ref, depth+1)
         walk("#R")
         walk("#R:system")
-        # The existing basic SQLite mount owns unmounted & entries.
+        # Native routine namespace belongs to STATE, never a physical mount.
         def native(ref, depth=0):
             if depth > 12 or len(names) >= 512:
                 raise ValueError("Routine inventory exceeds bounds")
-            result = self.restricted("get " + ref)
+            result = self.restricted("cat " + ref)
             if not result.is_failure() and type(result.value) is list:
                 names[ref] = False
             for child in self.restricted("ls " + ref).require_success().value:
                 if self._routine_name(child):
                     native(ref + ":" + child, depth+1)
-        for name in self.restricted("ls $SQLITE").require_success().value:
-            if name.startswith("&") and self._routine_name(name[1:]):
-                native(name)
+        for name in self.restricted("ls &").require_success().value:
+            if self._routine_name(name):
+                native("&" + name)
         installed = self.restricted("get $system.install:modules")
         if not installed.is_failure():
             for record in installed.value.values():
@@ -318,7 +319,7 @@ class SiteProjection:
         ref = next((name for name in inventory if name.encode("ascii").hex() == encoded), None)
         if ref is None:
             raise ValueError("Unselected routine")
-        return self.restricted("get " + ref)
+        return self.restricted("cat " + ref)
 
     def _routine_write(self, value):
         if type(value) is not dict or set(value) != {"name", "text"} or type(value["text"]) is not str:
@@ -358,7 +359,7 @@ class SiteProjection:
             return self._routine_read(operation)
         if operation == "symbol":
             self._select(address, "?REST:panel:", (operation,))
-            return self.restricted("get " + self.symbols[address.split(":")[-2]])
+            return self.restricted("cat " + self.symbols[address.split(":")[-2]])
         if operation == "execute":
             self._select(address, "?REST:panel:", (operation,))
             response, self._cs_response = self._cs_response, None
@@ -388,7 +389,7 @@ class SiteProjection:
             return success(self._model_catalog(provider) if operation.startswith("catalog-") else self._models(provider))
         if operation.startswith("prompt-"):
             alias, _ = self._select(address, "?REST:panel:", (operation,))
-            return self.restricted("get " + self._prompt_ref(alias, operation[7:]))
+            return self.restricted("cat " + self._prompt_ref(alias, operation[7:]))
         alias, operation = self._select(address, "?REST:panel:", ("history", "status", "context", "prompts", "model", "providers"))
         if operation == "providers":
             if not self.provider_specs:

@@ -72,7 +72,7 @@
       "inputs": [
         {
           "name": "address",
-          "type_ref": "CS symbol reference or > Expose root"
+          "type_ref": "Optional symbol, root or prefix*"
         }
       ],
       "outputs": [
@@ -235,6 +235,25 @@
       "outputs": [],
       "result_contract": "CS internal Outcome / CSo; no new result envelope",
       "effect": "write"
+    },
+    "cat": {
+      "module_id": "BASIC",
+      "type": "command",
+      "operation_id": "cat",
+      "inputs": [
+        {
+          "name": "address",
+          "type_ref": "CS symbol reference"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "value",
+          "type_ref": "JSON value or selected expression result"
+        }
+      ],
+      "result_contract": "CS internal Outcome / CSo; no new result envelope",
+      "effect": "read"
     }
   },
   "cleanup": {

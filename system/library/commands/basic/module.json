@@ -104,6 +104,13 @@
           "export": "bind"
         },
         "interface_ref": "bindings.json#/interfaces/cp"
+      },
+      "cat": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/cat.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/cat"
       }
     }
   },
@@ -163,6 +170,10 @@
     {
       "command": "cp",
       "effect": "write"
+    },
+    {
+      "command": "cat",
+      "effect": "read"
     }
   ],
   "roots": [],
@@ -207,7 +218,8 @@
     "state.copy",
     "state.eq",
     "run",
-    "cp"
+    "cp",
+    "cat"
   ],
   "target_requirements": [],
   "resources": [

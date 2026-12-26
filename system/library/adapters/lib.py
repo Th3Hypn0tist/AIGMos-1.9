@@ -211,6 +211,19 @@ class LibraryAdapter:
             if address:
                 _parts(address)
                 return []
+        # A document is a leaf of the colon directory hierarchy. Its
+        # dotted routine members are already projected at the parent.
+        # Check the final component in its parent, preserving real collisions.
+        if parts:
+            try:
+                parent = self._directory(parts[:-1])
+            except FileNotFoundError:
+                return []
+            try:
+                if self._load(parent, parts[-1] + ".json")[0]:
+                    return []
+            finally:
+                os.close(parent)
         try:
             fd = self._directory(parts)
         except (FileNotFoundError, NotADirectoryError):

@@ -79,7 +79,9 @@ class DWHState:
         self._state.delete(address)
 
     def list_entries(self, address):
-        self._resolve(address, "navigation", "read")
+        bare = address in ("$", "#", "&")
+        if not bare:
+            self._resolve(address, "navigation", "read")
         entries = self._state.list_entries(address)
         if not address.startswith("#"):
             return entries
@@ -88,8 +90,20 @@ class DWHState:
             # Resolve each child through the real longest-match route.
             # An unbound or incompatible child cannot inherit admission.
             try:
-                self._resolve(address + ":" + child, "navigation", "read")
+                self._resolve(address + ("" if bare else ":") + child, "navigation", "read")
             except Error:
                 continue
             visible.append(child)
+        return visible
+
+    def list_references(self, prefix):
+        if prefix not in ("$", "#", "&"):
+            self._resolve(prefix, "navigation", "read")
+        visible = []
+        for ref in self._state.list_references(prefix):
+            try:
+                self._resolve(ref, "storage", "read")
+            except Error:
+                continue
+            visible.append(ref)
         return visible

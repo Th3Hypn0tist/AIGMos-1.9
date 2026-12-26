@@ -13,6 +13,7 @@ from system.library.commands.set import bind as bind_set
 from system.library.commands.add import bind as bind_add
 from system.library.commands.delete import bind as bind_delete
 from system.library.commands.ls import bind as bind_ls
+from system.library.commands.cat import bind as bind_cat
 from system.library.commands.state.eq import bind as bind_state_eq
 from system.library.commands.state.copy import bind as bind_state_copy
 from system.library.commands.cp import bind as bind_cp
@@ -46,7 +47,9 @@ def register(registry, errors, state, ter, expose, expressions=None):
     registry.register_source("/system/library/commands/delete.py",
                              bind_delete(state, one), effect="write")
     registry.register_source("/system/library/commands/ls.py",
-                             bind_ls(errors, state, expose, one), effect="read")
+                             bind_ls(errors, state, expose, one, ter), effect="read")
+    registry.register_source("/system/library/commands/cat.py",
+                             bind_cat(errors, state, one, expressions, ter), effect="read")
     registry.register_source("/system/library/commands/cp.py",
                              bind_cp(errors, state, fail), effect="write")
     registry.register_source("/system/library/commands/state/copy.py",

@@ -5,7 +5,7 @@
 import json
 import tempfile
 from pathlib import Path
-from system.lib.tools import Tools
+from system.lib.tools import Tools, project_read_tools
 from system.library.tool_dispatch import ToolDispatch
 from system.cm.accesscore.engine import AccessCore
 from system.cm.accesscore.boundary import AccessBoundary
@@ -213,5 +213,20 @@ def test_limits_and_binding():
             actor.close()
 
 
-TOOL_CASES = (("TOOL.paths", test_paths), ("TOOL.definition", test_definition),
+def test_project_read_tools():
+    root = "#project:fixture"
+    rows = project_read_tools(root)
+    tools = Tools(rows)
+    ls, cat = "#T:system:ls", "#T:system:cat"
+    assert tools.bind_arguments(ls, {"path": ""}) == ("ls", root)
+    assert tools.bind_arguments(cat, {"path": "tasks:current.v1"}) == ("cat", root + ":tasks:current.v1")
+    for path in ("#SYSTEM", "$secret", "..", "tasks:..", "tasks:*", "/etc", "a\\b", "a b", "a:","a::b","a\nset"):
+        for ref in (ls, cat):
+            rejects(lambda: tools.bind_arguments(ref, {"path": path}))
+    rejects(lambda: tools.bind_arguments(cat, {"path": ""}))
+    rejects(lambda: tools.bind_arguments(ls, {"path": "", "root": "#SYSTEM"}))
+    rejects(lambda: project_read_tools("#SYSTEM:fixture"))
+
+
+TOOL_CASES = (("TOOL.project_read_tools", test_project_read_tools),("TOOL.paths", test_paths), ("TOOL.definition", test_definition),
               ("TOOL.authority", test_authority), ("TOOL.limits_binding", test_limits_and_binding))

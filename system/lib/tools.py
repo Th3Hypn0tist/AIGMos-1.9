@@ -45,6 +45,56 @@ def _fixed_token(value):
             and all(c in _SEG + "$#:.?" for c in value))
 
 
+def _project_path(root, relative, allow_root=False):
+    """Only literal colon segments; dots are names, never traversal."""
+    def part(value):
+        return (type(value) is str and 0 < len(value) <= 128
+                and value not in (".", "..")
+                and all(c in _SEG + "." for c in value))
+    if (type(root) is not str or not root.startswith("#project:")
+            or not all(part(item) for item in root[1:].split(":"))
+            or len(root.split(":")) != 2):
+        raise ValueError("Selected project symbol required")
+    if type(relative) is not str or len(relative) > 512:
+        raise ValueError("Invalid project path")
+    if not relative and allow_root:
+        return root
+    if not all(part(item) for item in relative.split(":")):
+        raise ValueError("Invalid project path")
+    return root + ":" + relative
+
+
+def project_read_tools(root):
+    """Trusted composition creates two concrete #T definitions for its project.
+
+    No model-supplied root, dynamic command, system scope or write capability.
+    Selection and structural admission remain the caller's responsibility.
+    """
+    _project_path(root, "", True)
+    rows = {}
+    for name in ("ls", "cat"):
+        ref = "#T:system:" + name
+        rows[ref] = {
+            "kind": "AIGMOS_TOOL", "protocol": "AIGMOS_TOOL_V1",
+            "version": 1, "id": ref[3:], "status": "active",
+            "summary": ("List direct children of the selected project (empty path lists root)."
+                        if name == "ls" else "Read one exact value in the selected project as JSON text."),
+            "handler": {"kind": "command_module", "ref": name,
+                        "arguments": [{"project_relative": "path"}]},
+            "input_schema": {"type": "object", "properties": {"path": {"type": "string", "maxLength": 512}},
+                             "required": ["path"], "additionalProperties": False},
+            "output_schema": ({"type": "array", "items": {"type": "string"}}
+                              if name == "ls" else {"type": "string"}),
+            "scope_contract": {"resources": [root]},
+            "effect_contract": {"effect_class": "read_only",
+                                "confirmation_policy": "none_when_role_granted", "dry_run_supported": True},
+            "permission_contract": {"permissions": ["read"]},
+            "runtime_limits": {"timeout_ms": 5000, "calls_per_minute": 30, "concurrency": 1,
+                               "max_payload_size": 4096, "max_output_size": 65536, "retry": "none"},
+            "audit_contract": {"required": True, "persistent": False}}
+    return rows
+
+
 def _definition(symbol, row):
     if (type(row) is not dict or not _FIELDS.issubset(row)
             or not set(row).issubset(_FIELDS | {"symbol"})
@@ -72,6 +122,17 @@ def _definition(symbol, row):
         if type(part) is not dict:
             raise ValueError("Invalid argument mapping")
         if set(part) == {"literal"} and _fixed_token(part["literal"]):
+            continue
+        if set(part) == {"project_relative"}:
+            key = part["project_relative"]
+            resources = row["scope_contract"].get("resources", [])
+            if (len(args) != 1 or symbol != "#T:system:" + handler["ref"]
+                    or handler["ref"] not in ("ls", "cat")
+                    or len(resources) != 1 or key != "path"
+                    or key not in row["input_schema"].get("required", [])):
+                raise ValueError("Invalid project tool mapping")
+            _project_path(resources[0], "", True)
+            used.append(key)
             continue
         if set(part) == {"json"} and i == len(args) - 1:
             key = part["json"]
@@ -198,5 +259,10 @@ class Tools:
         validate(row["input_schema"], arguments)
         pieces = []
         for part in row["handler"]["arguments"]:
-            pieces.append(part["literal"] if "literal" in part else encode(arguments[part["json"]]))
+            if "project_relative" in part:
+                pieces.append(_project_path(row["scope_contract"]["resources"][0],
+                                            arguments[part["project_relative"]],
+                                            row["handler"]["ref"] == "ls"))
+            else:
+                pieces.append(part["literal"] if "literal" in part else encode(arguments[part["json"]]))
         return row["handler"]["ref"], " ".join(pieces)

@@ -62,6 +62,34 @@ class TER:
             if self._context.authorize(actor, kind, name) is not True:
                 self.fail("TER_AUTHORITY")
 
+    def _read_allowed(self, root, name):
+        if self._context is None:
+            return True
+        read = getattr(self._context, "authorize_read", None)
+        return callable(read) and read(self._actor(), root, name) is True
+
+    def inventory(self, root):
+        definitions = self.definitions[("!", "@", "%").index(root)]
+        return [root + name for name in sorted(definitions)
+                if self._read_allowed(root, name)]
+
+    def inspect(self, address):
+        root, name = address[0], address[1:]
+        definitions = self.definitions[("!", "@", "%").index(root)]
+        if name not in definitions or not self._read_allowed(root, name):
+            self.fail("TER_AUTHORITY")
+        if root == "!":
+            command, event = definitions[name]
+            return {"name": address, "predicate": command, "active": self.previous[name],
+                    "events": ["@" + event] if self._read_allowed("@", event) else []}
+        if root == "@":
+            runner = definitions[name]
+            return {"name": address, "runner": "%" + runner if self._read_allowed("%", runner) else None,
+                    "triggers": ["!" + key for key, spec in sorted(self.definitions[0].items())
+                                 if spec[1] == name and self._read_allowed("!", key)]}
+        return {"name": address, "commands": list(definitions[name]),
+                "started": self.runners[name]["started"]}
+
     def _execute(self, command, actor):
         if self._context is None:
             return self.execute(command)

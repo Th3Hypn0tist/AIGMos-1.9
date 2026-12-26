@@ -22,6 +22,7 @@ GROUPS = (
     ("MOUNT_REGISTRY","system_lib",("system/lib/mount_registry.py",)),
     ("BASIC","system",("system/library/commands/basic.py",
                       "system/library/commands/get.py",
+                      "system/library/commands/cat.py",
                       "system/library/commands/set.py",
                       "system/library/commands/add.py",
                       "system/library/commands/delete.py",

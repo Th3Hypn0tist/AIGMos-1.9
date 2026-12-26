@@ -1440,7 +1440,7 @@ def test_manifest_real_minimal():
         check(metadata["module_ids"] == ["BASIC", "MEM"], "Unexpected selected manifest owners")
         check(metadata["external_communication"] == [], "Unexpected direct communication declaration")
         check(metadata["communication_implementation_evidence"] == "unverified", "False isolation claim")
-        check(len(metadata["static_bindings"]["BASIC"]["bindings"]) == 14, "BASIC bindings incomplete")
+        check(len(metadata["static_bindings"]["BASIC"]["bindings"]) == 15, "BASIC bindings incomplete")
         check(len(metadata["static_bindings"]["MEM"]["bindings"]) == 8, "MEM bindings incomplete")
         for owner in metadata["module_ids"]:
             evidence = metadata["static_bindings"][owner]
@@ -2005,6 +2005,13 @@ def test_onboarding_system_library():
         boot = build(root)
         try:
             boot.start()
+            check("coderunner.architecture" in boot.execute("ls #R:system").require_success().value,
+                  "Dotted routine omitted from library navigation")
+            check(boot.execute("ls #R:system:coderunner").require_success().value == [],
+                  "Library document treated as a directory")
+            check(boot.execute("cat #R:system:coderunner.architecture").require_success().value ==
+                  boot.execute("get #R:system:coderunner.architecture").require_success().value,
+                  "Library routine inspection changed typed payload")
             routine = boot.execute("get #R:system:coderunner.architecture").require_success().value
             check(type(routine) is list and len(routine) == 3, "System routine definition missing")
             check(type(boot.execute("get #P:system:coder_routine").require_success().value) is str,

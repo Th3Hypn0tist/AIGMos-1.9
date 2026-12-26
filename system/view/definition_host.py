@@ -46,7 +46,7 @@ class DefinitionSession:
             raise ValueError("Select an exact definition, not the System root")
         if mode == "tool" and name.split(":")[0].casefold() == "system" and not self.readonly:
             raise ValueError("Reserved System tool namespace")
-        result = execute("get " + self.address)
+        result = execute("cat " + self.address)
         if result.is_failure():
             if result.error.record["code"] != "STATE_MISSING" or self.readonly:
                 result.require_success()

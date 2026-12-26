@@ -117,12 +117,12 @@ class DefinitionProjection:
         mode, target = spec["mode"], spec["target"]
         if mode == "layout":
             draft = "$studio:drafts:" + target.replace("/", ":")
-            result = self.restricted("get " + draft)
+            result = self.restricted("cat " + draft)
             if result.is_failure() and result.error.record["code"] == "STATE_MISSING":
                 result = self.restricted("site.open " + target).require_success()
                 return success(result.value["draft"]["raw"])
             return result
-        result = self.restricted("get " + target)
+        result = self.restricted("cat " + target)
         if result.is_failure() and result.error.record["code"] == "STATE_MISSING":
             return success(_DEFAULTS[mode])
         if mode == "routine" and not result.is_failure():
