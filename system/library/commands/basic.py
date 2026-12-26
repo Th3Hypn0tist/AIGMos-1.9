@@ -46,7 +46,7 @@ def register(registry, errors, state, ter, expose, expressions=None):
     registry.register_source("/system/library/commands/delete.py",
                              bind_delete(state, one), effect="write")
     registry.register_source("/system/library/commands/ls.py",
-                             bind_ls(errors, state, expose, one), effect="unclassified")
+                             bind_ls(errors, state, expose, one), effect="read")
     registry.register_source("/system/library/commands/cp.py",
                              bind_cp(errors, state, fail), effect="write")
     registry.register_source("/system/library/commands/state/copy.py",

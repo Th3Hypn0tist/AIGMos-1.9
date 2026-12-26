@@ -126,7 +126,7 @@
     },
     {
       "command": "ls",
-      "effect": "unclassified"
+      "effect": "read"
     },
     {
       "command": "run.flush",

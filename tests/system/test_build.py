@@ -2829,12 +2829,14 @@ def test_metamodule_chat_composition():
                         "provider_alias", "tool_editor", "mcp_editor", "prompt_editor", "routine_editor"))
                 check(request(settings + "prompts")[0] != 200, "Run settings acquired prompt editor")
                 check(request(settings + "tools")[0] != 200, "Run settings acquired tool editor")
-                check(request(routines + "routine_save", {"name":"&fixture.task", "text":"get $fixture"})[0] == 204,
-                      "Native routine save")
+                status, payload = request(routines + "routine_save", {"name":"&fixture.task", "text":"get $fixture"})
+                check(status == 204, "Native routine save: HTTP " + str(status) + " " + repr(payload))
                 status, payload = request(routines + "routines")
-                row = next(item for item in json.loads(payload) if item["name"] == "&fixture.task")
-                check(status == 200 and json.loads(request(routines + "routine-" + row["key"])[1]) == ["get $fixture"],
-                      "Native routine inventory/read")
+                check(status == 200, "Native routine inventory: HTTP " + str(status) + " " + repr(payload))
+                rows = [item for item in json.loads(payload) if item["name"] == "&fixture.task"]
+                check(len(rows) == 1, "Saved native routine missing or duplicated")
+                status, payload = request(routines + "routine-" + rows[0]["key"])
+                check(status == 200 and json.loads(payload) == ["get $fixture"], "Native routine read")
 
                 check(request("/rest/panel/999/send", "bad")[0] == 404, "Unknown panel admitted")
                 check(request(cs + "execute", "run set $fixture 42")[0] == 200, "CS command not dispatched")

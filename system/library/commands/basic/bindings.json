@@ -82,7 +82,7 @@
         }
       ],
       "result_contract": "CS internal Outcome / CSo; no new result envelope",
-      "effect": "unclassified"
+      "effect": "read"
     },
     "run.flush": {
       "module_id": "BASIC",

@@ -104,3 +104,18 @@ Owner: run test all; targeted test local_expose, test metamodule, test site,
 test editors. Check actual browser layout, editor routes and model controls,
 including denied public operations. Assistant checked Python/JS source syntax
 only; no runtime/fixture execution.
+
+
+## Owner test feedback — native routine save
+
+Owner reported a single failure: METAMODULE.chat_composition / Native routine
+save. Static trace: routine_save first calls _routine_inventory, which uses
+restricted CS ls; BASIC registered ls as unclassified, rejected by HC.CS
+with CS_EFFECT before the first write. The same drift affects prompt/tool/MCP
+inventory. Both existing ls branches only read through selected STATE or
+Expose (including their guarded facades when AC is selected). Corrected the
+runtime effect and both manifest declarations to read. No changes to the CS
+effect ceiling, authorization or editor execution paths. Existing BOOT BASIC
+case now checks restricted navigation for both owners, and proves restricted
+writes still fail. HTTP test now reports status/error payload at the actual
+failed operation; no assertion removed. Owner rerun pending.

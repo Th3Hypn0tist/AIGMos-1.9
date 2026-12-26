@@ -160,6 +160,17 @@ def test_basic_commands():
             check(boot.execute("get $I:sensor:data").value == [], "Invalid write changed value")
             check(boot.execute("ls $I:sensor").value == ["data"], "Navigation failed")
             check(boot.execute("ls >").value == [], "Headless EXPOSE inventory")
+            # Both ls paths are reads through their respective owners.
+            restricted = boot._cs.execute_restricted
+            check(restricted("ls $I:sensor").require_success().value == ["data"],
+                  "Restricted STATE navigation unavailable")
+            check(restricted("ls >").require_success().value == [],
+                  "Restricted EXPOSE inventory unavailable")
+            denied = restricted("set $I:sensor:data 42")
+            check(denied.is_failure() and denied.error.record["code"] == "CS_EFFECT",
+                  "Read-only CS ceiling bypassed")
+            check(boot.execute("get $I:sensor:data").value == [],
+                  "Restricted command mutated STATE")
             check(not boot.execute("delete $I:sensor:data").is_failure(), "Delete failed")
             check(boot.execute("get $I:sensor:data").is_failure(), "Missing entry success")
         finally:
@@ -254,6 +265,7 @@ def test_basic_source_bindings():
               "/system/library/commands/" + ("run/__init__" if name == "run" else name.replace(".", "/")) + ".py",
               "Concrete command source missing")
     check(names == ("get", "ls", "state.eq"), "Predicate declaration changed")
+    check(registry.effect("ls") == "read", "Navigation effect differs")
     check(registry.effect("set") == "write", "Set effect changed")
     check(registry.effect("add") == "write", "Append effect changed")
     check(registry.effect("state.eq") == "compute", "Compute effect changed")
