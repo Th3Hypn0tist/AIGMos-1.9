@@ -639,6 +639,7 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, 
 
     q.alias_profile, q.alias_selection = alias_profile, select_alias
     q.local_tool_rows = lambda identity, grants: local_tool_rows(state, identity, grants)
+    q.local_bot_definition = lambda identity: state.get_entry("#BOT:" + identity)
 
     def raw_rows():
         if not selected:
@@ -1019,6 +1020,14 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                 from system.library.tool_dispatch import ToolDispatch
                 from system.lib.structured import encode
                 rows = q.local_tool_rows(row["identity"], grants)
+                root_definition = encode(list(q.local_bot_definition(row["identity"])))
+                def current_rows():
+                    if encode(list(q.local_bot_definition(row["identity"]))) != root_definition:
+                        raise ValueError("BOT definition changed")
+                    current = q.local_tool_rows(row["identity"], grants)
+                    if encode(current) != encode(rows):
+                        raise ValueError("BOT tool definition changed")
+                    return current
                 targets = {v["scope_contract"]["resources"][0] for v in rows.values()}
                 resources.update(("execute", ref) for ref in rows)
                 resources.update(("read", target) for target in targets)
@@ -1027,20 +1036,24 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                 audit = []
                 class LiveTools:
                     def resolve(self, ref):
-                        current = q.local_tool_rows(row["identity"], grants)
-                        if encode(current) != encode(rows):
-                            raise ValueError("BOT tool definition changed")
-                        return current[ref]
+                        return current_rows()[ref]
                     def expand(self, selection):
                         return Tools(rows).expand(selection)
                     def bind_arguments(self, ref, arguments):
                         self.resolve(ref)
                         return Tools(rows).bind_arguments(ref, arguments)
-                tool_dispatch = ToolDispatch(LiveTools(), registry, rows, audit.append,
+                class SelectedLocalTools(ToolDispatch):
+                    def select(self, selection, actor):
+                        current_rows()
+                        selected = super().select(selection, actor)
+                        if {item["symbol"] for item in selected} != set(selection):
+                            raise ValueError("BOT tool authority changed")
+                        return selected
+                tool_dispatch = SelectedLocalTools(LiveTools(), registry, rows, audit.append,
                                              lambda ref, value: value, errors)
                 def tool_read(line):
                     return (line in {"get " + target for target in targets}
-                            and encode(q.local_tool_rows(row["identity"], grants)) == encode(rows))
+                            and bool(current_rows()))
             detached = LocalQContext(execute, restricted, commands, resources, inputs, (binding.target,),
                                      (binding.prompt_scope,) if binding.prompt_scope else (), providers=q.locality)
             scope = getattr(q, "local_bot_scope", None)

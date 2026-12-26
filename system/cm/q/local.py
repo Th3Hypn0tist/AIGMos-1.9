@@ -76,12 +76,13 @@ class _LocalJob:
             raise ValueError("Invalid local Q context")
         if bot_execute is not None and not callable(bot_execute):
             raise ValueError("Invalid BOT execution capability")
+        if ((tool_binding is None) != (tool_dispatch is None)
+                or (tool_binding is not None and not callable(tool_read))
+                or (tool_binding is None and tool_read is not None)):
+            raise ValueError("Invalid selected chat tools")
         self._context = context
         self._model_resource = model_resource
         self._bot_execute = bot_execute
-        if ((tool_binding is None) != (tool_dispatch is None)
-                or (tool_binding is not None and not callable(tool_read))):
-            raise ValueError("Invalid selected chat tools")
         self._chat_tool_binding, self._chat_tool_dispatch = tool_binding, tool_dispatch
         self._tool_read = tool_read
 
