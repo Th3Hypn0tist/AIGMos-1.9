@@ -124,3 +124,7 @@
 @media (max-width: 900px) {
   .we-workspace-shell .we-layout-panel.wg-workspace { overflow: auto; }
 }
+
+/* A lone chat's own workbench replaces redundant single-page SITE chrome. */
+body.we-standalone-chat-page { margin: 0; }
+.we-standalone-chat.we-site-preview .we-layout-layout { height: 100dvh; min-height: 0; }

@@ -28,7 +28,9 @@ without replacing its SITE or chat history. To exercise the runner from CS, set
 ## Model, context and prompt controls
 
 The shared chat projector uses a three-area workspace: navigation, scrolling
-conversation and run settings. The composer exposes the active model/provider
+conversation and run settings. A single-chat SITE suppresses duplicate page
+chrome when its title equals the selected role; the role is still identified in
+the conversation. The composer uses a neutral message placeholder. It exposes the active model/provider
 via a searchable local model picker; choose a configured provider, filter by
 name, family, parameter size or quantization, and click an installed variant.
 Reported size and quantization come from the provider inventory; missing

@@ -125,6 +125,18 @@ try {
       slot.classList.add('we-layout-unbound');
     }
   }
+  // A single-chat SITE already supplies its own title, navigation and settings.
+  // Leave ordinary and multi-page SITE navigation untouched.
+  const sole = placements.length === 1 && snapshot.projectors?.[path]?.[placements[0].id];
+  if (Object.keys(snapshot.layouts).length === 1 && sole?.kind === 'chat' &&
+      sole.role === node.label && slots.get(placements[0].id)?.classList.contains('wg-workspace')) {
+    composition.header.remove();
+    composition.titleNode?.remove();
+    composition.breadcrumbs.remove();
+    composition.localNavigation.remove();
+    composition.root.classList.add('we-standalone-chat');
+    document.body.classList.add('we-standalone-chat-page');
+  }
   document.title = node.label;
   host.replaceWith(composition.root);
 } catch {
@@ -195,7 +207,7 @@ export function mountSiteProjector(slot, spec) {
   if (spec.kind !== 'chat') return false;
   const heading=document.createElement('h2'), history=document.createElement('div'), label=document.createElement('label');
   const input=document.createElement('textarea'), send=document.createElement('button'), status=document.createElement('p');
-  heading.textContent=spec.role; label.textContent='Message'; label.append(input);
+  heading.textContent=spec.role; input.setAttribute('aria-label','Message'); label.append(input);
   history.setAttribute('role','log'); status.setAttribute('role','status');
   input.rows=4; send.textContent='Send'; send.disabled=true;
   const context=document.createElement('p'), meter=document.createElement('progress');
@@ -210,10 +222,10 @@ export function mountSiteProjector(slot, spec) {
   composer.className='wg-composer'; toolbar.className='wg-composer-toolbar';
   railTitle.textContent='AIGMos'; settingsTitle.textContent='Run settings';
   heading.className='wg-conversation-title'; context.className='wg-status'; meter.className='wg-context-meter';
-  label.className='wg-field'; input.className='wg-input'; input.placeholder='Message '+spec.role;
+  label.className='wg-field'; input.className='wg-input'; input.placeholder='Write a message...';
   send.className='wg-button'; send.dataset.variant='primary'; status.className='wg-status';
   const chatLink=document.createElement('button'); chatLink.className='wg-button wg-nav-link';
-  chatLink.textContent=spec.role; chatLink.onclick=()=>input.focus(); rail.append(railTitle,chatLink);
+  chatLink.textContent='Chat'; chatLink.onclick=()=>input.focus(); rail.append(railTitle,chatLink);
   const settingsToggle=document.createElement('button'); settingsToggle.className='wg-button';
   settingsToggle.textContent='Settings'; settingsToggle.setAttribute('aria-expanded','true');
   settingsToggle.onclick=()=>{const hidden=slot.classList.toggle('wg-settings-hidden');settingsToggle.setAttribute('aria-expanded',String(!hidden));};
