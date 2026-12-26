@@ -27,16 +27,23 @@ def instance(ref, value):
     return int(match[1])
 
 
+def save(errors, state, ref, definition, context):
+    """Selected MCP owner; save an inert definition without discovery."""
+    try:
+        instance(ref, definition)
+    except (ValueError, KeyError, TypeError):
+        errors.fail("MCP_DEFINITION", "MCP instance rejected", "MCP", cs=context)
+    state.set(ref, definition)
+    return success()
+
+
 def bind(errors, state):
     def handle(raw, context):
         try:
             request = decode(raw, 65536)
             if type(request) is not dict or set(request) != {"symbol", "definition"}:
                 raise ValueError("Invalid MCP save request")
-            ref, definition = request["symbol"], request["definition"]
-            instance(ref, definition)
         except (ValueError, KeyError, TypeError):
             errors.fail("MCP_DEFINITION", "MCP instance rejected", "MCP", cs=context)
-        state.set(ref, definition)
-        return success()
+        return save(errors, state, request["symbol"], request["definition"], context)
     return handle

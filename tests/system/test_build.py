@@ -2443,15 +2443,15 @@ def test_definition_editor():
             console.submit()
             check(console.definition_request == ("routine", "example"), "Definition request")
             routine = DefinitionSession(call, "routine", "example")
-            routine.text = '["missing.command"]'
+            routine.text = "missing.command"
             routine.key("\x13")
             check(call("get #R:example").is_failure(), "Invalid routine saved")
-            routine.text = '["get $example"]'
+            routine.text = "get $example"
             routine.save()
             check(call("get #R:example").require_success().value == ["get $example"],
                   "Routine definition not saved")
             check(call("get &example").is_failure(), "Routine implicitly installed")
-            routine.text = '["missing.command"]'
+            routine.text = "missing.command"
             routine.key("\x13")
             check(call("get #R:example").require_success().value == ["get $example"],
                   "Invalid routine overwrote previous source")
@@ -2570,7 +2570,7 @@ def test_metamodule_views():
                 check(layout.workspace_active and not routine.workspace_active, "Initial focus")
                 controller.key(curses.KEY_F6)
                 check(routine.workspace_active and not layout.workspace_active, "Routine focus")
-                routine.text = '["get $example"]'
+                routine.text = "get $example"
                 controller.key(curses.KEY_F2)
                 check(call("get #R:example").require_success().value == ["get $example"],
                       "Composed routine editor save")
@@ -2608,6 +2608,11 @@ def test_metamodule_views():
             bad = dict(row, handler=dict(row["handler"], ref="set"))
             check(call("tool.save " + json.dumps({"symbol": ref, "definition": bad})).is_failure(),
                   "Write handler admitted")
+            check(call("set " + ref + " " + json.dumps(bad)).is_failure(),
+                  "Generic set bypassed Tool owner")
+            call("set $fixture:bad_tool " + json.dumps(bad)).require_success()
+            check(call("cp $fixture:bad_tool " + ref).is_failure(),
+                  "Generic cp bypassed Tool owner")
             check(call("get " + ref).require_success().value == row, "Rejected tool overwrote source")
             mcp = DefinitionSession(call, "mcp", "filesystem:FS")
             endpoint = {"endpoint": "http://127.0.0.1:9999/mcp", "tools": ["read_file"]}
@@ -2617,6 +2622,9 @@ def test_metamodule_views():
             check(call("mcp.save " + json.dumps({"symbol": "#MCP:filesystem:FS",
                        "definition": dict(endpoint, endpoint="http://example.org:9999/mcp")})).is_failure(),
                   "Remote MCP endpoint selected")
+            check(call("set #MCP:filesystem:FS " + json.dumps(
+                dict(endpoint, endpoint="http://example.org:9999/mcp"))).is_failure(),
+                  "Generic set bypassed MCP owner")
             from unittest.mock import patch
             from system.library.commands.mcp import discover as discovery
             methods = []

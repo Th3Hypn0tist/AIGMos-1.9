@@ -36,7 +36,9 @@ def append_value(root, present, current, value):
     return result
 
 
-def bind(errors, state, fail):
+def bind(errors, state, fail, publish=None):
+    if publish is None:
+        publish = lambda address, value, context: state.set(address, value)
     def handle(raw, context):
         try:
             address, value = parse_arguments(raw, exact=2)
@@ -51,6 +53,6 @@ def bind(errors, state, fail):
             updated = append_value(address[0], present, current, value)
         except (ValueError, OverflowError):
             errors.fail("STATE_APPEND", "Append target rejected", "CS.ADD")
-        state.set(address, updated)
+        publish(address, updated, context)
         return success()
     return handle

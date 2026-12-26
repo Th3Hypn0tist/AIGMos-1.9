@@ -692,7 +692,16 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                  errors, execute, authorize):
         nonlocal setup_enabled, install_enabled
         from system.library.commands.help import register as register_help
-        names = register(registry, errors, state, ter, expose)
+        editors_enabled = set(library_bindings()).issubset(config["state"]["bindings"])
+        writers = {}
+        if editors_enabled:
+            from system.library.commands.tool.save import save as save_tool
+            from system.library.commands.mcp.save import save as save_mcp
+            writers = {
+                "#T": lambda ref, value, context: save_tool(errors, state, registry, ref, value, context),
+                "#MCP": lambda ref, value, context: save_mcp(errors, state, ref, value, context),
+            }
+        names = register(registry, errors, state, ter, expose, writers=writers)
         register_expose(registry, errors, expose)
         register_help(registry, errors)
         if test_enabled:
@@ -706,7 +715,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
             from system.view.engine import resolve_template
             registry.register_source("/system/library/commands/install.py",
                                      bind_install(errors, state, ter, root, resolve_template, "#SITE" in config["state"]["bindings"]), effect="control")
-        if set(library_bindings()).issubset(config["state"]["bindings"]):
+        if editors_enabled:
             from system.library.commands.tool.save import bind as bind_tool_save
             from system.library.commands.mcp.save import bind as bind_mcp_save
             from system.library.commands.mcp.discover import bind as bind_mcp_discover

@@ -161,5 +161,4 @@ class DefinitionProjection:
         if mode in ("tool", "mcp"):
             if type(value) is not dict:
                 raise ValueError("Object definition required")
-            return self.execute(mode + ".save " + _encode({"symbol": target, "definition": value}))
         return self.execute("set " + target + " " + _encode(value))

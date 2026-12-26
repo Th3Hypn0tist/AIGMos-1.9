@@ -224,8 +224,8 @@ class SiteProjection:
             if type(value) is not dict or set(value) != {"name", "definition"} or type(value["definition"]) is not dict:
                 raise ValueError("Object definition required")
             ref = self._definition_ref(alias, mode, value["name"])
-            return self.execute(mode + ".save " + json.dumps({"symbol":ref, "definition":value["definition"]},
-                                                             ensure_ascii=True, allow_nan=False))
+            return self.execute("set " + ref + " " + json.dumps(value["definition"],
+                                                               ensure_ascii=True, allow_nan=False))
         ref = self._definition_ref(alias, mode, value)
         if verb == "discover" and mode == "mcp":
             self._discovery_response = None

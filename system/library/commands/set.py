@@ -7,7 +7,9 @@ from system.hc.cs.parser import is_symbol_reference
 from system.hc.cs.outcome import success
 
 
-def bind(errors, state, fail):
+def bind(errors, state, fail, publish=None):
+    if publish is None:
+        publish = lambda address, value, context: state.set(address, value)
     def handle(raw, context):
         parts = raw.split(None, 1)
         if len(parts) != 2:
@@ -34,6 +36,6 @@ def bind(errors, state, fail):
                 value = json.loads(raw_value)
             except ValueError:
                 fail()
-        state.set(address, value)
+        publish(address, value, context)
         return success()
     return handle

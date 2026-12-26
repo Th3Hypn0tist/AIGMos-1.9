@@ -25,7 +25,16 @@ from system.library.commands.run.validate import bind as bind_run_validate
 from system.library.commands.event.emit import bind as bind_event_emit
 
 
-def register(registry, errors, state, ter, expose, expressions=None):
+def register(registry, errors, state, ter, expose, expressions=None, *, writers=None):
+    owners = dict(writers or {})
+
+    def publish(address, value, context):
+        owner = owners.get(address.split(":", 1)[0])
+        if owner is not None:
+            owner(address, value, context).require_success()
+        else:
+            state.set(address, value)
+
     def fail():
         errors.fail("CS_ARGUMENT", "Invalid command arguments", "CS.BASIC")
 
@@ -41,9 +50,9 @@ def register(registry, errors, state, ter, expose, expressions=None):
     registry.register_source("/system/library/commands/get.py",
                              bind_get(errors, state, one, expressions), effect="read")
     registry.register_source("/system/library/commands/set.py",
-                             bind_set(errors, state, fail), effect="write")
+                             bind_set(errors, state, fail, publish), effect="write")
     registry.register_source("/system/library/commands/add.py",
-                             bind_add(errors, state, fail), effect="write")
+                             bind_add(errors, state, fail, publish), effect="write")
     registry.register_source("/system/library/commands/delete.py",
                              bind_delete(state, one), effect="write")
     registry.register_source("/system/library/commands/ls.py",
@@ -51,9 +60,9 @@ def register(registry, errors, state, ter, expose, expressions=None):
     registry.register_source("/system/library/commands/cat.py",
                              bind_cat(errors, state, one, expressions, ter), effect="read")
     registry.register_source("/system/library/commands/cp.py",
-                             bind_cp(errors, state, fail), effect="write")
+                             bind_cp(errors, state, fail, publish), effect="write")
     registry.register_source("/system/library/commands/state/copy.py",
-                             bind_state_copy(errors, state, fail), effect="write")
+                             bind_state_copy(errors, state, fail, publish), effect="write")
     registry.register_source("/system/library/commands/state/eq.py",
                              bind_state_eq(state, fail), effect="compute")
     if ter is not None:

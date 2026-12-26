@@ -71,7 +71,9 @@ class DefinitionSession:
         if self.mode == "routine":
             if type(value) is not list or any(type(step) is not str for step in value):
                 raise ValueError("Routine must be an ordered CS list")
-            return json.dumps(value, ensure_ascii=False, indent=2)
+            if any(not step.strip() or "\n" in step or "\r" in step or "\x00" in step for step in value):
+                raise ValueError("One nonempty CS command per line required")
+            return "\n".join(value)
         if self.mode in ("tool", "mcp", "memory"):
             if self.mode != "memory" and type(value) is not dict:
                 raise ValueError("Definition must be a JSON object")
@@ -82,13 +84,13 @@ class DefinitionSession:
 
     def value(self):
         if self.mode == "routine":
-            value = json.loads(self.text, object_pairs_hook=_unique_pairs)
+            value = self.text.splitlines()
             self.format(value)
             if not value:
                 raise ValueError("Routine must contain at least one CS step")
             return value
         if self.mode in ("tool", "mcp", "memory"):
-            value = json.loads(self.text)
+            value = json.loads(self.text, object_pairs_hook=_unique_pairs)
             self.format(value)
             return value
         return self.text
@@ -109,11 +111,7 @@ class DefinitionSession:
                 self.execute("run.validate " + temporary).require_success()
             finally:
                 self.execute("delete " + temporary).require_success()
-        if self.mode in ("tool", "mcp"):
-            request = json.dumps({"symbol": self.address, "definition": data}, ensure_ascii=True, allow_nan=False)
-            self.execute(self.mode + ".save " + request).require_success()
-        else:
-            self.execute("set " + self.address + " " + encoded).require_success()
+        self.execute("set " + self.address + " " + encoded).require_success()
         self.saved = self.text
         self.status = ("Saved project memory" if self.mode == "memory" else
                        "Saved definition; not installed or executed")
