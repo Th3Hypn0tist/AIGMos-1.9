@@ -350,3 +350,9 @@ This is a base increment, not a complete all-editor delivery. Outstanding:
 independent editor install/binding closure, named routine nesting and
 bounded QC retries, role/tool/MCP/Bot/Q normal selection, project/chat
 memory and protected OTP/TLS actions. No KE or locked contract changes.
+
+## Latest style agreement
+
+STRUCTURE=SITE/.tmpl; COMPOSITION=MetaModule; COMPONENTS=WebGUI; PRESENTATION=Style; RENDERING=WebEngine; BEHAVIOUR=AIGMos.
+Default style required, extremely minimal, neutral, complete and polished. System fonts, consistent spacing (4/8/12/16/24/32), restrained borders, clear hierarchy, compact controls, accessible focus and contrast. Reference palette #111318/#181B21/#20242C/#2D323C/#E6E8EC/#969DA8/#7DA2CE; reference only, not immutable. Body 14–15px, code 13px, long text line height 1.5–1.65. Optional MetaModule style override, isolated to instance, fallback default; colors, typography, spacing, appearance, responsive presentation and effects allowed; no behaviour, authority, semantic binding or global side effects. Exact format/loading mechanism requires source audit. No duplicate renderer/component or external dependencies.
+Fix shared overflow, wrapping, responsive layout, duplicate navigation, pane collapse, menu and control states. Chat reference: compact header with model/context/status, navigation, centered history (760–900px reference), CS composer with bound actions, optional runtime settings. No fake controls or measured-looking estimates. Reference widths 1920/1440/1024/768/390; operator visual acceptance required. Layout reference not mandatory for all chats.

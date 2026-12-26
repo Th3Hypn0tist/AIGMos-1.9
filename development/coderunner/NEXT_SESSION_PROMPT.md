@@ -133,3 +133,6 @@ Each package is the complete `library/metamodules/<module>/` directory, not the 
 ## Web-first authoring increment
 
 See `development/coderunner/WEB_FIRST_INCREMENT.md` for opt-in single-machine browser setup, six selected component document bindings, test plan and native `.cs`/`cp` migration limitations. No owner tests executed. Protected remote authoring/Chat and native routine migration remain open.
+
+## Next session — 2026-12-26 latest owner direction
+Read SYSTEM_GUI_AGREEMENTS.md and latest WORKLIST section first, then CURRENT_ARCHITECTURE, STUDIO_COMPOSITION, GUI_ARCHITECTURE, ROUTINE_COMPOSITION and SYSTEM_ROUTINES. Runtime baseline 30e6127; backup 0a542f0. Chat actions/export implemented but not runtime-accepted. Owner reported INSTALL_DEFINITION on ordinary install; explicit site migration is existing path, exact local rejection unconfirmed. Next implement Studio Chat Editor, simplify Jeeves projection, shared minimal polished Style with isolated overrides, then generic chat capabilities. No autonomous runtime tests. This handover is documentation only; canonical locked contracts unchanged.

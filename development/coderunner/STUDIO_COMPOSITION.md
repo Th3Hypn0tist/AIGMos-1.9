@@ -14,3 +14,7 @@ No canonical contracts changed. Planning only; no tests run.
 ## Package ownership clarification (2026-12-25)
 
 Every MetaModule is a complete directory of its owned definitions, including its install plan, views and any actual owned routine, prompt, role, tool or other definitions. A `.tmpl` is only its presentation/composition definition. System Library is the provisioned destination/compatibility source for shared symbol access; it does not substitute for the owning package. Studio references other complete packages, not just their `.tmpl` files. Existing platform services are explicit dependencies, not duplicated package implementations. No new CW semantics or implicit installation.
+
+## Latest agreement
+
+Chat capabilities belong to generic chat instances, not Jeeves or Studio. Chat Editor is independent MetaModule composed by Studio; binds identity/history, role, model alias/profile, prompts, tools, MCP, routines/events/runners, memory and optional operator capabilities. Reuse existing editors, do not duplicate ownership. Jeeves is a selected chat projection plus generic SymbolViewer for history; existing CS composer, navigation, context and runtime controls are reusable selected components, not separate chat runtime. Remove structural editor routes from Jeeves only after Studio replacements work. Layout Editor owns .tmpl composition; Chat Editor owns binding authoring, not layout. Preserve history and existing role. Unsloth parity backlog applies to every chat, not Jeeves-specific code.
