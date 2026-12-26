@@ -1,0 +1,14 @@
+# CS and SITE primitive recovery — source increment, 2026-12-26
+
+Source baseline a6cc6964bbf0669962bd845e3fc689391ff63c07.
+
+- `run <CS>` and `run &routine` are selected control commands. `run #symbol` / `run $symbol` resolve a stored command or ordered list. TER snapshots the list, re-enters existing CS, stops on failure, bounds nesting, and waits for deferred steps through the existing runner scheduler.
+- `cp` is the canonical value copy; legacy `state.copy` remains a compatibility spelling, sharing the implementation. `event.emit @event` and `event.emit !trigger` delegate to TER; the latter admits the selected trigger's event using the current actor, not the trigger's stored authority.
+- Local selected Q dispatches `q <role> <prompt>` using the opted-in chat's existing Q queue/profile/history. Existing root/alias syntax remains compatible. CLI and SITE share admitted job status. No role, profile or history migration.
+- SITE CS and SymbolViewer are separate projectors. CS with an alias defaults to Q; `run <CS>` uses the parser. A CS panel with no alias executes raw CS. SymbolViewer reads a declared symbol or selected chat history. Only local/LAN selected interactive ingress admits these panels; no public CS route. The existing chat projector remains compatible for old published layouts, delegating sends to the same submission path.
+- The package's new Jeeves layout places both independent panels and a settings panel. Model/context and previous editor actions remain available. SITE shell shows one breadcrumb and immediate children only. Existing installed view and published SITE snapshots are not automatically replaced; use explicit owner publication/migration. For an already installed Jeeves, publish the updated `library/metamodules/jeeves_chat/views/index.tmpl` as `#SITE:jeeves_chat:index.tmpl` using the existing Layout Editor and restart the selected Expose; preserve the installed package metadata until an explicit migration is selected.
+
+## Verification and limits
+Static Python syntax and JSON parsing only. No runtime tests, inference, browser fixture or project execution here. Owner: `test boot`, `test build`, `test all`, and local interactive SITE smoke including raw CS, nested routine, CLI Q and viewer history; public-route rejection and deferred completion. Changes extend existing test sources. CW/CCF documents unchanged.
+
+Remaining: full 1.8 operation × symbol audit; typed delete of runtime definitions and subtree semantics; complete routine inventory and editor action routines; independent prompt, alias/KV, role, memory and layout editor composition; #CHAT/#ROLE migrations, provider-qualified Q/QC prompt semantics and Unsloth adapter; remaining Studio and Jeeves composition and owner acceptance. Current settings panel still contains existing editor controls; it is not the final separation of all editor ownership.

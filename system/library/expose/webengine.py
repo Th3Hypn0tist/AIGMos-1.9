@@ -112,8 +112,17 @@ try {
   }
   visit(layout);
   const composition = createWebEngineShell({ document, siteTree: tree,
-    currentPath: path, title: node.label });
+    currentPath: path });
   composition.root.classList.add('we-site-preview');
+  composition.globalNavigation.remove();
+  composition.header.append(composition.breadcrumbs);
+  for(const item of composition.breadcrumbs.querySelectorAll('[aria-current="page"]')){
+    const label=document.createElement('span');label.className='we-nav-item';label.textContent=item.textContent;label.setAttribute('aria-current','page');item.replaceWith(label);
+  }
+  if(composition.pageContext.localNavigation.length){
+    composition.main.prepend(composition.localNavigation);composition.main.classList.add('we-site-with-children');
+  }else{composition.localNavigation.remove();}
+
   const slots = mountPanelLayout(document, composition.page,
     normalizePanelLayout(layout, placements));
   for (const [id, slot] of slots) {
@@ -124,18 +133,6 @@ try {
       slot.dataset.state = 'unbound';
       slot.classList.add('we-layout-unbound');
     }
-  }
-  // A single-chat SITE already supplies its own title, navigation and settings.
-  // Leave ordinary and multi-page SITE navigation untouched.
-  const sole = placements.length === 1 && snapshot.projectors?.[path]?.[placements[0].id];
-  if (Object.keys(snapshot.layouts).length === 1 && sole?.kind === 'chat' &&
-      sole.role === node.label && slots.get(placements[0].id)?.classList.contains('wg-workspace')) {
-    composition.header.remove();
-    composition.titleNode?.remove();
-    composition.breadcrumbs.remove();
-    composition.localNavigation.remove();
-    composition.root.classList.add('we-standalone-chat');
-    document.body.classList.add('we-standalone-chat-page');
   }
   document.title = node.label;
   host.replaceWith(composition.root);
@@ -204,7 +201,35 @@ export function mountSiteProjector(slot, spec) {
   if(spec.kind==='tool_editor'||spec.kind==='mcp_editor'){
     mountScopedEditor(slot,request,spec.kind.split('_')[0]);return true;
   }
-  if (spec.kind !== 'chat') return false;
+  if(spec.kind==='symbolviewer'){
+    const view=document.createElement('div');view.className='wg-conversation-log';view.setAttribute('role','log');slot.append(view);
+    let last='',busy=false;
+    async function refresh(){
+      if(busy)return;busy=true;
+      try{const data=await request('symbol'),serial=JSON.stringify(data);if(serial===last)return;last=serial;
+        view.replaceChildren();
+        if(spec.chat){for(const key of Object.keys(data).sort((a,b)=>Number(a)-Number(b))){
+          for(const [name,value] of [['You',data[key].prompt],[spec.role,data[key].response]]){
+            const entry=document.createElement('div'),title=document.createElement('strong'),body=document.createElement('p');
+            entry.className='wg-message';entry.dataset.speaker=name==='You'?'user':'assistant';title.textContent=name;body.textContent=value;entry.append(title,body);view.append(entry);
+          }
+        }}else{const body=document.createElement('pre');body.textContent=typeof data==='string'?data:JSON.stringify(data,null,2);view.append(body);}
+        view.scrollTop=view.scrollHeight;
+      }catch(error){view.textContent=error.message;last='';}finally{busy=false;}
+    }
+    refresh();setInterval(refresh,1000);return true;
+  }
+  if(spec.kind==='cs'){
+    const input=document.createElement('textarea'),send=document.createElement('button'),status=document.createElement('pre');
+    input.className='wg-input';input.rows=3;input.setAttribute('aria-label','CS');input.placeholder=spec.chat?'Message or run <command>':'CS command';
+    send.className='wg-button';send.textContent='Execute';status.setAttribute('role','status');slot.append(input,send,status);
+    send.onclick=async()=>{if(send.disabled||!input.value.trim())return;send.disabled=true;try{
+      const result=await request('execute',input.value);status.textContent=typeof result==='string'?result:JSON.stringify(result,null,2);input.value='';
+    }catch(error){status.textContent=error.message;}finally{send.disabled=false;}};
+    input.onkeydown=event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();send.click();}};return true;
+  }
+  if (spec.kind !== 'chat' && spec.kind !== 'chat_settings') return false;
+  const settingsOnly=spec.kind==='chat_settings';
   const heading=document.createElement('h2'), history=document.createElement('div'), label=document.createElement('label');
   const input=document.createElement('textarea'), send=document.createElement('button'), status=document.createElement('p');
   heading.textContent=spec.role; input.setAttribute('aria-label','Message'); label.append(input);
@@ -216,7 +241,7 @@ export function mountSiteProjector(slot, spec) {
   const rail=document.createElement('nav'), center=document.createElement('section'), settings=document.createElement('aside');
   const top=document.createElement('header'), composer=document.createElement('div'), toolbar=document.createElement('div');
   const settingsTitle=document.createElement('h3'), railTitle=document.createElement('strong');
-  slot.classList.add('wg-workspace'); slot.closest('.we-shell')?.classList.add('we-workspace-shell'); rail.className='wg-workspace-nav'; rail.setAttribute('aria-label','Chat navigation');
+  if(!settingsOnly){slot.classList.add('wg-workspace'); slot.closest('.we-shell')?.classList.add('we-workspace-shell');}else{slot.classList.add('wg-settings-panel');} rail.className='wg-workspace-nav'; rail.setAttribute('aria-label','Chat navigation');
   center.className='wg-conversation'; settings.className='wg-workspace-settings'; settings.setAttribute('aria-label','Run settings');
   top.className='wg-conversation-header'; history.className='wg-conversation-log';
   composer.className='wg-composer'; toolbar.className='wg-composer-toolbar';
@@ -229,8 +254,10 @@ export function mountSiteProjector(slot, spec) {
   const settingsToggle=document.createElement('button'); settingsToggle.className='wg-button';
   settingsToggle.textContent='Settings'; settingsToggle.setAttribute('aria-expanded','true');
   settingsToggle.onclick=()=>{const hidden=slot.classList.toggle('wg-settings-hidden');settingsToggle.setAttribute('aria-expanded',String(!hidden));};
-  top.append(heading,context,meter,settingsToggle); composer.append(label,toolbar,status);toolbar.append(send);
-  center.append(top,history,composer); settings.append(settingsTitle); slot.append(rail,center,settings);
+  top.append(context,meter,settingsToggle); composer.append(label,toolbar,status);toolbar.append(send);
+  center.append(top,history,composer); settings.append(settingsTitle);
+  if(settingsOnly){slot.append(context,meter,toolbar,settings);send.remove();}else{slot.append(center,settings);}
+
   let busy=false, loading=false, modelChanging=false, last='';
   function editorLink(box,title){
     const button=document.createElement('button');button.className='wg-button wg-nav-link';button.textContent=title;
@@ -374,7 +401,7 @@ export function mountSiteProjector(slot, spec) {
     if(loading||busy)return;
     loading=true;
     try{
-      const state=await request('status'), rows=await request('history'), info=await request('context');
+      const state=await request('status'), rows=settingsOnly?{}:await request('history'), info=await request('context');
       const usage=info.measurement;
       meter.hidden=!usage;
       if(usage){

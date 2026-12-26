@@ -71,6 +71,8 @@ class QCService:
         self.chat_tools = {} if chat_tools is None else dict(chat_tools)
         self.qc_tools = {} if qc_tools is None else dict(qc_tools)
         self.queue = None
+        self.local_chat_roles = None
+        self.local_chat_jobs = None
         self.chat_profile = None  # optional, trusted AC-free local composition only
         self._actors = {}
         self._live = {}
@@ -124,9 +126,12 @@ class QCService:
                                   effect="control")
         for alias, binding in self.chats.items():
             name = "q" if alias == "default" else "q." + alias
-            registry.register(name, self._handler(name, alias, binding), effect="control")
+            if name != "q" or self.local_chat_roles is None:
+                registry.register(name, self._handler(name, alias, binding), effect="control")
             if alias == "default":
                 registry.register("q.default", self._handler("q.default", alias, binding), effect="control")
+        if self.local_chat_roles is not None:
+            registry.register("q", self._role_chat, effect="control")
         for alias in self.tool_tasks:
             name = "qt" if alias == "default" else "qt." + alias
             registry.register(name, self._handler(name, alias), effect="control")
@@ -152,6 +157,22 @@ class QCService:
         if self.chat_profile is None:
             return base
         return self.chat_profile(alias, base)
+
+    def _role_chat(self, raw, context):
+        parts = raw.split(None, 1)
+        if len(parts) != 2:
+            self._fail("Q_ARGUMENT")
+        role, prompt = parts
+        alias = self.local_chat_roles.get(role)
+        if alias is None:
+            # Keep the existing selected root syntax during migration.
+            if "default" in self.chats and role == self.chats["default"].root:
+                alias = "default"
+            else:
+                self._fail("Q_ARGUMENT")
+        chat = self.chats[alias]
+        name = "q" if alias == "default" else "q." + alias
+        return self._handler(name, alias, chat)(chat.root + " " + prompt, context)
 
     def _handler(self, name, alias, chat=None):
         def run(raw, context):
@@ -181,9 +202,11 @@ class QCService:
             record = {"user": actor.user, "outcome": None, "status": "pending"}
             self._records[number] = record
             self._actors[number] = actor
-            return PendingOutcome({"request_id": number, "status": "pending"},
-                                  lambda: record["outcome"],
-                                  lambda: self._cancel(number))
+            pending = PendingOutcome({"request_id": number, "status": "pending"},
+                                     lambda: record["outcome"], lambda: self._cancel(number))
+            if chat is not None and self.local_chat_jobs is not None:
+                self.local_chat_jobs[alias] = pending
+            return pending
         return run
 
     def _allow(self, actor, phase, profile, plan):

@@ -1439,7 +1439,7 @@ def test_manifest_real_minimal():
         check(metadata["module_ids"] == ["BASIC", "MEM"], "Unexpected selected manifest owners")
         check(metadata["external_communication"] == [], "Unexpected direct communication declaration")
         check(metadata["communication_implementation_evidence"] == "unverified", "False isolation claim")
-        check(len(metadata["static_bindings"]["BASIC"]["bindings"]) == 12, "BASIC bindings incomplete")
+        check(len(metadata["static_bindings"]["BASIC"]["bindings"]) == 14, "BASIC bindings incomplete")
         check(len(metadata["static_bindings"]["MEM"]["bindings"]) == 8, "MEM bindings incomplete")
         for owner in metadata["module_ids"]:
             evidence = metadata["static_bindings"][owner]
@@ -2820,123 +2820,125 @@ def test_local_jeeves_expose():
                 check(status == 200 and b"Jeeves" in data and b"$Q:" not in data,
                       "SITE projector leaked symbolic bindings")
                 check(request("/rest/panel/999/send", "bad")[0] == 404, "Unknown panel admitted")
-                status, payload = request("/rest/panel/2/tool-example")
+                check(request("/rest/panel/1/execute", "run set $fixture 42")[0] == 200, "CS command not dispatched")
+                check(request("/rest/panel/0/execute", "run get $fixture")[0] != 200, "Viewer acquired CS write")
+                status, payload = request("/rest/panel/4/tool-example")
                 check(status == 200 and json.loads(payload)["id"] == "jeeves_chat:example",
                       "Owned tool starter")
                 tool = json.loads(payload)
-                check(request("/rest/panel/0/tool_save", {"name":"example","definition":tool})[0] == 204,
+                check(request("/rest/panel/2/tool_save", {"name":"example","definition":tool})[0] == 204,
                       "Jeeves tool save")
-                check(request("/rest/panel/2/tools")[0] == 200 and
-                      json.loads(request("/rest/panel/2/tools")[1]) == ["example"], "Tool inventory")
+                check(request("/rest/panel/4/tools")[0] == 200 and
+                      json.loads(request("/rest/panel/4/tools")[1]) == ["example"], "Tool inventory")
                 bad = dict(tool, handler=dict(tool["handler"], ref="set"))
-                check(request("/rest/panel/2/tool_save", {"name":"example","definition":bad})[0] != 204,
+                check(request("/rest/panel/4/tool_save", {"name":"example","definition":bad})[0] != 204,
                       "Write handler admitted")
-                check(request("/rest/panel/2/tool_save", {"name":"system:unsafe","definition":tool})[0] != 204,
+                check(request("/rest/panel/4/tool_save", {"name":"system:unsafe","definition":tool})[0] != 204,
                       "Cross-scope tool save")
-                check(json.loads(request("/rest/panel/2/tool-example")[1]) == tool, "Rejected tool mutated definition")
-                check(request("/rest/panel/2/send", "bad")[0] != 204, "Tool projector acquired chat route")
-                check(request("/rest/panel/2/tool_delete", "example")[0] == 204, "Owned tool delete")
-                check(request("/rest/panel/2/tools")[1] == b"[]", "Tool not deleted")
+                check(json.loads(request("/rest/panel/4/tool-example")[1]) == tool, "Rejected tool mutated definition")
+                check(request("/rest/panel/4/send", "bad")[0] != 204, "Tool projector acquired chat route")
+                check(request("/rest/panel/4/tool_delete", "example")[0] == 204, "Owned tool delete")
+                check(request("/rest/panel/4/tools")[1] == b"[]", "Tool not deleted")
                 mcp = {"endpoint":"http://127.0.0.1:9999/mcp","tools":["read_file","missing"]}
-                check(request("/rest/panel/3/mcp_save", {"name":"fs","definition":mcp})[0] == 204, "Owned MCP save")
-                check(request("/rest/panel/3/mcp_save", {"name":"fs","definition":dict(mcp, endpoint="http://example.test:9999/mcp")})[0] != 204,
+                check(request("/rest/panel/5/mcp_save", {"name":"fs","definition":mcp})[0] == 204, "Owned MCP save")
+                check(request("/rest/panel/5/mcp_save", {"name":"fs","definition":dict(mcp, endpoint="http://example.test:9999/mcp")})[0] != 204,
                       "External MCP endpoint admitted")
-                check(request("/rest/panel/3/mcp_discover")[0] != 200, "GET triggered MCP discovery")
-                code, payload = request("/rest/panel/3/mcp_discover", "fs")
+                check(request("/rest/panel/5/mcp_discover")[0] != 200, "GET triggered MCP discovery")
+                code, payload = request("/rest/panel/5/mcp_discover", "fs")
                 found = json.loads(payload)
                 check(code == 200 and found["missing"] == ["missing"] and found["tools"][0]["name"] == "read_file",
                       "MCP discovery projection")
-                check(json.loads(request("/rest/panel/0/mcp-fs")[1]) == mcp, "Discovery modified selection")
-                check(request("/rest/panel/3/tool_save", {"name":"example","definition":tool})[0] != 204,
+                check(json.loads(request("/rest/panel/2/mcp-fs")[1]) == mcp, "Discovery modified selection")
+                check(request("/rest/panel/5/tool_save", {"name":"example","definition":tool})[0] != 204,
                       "MCP projector acquired tool mutation")
-                check(request("/rest/panel/3/mcp_delete", "fs")[0] == 204, "Owned MCP delete")
-                check(request("/rest/panel/0/prompt_save", {"name":"fixture","text":"MODE = fixture"})[0] == 204,
+                check(request("/rest/panel/5/mcp_delete", "fs")[0] == 204, "Owned MCP delete")
+                check(request("/rest/panel/2/prompt_save", {"name":"fixture","text":"MODE = fixture"})[0] == 204,
                       "Owned prompt save")
-                check(request("/rest/panel/0/prompt_save", {"name":"system.development","text":"bad"})[0] != 204,
+                check(request("/rest/panel/2/prompt_save", {"name":"system.development","text":"bad"})[0] != 204,
                       "System prompt mutable")
-                check(request("/rest/panel/0/prompt_bind", "fixture")[0] == 204, "Prompt binding")
-                status, payload = request("/rest/panel/0/prompts")
+                check(request("/rest/panel/2/prompt_bind", "fixture")[0] == 204, "Prompt binding")
+                status, payload = request("/rest/panel/2/prompts")
                 check(status == 200 and json.loads(payload)["active"] == "fixture", "Prompt inventory")
-                check(request("/rest/panel/0/prompt_delete", "fixture")[0] != 204, "Active prompt deleted")
-                check(request("/rest/panel/0/send", "world")[0] == 204, "Q turn not admitted")
+                check(request("/rest/panel/2/prompt_delete", "fixture")[0] != 204, "Active prompt deleted")
+                check(request("/rest/panel/1/execute", "world")[0] == 200, "Q turn not admitted")
                 deadline = time.monotonic() + 8
                 while time.monotonic() < deadline:
-                    status, payload = request("/rest/panel/0/status")
+                    status, payload = request("/rest/panel/2/status")
                     if status == 200 and json.loads(payload) == "complete":
                         break
                     time.sleep(.02)
                 else:
                     raise AssertionError("Local Q turn not completed")
-                status, payload = request("/rest/panel/0/context")
+                status, payload = request("/rest/panel/2/context")
                 check(status == 200 and json.loads(payload)["measurement"]["used"] == 45
                       and json.loads(payload)["measurement"]["remaining"] == 4051
                       and json.loads(payload)["stale"] is False, "Provider context meter")
-                status, payload = request("/rest/panel/0/history")
+                status, payload = request("/rest/panel/0/symbol")
                 check(status == 200 and json.loads(payload)["1"]["response"] == "Hello world",
                       "Q history projection")
-                check(request("/rest/panel/0/prompt_bind", "")[0] == 204, "Prompt unbind")
-                check(request("/rest/panel/0/prompt_delete", "fixture")[0] == 204, "Owned prompt delete")
-                status, payload = request("/rest/panel/0/model")
+                check(request("/rest/panel/2/prompt_bind", "")[0] == 204, "Prompt unbind")
+                check(request("/rest/panel/2/prompt_delete", "fixture")[0] == 204, "Owned prompt delete")
+                status, payload = request("/rest/panel/2/model")
                 check(status == 200 and json.loads(payload)["provider"] == "ollama"
                       and json.loads(payload)["model"] == "fixture", "Provider/model selection")
                 check(json.loads(payload)["catalog"] == [{"name":"fixture"}, {"name":"fixture:second"}],
                       "Legacy inventory catalog")
-                check(request("/rest/panel/0/model_select", {"model":"missing","num_ctx":8192,"max_tokens":2048})[0] != 204,
+                check(request("/rest/panel/2/model_select", {"model":"missing","num_ctx":8192,"max_tokens":2048})[0] != 204,
                       "Uninstalled model selected")
-                check(request("/rest/panel/0/model_select", {"model":"fixture:second","num_ctx":100,"max_tokens":2048})[0] != 204,
+                check(request("/rest/panel/2/model_select", {"model":"fixture:second","num_ctx":100,"max_tokens":2048})[0] != 204,
                       "Invalid budget selected")
-                check(request("/rest/panel/0/model_select", {"model":"fixture:second","num_ctx":8192,"max_tokens":2048})[0] == 204,
+                check(request("/rest/panel/2/model_select", {"model":"fixture:second","num_ctx":8192,"max_tokens":2048})[0] == 204,
                       "Live model selection")
-                status, payload = request("/rest/panel/0/context")
+                status, payload = request("/rest/panel/2/context")
                 check(status == 200 and json.loads(payload)["measurement"] is None
                       and json.loads(payload)["model"] == "fixture:second", "Old context survived switch")
-                check(request("/rest/panel/0/send", "next")[0] == 204, "Switched Q turn not admitted")
+                check(request("/rest/panel/1/execute", "next")[0] == 200, "Switched Q turn not admitted")
                 deadline = time.monotonic() + 8
                 while time.monotonic() < deadline:
-                    status, payload = request("/rest/panel/0/status")
+                    status, payload = request("/rest/panel/2/status")
                     if status == 200 and json.loads(payload) == "complete":
                         break
                     time.sleep(.02)
                 else:
                     raise AssertionError("Switched Q turn not completed")
-                status, payload = request("/rest/panel/0/context")
+                status, payload = request("/rest/panel/2/context")
                 measurement = json.loads(payload)["measurement"]
                 check(status == 200 and measurement["digest"] == alternate
                       and measurement["remaining"] == 8147, "Switched model context")
-                status, payload = request("/rest/panel/0/history")
+                status, payload = request("/rest/panel/0/symbol")
                 check(status == 200 and json.loads(payload)["1"]["response"] == "Hello world"
                       and json.loads(payload)["2"]["response"] == "Hello next", "History reset on model switch")
-                status, payload = request("/rest/panel/0/providers")
+                status, payload = request("/rest/panel/2/providers")
                 check(status == 200 and [row["alias"] for row in json.loads(payload)] == ["ollama", "second"],
                       "Provider aliases missing")
-                check(request("/rest/panel/1/providers")[0] == 200, "Independent provider panel unavailable")
-                check(request("/rest/panel/1/send", "bad")[0] != 204, "Provider panel admitted chat command")
-                status, payload = request("/rest/panel/0/models-second")
+                check(request("/rest/panel/3/providers")[0] == 200, "Independent provider panel unavailable")
+                check(request("/rest/panel/3/send", "bad")[0] != 204, "Provider panel admitted chat command")
+                status, payload = request("/rest/panel/2/models-second")
                 check(status == 200 and json.loads(payload) == ["fixture:second"], "Wrong provider inventory")
-                check(request("/rest/panel/0/models-unselected")[0] != 200, "Unknown provider inventory")
-                status, payload = request("/rest/panel/0/catalog-second")
+                check(request("/rest/panel/2/models-unselected")[0] != 200, "Unknown provider inventory")
+                status, payload = request("/rest/panel/2/catalog-second")
                 check(status == 200 and json.loads(payload) == [{"name":"fixture:second", "parameter_size":"20B",
                       "quantization":"Q4", "size_bytes":1234}], "Provider catalog metadata or pin leak")
-                check(request("/rest/panel/0/catalog-unselected")[0] != 200 and
-                      request("/rest/panel/1/catalog-second")[0] != 200, "Unselected catalog access")
-                check(request("/rest/panel/0/model_select", {"provider":"unselected","model":"fixture:second",
+                check(request("/rest/panel/2/catalog-unselected")[0] != 200 and
+                      request("/rest/panel/3/catalog-second")[0] != 200, "Unselected catalog access")
+                check(request("/rest/panel/2/model_select", {"provider":"unselected","model":"fixture:second",
                      "num_ctx":8192,"max_tokens":2048})[0] != 204, "Unknown provider selected")
-                check(request("/rest/panel/0/model_select", {"provider":"second","model":"fixture:second",
+                check(request("/rest/panel/2/model_select", {"provider":"second","model":"fixture:second",
                      "num_ctx":8192,"max_tokens":2048})[0] == 204, "Live provider selection")
-                check(request("/rest/panel/0/send", "provider-next")[0] == 204, "Provider turn not admitted")
+                check(request("/rest/panel/1/execute", "provider-next")[0] == 200, "Provider turn not admitted")
                 deadline = time.monotonic() + 8
                 while time.monotonic() < deadline:
-                    status, payload = request("/rest/panel/0/status")
+                    status, payload = request("/rest/panel/2/status")
                     if status == 200 and json.loads(payload) == "complete":
                         break
                     time.sleep(.02)
                 else:
                     raise AssertionError("Provider turn not completed")
-                status, payload = request("/rest/panel/0/context")
+                status, payload = request("/rest/panel/2/context")
                 measurement = json.loads(payload)["measurement"]
                 check(status == 200 and measurement["provider"] == "second"
                       and measurement["digest"] == other_digest, "Provider/model pin correlation")
-                status, payload = request("/rest/panel/0/history")
+                status, payload = request("/rest/panel/0/symbol")
                 check(status == 200 and json.loads(payload)["3"]["response"] == "Hello provider-next",
                       "Provider switch reset history")
             except BaseException as error:

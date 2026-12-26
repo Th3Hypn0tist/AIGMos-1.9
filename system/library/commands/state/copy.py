@@ -1,20 +1,12 @@
 # deps: ["HC.CS"]
 # libs: []
 # target: MP
-"""Copy a JSON STATE value between explicitly authorized symbols."""
-from system.hc.cs.parser import parse_arguments
-from system.hc.cs.outcome import success
+"""Compatibility spelling; canonical implementation belongs to cp."""
+from system.library.commands.cp import bind as bind_cp
 
 
 def bind(errors, state, fail):
+    copy = bind_cp(errors, state, fail)
     def handle(raw, context):
-        try:
-            source, target = parse_arguments(raw, exact=2)
-        except ValueError:
-            fail()
-        present, value = state.get_entry(source)
-        if not present:
-            errors.fail("STATE_MISSING", "State entry does not exist", "CS.BASIC")
-        state.set(target, value)
-        return success()
+        return copy(raw, context)
     return handle

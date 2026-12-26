@@ -203,6 +203,38 @@
       ],
       "result_contract": "CS internal Outcome / CSo; no new result envelope",
       "effect": "compute"
+    },
+    "run": {
+      "module_id": "BASIC",
+      "type": "command",
+      "operation_id": "run",
+      "inputs": [
+        {
+          "name": "source",
+          "type_ref": "raw CS command or $/#/& symbol reference"
+        }
+      ],
+      "outputs": [],
+      "result_contract": "CS internal Outcome / CSo; no new result envelope",
+      "effect": "control"
+    },
+    "cp": {
+      "module_id": "BASIC",
+      "type": "command",
+      "operation_id": "cp",
+      "inputs": [
+        {
+          "name": "source",
+          "type_ref": "CS symbol reference"
+        },
+        {
+          "name": "target",
+          "type_ref": "CS symbol reference"
+        }
+      ],
+      "outputs": [],
+      "result_contract": "CS internal Outcome / CSo; no new result envelope",
+      "effect": "write"
     }
   },
   "cleanup": {

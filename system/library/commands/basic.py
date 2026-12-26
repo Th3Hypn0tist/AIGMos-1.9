@@ -15,6 +15,8 @@ from system.library.commands.delete import bind as bind_delete
 from system.library.commands.ls import bind as bind_ls
 from system.library.commands.state.eq import bind as bind_state_eq
 from system.library.commands.state.copy import bind as bind_state_copy
+from system.library.commands.cp import bind as bind_cp
+from system.library.commands.run import bind as bind_run
 from system.library.commands.run.start import bind as bind_run_start
 from system.library.commands.run.stop import bind as bind_run_stop
 from system.library.commands.run.flush import bind as bind_run_flush
@@ -45,11 +47,15 @@ def register(registry, errors, state, ter, expose, expressions=None):
                              bind_delete(state, one), effect="write")
     registry.register_source("/system/library/commands/ls.py",
                              bind_ls(errors, state, expose, one), effect="unclassified")
+    registry.register_source("/system/library/commands/cp.py",
+                             bind_cp(errors, state, fail), effect="write")
     registry.register_source("/system/library/commands/state/copy.py",
                              bind_state_copy(errors, state, fail), effect="write")
     registry.register_source("/system/library/commands/state/eq.py",
                              bind_state_eq(state, fail), effect="compute")
     if ter is not None:
+        registry.register_source("/system/library/commands/run/__init__.py",
+                                 bind_run(errors, state, ter), effect="control")
         registry.register_source("/system/library/commands/run/start.py",
                                  bind_run_start(ter, one), effect="control")
         registry.register_source("/system/library/commands/run/stop.py",

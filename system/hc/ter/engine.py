@@ -4,7 +4,7 @@
 """Cooperative TER, once-mode development ABI. UNLOCKED."""
 from system.lib.contracts.errors import Error
 from system.hc.cs.parser import parse_line
-from system.hc.cs.outcome import PendingOutcome
+from system.hc.cs.outcome import PendingOutcome, success, failure
 from system.lib.contracts.symbol_syntax import split_reference, is_reference_segment
 
 
@@ -48,6 +48,8 @@ class TER:
         self.definitions = ({}, {}, {})
         self.previous = {}
         self.cursor = 0
+        self._once_serial = 0
+        self._once_stack = ()
 
     def fail(self, code):
         self.errors.fail(code, "TER operation rejected", "HC.TER")
@@ -144,7 +146,15 @@ class TER:
         return result.value
 
     def emit(self, name):
-        self._emit(name, self._actor())
+        actor = self._actor()
+        if name.startswith("!"):
+            trigger = name[1:]
+            self._authorize(actor, "trigger", trigger)
+            if trigger not in self.definitions[0]:
+                self.fail("TER_TRIGGER")
+            self._emit(self.definitions[0][trigger][1], actor)
+        else:
+            self._emit(name[1:] if name.startswith("@") else name, actor)
 
     def _emit(self, name, actor):
         self._authorize(actor, "event", name)
@@ -156,6 +166,82 @@ class TER:
         runner = events[name]
         self._authorize(actor, "runner", runner)
         self.events.append((name, runner, routines[runner], actor))
+
+    def run_once(self, raw, read):
+        """Use the same command execution and deferred completion as TER.
+
+        A symbol is resolved at admission; its ordered command list is detached
+        before execution. Nested commands always re-enter CS. Ephemeral jobs
+        join the existing runner scheduler only when a step is deferred.
+        """
+        raw = raw.strip()
+        actor = self._actor()
+        if len(self._once_stack) >= 32:
+            self.fail("TER_ROUTINE_DEPTH")
+        symbolic = raw.startswith(("&", "#", "$")) and not any(c.isspace() for c in raw)
+        if symbolic:
+            if raw in self._once_stack:
+                self.fail("TER_ROUTINE_CYCLE")
+            present, value = read(raw)
+            if not present:
+                self.fail("TER_ROUTINE_MISSING")
+            if type(value) is str and raw[0] != "&":
+                value = [value]
+            commands = self._snapshot_routine(value)
+        else:
+            commands = self._snapshot_routine([raw])
+        stack = self._once_stack + (raw,)
+        job = {"routine": commands, "actor": actor, "stack": stack, "index": 0,
+               "pending": None, "result": success(), "terminal": None}
+        # Reserve capacity even across nested synchronous calls.
+        if sum(1 for row in self.runners.values() if "once" in row) >= self.runner_capacity:
+            self.fail("TER_RUNNER_FULL")
+        self._once_serial += 1
+        identity = "\x00once:" + str(self._once_serial)
+        self.runners[identity] = {"once": job}
+        try:
+            while job["terminal"] is None and job["pending"] is None:
+                self._advance_once(job)
+        except BaseException:
+            self.runners.pop(identity, None)
+            raise
+        if job["terminal"] is not None:
+            self.runners.pop(identity, None)
+            return job["terminal"]
+
+        def cancel():
+            pending = job["pending"]
+            if pending is None or pending.poll() is not None or pending.cancel() is True:
+                self.runners.pop(identity, None)
+                return True
+            return False
+
+        return PendingOutcome({"status": "pending", "routine": raw if symbolic else "run"},
+                              lambda: job["terminal"], cancel)
+
+    def _advance_once(self, job):
+        previous, self._once_stack = self._once_stack, job["stack"]
+        try:
+            pending = job["pending"]
+            if pending is None:
+                result = self._execute(job["routine"][job["index"]], job["actor"])
+                if isinstance(result, PendingOutcome):
+                    job["pending"] = result
+                    return
+            else:
+                result = pending.poll()
+                if result is None:
+                    return
+                job["pending"] = None
+            result.require_success()
+            job["result"] = result
+            job["index"] += 1
+            if job["index"] == len(job["routine"]):
+                job["terminal"] = result
+        except Error as error:
+            job["terminal"] = failure(error)
+        finally:
+            self._once_stack = previous
 
     def trigger_step(self):
         for name in sorted(self.definitions[0]):
@@ -219,6 +305,12 @@ class TER:
         name = names[self.cursor % len(names)]
         self.cursor = (self.cursor + 1) % len(names)
         runner = self.runners[name]
+        if "once" in runner:
+            job = runner["once"]
+            self._advance_once(job)
+            if job["terminal"] is not None:
+                self.runners.pop(name, None)
+            return
         if not runner["started"]:
             return
         if runner["job"] is None:

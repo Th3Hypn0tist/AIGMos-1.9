@@ -21,6 +21,8 @@ class SiteProjection:
         self.errors, self.execute, self.restricted = errors, execute, restricted
         self.select, self.assets, self.chats, self.jobs = select, assets, chats, jobs
         self.routes = {}
+        self.symbols = {}
+        self._cs_response = None
         self.metrics = {}
         self.models = models
         self.model_profile, self.model_select = model_profile, model_select
@@ -32,11 +34,34 @@ class SiteProjection:
 
     def project(self):
         site, specs = self.select()
-        routes, projectors = {}, {}
+        routes, projectors, symbols = {}, {}, {}
         for page, panels in specs.items():
             projectors[page] = {}
             for kind, panel, attrs in panels:
-                if kind not in ("chat", "provider_alias", "tool_editor", "mcp_editor"):
+                if kind in ("cs", "symbolviewer"):
+                    if self.binding.declared_endpoint().get("visibility") not in ("local", "lan"):
+                        continue
+                    target = str(len(routes))
+                    if kind == "cs" and not attrs:
+                        alias = None
+                    elif kind == "symbolviewer" and set(attrs) == {"symbol"}:
+                        ref = attrs["symbol"]
+                        if not ref.startswith(("#", "$", "&")) or any(c.isspace() for c in ref):
+                            raise ValueError("Invalid selected symbol")
+                        alias = None
+                        symbols[target] = ref
+                    elif set(attrs) == {"alias"} and attrs["alias"] in self.chats:
+                        alias = attrs["alias"]
+                        if kind == "symbolviewer":
+                            symbols[target] = self.chats[alias]["history"]
+                    else:
+                        raise ValueError("Unselected SITE panel")
+                    routes[target] = (alias, kind)
+                    projectors[page][panel] = {"kind":kind,"route":target,
+                        "role":self.chats[alias]["label"] if alias is not None else None,
+                        "chat":alias is not None}
+                    continue
+                if kind not in ("chat", "chat_settings", "provider_alias", "tool_editor", "mcp_editor"):
                     continue
                 if set(attrs) != {"alias"} or attrs["alias"] not in self.chats:
                     raise ValueError("Unselected SITE projector")
@@ -53,14 +78,14 @@ class SiteProjection:
                     if self._definition_allowed(alias, mode):
                         projectors[page][panel] = {"kind": kind, "route": target}
                     continue
-                projectors[page][panel] = {"kind": "chat", "role": self.chats[alias]["label"], "route": target,
+                projectors[page][panel] = {"kind": kind, "role": self.chats[alias]["label"], "route": target,
                                            "definition_editors": [mode for mode in ("tool", "mcp")
                                                                   if self._definition_allowed(alias, mode)],
                                            "prompts": bool(self.chats[alias].get("prompt_scope")),
                                            "model_selector": all(callable(fn) for fn in
                                                (self.models, self.model_profile, self.model_select)),
                                            "provider_editor": bool(self.provider_specs)}
-        self.routes = routes
+        self.routes, self.symbols = routes, symbols
         return self.assets(site, projectors)
 
     def _select(self, address, prefix, operations):
@@ -68,7 +93,13 @@ class SiteProjection:
             parts = address[len(prefix):].split(":")
             if len(parts) == 2 and parts[0] in self.routes and parts[1] in operations:
                 alias, kind = self.routes[parts[0]]
-                if kind == "chat" or (kind == "provider_alias" and prefix == "?REST:panel:" and parts[1] == "providers"):
+                if kind == "cs" and parts[1] == "execute" and self.binding.declared_endpoint().get("visibility") in ("local", "lan"):
+                    return alias, parts[1]
+                if kind == "symbolviewer" and prefix == "?REST:panel:" and parts[1] == "symbol" and self.binding.declared_endpoint().get("visibility") in ("local", "lan"):
+                    return alias, parts[1]
+                if kind == "chat_settings" and parts[1] not in ("send", "execute", "symbol", "history"):
+                    return alias, parts[1]
+                if (kind == "chat" and parts[1] not in ("execute", "symbol")) or (kind == "provider_alias" and prefix == "?REST:panel:" and parts[1] == "providers"):
                     return alias, parts[1]
                 if kind in ("tool_editor", "mcp_editor"):
                     mode = kind.split("_", 1)[0]
@@ -78,6 +109,9 @@ class SiteProjection:
         self.errors.fail("EXP_MISSING", "Unselected SITE panel route", "WEBENGINE")
 
     def _responds(self, address):
+        if address.endswith(":execute"):
+            self._select(address, "?REST:panel:", ("execute",))
+            return True
         if not address.endswith(":mcp_discover"):
             return False
         alias, _ = self._select(address, "?REST:panel:", ("mcp_discover",))
@@ -205,6 +239,15 @@ class SiteProjection:
 
     def read(self, address):
         operation = address.rsplit(":", 1)[-1]
+        if operation == "symbol":
+            self._select(address, "?REST:panel:", (operation,))
+            return self.restricted("get " + self.symbols[address.split(":")[-2]])
+        if operation == "execute":
+            self._select(address, "?REST:panel:", (operation,))
+            response, self._cs_response = self._cs_response, None
+            if response is None or response[0] != address:
+                self.errors.fail("EXP_MISSING", "No current CS response", "WEBENGINE")
+            return success(response[1])
         if operation == "mcp_discover":
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             payload, self._discovery_response = self._discovery_response, None
@@ -277,10 +320,32 @@ class SiteProjection:
                             "capacity": profile.get("num_ctx", self.chats[alias].get("capacity"))})
         return self.restricted("get " + self.chats[alias]["history"])
 
+    def _submit_cs(self, alias, value, *, chat_only=False):
+        if type(value) is not str or not value.strip() or len(value.encode("utf-8")) > 16384:
+            raise ValueError("Invalid CS input")
+        line = value.strip()
+        raw = line == "run" or line.startswith(("run ", "run\t"))
+        if alias is not None and (chat_only or not raw):
+            if self._status(alias) == "pending":
+                raise ValueError("Chat turn pending")
+            chat = self.chats[alias]
+            if any(c in line for c in "\r\n") or line.startswith(("#", "$")):
+                self.execute("set " + chat["input"] + " " + json.dumps(value, ensure_ascii=True)).require_success()
+                line = chat["input"]
+            line = "q " + chat.get("role_name", chat["label"].lower()) + " " + line
+        return self.execute(line).require_success()
+
     def write(self, address, value):
         alias, operation = self._select(address, "#REST:panel:", (
-            "send", "prompt_save", "prompt_delete", "prompt_bind", "model_select",
+            "execute", "send", "prompt_save", "prompt_delete", "prompt_bind", "model_select",
             "tool_save", "tool_delete", "mcp_save", "mcp_delete", "mcp_discover"))
+        if operation == "execute":
+            if self.binding.declared_endpoint().get("visibility") not in ("local", "lan"):
+                raise ValueError("CS requires trusted local/LAN ingress")
+            self._cs_response = None
+            result = self._submit_cs(alias, value)
+            self._cs_response = ("?" + address[1:], result.cso())
+            return success()
         if operation.startswith(("tool_", "mcp_")):
             mode, verb = operation.split("_", 1)
             return self._definition_write(alias, mode, verb, value)
@@ -314,12 +379,7 @@ class SiteProjection:
             if self.restricted("get " + chat["prompt_selection"]).require_success().value == ref:
                 raise ValueError("Unbind active prompt before deleting")
             return self.execute("delete " + ref)
-        if (type(value) is not str or not value.strip() or len(value.encode("utf-8")) > 16384
-                or self._status(alias) == "pending"):
-            raise ValueError("Invalid or busy chat turn")
-        chat = self.chats[alias]
-        self.execute("set " + chat["input"] + " " + json.dumps(value, ensure_ascii=True)).require_success()
-        pending = self.execute(chat["command"] + " " + chat["root"] + " " + chat["input"]).require_success()
+        pending = self._submit_cs(alias, value, chat_only=True)
         if not isinstance(pending, PendingOutcome):
             raise ValueError("Selected Q command did not admit a deferred turn")
         self.jobs[alias] = pending

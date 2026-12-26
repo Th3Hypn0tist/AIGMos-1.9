@@ -128,3 +128,14 @@
 /* A lone chat's own workbench replaces redundant single-page SITE chrome. */
 body.we-standalone-chat-page { margin: 0; }
 .we-standalone-chat.we-site-preview .we-layout-layout { height: 100dvh; min-height: 0; }
+
+
+/* SITE navigation is projected from the selected hierarchy, not chat actions. */
+.we-site-preview .we-main { box-sizing: border-box; width: 100%; max-width: none; padding: var(--space-3); }
+.we-site-preview .we-header .we-nav-item + .we-nav-item::before { content: " : "; color: var(--text-secondary); padding-right: var(--space-2); }
+.we-site-preview .we-site-with-children { display: grid; grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr); gap: var(--space-3); }
+.we-site-preview .we-site-with-children > .we-nav { flex-direction: column; align-items: flex-start; }
+.we-site-preview .we-layout-layout { height: calc(100dvh - 6rem); }
+.we-site-preview .wg-settings-panel { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); }
+.we-site-preview .wg-settings-panel .wg-workspace-settings { width: auto; min-width: 0; }
+@media (max-width: 700px) { .we-site-preview .we-site-with-children { grid-template-columns: 1fr; } }

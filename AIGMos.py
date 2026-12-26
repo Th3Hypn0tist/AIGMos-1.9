@@ -537,6 +537,7 @@ def local_chat_selection(root, modules, provider=None):
         chats[alias] = dict(row, history=binding.target, prompt_selection=selection,
             command="q" if alias == "default" else "q." + alias,
             label=roles.resolve(row["role"], pin)["role_id"].title(),
+            role_name=roles.resolve(row["role"], pin)["role_id"],
             model_selection="$" + module + ":model")
     def resource(kind, value):
         if kind == "model":
@@ -551,7 +552,7 @@ def local_chat_selection(root, modules, provider=None):
     return q, chats
 
 
-def attach_local_q(q, chats, registry, execute, restricted, components, errors):
+def attach_local_q(q, chats, registry, execute, restricted, components, errors, jobs):
     from system.cm.q.local import LocalQContext
     from system.cm.q.profiles import Profiles, chat_model_profile, local_owner
     specs, defaults = local_owner(components["q"])
@@ -581,6 +582,10 @@ def attach_local_q(q, chats, registry, execute, restricted, components, errors):
         return chat_model_profile(base, result.require_success().value, q.locality)
 
     q.chat_profile = selected_model
+    q.local_chat_roles = {row["role_name"]: alias for alias, row in chats.items()}
+    if len(q.local_chat_roles) != len(chats):
+        raise ValueError("Duplicate selected chat role")
+    q.local_chat_jobs = jobs
     q(registry, context, dict(components, q=defaults), errors)
     return q
 
@@ -828,7 +833,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 script_reader=scripts, expose_setup=expose_setup,
                 owners=owners,
                 local_deferred_setup=(lambda registry, execute, restricted, components, errors:
-                    attach_local_q(q, chats, registry, execute, restricted, components, errors)) if q else None,
+                    attach_local_q(q, chats, registry, execute, restricted, components, errors, jobs)) if q else None,
                 expose_clock=lambda: time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()),
                 adapter_interfaces=LOCAL_ADAPTER_INTERFACES)
 

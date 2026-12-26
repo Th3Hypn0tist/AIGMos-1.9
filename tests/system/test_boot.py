@@ -246,12 +246,12 @@ def test_basic_source_bindings():
     registry = CommandRegistry()
     names = register(registry, ErrorSystem(), object(), object(), None)
     registry.seal()
-    expected = ("add", "delete", "event.emit", "get", "ls", "run.flush",
+    expected = ("add", "cp", "delete", "event.emit", "get", "ls", "run", "run.flush",
                 "run.start", "run.stop", "run.validate", "set", "state.copy", "state.eq")
     check(registry.names() == expected, "Basic command surface changed")
     for name in expected:
         check(registry.source_path(name) ==
-              "/system/library/commands/" + name.replace(".", "/") + ".py",
+              "/system/library/commands/" + ("run/__init__" if name == "run" else name.replace(".", "/")) + ".py",
               "Concrete command source missing")
     check(names == ("get", "ls", "state.eq"), "Predicate declaration changed")
     check(registry.effect("set") == "write", "Set effect changed")
@@ -259,11 +259,11 @@ def test_basic_source_bindings():
     check(registry.effect("state.eq") == "compute", "Compute effect changed")
     check(registry.effect("state.copy") == "write", "Copy effect changed")
     check(registry.resolve("basic") is None, "Composition is executable")
-    check(registry.resolve("run") is None, "Family is executable")
+    check(registry.effect("run") == "control", "Run effect changed")
     minimal = CommandRegistry()
     register(minimal, ErrorSystem(), object(), None, None)
     minimal.seal()
-    check(minimal.names() == ("add", "delete", "get", "ls", "set", "state.copy", "state.eq"),
+    check(minimal.names() == ("add", "cp", "delete", "get", "ls", "set", "state.copy", "state.eq"),
           "Pruned TER command registered")
 
 
@@ -294,6 +294,27 @@ def test_routine_validate():
             boot.close()
 
 
+def test_run_once():
+    with tempfile.TemporaryDirectory() as root:
+        boot = fixture(root, backend="mem", explicit=True)
+        try:
+            boot.start()
+            boot.execute('set &inner ["set $value 2", "get $value"]').require_success()
+            boot.execute('set &outer ["set $value 1", "run &inner", "get $value"]').require_success()
+            check(boot.execute("run &outer").cso() == 2, "Nested routine order")
+            check(boot.execute("run get $value").cso() == 2, "Raw run")
+            boot.execute('set $command "set $value 3"').require_success()
+            boot.execute("run $command").require_success()
+            check(boot.execute("get $value").cso() == 3, "Symbolic command")
+            boot.execute('set &cycle ["run &cycle"]').require_success()
+            check(boot.execute("run &cycle").is_failure(), "Routine cycle accepted")
+            boot.execute('set &stop ["get $missing", "set $value 4"]').require_success()
+            check(boot.execute("run &stop").is_failure(), "Routine error swallowed")
+            check(boot.execute("get $value").cso() == 3, "Routine advanced on error")
+        finally:
+            boot.close()
+
+
 def test_state_copy():
     with tempfile.TemporaryDirectory() as root:
         boot = fixture(root, backend="mem", explicit=True)
@@ -301,7 +322,7 @@ def test_state_copy():
             boot.start()
             for value in (None, False, 0, "text", ["get $x"], {"nested": [1, 2]}):
                 boot.execute("set $source " + json.dumps(value)).require_success()
-                boot.execute("state.copy $source $target").require_success()
+                boot.execute("cp $source $target").require_success()
                 result = boot.execute("get $target").require_success().value
                 check(type(result) is type(value) and result == value, "Typed copy changed data")
             boot.execute('set $source ["get $x"]').require_success()
@@ -456,6 +477,7 @@ BOOT_CASES = (
     ("BOOT.ter", test_boot_ter),
     ("BOOT.routine_validate", test_routine_validate),
     ("BOOT.state_copy", test_state_copy),
+    ("BOOT.run_once", test_run_once),
     ("BOOT.ordered_list_storage", test_ordered_list_storage),
     ("BOOT.literal_append", test_literal_append),
     ("BOOT.diagnostic_config", test_boot_diagnostic_config),

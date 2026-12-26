@@ -90,6 +90,20 @@
           "export": "bind"
         },
         "interface_ref": "bindings.json#/interfaces/state.eq"
+      },
+      "run": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/run/__init__.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/run"
+      },
+      "cp": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/cp.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/cp"
       }
     }
   },
@@ -141,13 +155,21 @@
     {
       "command": "state.eq",
       "effect": "compute"
+    },
+    {
+      "command": "run",
+      "effect": "control"
+    },
+    {
+      "command": "cp",
+      "effect": "write"
     }
   ],
   "roots": [],
   "policies": {
     "authority": "existing CS and selected STATE/TER/EXPOSE facades; no independent resource grant",
     "owned_state": "none",
-    "conditional_registration": "run.start/run.stop/run.flush/run.validate/event.emit require selected TER; minimal BOOT composition supplies TER"
+    "conditional_registration": "run/run.start/run.stop/run.flush/run.validate/event.emit require selected TER"
   },
   "tests": [
     "BOOT.basic_commands",
@@ -183,7 +205,9 @@
     "run.validate",
     "set",
     "state.copy",
-    "state.eq"
+    "state.eq",
+    "run",
+    "cp"
   ],
   "target_requirements": [],
   "resources": [

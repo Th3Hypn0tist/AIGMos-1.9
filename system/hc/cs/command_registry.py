@@ -29,6 +29,10 @@ def command_name_from_source(path):
     if not relative.endswith(".py"):
         raise ValueError("Invalid command source suffix")
     parts = relative[:-3].split("/")
+    # An explicitly selected package initializer is the package command.
+    # Root initializers remain non-executable; no import or scanning occurs.
+    if len(parts) > 1 and parts[-1] == "__init__":
+        parts.pop()
     letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_"
     for part in parts:
         if (not part or part == "__init__" or part[0] not in letters
