@@ -120,9 +120,18 @@ try {
     const label=document.createElement('span');label.className='we-nav-item';label.textContent=item.textContent;label.setAttribute('aria-current','page');item.replaceWith(label);
   }
   if(composition.pageContext.localNavigation.length){
-    composition.main.prepend(composition.localNavigation);composition.main.classList.add('we-site-with-children');
+    const menu=document.createElement('details'), label=document.createElement('summary');
+    menu.className='we-site-menu';label.textContent='Pages';menu.append(label,composition.localNavigation);
+    composition.header.append(menu);
   }else{composition.localNavigation.remove();}
 
+  const selectedChat=new URLSearchParams(location.hash.slice(1)).get('chat');
+  if(selectedChat&&/^[A-Za-z0-9_-]{1,64}$/.test(selectedChat)){
+    for(const link of composition.header.querySelectorAll('a[href]')){
+      const url=new URL(link.href,location.href);
+      if(url.origin===location.origin){url.hash='chat='+encodeURIComponent(selectedChat);link.href=url.href;}
+    }
+  }
   const slots = mountPanelLayout(document, composition.page,
     normalizePanelLayout(layout, placements));
   for (const [id, slot] of slots) {
@@ -130,7 +139,7 @@ try {
     // No selected projector binding yet; never execute or infer one from ID.
     const projector = snapshot.projectors?.[path]?.[id];
     if (!projector || !mountSiteProjector(slot, projector)) {
-      slot.textContent = id;
+      slot.textContent = 'Not available';
       slot.dataset.state = 'unbound';
       slot.classList.add('we-layout-unbound');
     }
@@ -268,28 +277,52 @@ function mountPromptEditor(slot,request){
   });
 }
 
+function appendInline(host,content){
+  for(const token of content.split(/(\*\*[^*]+\*\*|`[^`]+`)/g)){
+    if(token.startsWith('**')&&token.endsWith('**')){const b=document.createElement('strong');b.textContent=token.slice(2,-2);host.append(b);}
+    else if(token.startsWith('`')&&token.endsWith('`')){const c=document.createElement('code');c.textContent=token.slice(1,-1);host.append(c);}
+    else host.append(document.createTextNode(token));
+  }
+}
 function renderMessage(host,value){
   // Text-only Markdown subset. Never interpret HTML or execute code.
   const text=String(value??'');
-  const chunks=text.split(/(```[^\n]*\n[\s\S]*?```)/g);
+  const chunks=text.split(/(\x60{3}[^\n]*\n[\s\S]*?\x60{3})/g);
+  function cells(line){
+    const trimmed=line.trim().replace(/^\|/,'').replace(/\|$/,'');
+    return trimmed.split(/(?<!\\)\|/).map(cell=>cell.trim().replace(/\\\|/g,'|'));
+  }
   for(const chunk of chunks){
-    if(chunk.startsWith('```')&&chunk.endsWith('```')){
+    if(chunk.startsWith('\x60\x60\x60')&&chunk.endsWith('\x60\x60\x60')){
       const code=chunk.slice(chunk.indexOf('\n')+1,-3);
       const pre=document.createElement('pre'),body=document.createElement('code'),copy=document.createElement('button');
       body.textContent=code;copy.textContent='Copy code';copy.className='wg-button';
       copy.onclick=async()=>{try{await navigator.clipboard.writeText(code);copy.textContent='Copied';}catch{copy.textContent='Copy failed';}};
       pre.append(body);host.append(copy,pre);continue;
     }
-    for(const line of chunk.split('\n')){
+    const lines=chunk.split('\n');
+    for(let i=0;i<lines.length;i++){
+      const line=lines[i], header=cells(line), divider=i+1<lines.length?cells(lines[i+1]):[];
+      if(line.includes('|')&&header.length>=2&&header.length===divider.length&&divider.every(cell=>/^:?-{3,}:?$/.test(cell))){
+        const wrap=document.createElement('div'),table=document.createElement('table'),head=document.createElement('thead'),body=document.createElement('tbody');
+        wrap.className='wg-table-scroll';table.className='wg-table';
+        function row(parent,values,tag){
+          const tr=document.createElement('tr');
+          values.forEach((value,j)=>{const td=document.createElement(tag);if(tag==='th')td.scope='col';
+            td.style.textAlign=divider[j].endsWith(':')?(divider[j].startsWith(':')?'center':'right'):'left';
+            appendInline(td,value);tr.append(td);});parent.append(tr);
+        }
+        row(head,header,'th');i+=1;
+        while(i+1<lines.length&&lines[i+1].includes('|')){
+          const next=cells(lines[i+1]);if(next.length!==header.length)break;
+          row(body,next,'td');i++;
+        }
+        table.append(head,body);wrap.append(table);host.append(wrap);continue;
+      }
+      if(!line.trim())continue;
       const heading=/^(#{1,6}) +(.+)$/.exec(line);
       const el=document.createElement(heading?'h'+heading[1].length:'p');
-      const content=heading?heading[2]:line;
-      for(const token of content.split(/(\*\*[^*]+\*\*|`[^`]+`)/g)){
-        if(token.startsWith('**')&&token.endsWith('**')){const b=document.createElement('strong');b.textContent=token.slice(2,-2);el.append(b);}
-        else if(token.startsWith('`')&&token.endsWith('`')){const c=document.createElement('code');c.textContent=token.slice(1,-1);el.append(c);}
-        else el.append(document.createTextNode(token));
-      }
-      host.append(el);
+      appendInline(el,heading?heading[2]:line);host.append(el);
     }
   }
 }
@@ -338,9 +371,13 @@ export function chatExport(history, format){
 }
 
 function mountChatActions(slot,spec,request){
-  const actions=document.createElement('details'),summary=document.createElement('summary');
-  summary.textContent='Chat actions';actions.append(summary);
-  const links=document.createElement('nav'),labels={chat_settings:'Model settings',prompt_editor:'Saved prompts',
+  const actions=document.createElement('dialog'),open=document.createElement('button'),close=document.createElement('button');
+  slot.classList.add('wg-actions-strip');actions.className='wg-action-dialog';
+  actions.setAttribute('aria-label','Chat actions');open.className=close.className='wg-button';
+  open.textContent='Actions';close.textContent='Close';open.onclick=()=>actions.showModal();close.onclick=()=>actions.close();
+  actions.append(close);slot.append(open,actions);
+  const links=document.createElement('nav');links.className='wg-action-links';
+  const labels={chat_settings:'Model settings',prompt_editor:'Saved prompts',
     provider_alias:'Aliases',tool_editor:'Tools',mcp_editor:'MCP',routine_editor:'Routines',context_meter:'Context usage'};
   for(const action of spec.actions??[]){
     if(!Object.hasOwn(labels,action.kind))continue;
@@ -348,10 +385,10 @@ function mountChatActions(slot,spec,request){
     const selected=new URLSearchParams(location.hash.slice(1)).get('chat');
     link.href=action.page+(selected?'#chat='+encodeURIComponent(selected):'#site-panel-'+encodeURIComponent(action.panel));links.append(link);
   }
-  actions.append(links);slot.append(actions);
+  actions.append(links);
   if(!spec.export)return;
   const format=document.createElement('select'),button=document.createElement('button'),status=document.createElement('p');
-  format.setAttribute('aria-label','Export format');status.setAttribute('role','status');
+  format.className='wg-select';format.setAttribute('aria-label','Export format');status.setAttribute('role','status');
   for(const [key,title] of [['jsonl','JSONL'],['csv','CSV'],['md','Markdown'],['html','HTML']])format.append(new Option(title,key));
   button.className='wg-button';button.textContent='Export chat';actions.append(format,button,status);
   button.onclick=async()=>{
@@ -383,13 +420,16 @@ export function mountSiteProjector(slot, spec) {
   if(spec.kind==='chat_navigation'){
     const title=document.createElement('h3'),list=document.createElement('nav'),note=document.createElement('p');
     title.textContent='Chats';slot.classList.add('wg-panel');list.className='wg-nav-stack';slot.append(title,list,note);
+    const cell=slot.closest('.we-layout-cell');
+    const solo=cell&&cell.parentElement?.children.length>1&&cell.children.length===1;
     let last='',busy=false;
     async function refresh(){if(busy)return;busy=true;try{const rows=await request('chats'),serial=JSON.stringify(rows);
+      if(solo)cell.classList.toggle('we-pane-collapsed',rows.length===1&&rows[0].active===true);
       if(serial===last)return;last=serial;list.replaceChildren();
       for(const row of rows){const a=document.createElement('a');a.textContent=row.label;a.className='wg-nav-link';
         a.href=row.id?'/#chat='+encodeURIComponent(row.id):'/';if(row.id)a.onclick=event=>{event.preventDefault();location.hash='chat='+encodeURIComponent(row.id);location.reload();};if(row.active)a.setAttribute('aria-current','page');list.append(a);}
       note.textContent='';
-    }catch(e){note.textContent=e.message;}finally{busy=false;}}
+    }catch(e){if(solo)cell.classList.remove('we-pane-collapsed');note.textContent=e.message;}finally{busy=false;}}
     refresh();if(spec.instance_selection)setInterval(refresh,1000);
     return true;
   }
@@ -412,6 +452,8 @@ export function mountSiteProjector(slot, spec) {
     async function refresh(){
       if(busy)return;busy=true;
       try{const data=await request('symbol'),serial=JSON.stringify(data);if(serial===last)return;last=serial;
+        const atEnd=view.scrollHeight-view.scrollTop-view.clientHeight<48;
+        const scrollTop=view.scrollTop;
         view.replaceChildren();
         if(spec.chat){for(const key of Object.keys(data).sort((a,b)=>Number(a)-Number(b))){
           for(const [name,value] of [['You',data[key].prompt],[spec.role,data[key].response]]){
@@ -419,7 +461,7 @@ export function mountSiteProjector(slot, spec) {
             entry.className='wg-message';entry.dataset.speaker=name==='You'?'user':'assistant';title.textContent=name;renderMessage(body,value);entry.append(title,body);view.append(entry);
           }
         }}else{const body=document.createElement('pre');body.textContent=typeof data==='string'?data:JSON.stringify(data,null,2);view.append(body);}
-        view.scrollTop=view.scrollHeight;
+        view.scrollTop=atEnd?view.scrollHeight:scrollTop;
       }catch(error){view.textContent=error.message;last='';}finally{busy=false;}
     }
     refresh();setInterval(refresh,1000);return true;
