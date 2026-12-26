@@ -124,7 +124,12 @@ class State:
                        for item in result)
                 or result != sorted(set(result))):
             self._fail("STATE_RESULT", "Invalid navigation result")
-        return result
+        # Logical children include separately mounted resources, not just
+        # entries of the selected physical adapter. DWH/AC still filter each.
+        prefix = address + ":"
+        children = {mount[len(prefix):].split(":", 1)[0]
+                    for mount in self._mounts.names() if mount.startswith(prefix)}
+        return sorted(set(result) | children)
 
     def project_read_allowed(self, root, address, command):
         """Trusted ToolDispatch gate: no nested mount or alternate route."""

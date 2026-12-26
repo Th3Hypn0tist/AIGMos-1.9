@@ -2020,6 +2020,22 @@ def test_onboarding_system_library():
             check(boot.execute('set #P:system:coder_routine "changed"').is_failure(), "System prompt writable")
             check(boot.execute("get &coder:architecture").is_failure(), "Import created active routine")
             check(boot.execute("run.start coderunner:architecture").is_failure(), "Import admitted runner")
+            check("system" in boot.execute("ls #R").require_success().value,
+                  "Nested system mount omitted from logical navigation")
+            boot.execute('set #R:fixture:entry ["get $example"]').require_success()
+            check(boot.execute("ls #R:fixture").require_success().value == ["entry"],
+                  "Library directory inventory")
+            missing = boot.execute("cat #R:fixture")
+            check(missing.is_failure() and missing.error.record["code"] == "STATE_MISSING",
+                  "Library directory treated as a document")
+            check(boot.execute('set #R:fixture []').is_failure(), "Directory replaced by document")
+            check(boot.execute('set #R:fixture:entry:child []').is_failure(),
+                  "Document replaced by directory")
+            check("#R:fixture:entry" in boot.execute("ls #R*").require_success().value,
+                  "Nested library definition omitted from prefix inventory")
+            boot.execute("delete #R:fixture:entry").require_success()
+            check(boot.execute("ls #R:fixture").require_success().value == [],
+                  "Empty library directory inventory")
             boot.execute('set #R:draft ["get $example"]').require_success()
             boot.execute('set #P:draft "prompt text"').require_success()
             check(boot.execute("get #R:draft").require_success().value == ["get $example"], "User routine draft")

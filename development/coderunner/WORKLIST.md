@@ -856,3 +856,9 @@ Tests/CS audit -> ls/cat -> existing elements/bindings audit -> Tool Editor refe
 Existing architecture; composition first; no new dependencies, parallel mechanisms, editor-specific runtime/storage/parser, autonomous tests or locked specification changes. Report undefined contracts. Owner runs runtime verification locally. Preserve existing installed SITE publication boundaries. Open checks: Tool inventory root cause, actual .tmpl capabilities, exact Tool argument binding schema, #CHAT ownership compatibility. Key acceptance criterion: a subsequent editor requires no new Python/JavaScript implementation when its required primitives already exist.
 
 Status: owner-directed worklist only; no implementation or runtime verification in this documentation commit.
+
+### OneShot V2 implementation checkpoint — navigation
+- Fixed LIB directory/document distinction: reads of directory nodes return missing, listing real directories works, actual collisions and writes over a directory remain rejected. This is the source-level cause of the reported Tool inventory HTTP failure; owner verification pending.
+- STATE ls now includes bound nested mount children via the existing mount registry; DWH/AC still filter children. Routine inventory uses STATE prefix enumeration (`ls #R*`, `ls &*`) rather than editor-local recursion.
+- Added resource-level regression assertions for nested mount visibility, directory listing, missing document, collisions, prefix inventory and empty directory. No runtime tests executed.
+- Remaining Tool Editor composition gap: current .tmpl supports containers and opaque selected panels, not declarative value binding, dynamic rows or routine actions. Existing V1 handler arguments admit literal tokens and a final JSON argument, not arbitrary slot substitution. Do not invent these semantics or bypass the existing Tool owner validator. Remaining V2 items stay open.

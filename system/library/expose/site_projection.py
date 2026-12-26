@@ -267,34 +267,21 @@ class SiteProjection:
 
     def _routine_inventory(self):
         names = {}
-        def walk(root, depth=0):
-            if depth > 12 or len(names) >= 512:
-                raise ValueError("Routine inventory exceeds bounds")
-            for name in self.restricted("ls " + root).require_success().value:
-                if not self._routine_name(name):
+        # Exact prefix enumeration is owned by STATE, including nested
+        # library mounts and native ordered lists. No editor-side tree walk.
+        for prefix in ("#R", "&"):
+            refs = self.restricted("ls " + prefix + "*").require_success().value
+            for ref in refs:
+                if not ref.startswith("#R:" if prefix == "#R" else "&"):
                     continue
-                ref = root + ":" + name
+                name = ref[3:] if prefix == "#R" else ref[1:]
+                if not all(self._routine_name(part) for part in name.split(":")):
+                    continue
                 result = self.restricted("cat " + ref)
-                if not result.is_failure():
-                    if type(result.value) is list:
-                        names[ref] = root.startswith("#R:system")
-                elif "." not in name and result.error.record["code"] == "STATE_MISSING":
-                    walk(ref, depth+1)
-        walk("#R")
-        walk("#R:system")
-        # Native routine namespace belongs to STATE, never a physical mount.
-        def native(ref, depth=0):
-            if depth > 12 or len(names) >= 512:
-                raise ValueError("Routine inventory exceeds bounds")
-            result = self.restricted("cat " + ref)
-            if not result.is_failure() and type(result.value) is list:
-                names[ref] = False
-            for child in self.restricted("ls " + ref).require_success().value:
-                if self._routine_name(child):
-                    native(ref + ":" + child, depth+1)
-        for name in self.restricted("ls &").require_success().value:
-            if self._routine_name(name):
-                native("&" + name)
+                if not result.is_failure() and type(result.value) is list:
+                    names[ref] = ref.startswith("#R:system:")
+                    if len(names) > 512:
+                        raise ValueError("Routine inventory exceeds bounds")
         installed = self.restricted("get $system.install:modules")
         if not installed.is_failure():
             for record in installed.value.values():

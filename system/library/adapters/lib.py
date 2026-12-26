@@ -78,19 +78,23 @@ class LibraryAdapter:
             os.close(fd)
             raise
 
-    def _load(self, fd, name):
+    @staticmethod
+    def _check_collision(fd, name):
         if name.endswith(".json"):
             try:
-                collision=os.stat(name[:-5],dir_fd=fd,follow_symlinks=False)
+                collision = os.stat(name[:-5], dir_fd=fd, follow_symlinks=False)
             except FileNotFoundError:
-                pass
-            else:
-                if stat.S_ISDIR(collision.st_mode): raise ValueError("Library file/directory collision")
+                return
+            if stat.S_ISDIR(collision.st_mode):
+                raise ValueError("Library file/directory collision")
+
+    def _load(self, fd, name):
         try:
             child = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
         except FileNotFoundError:
             return False, None
         try:
+            self._check_collision(fd, name)
             info = os.fstat(child)
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > _LIMIT:
                 raise ValueError("Unsafe library document")
@@ -147,6 +151,7 @@ class LibraryAdapter:
                 stream.write(raw)
                 stream.flush()
                 os.fsync(stream.fileno())
+            self._check_collision(fd, name)
             self._load(fd, name)
             os.replace(temp, name, src_dir_fd=fd, dst_dir_fd=fd)
             os.fsync(fd)
