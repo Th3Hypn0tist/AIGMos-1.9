@@ -1,3 +1,33 @@
+# Current ordered worklist — 2026-12-26
+
+Read CURRENT_ARCHITECTURE.md first. This list supersedes conflicting historical ordering. All items pending unless verified against current source and owner results.
+
+## P0 — structural closure
+- [ ] Verify HEAD, pinned CCF/CW/NodeTypes/Dependency Rules, selected manifests and current source. Record actual CS registrations, providers, effects and duplicate commands.
+- [ ] Map Q provider alias, independent model/profile, parameter ownership, chat bindings and migration; preserve history and other chats.
+- [ ] Map MetaModule originals, installed definitions, shared System Library and scoped memory ownership; eliminate dual writable SSOT.
+- [ ] Audit #WEB -> StaticHTML and #SITE -> WebEngine against imported contracts and actual adapters; no intermediary #WEB store for WebEngine. Escalate locked-contract conflicts.
+- [ ] Map local/active-AC authorization and Expose ingress; no implicit grants.
+
+## P1 — Jeeves model and authoring vertical
+- [ ] Provider Alias Editor and independent Model Selector; provider-native model/ModelFile inventory, next-turn switch without restart, in-flight snapshot, controlled errors.
+- [ ] Model settings: load vs generation options, explicit context, presence_penalty=0 where supported; no invented capabilities.
+- [ ] Context Meter: actual inference metadata correlated to provider/model/request; stale on switch; unknown if unsupported; no tokenizer dependency or extra inference.
+- [ ] Shared Prompt Editor: system RO/user RW, ordered explicit bindings, compact development prompt.
+- [ ] Native .cs install/execution and Routine Editor; verify nested calls, QC completion, retry and TOOL loop semantics using actual primitives.
+- [ ] Role, Tool and MCP Editors; explicit tool selection and scoped authorization before model invocation.
+- [ ] Symbolic Memory, Bot/Chat Editor; isolated histories, explicit project/MetaModule memory and binding ownership.
+- [ ] Layout Editor and Studio composition; .tmpl only, shared projection, three-attempt layout proposal/lint flow and separate human publication.
+- [ ] Compose each completed capability into Jeeves #SITE and Studio; complete package definitions and backup with source provenance.
+
+## Acceptance
+- [ ] Extend existing tests, owner runs build/boot and browser checks; model A/B, two chats one provider, persistence, invalid model, telemetry, authorization, routine closure and site/static separation.
+- [ ] Report observed vs unverified results and blockers. No autonomous execution, no locked contract changes or implementation commits without explicit owner authorization.
+
+---
+
+# Historical worklist (superseded where conflicting)
+
 # CodeRunner vertical — AIGMos 1.9
 
 Status: UNLOCKED development worklist, not a new canonical contract or production admission.
