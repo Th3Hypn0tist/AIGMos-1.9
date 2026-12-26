@@ -1,3 +1,48 @@
+# OneShot preparation checkpoint — 2026-12-26
+
+STATUS = PREPARATION_PARTIAL
+ONESHOT_READY = FALSE
+RUNTIME_TEST_OWNER = OPERATOR
+NO_NEW_DEPENDENCIES = TRUE
+COMPOSITION_FIRST = TRUE
+
+Owner requests a single implementation increment using existing mechanisms. This checkpoint preserves audit evidence and remaining gates, not a claim of completed validation.
+
+## Source findings
+- State dispatch: system/hc/state/engine.py, system/cm/dwh/state.py, system/lib/mount_registry.py. Exact admission and optional AC checks precede owner operations. No prefix-derived grants.
+- Adapter interface inventory (method presence, not authorization):
+
+| Adapter | get_entry | list_entries | set/delete | replace_tree |
+|---|---|---|---|---|
+| mem | yes | yes | yes | yes |
+| sqlite | yes | yes | yes | yes |
+| file | yes | yes | yes | no |
+| lib | yes | yes | mode-dependent | no |
+| psql | yes | yes | writable-dependent | no |
+| psql_cw | entity/property | list | revision-bound apply | no |
+
+Other adapters are specialized transports/services, not assumed STATE CRUD. Verify actual selected mount interfaces and value types before changing commands.
+- system/library/commands/basic/bindings.json and basic commands: cp composes read/write; add composes read/typed append/write; state.copy delegates cp. Preserve compatibility unless explicitly approved. TER inspection and runtime lifecycle are not generic storage.
+- AIGMos.py: selected_chat_modules, local_chat_selection, attach_local_q, selected_model, build/restore. Existing model selection reads per-module STATE; structural chat composition is selected at boot. system/cm/q/service.py QCService owns alias-indexed chats and validates unique targets; system/cm/q/profiles.py chat_model_profile resolves model selection. system/cm/q/roles.py pins role digests. system/cm/q/chat.py preserves history under root:ch. Current role syntax #ROLES:... .role conflicts with desired #ROLE; #CHAT mapping remains open. Do not invent migration or new registry.
+- system/library/commands/install.py: explicit SITE migration protects local edits; existing upgrade checks constrain view changes and reject changed definitions. Ordinary INSTALL_DEFINITION masks underlying reason. Preserve safe diagnostic reason; do not expose raw filesystem errors or delete history.
+- Studio manifest currently composes layout/routine/prompt/tool/MCP/symbolic-memory editors; alias/chat composition requires reconciliation. Jeeves manifest currently owns structural editor views. Keep compatibility until replacement works and safe migration is verified.
+- Existing SITE projection functions in WebLayoutMONO/WebEngine/core/site-tree-projections.js already derive breadcrumbs and immediate children. Reuse rather than duplicate.
+
+## Ordered file-level implementation worklist
+1. P0 preflight: verify branch HEAD; read SYSTEM_GUI_AGREEMENTS.md and latest owner decisions. Complete selected mount/adapter operation matrix against adapter_registry.py, mount_registry.py, State and DWH. Compare supplied canonical CCF 2.4.2, NodeTypes 1.15.1, Dependency Rules 3.11.0 with repository pins and affected definitions; no canonical changes. Full conformance not yet established. Legacy 1.8 archive comparison remains unverified.
+2. P0 installer: inspect install.py migration helpers and manifest schema; improve controlled rejection diagnostics, preserve explicit migration and local edits. Add owner-run regression cases in tests/system/test_build.py or existing relevant installer tests.
+3. P1 Q composition: inspect AIGMos.py local_chat_selection/attach_local_q/build and system/cm/q/{composition,service,profiles,roles,chat}.py. Reuse model selection; verify structural rebinding lifecycle, active jobs and role digest validation. If no safe live mechanism exists, use explicit existing boot/restart activation rather than inventing hot reload. This is a proposed conservative fallback, not an approved new contract. Resolve #CHAT/#ROLE mapping before writes; stop for owner decision if existing contracts cannot support it. Preserve independent history roots and explicit tool grants.
+4. P1 Chat Editor: compose independent library/metamodules/chat_editor package using existing definition editor and scoped CS owner operations. Inspect library/metamodules/{alias_editor,prompt_editor,tool_editor,mcp_editor,routine_editor,symbolic_memory}/install.json and views. Update studio/install.json and studio workbench/site templates using existing composition mechanism. No duplicate resource editors, implicit grants or runtime.
+5. P2 Jeeves: library/metamodules/jeeves_chat/{chat.json,install.json,views/index.tmpl}; selected chat projection plus generic SymbolViewer history and optional generic CS/navigation/context/runtime controls. Move structural authoring into Studio only after replacement and migration are safe. Preserve existing published local edits, role and history.
+6. P3 GUI: audit system/library/expose/webengine.py, WebLayoutMONO/WebEngine/core/{composition,site-tree-projections,renderer,actions}.js, Style/{style,webengine,webgui}.css, Style/themes and tokens, and WebEngine/Style contracts. Confirm ownership before edits. Shared minimal default; scoped optional MetaModule overrides; single breadcrumb, immediate children only, no sidebar on leaves, no duplicate navigation, composer-adjacent actions, compact controls, responsive overflow and focus. No branded hardcoded renderer. Context meter uses real counters, stale on model change.
+7. P4 generic chat capability backlog: reuse admitted existing actions for prompts/tools/MCP/files/memory/exports; no invented capabilities or dependencies. JSONL/CSV/MD/HTML exports already reported committed; PDF unverified. All capabilities selectable per chat, not Jeeves-specific.
+8. P5 owner acceptance: prepare existing system test coverage (test_chat.py, test_q_composition.py, test_build.py and relevant SITE tests); do not execute runtime tests. Owner checks two independent chats, model switch/history, AC boundaries, migration/local edits, visual widths and full suite. Commit implementation, update worklist/handover, then one-way backup complete changed MetaModule directories with exact source commit/blob identities to AIGMos-metamodules. AIGMos-1.9 remains SSOT.
+
+## Remaining readiness gates
+Structural Q rebind, final WebGUI/Style ownership, selected mount permissions and canonical compatibility are not fully verified. No runtime tests, source implementation or package backup performed in this preparation checkpoint. Do not claim ONESHOT_READY until gates are resolved. Existing owner decisions supersede historical plans; locked contracts remain unchanged.
+
+---
+
 # Current ordered worklist — 2026-12-26
 
 Read CURRENT_ARCHITECTURE.md first. This list supersedes conflicting historical ordering. All items pending unless verified against current source and owner results.
