@@ -1,5 +1,22 @@
 ## BOT OneShot — implementation increment 4 (2026-12-26)
 
+## 2026-12-26 — Operator GUI findings / next implementation gate (OPEN)
+
+Operator test failure: METAMODULE.chat_composition: AssertionError: Expected exactly one selected chat_settings (tests/system/test_build.py:19). Browser screenshot shows old editor navigation, no Settings or Shared Memory navigation, redundant chat sidebar, clipped conversation, raw Markdown tables and incomplete input controls. Do not mark OneShot complete.
+
+Ordered worklist:
+- [ ] Trace install manifest -> installed #SITE snapshot -> template parser -> selected projector enumeration -> test assertion. Record actual count and paths. Check settings.tmpl and memory.tmpl layout IDs (missing IDs are a hypothesis, not verified cause). Distinguish stale installed snapshot from parser defect or duplicate selection. Fix root cause, retain exact-one assertion.
+- [ ] Verify explicit SITE upgrade preserves local edits and existing BOT history; no silent overwrite.
+- [ ] Jeeves composition: Chat, optional reusable Chat Settings, Shared Memory SymbolViewer. Move structural editor navigation to Studio (Layout, Chat, Alias, Prompt, Routine, Tool, MCP, Symbolic Memory editors). No Jeeves-specific feature implementations. Preserve editor access until Studio replacement is accepted.
+- [ ] Remove redundant chat selector for single-chat composition; retain selector where multiple chats are actually selected. SITE owns navigation, projectors own their content.
+- [ ] Fix bounded conversation scroll, header/context meter, anchored compact input, narrow/wide layout. Minimal clean default style, MetaModule style override allowed. Render Markdown tables safely without new dependencies.
+- [ ] Compact input: prompt, tool/MCP and attachment selection only where supported; keep Send separate from trusted human Run CS. No fake enabled controls. MCP invocation, model writes, image/file translation and AC-active BOT admission remain open.
+- [ ] Verify actual selected system prompt refs and model tool grants. Screenshot response mentions #TOOL and unverified paths; model-generated prose is not runtime evidence. Correct source-grounded prompts where necessary; #T is tool namespace.
+- [ ] Add source regression coverage for exact projector count, composition and upgrade. Operator runs test all and browser acceptance; no autonomous runtime tests. Update System Library and complete changed MetaModule package backups with exact source provenance after implementation.
+
+Notes: screenshot confirms visible symptoms, not their code-level causes. Layout ID hypothesis remains unproven. No locked contract changes, new dependencies or relaxed authorization. Prior OneShot acceptance checkpoint remains applicable; this gate supersedes any GUI-ready claim.
+
+
 **Local CP integration candidate: operator acceptance pending. Not full AC/tool parity.**
 - P3/P4: bundled JSON string System Definition, reusable role prompt supplements, a distinct plain Coder ROLE, and task-specific Coder runtime/modules/platform/WebLayoutMONO source shards. 113 source records read (75 Model contract shards plus selected WebLayoutMONO contracts and tracked MetaModule install manifests); exact source commit/blob/requirement IDs in PROMPT_SOURCE_COVERAGE.json. Requirements remain unlocked/incomplete implementation evidence; Web contracts without rule arrays are indexed but not substituted with invented rule text. The system list is explicitly selected and bounded, not implicit inheritance. System Library selection manifest includes new files.
 - Native Coder example uses ordinary Chat Editor/owner admission at #BOT:coder without changing existing Q-free install coder semantics or structured roles. New Jeeves seeds explicitly select System Definition and Jeeves supplement; existing admitted definitions are not overwritten. Use Chat Editor to add these refs to existing instance, and ensure the new library files are present.
