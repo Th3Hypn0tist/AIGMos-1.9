@@ -1362,3 +1362,21 @@ Consolidated ordered checklist (supersedes earlier conflicting proposals):
 - [ ] Integrate editor selection and prepare owner-run regression/acceptance cases (both libraries, arbitrary names, missing/deleted/empty prompt, bypass attempts, Q/QC parity, history preservation).
 - [ ] Continue separate tool/MCP work package only after systemp boundary is established; no qt, no duplicate loop.
 No runtime edits, tests or adapter changes in this audit. Actual mount configuration, QC identity syntax, migration precedence and complete owner write-path audit remain unverified.
+
+### Owner-approved full vertical oneshot scope — 2026-12-26
+Supersedes any earlier instruction to defer ToolTask, MCP loop or Tool Editor to a subsequent implementation round. Separate ownership boundaries are not separate delivery rounds. Deliver the entire generic chat/QC tool-capable vertical in one implementation work package, in dependency order:
+- [ ] 1. Existing LIB R/RW text prompt libraries and protected SQLite #BOT:<identity>:system selector; one-hop resolution, missing/empty prompt legal.
+- [ ] 2. Shared Q/plain QC systemprompt and inference composition; preserve history and structured QC contract.
+- [ ] 3. Resolve #T native definitions and #MCP connection references in selected systemprompt; normal resolution for other symbols.
+- [ ] 4. Complete existing MCP discovery and tools/call adapter, including actual selected endpoints 9999/9997 for owner acceptance.
+- [ ] 5. One combined provider-native tool inventory with unambiguous routing and explicit authority.
+- [ ] 6. Shared ToolTask/ToolDispatch and tool loop for Q/QC; no qt, no parallel dispatcher, no implicit grants.
+- [ ] 7. Prompt Editor content management.
+- [ ] 8. Tool Editor definition management.
+- [ ] 9. MCP Editor connection management.
+- [ ] 10. Shared symbolic memory #BOT:SM through existing symbol operations and admitted authority.
+- [ ] 11. Chat Editor generic capability composition and prompt selection; editors remain independent MetaModules.
+- [ ] 12. Reusable Nemotron Bolt E4B QC tool subroutine publishing to explicit result symbol.
+- [ ] 13. Jeeves as first consumer via existing CS routines; derive exact executable CS sequence, no consumer-specific Python.
+- [ ] 14. Regression assertions, owner-run local acceptance instructions, documentation/handover, commit and complete changed MetaModule package backup with exact source provenance.
+Carry forward all earlier audit gates into this same oneshot: mount configuration, selector write paths, QC identity, migration, MCP session/transport/collision routing, authority reconciliation, streaming capability and nested routine completion/result freshness. Resolve against existing source and contracts; stop on genuine unresolved contract conflict rather than inventing syntax or widening authority. No new dependencies, locked contract changes or autonomous runtime tests. AIGMos-1.9 remains SSOT. This commit records scope only, not implementation or acceptance.
