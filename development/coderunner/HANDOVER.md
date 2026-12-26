@@ -1,3 +1,9 @@
+# Current handover — BOT OneShot P0 audit (2026-12-26)
+
+Controlling next work: WORKLIST.md top P0 audit checkpoints and Next OneShot P0–P8. Owner reported tests passing after f0c1031; GUI acceptance open. Latest owner decisions: #BOT:<id>:chat, shared #BOT:SM exposed as #, BOT-only own namespace/shared memory write restriction, Human Input Run human origin, cross-bot reads later AC, independent Chat Settings, compact composer selections, system/role/Coder prompt population. Audit confirms existing TER actor interface, SQLite, CS and Q mechanisms; local actor wiring, BOT schema/migration and canonical correspondence remain open. Runtime chat tools currently disabled by worker binding; Ollama chat text-only. MCP discovery is not invocation. No runtime tests or implementation in this audit. Preserve locked contracts, no new dependencies, no autonomous tests. Continue P0 remaining items in WORKLIST before affected implementation. Prior backup block remains open.
+
+---
+
 ## Follow-up — shared editor collections and Style
 
 Studio authoring now selects named definitions via the existing shared definition editor, not hardcoded example documents: routines (native & and #R, admitted/system rows read-only), prompts (#P), tools (#T, selected command inventory and inactive schema draft), MCP (#MCP and item-specific discovery), symbolic memory (selected $studio:memory scope only), role/chat collections and alias installed-model selection. Exact owner CS reads/writes/deletes; routine validation and inventory shared with the existing SITE editor. Alias Editor chooses an installed model pin through the Q-selected provider inventory, not external provider configuration. Studio adds a bindings.tmpl view while preserving existing view snapshots; component migration remains explicit/additive.
