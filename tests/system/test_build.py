@@ -2917,8 +2917,13 @@ def test_metamodule_chat_composition():
                 snapshot = json.loads(json.loads(data.decode("ascii").removeprefix(
                     "export default JSON.parse(").removesuffix(");\n")))
                 panels = [row for page in snapshot["projectors"].values() for row in page.values()]
+                check("/settings" in snapshot["layouts"] and "/memory" in snapshot["layouts"],
+                      "Declared Settings and Shared Memory pages not published")
+                check(snapshot["projectors"]["/settings"]["settings"]["kind"] == "chat_settings",
+                      "Settings page lost its selected projector")
                 def route(kind):
-                    selected = [row["route"] for row in panels if row["kind"] == kind]
+                    selected = [row["route"] for row in panels if row["kind"] == kind
+                                and (kind != "symbolviewer" or row.get("chat") is True)]
                     check(len(selected) == 1, "Expected exactly one selected " + kind)
                     return "/rest/panel/" + selected[0] + "/"
                 viewer, cs, settings, provider, tools, mcp_route, prompts, routines = (
