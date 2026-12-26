@@ -1,3 +1,22 @@
+## P0 audit checkpoint — mutation and execution boundaries (2026-12-26)
+
+SOURCE_AUDIT = PARTIAL / SECURITY_BOUNDARIES_IDENTIFIED
+
+- HC.STATE engine (8047cce4): resource_identity resolves actual mount/key, set/delete call adapter directly; replace_tree and input_writer also exist. Bare # is currently global navigation, not a storage entry. BOT-local # must be translated in trusted actor-bound resolution before existing routing; do not globally redefine #. Existing mount selection remains sealed.
+- DWHState (27ed8ec1): existing exact declaration provider supplies canonical identity, profiles and actions; no prefix-derived admission. Reuse resolved identity and structural admission; do not insert BOT dependencies into generic HC.STATE. Verify selected local composition actually uses this facade before relying on it.
+- CS dispatcher (54f2c7fb): handler context currently invocation id/command/redacted parameters, not trusted BOT identity. Existing restricted effect ceiling read/compute/result must remain; do not remove it to enable BOT writes. Bind trusted actor context in selected composition, not command arguments or prompt.
+- set (67745526) and cp (46b16f39) share optional publish callback; delete (cf9071e4) directly calls state.delete. Therefore guarding publish alone is insufficient. Inventory all mutation paths including tree replacement, owner-specific writers and install/control commands; expose only admitted capabilities to BOT. Preserve generic human CS.
+- run.start (1d372708) and event.emit (4997cad7) call TER without passing handler context. Deferred runner/event provenance is not established by these handlers; trace TER scheduling and either preserve trusted actor through existing mechanism or keep BOT access to these paths closed until safe. Do not silently run BOT-triggered work as SYSTEM.
+- LocalQContext (86c6ce38): current actor is local-operator, exact selected get/set and output target, job-scoped binding; ordered QC can write operator-selected target. Distinguish operator-directed QC result publication from BOT-origin arbitrary writes; do not grant unrestricted BOT CS or union job scopes. Worker already composes prompts.
+- ToolDispatch (c5120b77): existing read-only gate admits read/compute/result, exact descriptor binding and actor.execute restricted; retain. External MCP write containment is not established by this gate; keep unverified write-capable paths unavailable to BOT pending audit.
+- AccessBoundary (b67eb1d7): trusted opaque credential, synchronous nested executor and deferred capture; retain live AC and no actor substitution. BOT structural restriction is separate from AC and must also work in AC-free local profile.
+- Symbolic Memory package README (9d69ed0a), web.json (2326c0e9): existing operator memory uses $project:<project>:memory:<key>, Studio target $studio:memory. Neither is currently shared BOT memory. Reuse editor/STATE mechanisms with explicitly selected #BOT:SM; no duplicate store or automatic context injection. Existing project memory preserved.
+- onboarding (8ed1b0fb): #P:system already RO text LIB; #ROLE:system RO .role, #ROLE user RW. Populate prompt files through existing LIB and compose via existing Worker; inspect exact file suffix/hierarchy and role binding before population.
+
+Remaining P0: inspect actual TER scheduling/BOOT command wiring, MCP invocation and human ingress, mount/adapter key semantics and actual pinned canonical contents; resolve #BOT migration and distinguish owner-controlled declarations from BOT-writable data. No formal validation or runtime testing. No claim that all BOT side effects are currently contained.
+
+---
+
 # Next OneShot — BOT, shared symbolic memory, system prompts and chat composition (2026-12-26)
 
 STATUS = OWNER_DIRECTION_RECORDED / SOURCE_AUDIT_PENDING
