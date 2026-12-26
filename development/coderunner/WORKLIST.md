@@ -1,3 +1,29 @@
+## BOT OneShot — bounded implementation gate (2026-12-26)
+
+Owner reconfirmed #BOT in SQLite. Do not reopen storage placement or invent a separate configuration store. Existing owner admission remains mandatory; runtime definitions are not raw protected component configuration. Preserve existing exact declaration validation; authority-bearing fields must not become self-grantable by BOT.
+
+Source audit increment:
+- Exact pinned CW Rules 4.4.0 blob 70524fa9c7e3c23fd0650dd0a5a317208b7e06a6 read: dependency parent=target, child=dependent, property owned by dependent; ownership parent=owner, child=owned; topology is not dependency or authority; cross-Entity canonical behavioral invocation is Event-mediated. Do not infer canonical correspondence from Python imports or filenames.
+- MODULE_DEPENDENCY_CLASSES 96298648: A19-017/018/019/053 prohibit direct Core→Core and unapproved System→System dependencies; use selected composition and existing CS interfaces. COMMON_MANIFEST 05233715: exact entrypoints, declared dependencies, lifecycle, source-header authority. Alias delta v0.1.2 CMM-013: aliases cannot widen authority. DATA_OWNER_ISOLATION ab71b1d5 and PROTECTED_CONFIG_ACCESS 54fb635c preserve owner boundaries and raw /config protection.
+- Dispatcher 54f2c7fb restricted ceiling is read/compute/result; STATE 8047cce4 has set/delete/replace_tree/input_writer and resolved identity. Do not weaken existing ToolDispatch ceiling. Implement separate trusted BOT-origin selected capability admission through existing CS composition, not generic STATE→Q dependency. Default deny any operation whose effects cannot be bounded. Direct set/cp/delete require resolved destination checks; tree replacement, input writers, owner writers, install/import/control and external calls remain unavailable to BOT unless explicitly proven safe. Nested/deferred execution must retain actor or be denied. Human ingress unchanged. No claim of existing mutation closure.
+- Coder prompt coverage: use current Model shards, developer/contracts active baseline/deltas, selected module manifests and WebLayoutMONO contracts. Map each prompt to source identity/version; distinguish normative requirements, unlocked candidates, implementation evidence and missing mappings. Full module-by-module reading remains a P3/P4 implementation deliverable, not completed audit.
+
+Ordered implementation gate (supersedes earlier P0 readiness wording only):
+1. P1: selected SQLite #BOT mount, stable identity, reserve SM, owner-admitted definitions, collision-safe additive history migration, trusted actor context and resolved mutation guard. Keep Q-free and AC-free profiles valid; AC authorization live when active. Do not enable unverified delegated paths.
+2. P2: shared #BOT:SM, actor-local # translation, existing memory editor and SymbolViewer.
+3. P3/P4: source-grounded system/role/Coder prompts and coverage matrix, ordered execution-start snapshot.
+4. P5/P6: reusable Chat Settings and compact Chat Input; capability-gate tools/MCP/images, no unsupported invocation claims.
+5. P7/P8: Style/layout, source acceptance coverage, operator test instructions, commits and one-way package backup.
+
+ONESHOT_READY = TRUE_FOR_BOUNDED_IMPLEMENTATION
+P0_FULL_AUDIT = PARTIAL
+MUTATION_CLOSURE = IMPLEMENTATION_AND_ACCEPTANCE_GATE
+CANONICAL_VALIDATION = NOT_EXECUTED
+RUNTIME_TESTING = OWNER_ONLY
+No locked changes, no runtime tests. Exact remaining authority-field schema and full module coverage must be verified before enabling affected capabilities; stop only affected increment on genuine conflict. This is a conservative implementation proposal, not a new canonical contract.
+
+---
+
 ## P0 implementation preparation — binding migration and acceptance (2026-12-26)
 
 Source evidence from composition.py 5e982fea, onboarding.py 8ed1b0fb, coder/install.json b422f5cf and jeeves_chat/chat.json 90562ebd: QCInputs already resolves ordered prompt references; system prompt LIB is RO, user prompt LIB RW; Coder install references existing system prompts; Jeeves still binds legacy #ROLES:system:jeeves.role. Preserve compatibility while normalizing new bindings.
