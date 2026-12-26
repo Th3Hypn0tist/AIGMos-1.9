@@ -1,3 +1,11 @@
+## Final audit notes — implementation choices, not new locked contracts (2026-12-26)
+
+Four preparation gates completed at source level, see [FINAL_ONESHOT.md](FINAL_ONESHOT.md) for precise file mapping and acceptance. Audited HEAD 057c7605a67063bc66b2655932c62632ed90a599. The current local launcher has no #CHAT/#ROLE mount; it uses $Q:<module>:ch and #ROLES:system:*.role. Proposed migration provisions optional #CHAT via existing SQLite and #ROLE via existing LIB (separate R/RW roots), preserving existing history/selection and normalizing old references through one owner. A one-time administrator configuration migration is distinct from live instance creation: mount/adapter selection stays BOOT-only; chat definitions are mutable runtime records inside selected roots. Queue alias is routing for a request; changed alias while waiting must reject stale routing, never silently move queues, whereas other bindings resolve at execution start. Literal request text must not be overwritten by shared scratch symbols. No new queue, registry, adapter, parser or authorization layer.
+
+SiteProjection currently rejects pending chat sends/model edits and captures static chats by alias; some routes are created before actual visibility checks. Fix in existing selected projection and owner admission; per-instance+request identity and live auth are mandatory. Existing install migration rejects changed component sets; explicit staged migration through installer with rollback and local-edit refusal is required. Scoped package style asset uses existing public asset byte-map (proposed /module-style/<module>.css), selected trusted source only; default remains shared, no untrusted CSS/global overrides. Exact canonical pin CW_CORE 1.6.0 resolved, session older specs checked independently, no repin or locked contract changes. Formal validation and runtime tests not executed.
+
+---
+
 ## Owner decision — runtime chat composition and Q execution boundary (2026-12-26)
 
 Supersedes earlier BOOT-bound chat selection and proposed restart fallback.

@@ -1,3 +1,22 @@
+## FINAL OneShot implementation gate — 2026-12-26
+
+The four remaining preparation items have been completed as a source audit and translated into a single executable worklist: [FINAL_ONESHOT.md](FINAL_ONESHOT.md). This is the controlling implementation order; older unchecked audit gates and restart fallback proposals below are historical, not remaining tasks.
+
+- Runtime admission: exact current storage mapping verified; selected optional #CHAT/#ROLE provisioning proposed using existing SQLite/LIB, stable instance id separate from queue alias; immutable at-execution-start Q snapshot, live authorization.
+- CS: adapter-by-adapter operation/permission matrix and selected owner routing recorded; no generic CRUD or KE integration changes.
+- GUI: selected action admission, runtime instance projections, explicit Studio component migration and scoped selected package styles specified; existing code gaps tied to files.
+- Canonical: actual model pin CW_CORE v1.6.0 and three exact blobs resolved; older session reference versions compared without substituting them. Source-level constraints only; no formal CW conformance or runtime test claim.
+- Final implementation sequence, migration gates, manual acceptance and backup instructions are recorded in FINAL_ONESHOT.md.
+
+ONESHOT_READY = TRUE (bounded implementation)
+IMPLEMENTATION = NOT_STARTED
+CANONICAL_VALIDATION = NOT_EXECUTED
+RUNTIME_TESTING = OWNER_ONLY / NOT_EXECUTED
+
+Design choices in FINAL_ONESHOT.md (new optional bindings through existing adapters, explicit migration, stale queue alias rejection and scoped asset URL) are implementation proposals, not owner-approved locked contract amendments. Existing owner decisions remain binding. Full model conformance/runtime behavior must be verified after implementation.
+
+---
+
 ## Integrated audit checkpoint — 2026-12-26
 
 Source-confirmed findings (not runtime-tested):

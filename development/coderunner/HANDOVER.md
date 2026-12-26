@@ -1,3 +1,11 @@
+## Final pre-implementation handover — 2026-12-26
+
+Start the next session on branch coderunner at current HEAD. Read [FINAL_ONESHOT.md](FINAL_ONESHOT.md) first: one controlling ordered file-level implementation worklist covering runtime admission, Q, CS, symbols, MetaModules, Studio, WebEngine, WebGUI, Style and canonical constraints. Then read SYSTEM_GUI_AGREEMENTS.md, WORKLIST.md and the existing related source as needed. Do not spend another session repeating the same audit. Read older documents for context only where not superseded. No source was changed in this audit; no package backup is needed yet.
+
+ONESHOT_READY = TRUE (bounded scope); IMPLEMENTATION = NOT_STARTED; CANONICAL_VALIDATION = NOT_EXECUTED; RUNTIME_TESTING = OWNER_ONLY / NOT_EXECUTED. Root owner decisions take precedence. Existing project constraints: no autonomous test runs, no new dependencies, no locked spec changes, no KE changes, preserve local edits and histories, no main merge/force push. The implementation session is authorized to implement the worklist; if an implementation detail conflicts with an actual contract, isolate that item and continue independent work. Full canonical conformance cannot be certified before implementation and formal validation.
+
+---
+
 ## Integrated audit checkpoint — 2026-12-26
 
 Source-confirmed findings (not runtime-tested):
