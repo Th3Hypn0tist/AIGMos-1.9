@@ -15,8 +15,9 @@ from system.lib.structured import encode, decode, validate
 
 class ToolTask:
     def __init__(self, role, digest, selection, max_rounds=3):
-        if (type(role) is not str or not role.startswith("#ROLES:")
-                or not role.endswith(".role") or not _digest(digest) or len(digest) != 64
+        if (type(role) is not str or not (role.startswith("#ROLE:")
+                or (role.startswith("#ROLES:") and role.endswith(".role")))
+                or not _digest(digest) or len(digest) != 64
                 or type(selection) not in (tuple, list) or len(selection) > 32
                 or any(type(ref) is not str or not ref.startswith("#T:") for ref in selection)
                 or len(set(selection)) != len(selection)

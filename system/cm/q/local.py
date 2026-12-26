@@ -65,8 +65,10 @@ class _LocalJob:
         self._active = True
         self._qc_target, self._qc_refs = None, frozenset()
         self._bot_execute = None
+        self._chat_tool_binding, self._chat_tool_dispatch = None, None
+        self._tool_read = None
 
-    def bind_chat(self, context, model_resource, *, bot_execute=None):
+    def bind_chat(self, context, model_resource, *, bot_execute=None, tool_binding=None, tool_dispatch=None, tool_read=None):
         """One execution-scoped local capability; never union chat scopes."""
         if not self._active or self._model_resource is not None or self._qc_target is not None:
             raise ValueError("Q job already bound")
@@ -77,6 +79,14 @@ class _LocalJob:
         self._context = context
         self._model_resource = model_resource
         self._bot_execute = bot_execute
+        if ((tool_binding is None) != (tool_dispatch is None)
+                or (tool_binding is not None and not callable(tool_read))):
+            raise ValueError("Invalid selected chat tools")
+        self._chat_tool_binding, self._chat_tool_dispatch = tool_binding, tool_dispatch
+        self._tool_read = tool_read
+
+    def chat_tools(self):
+        return self._chat_tool_binding, self._chat_tool_dispatch
 
     def execute_bot(self, line):
         """Private selected BOT capability, not operator result publication.
@@ -105,6 +115,9 @@ class _LocalJob:
         target, _, value = rest.partition(" ")
         readable = target in self._qc_refs if self._qc_target is not None else self._context.can_read(target)
         writable = target == self._qc_target if self._qc_target is not None else target in self._context._outputs
+        if (self._active and restricted and self._tool_read is not None
+                and self._tool_read(line)):
+            return self._context._restricted(line)
         if self._active and head == "get" and not value and readable:
             return self._context._restricted(line)
         if self._active and not restricted and head == "set" and writable and value:
@@ -114,3 +127,5 @@ class _LocalJob:
     def close(self):
         self._active = False
         self._bot_execute = None
+        self._chat_tool_binding, self._chat_tool_dispatch = None, None
+        self._tool_read = None

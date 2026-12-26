@@ -296,13 +296,14 @@ class Worker:
             if not callable(self._chat_start):
                 self._fail("Q_FAMILY")
             binding, profile, roles = self._chat_start(job)
-            tool_binding = None
+            tool_binding, local_dispatch = job.context.chat_tools()
         else:
             binding = self._chats.get(job.alias)
             if binding is None:
                 self._fail("Q_FAMILY")
             profile = self._profiles.resolve(job.alias) if job.profile is None else dict(job.profile)
             tool_binding = self._chat_tools.get(job.alias)
+            local_dispatch = None
         provider = self._providers.get(profile["provider"])
         streaming = profile["stream"]
         if ((streaming and (tool_binding is not None or not callable(self._live_open)
@@ -374,8 +375,8 @@ class Worker:
                 self._check_deadline(deadline)
                 return True
             value = yield from tool_binding.flow(job.number, profile, role, prompt, provider,
-                                     self._tool_dispatch, job.context, allowed, deadline,
-                                     history=messages)
+                                     local_dispatch if local_dispatch is not None else self._tool_dispatch,
+                                     job.context, allowed, deadline, history=messages)
             response = {"request_id": job.number, "model": profile["model"],
                         "digest": profile["digest"], "text": value}
         self._check_deadline(deadline)

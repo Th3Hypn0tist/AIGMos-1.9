@@ -192,9 +192,44 @@ def test_cs_integration():
             boot.close()
 
 
+
+def test_native_tool_turn():
+    calls = []
+    def transport(route, payload, deadline):
+        calls.append(payload)
+        assert route == "/api/chat"
+        base = {"model": "fixture", "done": True, "done_reason": "stop",
+                "prompt_eval_count": 24, "eval_count": 4}
+        if len(calls) == 1:
+            assert payload["tools"][0]["function"]["name"] == "t0"
+            return dict(base, message={"role": "assistant", "content": "",
+                "tool_calls": [{"function": {"name": "t0", "arguments": {}}}]})
+        assert payload["messages"][-1] == {"role": "tool", "tool_name": "t0",
+                                            "content": '"data"'}
+        assert "tools" not in payload
+        return dict(base, message={"role": "assistant", "content": "done"})
+    adapter = Ollama(transport, clock=lambda: 0)
+    req = {"request_id": 7, "profile": profile(), "role": {"system": "Read only"},
+           "messages": [{"role": "user", "content": "read"}],
+           "tools": [{"name": "t0", "summary": "Read selected value",
+                      "schema": {"type": "object", "properties": {},
+                                 "required": [], "additionalProperties": False}}]}
+    first = adapter.tool_turn(req, 10)
+    assert first["call"] == {"id": "ollama_7_0", "name": "t0", "arguments": {}}
+    req["messages"] += [{"role": "assistant", "call": first["call"]},
+                        {"role": "tool", "id": first["call"]["id"], "content": '"data"'}]
+    req["tools"] = []
+    assert adapter.tool_turn(req, 10)["text"] == "done"
+    rejected = Ollama(lambda *args: {"model": "fixture", "done": True,
+        "prompt_eval_count": 24, "eval_count": 4,
+        "message": {"role": "assistant", "content": "", "tool_calls": [
+            {"function": {"name": "t0", "arguments": {}}}]}}, clock=lambda: 0)
+    rejects(lambda: rejected.tool_turn(req, 10))
+
 OLLAMA_CASES = (("OLLAMA.inventory", test_inventory),
                 ("OLLAMA.unknown_ambiguous", test_unknown_and_ambiguous),
                 ("OLLAMA.native_requests", test_native_requests),
                 ("OLLAMA.plain_chat", test_plain_chat),
+                ("OLLAMA.native_tool_turn", test_native_tool_turn),
                 ("OLLAMA.failures", test_failures),
                 ("OLLAMA.cs_integration", test_cs_integration))

@@ -73,7 +73,8 @@ GROUPS = (
     ("OLLAMA","system",("system/library/adapters/ollama.py",)),
     ("TOOL_DEFINITIONS","system_lib",("system/lib/tools.py",)),
     ("EDITOR_DEFINITIONS","system",("system/library/commands/tool/save.py",
-        "system/library/commands/mcp/save.py","system/library/commands/mcp/discover.py")),
+        "system/library/commands/mcp/save.py","system/library/commands/mcp/discover.py",
+        "system/library/tool_dispatch.py")),
     ("FILE","system",("system/library/adapters/file.py",)),
     ("SQLITE","system",("system/library/adapters/sqlite.py",)),
     ("IMPORT.CODE","system",("system/library/commands/import/code.py",)),
@@ -114,7 +115,7 @@ OWNERSHIP = {p: owner for owner, category, paths in GROUPS for p in paths}
 CATEGORIES = {owner: category for owner, category, paths in GROUPS}
 INTERFACES = (("Q","HC.CS"),("Q","STRUCTURED"),("Q","PROVIDER_FLOW"),("OLLAMA","STRUCTURED"),("WEBENGINE","WEB_PUBLIC_ASSETS"),("WEB_AUTHORING","REST"),("WEB_AUTHORING","WEB_PUBLIC_ASSETS"),("WEB_AUTHORING","HC.CS"),("REST","HC.CS"),("HC.CS","SYMBOL_SYNTAX"),("HC.STATE","SYMBOL_SYNTAX"),("HC.TER","SYMBOL_SYNTAX"),("VIEW_ENGINE","SYMBOL_SYNTAX"),("ERROR","DIAGNOSTIC_BUFFER"),("LOGGING","DIAGNOSTIC_BUFFER"),("HC.CS","LOGGING"),("HC.STATE","MOUNT_REGISTRY"),
               ("MOUNT_REGISTRY","ADAPTER_REGISTRY"),("HC.INPUT","HC.STATE"),
-              ("HC.TER","HC.CS"),("BASIC","HC.CS"),("EXPOSE_CONTROL","HC.CS"),("IMPORT.CODE","HC.CS"),("INSTALL","HC.CS"),("INSTALL","HC.TER"),("EDITOR_DEFINITIONS","HC.CS"),("EDITOR_DEFINITIONS","TOOL_DEFINITIONS"),("EDITOR_DEFINITIONS","STRUCTURED"),("TOOL_DEFINITIONS","STRUCTURED"),("SITE","HC.CS"),("MENUPANEL","PANEL_LIB"),("DIALOG","PANEL_LIB"),("DIALOG","HC.CS"),("VIEW_ENGINE","PANEL_LIB"),("VIEW_MENU_HOST","PANEL_LIB"),("SETUP","HC.CS"),("SETUP","ONBOARD_CONFIG"),("HELP","HC.CS"),("TEST","HC.CS"),("TEST","TEST_RUNNER"),("CS_VIEW","PANEL_LIB"),("CS_VIEW","EXPOSE_PORTS"))
+              ("HC.TER","HC.CS"),("BASIC","HC.CS"),("EXPOSE_CONTROL","HC.CS"),("IMPORT.CODE","HC.CS"),("INSTALL","HC.CS"),("INSTALL","HC.TER"),("EDITOR_DEFINITIONS","HC.CS"),("EDITOR_DEFINITIONS","TOOL_DEFINITIONS"),("EDITOR_DEFINITIONS","STRUCTURED"),("EDITOR_DEFINITIONS","ERROR"),("TOOL_DEFINITIONS","STRUCTURED"),("SITE","HC.CS"),("MENUPANEL","PANEL_LIB"),("DIALOG","PANEL_LIB"),("DIALOG","HC.CS"),("VIEW_ENGINE","PANEL_LIB"),("VIEW_MENU_HOST","PANEL_LIB"),("SETUP","HC.CS"),("SETUP","ONBOARD_CONFIG"),("HELP","HC.CS"),("TEST","HC.CS"),("TEST","TEST_RUNNER"),("CS_VIEW","PANEL_LIB"),("CS_VIEW","EXPOSE_PORTS"))
 ROOTS = ("BOOT","BASIC","MEM")
 PLATFORM = ("json","math","os","secrets","stat","sqlite3","pathlib","fnmatch",
             "__future__","dataclasses","collections","typing","threading","curses","re","tempfile","ipaddress","unicodedata","socket","sys","time","traceback","http","urllib","mimetypes","ssl","hashlib","concurrent")

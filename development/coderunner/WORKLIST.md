@@ -1254,3 +1254,10 @@ Supersedes conflicting earlier ordering and Jeeves-specific feature assumptions.
 - [ ] P3: Audit WebGUI/Style ownership and implement minimal polished default, isolated optional MetaModule overrides, shared menu/wrapping/overflow/pane collapse/typography/focus. Fix screenshot defects: duplicate navigation, overlapping actions, oversized Execute, settings clutter. Actions near composer; context meter real data only. No hardcoded branded renderer.
 - [ ] P4: Continue generic chat capability backlog: prompt selection/enhance, tools/MCP/web/browser, files/photos/library, chat with files, memory/skills, character/assistant/compare, bounded research/image, exports. Existing chat_actions and JSONL/CSV/MD/HTML exports committed 30e6127, runtime acceptance pending. PDF primitive unverified; no dependency addition. All capabilities selectable for any chat.
 - [ ] P5: Owner acceptance: test all and targeted owner cases, visual checks at reference widths, two-instance isolation, AC boundaries, migration and history preservation. Update handover and one-way complete package backup after code changes.
+
+
+### 2026-12-26 continuation — local model tool path
+- [x] Owner-approved System Library backup (346 exact source blobs, 72 changed; `536cdc36`).
+- [x] Native Ollama non-stream tool-turn adapter and shared ToolTask correlation/budget/round checks; explicitly granted instance-owned fixed get tools through existing ToolDispatch, live descriptor and SQLite resource checks; source regressions added (not run).
+- [ ] Operator tests: actual Ollama invocation and selected #T tool, denied foreign scope, changed descriptor, existing plain Q/QC, context meter and browser.
+- [ ] Remaining implementation: general project ls/cat / MCP invocation; model-facing BOT write capability with full mutation closure, AC-active authority, nested/deferred safe execution; attachment transport, Studio replacement acceptance. No claim of full parity.

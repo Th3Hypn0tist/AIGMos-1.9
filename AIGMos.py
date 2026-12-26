@@ -516,8 +516,13 @@ def local_chat_row(identity, row, roles):
     role_ref = "#ROLE:" + _symbol(row["role"])[7:-5]
     pin = roles.pin(role_ref)
     role = roles.resolve(role_ref, pin)
-    if "system_prompt" not in role or "output_schema" in role or role.get("tool_grants"):
+    if "system_prompt" not in role or "output_schema" in role:
         raise ValueError("Selected local chat requires a plain chat role")
+    grants = role.get("tool_grants", [])
+    if grants and (not row["root"].startswith("#BOT:") or not row.get("tool_scope")
+                   or len(grants) > 32
+                   or any(not ref.startswith(row["tool_scope"] + ":") for ref in grants)):
+        raise ValueError("Local BOT tools require exact instance-owned grants")
     scope = row.get("prompt_scope")
     selection = "$" + identity + ":prompt" if scope else None
     binding = Chat(row["root"], role_ref, pin, prompt_selection=selection,
@@ -633,6 +638,7 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, 
         return success()
 
     q.alias_profile, q.alias_selection = alias_profile, select_alias
+    q.local_tool_rows = lambda identity, grants: local_tool_rows(state, identity, grants)
 
     def raw_rows():
         if not selected:
@@ -666,7 +672,12 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, 
         found, override = state.get_entry(row["model_selection"])
         profile = chat_model_profile(base, override if found else None, q.locality)
         provider = q.providers[profile["provider"]]
-        method = "stream_chat" if profile["stream"] else "chat"
+        grants = roles.resolve(binding.role, binding.digest).get("tool_grants", [])
+        if grants:
+            if profile["stream"]:
+                raise ValueError("Streaming tools are not selected")
+            local_tool_rows(state, identity, grants)
+        method = "tool_turn" if grants else ("stream_chat" if profile["stream"] else "chat")
         if not callable(getattr(provider, method, None)):
             raise ValueError("Missing selected provider capability")
         if binding.target != binding.own_target:
@@ -945,6 +956,39 @@ class BotCommandScope:
         return getattr(self._state, name)
 
 
+def local_tool_rows(state, identity, grants):
+    """First local #T subset: exact approved read-only get descriptors.
+
+    Scope is resolved against the actual SQLite mount. No model-selected
+    resource, arbitrary CS, project alias, MCP or write authority.
+    """
+    from system.lib.tools import Tools
+    rows = {}
+    for ref in grants:
+        if not ref.startswith("#T:" + identity + ":"):
+            raise ValueError("Unselected BOT tool")
+        present, row = state.get_entry(ref)
+        if not present:
+            raise ValueError("Missing selected BOT tool")
+        row = Tools({ref: row}).resolve(ref)
+        handler = row["handler"]
+        args = handler["arguments"]
+        if (row["status"] != "active" or handler["ref"] != "get"
+                or len(args) != 1 or set(args[0]) != {"literal"}
+                or row["input_schema"].get("properties") != {}):
+            raise ValueError("Unselected local BOT tool handler")
+        target = args[0]["literal"]
+        mount, key = state.resource_identity(target, "storage")
+        if (mount != "#BOT" or target != "#BOT:" + key
+                or not (target == "#BOT:SM" or target.startswith("#BOT:SM:")
+                        or (target.startswith("#BOT:" + identity + ":")
+                            and key.split(":")[1] != "chat"))
+                or row["scope_contract"]["resources"] != [target]):
+            raise ValueError("Unselected local BOT tool resource")
+        rows[ref] = row
+    return rows
+
+
 def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
     from system.cm.q.local import LocalQContext
     from system.cm.q.profiles import Profiles, local_owner
@@ -967,12 +1011,43 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                 inputs.update((binding.prompt_selection, "#P:system:development"))
             resources = {("read", binding.target), ("write", binding.target), ("read", binding.role)}
             model = q.resource("model", profile)
+            grants = roles.resolve(binding.role, binding.digest).get("tool_grants", [])
+            tool_binding = tool_dispatch = tool_read = None
+            if grants:
+                from system.cm.q.tool_task import ToolTask
+                from system.lib.tools import Tools
+                from system.library.tool_dispatch import ToolDispatch
+                from system.lib.structured import encode
+                rows = q.local_tool_rows(row["identity"], grants)
+                targets = {v["scope_contract"]["resources"][0] for v in rows.values()}
+                resources.update(("execute", ref) for ref in rows)
+                resources.update(("read", target) for target in targets)
+                tool_binding = ToolTask(binding.role, binding.digest, grants)
+                # Volatile audit per selected job, as declared by the tool contract.
+                audit = []
+                class LiveTools:
+                    def resolve(self, ref):
+                        current = q.local_tool_rows(row["identity"], grants)
+                        if encode(current) != encode(rows):
+                            raise ValueError("BOT tool definition changed")
+                        return current[ref]
+                    def expand(self, selection):
+                        return Tools(rows).expand(selection)
+                    def bind_arguments(self, ref, arguments):
+                        self.resolve(ref)
+                        return Tools(rows).bind_arguments(ref, arguments)
+                tool_dispatch = ToolDispatch(LiveTools(), registry, rows, audit.append,
+                                             lambda ref, value: value, errors)
+                def tool_read(line):
+                    return (line in {"get " + target for target in targets}
+                            and encode(q.local_tool_rows(row["identity"], grants)) == encode(rows))
             detached = LocalQContext(execute, restricted, commands, resources, inputs, (binding.target,),
                                      (binding.prompt_scope,) if binding.prompt_scope else (), providers=q.locality)
             scope = getattr(q, "local_bot_scope", None)
             bot_execute = (scope.capture(row["identity"], execute)
                            if scope is not None and binding.root == "#BOT:" + row["identity"] else None)
-            job.context.bind_chat(detached, model, bot_execute=bot_execute)
+            job.context.bind_chat(detached, model, bot_execute=bot_execute,
+                                  tool_binding=tool_binding, tool_dispatch=tool_dispatch, tool_read=tool_read)
             return binding, profile, roles
         except (ValueError, KeyError, TypeError):
             errors.fail("Q_CONFIG", "Chat admission changed or invalid", "Q")

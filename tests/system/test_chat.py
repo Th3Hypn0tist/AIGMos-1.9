@@ -139,7 +139,37 @@ def setup_and_close():
     return result
 
 
+
+def test_local_bot_tool_selection():
+    from AIGMos import local_tool_rows
+    from tests.system.test_tools import definition
+    ref = "#T:coder:read"
+    target = "#BOT:coder:data"
+    row = definition(ref, handler={"kind": "command_module", "ref": "get",
+                                   "arguments": [{"literal": target}]},
+                     input_schema={"type": "object", "properties": {},
+                                   "required": [], "additionalProperties": False},
+                     output_schema={"type": "string"},
+                     scope_contract={"resources": [target]})
+    class State:
+        def get_entry(self, address):
+            return address == ref, row
+        def resource_identity(self, address, kind):
+            return "#BOT", address[5:]
+    state = State()
+    assert local_tool_rows(state, "coder", [ref]) == {ref: row}
+    for other in ("#BOT:another:data", "#BOT:coder:chat", "#BOT:coder", "$secret"):
+        row["handler"]["arguments"][0]["literal"] = other
+        row["scope_contract"]["resources"] = [other]
+        try:
+            local_tool_rows(state, "coder", [ref])
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid local tool scope accepted")
+
 CHAT_CASES = (("CHAT.turns", test_chat_turns),
               ("CHAT.failures", test_chat_failures),
               ("CHAT.history_validation", test_chat_history_validation),
-              ("CHAT.bot_history_binding", test_bot_history_binding))
+              ("CHAT.bot_history_binding", test_bot_history_binding),
+              ("CHAT.local_bot_tool_selection", test_local_bot_tool_selection))
