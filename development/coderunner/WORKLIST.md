@@ -1,3 +1,21 @@
+## P0 implementation preparation — binding migration and acceptance (2026-12-26)
+
+Source evidence from composition.py 5e982fea, onboarding.py 8ed1b0fb, coder/install.json b422f5cf and jeeves_chat/chat.json 90562ebd: QCInputs already resolves ordered prompt references; system prompt LIB is RO, user prompt LIB RW; Coder install references existing system prompts; Jeeves still binds legacy #ROLES:system:jeeves.role. Preserve compatibility while normalizing new bindings.
+
+Proposed migration sequence (not a new canonical contract):
+1. Keep owner-admitted configuration separate from BOT-writable payload; reuse current owner writer and existing exact declaration validation. Do not grant BOT control of its own authority. Exact configuration placement remains an owner/schema question.
+2. Provision selected BOT storage using existing SQLite adapter; reserve SM; migrate history only after validating destination and source, refuse collisions, preserve old data until operator verifies. Update Q binding validation, history consumers, install definitions and projections together.
+3. Bind trusted BOT identity at execution ingress; use existing TER context interface and CS path; deny unsupported delegated mutation paths. Keep human ingress unchanged and Q-free builds independent.
+4. Bind shared memory through actor-local # translation; no global alias rewrite. Reuse existing memory editor.
+5. Populate system prompts as existing JSON string LIB entries; explicit ordered references, no implicit recursive interpretation. Normalize role resolution without duplicate role system.
+6. Gate settings and composer choices by real capabilities; runtime ToolTask and image support are not currently established.
+
+Operator acceptance matrix (not executed): migration preserves exact turns, repeated migration no overwrite, collision rejection, own namespace write, shared memory write, other BOT write denial, SM identity collision rejection, alias/indirect destination rejection, root/tree mutation denial, owner configuration cannot be modified by BOT, nested and deferred context retention, human run unaffected, Q-free boot unchanged, AC active normal authorization, prompt order and start snapshot, shared memory visible to both bots, unsupported tools/images absent from selection.
+
+P0 remains partial: pinned dependency rule bodies and complete module contract coverage not yet inspected; exact BOT configuration placement and full mutation closure unresolved. No runtime tests or source implementation.
+
+---
+
 ## P0 audit continuation — Q, prompt inventory and canonical source constraints (2026-12-26)
 
 - Model/model.cw blob 6c98cabb: AIGMOS19_CW_MODEL 0.6.10, unlocked, exact CW_CORE 1.6.0 pin 3b712798e8a21a15c4981119188f340a335334b7 reopened. Pin selects CCF 2.6.0 e6bc90a1d06542862296ff46ec3c8dc4dacb6fa0, NodeTypes 1.19.0 773db9e7bb1cfb2a9cadfe02741d077b18817e38, Rules 4.4.0 70524fa9c7e3c23fd0650dd0a5a317208b7e06a6. Bundle has immutable flag and unlocked candidate status; do not conflate with validator approval. No repin. Individual spec bodies not reopened in this increment.
