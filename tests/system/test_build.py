@@ -2729,7 +2729,7 @@ def test_metamodule_chat_composition():
     import threading
     import time
     import http.client
-    from AIGMos import build, SOURCE_ROOT, default_exposes, expose_options, edit_local_provider, setup_local_editors
+    from AIGMos import build, SOURCE_ROOT, default_exposes, expose_options, edit_local_provider, setup_local_editors, select_local_q_model
     from system.lib.onboarding import (configuration, import_system_library, provision_user_libraries,
                                        library_bindings, base_library_bindings)
     from system.lib.build.local_profile import Q_CP_ROOTS
@@ -2830,6 +2830,13 @@ def test_metamodule_chat_composition():
         rejects(lambda: edit_local_provider(root, "second", 0), "Invalid local provider alias or port")
         check(json.loads((root / "config/q.json").read_text()) == migrated_q, "Rejected provider edit mutated owner")
         providers = {alias: Provider(alias) for alias in ("ollama", "second")}
+        select_local_q_model(root, "coder", "fixture:second", context=8192, max_tokens=2048,
+                             provider=providers["second"], provider_alias="second")
+        alias_doc = json.loads((root / "config/q.json").read_text())
+        check(alias_doc["profiles"]["default"] == legacy_q["default"]
+              and alias_doc["profiles"]["coder"]["provider"] == "second"
+              and alias_doc["profiles"]["coder"]["digest"] == other_digest,
+              "Model alias creation changed fallback or lost provider pin")
         boot = build(root, q_provider=providers)
         errors = []
         finished = threading.Event()
@@ -2885,6 +2892,11 @@ def test_metamodule_chat_composition():
                 check(request("/rest/panel/999/send", "bad")[0] == 404, "Unknown panel admitted")
                 check(request(cs + "execute", "run set $fixture 42")[0] == 200, "CS command not dispatched")
                 check(request(viewer + "execute", "run get $fixture")[0] != 200, "Viewer acquired CS write")
+                status, payload = request(tools + "tool_commands")
+                check(status == 200 and {"get", "ls", "cat"}.issubset(json.loads(payload))
+                      and not {"set", "delete", "qc", "run"}.intersection(json.loads(payload)),
+                      "Tool handler command inventory did not honor effects")
+                check(request(mcp_route + "tool_commands")[0] != 200, "MCP acquired tool handler inventory")
                 status, payload = request(tools + "tool-example")
                 check(status == 200 and json.loads(payload)["id"] == "jeeves_chat:example",
                       "Owned tool starter")
@@ -2928,7 +2940,16 @@ def test_metamodule_chat_composition():
                       "Owned prompt save")
                 check(request(prompts + "prompt_save", {"name":"system.development","text":"bad"})[0] != 204,
                       "System prompt mutable")
+                check(request(prompts + "prompt_save", {"name":"group:nested","text":"NESTED"})[0] == 204,
+                      "Nested prompt save")
+                status, payload = request(prompts + "prompts")
+                check(status == 200 and "group:nested" in json.loads(payload)["names"], "Nested prompt inventory")
+                check(json.loads(request(prompts + "prompt_read-" + "group:nested".encode("ascii").hex())[1]) == "NESTED",
+                      "Nested prompt read")
+                check(request(prompts + "prompt_bind", "group:nested")[0] == 204, "Nested prompt binding")
+                check(request(prompts + "prompt_delete", "group:nested")[0] != 204, "Active nested prompt deleted")
                 check(request(prompts + "prompt_bind", "fixture")[0] == 204, "Prompt binding")
+                check(request(prompts + "prompt_delete", "group:nested")[0] == 204, "Nested prompt delete")
                 status, payload = request(prompts + "prompts")
                 check(status == 200 and json.loads(payload)["active"] == "fixture", "Prompt inventory")
                 check(request(prompts + "prompt_delete", "fixture")[0] != 204, "Active prompt deleted")
@@ -2985,6 +3006,17 @@ def test_metamodule_chat_composition():
                 check(status == 200 and [row["alias"] for row in json.loads(payload)] == ["ollama", "second"],
                       "Provider aliases missing")
                 check(request(provider + "providers")[0] == 200, "Independent provider panel unavailable")
+                status, payload = request(provider + "queue_aliases")
+                check(status == 200 and json.loads(payload) == [
+                    {"alias":"coder","provider":"second","model":"fixture:second","num_ctx":8192,"max_tokens":2048},
+                    {"alias":"default","provider":"ollama","model":"fixture","num_ctx":4096,"max_tokens":1024}],
+                      "Model alias inventory")
+                check(json.loads(request(provider + "alias-models-second")[1]) == ["fixture:second"],
+                      "Model alias selected provider inventory")
+                check(request(provider + "alias-models-unselected")[0] != 200,
+                      "Alias editor unselected provider")
+                check(request(provider + "queue_aliases", {"alias":"bad"})[0] != 204,
+                      "Browser mutated offline profile owner")
                 check(request(provider + "send", "bad")[0] != 204, "Provider panel admitted chat command")
                 status, payload = request(settings + "models-second")
                 check(status == 200 and json.loads(payload) == ["fixture:second"], "Wrong provider inventory")

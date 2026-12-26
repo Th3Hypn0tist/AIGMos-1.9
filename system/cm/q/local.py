@@ -1,11 +1,14 @@
 # deps: []
-# libs: []
+# libs: ["SYMBOL_SYNTAX"]
 # target: CP
 """Explicit single-operator Q context for AC-free local BOOT.
 
 No IAM identity, policy, credentials or AC emulation. The host chooses
 the only chat bindings and model resources. Never selected with AC.
 """
+from system.lib.contracts.symbol_syntax import is_hierarchical_name
+
+
 class LocalQContext:
     def __init__(self, execute, restricted, commands, resources, inputs, outputs, prompt_scopes=(),
                  providers=("ollama",)):
@@ -22,7 +25,7 @@ class LocalQContext:
         for scope in self._prompt_scopes:
             if target.startswith(scope + ":"):
                 name = target[len(scope) + 1:]
-                return 1 <= len(name) <= 64 and all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in name)
+                return is_hierarchical_name(name)
         return False
 
     def capture_deferred(self, name):
@@ -38,6 +41,14 @@ class LocalQContext:
             raise ValueError("Unselected local chat model")
         return _LocalJob(self, model_resource)
 
+    def capture_ordered_qc(self, name, model_resource, target, refs):
+        """The local operator selects exact read/write references, not the model."""
+        if name != "qc" and not name.startswith("qc."):
+            raise ValueError("Unselected ordered QC command")
+        job = self.capture_chat(name, model_resource)
+        job._qc_target, job._qc_refs = target, frozenset(refs)
+        return job
+
     def current_identity(self):
         return "local-operator"
 
@@ -52,6 +63,7 @@ class _LocalJob:
         self._context = context
         self._model_resource = model_resource
         self._active = True
+        self._qc_target, self._qc_refs = None, frozenset()
 
     def valid(self):
         return self._active
@@ -60,6 +72,8 @@ class _LocalJob:
         return self._active and name in ("get", "set")
 
     def authorize(self, action, resource):
+        if self._qc_target is not None and action == "write":
+            return self._active and resource == self._qc_target
         if action == "infer" and self._model_resource is not None:
             return self._active and resource == self._model_resource
         return self._active and self._context.authorize_resource(action, resource)
@@ -67,9 +81,11 @@ class _LocalJob:
     def execute(self, line, restricted=False):
         head, _, rest = line.partition(" ")
         target, _, value = rest.partition(" ")
-        if self._active and head == "get" and not value and self._context.can_read(target):
+        readable = target in self._qc_refs if self._qc_target is not None else self._context.can_read(target)
+        writable = target == self._qc_target if self._qc_target is not None else target in self._context._outputs
+        if self._active and head == "get" and not value and readable:
             return self._context._restricted(line)
-        if self._active and not restricted and head == "set" and target in self._context._outputs and value:
+        if self._active and not restricted and head == "set" and writable and value:
             return self._context._execute(line)
         raise ValueError("Unselected local Q operation")
 

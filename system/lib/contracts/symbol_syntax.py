@@ -38,3 +38,10 @@ def is_symbol_reference(text, roots=LEGACY_REFERENCE_ROOTS):
     except ValueError:
         return False
     return all(is_reference_segment(part) for part in parts)
+
+def is_hierarchical_name(value, max_length=256, max_segment=64):
+    """Colon-separated owned names, distinct from dotted document members."""
+    alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
+    return (type(value) is str and 1 <= len(value) <= max_length
+            and all(0 < len(part) <= max_segment and all(c in alphabet for c in part)
+                    for part in value.split(":")))

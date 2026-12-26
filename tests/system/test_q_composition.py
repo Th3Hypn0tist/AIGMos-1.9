@@ -159,6 +159,11 @@ def test_boot():
             assert boot.execute("get $Q:ch","session-u").value=={
                 "1":{"prompt":"changed","response":"answer","done":1}}
             assert len(provider.trace)==2
+            job=boot.execute("qc $out $text $definition $text","session-u").require_success()
+            advance(boot)
+            assert job.poll().require_success().value is False
+            assert provider.trace[2]["input"] == {
+                "TEXT":'changed\n\n{"ids":["b"]}\n\nchanged', "DEFINITION":{"ids":["b"]}}
         finally:
             boot.close()
 

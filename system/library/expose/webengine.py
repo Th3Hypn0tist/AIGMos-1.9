@@ -154,7 +154,7 @@ try {
 
 _SITE_PROJECTORS = br"""import { mountDefinitionEditor, commandArguments } from './definition-editor.js';
 
-function mountScopedEditor(slot,request,mode){
+function mountScopedEditor(slot,request,mode,commandChoices=false){
   const title=mode==='tool'?'Tool Editor':'MCP Editor';
   const options={title,list:()=>request(mode+'s'),
     read:name=>request(mode+'-'+(mode==='tool'?name.replaceAll(':','.'):name)),
@@ -162,7 +162,8 @@ function mountScopedEditor(slot,request,mode){
     remove:name=>request(mode+'_delete',name)};
   if(mode==='mcp')options.discover=name=>request('mcp_discover',name);
   else {
-    options.mapping=commandArguments;options.hierarchy=true;options.maxName=256;
+    options.mapping=commandChoices?{...commandArguments,choices:()=>request('tool_commands')}:commandArguments;
+    options.hierarchy=true;options.maxName=256;
     options.validateName=name=>name.length<=256&&name.split(':').every(part=>/^[A-Za-z0-9_-]{1,64}$/.test(part));
   }
   mountDefinitionEditor(slot,options);
@@ -203,15 +204,72 @@ function mountProviderEditor(slot,request,before=null){
     return box;
   }
 
+function mountQueueAliases(slot,request){
+  const box=document.createElement('details'), summary=document.createElement('summary');
+  summary.textContent='Model aliases';box.open=true;
+  const pick=document.createElement('select'), name=document.createElement('input'),
+    providers=document.createElement('select'), models=document.createElement('select'),
+    context=document.createElement('input'), output=document.createElement('input'),
+    prepare=document.createElement('button'), command=document.createElement('textarea'), status=document.createElement('p');
+  const label=(title,control)=>{const field=document.createElement('label');field.textContent=title;field.append(control);return field;};
+  name.maxLength=64;
+  for(const [input,max] of [[context,16777216],[output,1048576]]){input.type='number';input.min=1;input.max=max;input.step=1;}
+  command.readOnly=true;command.rows=3;status.setAttribute('role','status');
+  prepare.textContent='Prepare owner command';
+  box.append(summary,label('Configured model alias',pick),label('Alias',name),label('Provider',providers),
+    label('Installed model',models),label('Context',context),label('Output limit',output),prepare,command,status);
+  slot.append(box);
+  let rows=[], generation=0, ready=false;
+  async function inventory(wanted){
+    const sequence=++generation;ready=false;prepare.disabled=true;models.disabled=true;command.value='';
+    try{
+      const names=await request('alias-models-'+providers.value);
+      if(sequence!==generation)return;
+      models.replaceChildren(...names.map(model=>new Option(model,model)));
+      if(names.includes(wanted))models.value=wanted;
+      ready=names.length>0;
+      status.textContent=ready?'Stop AIGMos before applying the owner command. Chat history is not modified.':'No installed model';
+    }catch(error){if(sequence===generation)status.textContent=error.message;}
+    finally{if(sequence===generation){models.disabled=false;prepare.disabled=!ready;}}
+  }
+  async function fill(){
+    const row=rows.find(item=>item.alias===pick.value);
+    const base=row??rows.find(item=>item.alias==='default');
+    if(!base)return;
+    name.value=row?row.alias:'';providers.value=base.provider;context.value=base.num_ctx;output.value=base.max_tokens;
+    await inventory(base.model);
+  }
+  pick.onchange=fill;providers.onchange=()=>inventory('');
+  for(const control of [name,context,output,models])control.oninput=()=>{command.value='';};
+  const quote=value=>"'"+String(value).replaceAll("'","'\\"+"'"+ "'")+"'";
+  prepare.disabled=true;
+  prepare.onclick=()=>{
+    const ctx=context.valueAsNumber,max=output.valueAsNumber;
+    if(!ready||!/^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$/.test(name.value)||['cancel','status'].includes(name.value)
+        ||!models.value||!Number.isInteger(ctx)||!Number.isInteger(max)||ctx<1||ctx>16777216||max<1||max>1048576||max>ctx){
+      status.textContent='Invalid alias or token budgets';return;
+    }
+    command.value='python3 AIGMos.py --q-alias '+quote(name.value)+' '+quote(models.value)+
+      ' --q-provider-name '+quote(providers.value)+' --chat-context '+ctx+' --chat-max-tokens '+max;
+  };
+  (async()=>{try{
+    rows=await request('queue_aliases');const endpoints=await request('providers');
+    pick.replaceChildren(new Option('New alias',''),...rows.map(row=>new Option(row.alias,row.alias)));
+    providers.replaceChildren(...endpoints.map(row=>new Option(row.alias,row.alias)));
+    pick.value='default';await fill();
+  }catch(error){status.textContent=error.message;}})();
+}
+
 function mountPromptEditor(slot,request){
   let active='';
   const activeLabel=document.createElement('p');slot.append(activeLabel);
   mountDefinitionEditor(slot,{
-    title:'Prompt Editor',format:value=>value,parse:text=>text,
+    title:'Prompt Editor',format:value=>value,parse:text=>text,hierarchy:true,maxName:256,
+    validateName:name=>name.length<=256&&name.split(':').every(part=>/^[A-Za-z0-9_-]{1,64}$/.test(part)),
     list:async()=>{const data=await request('prompts');active=data.active;
       activeLabel.textContent='Active: '+(active||'none');
       return data.names.map(name=>({name,read_only:name==='system.development'}));},
-    initial:()=>active,read:(name,row)=>row?request('prompt-'+name):'',
+    initial:()=>active,read:(name,row)=>row?request('prompt_read-'+Array.from(name,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('')):'',
     save:(name,text)=>request('prompt_save',{name,text}),
     remove:name=>request('prompt_delete',name),
     actions:[{label:'Bind to chat',run:name=>request('prompt_bind',name)},
@@ -265,7 +323,7 @@ async function siteRequest(route,operation,value){
 }
 export function mountSiteProjector(slot, spec) {
   const request=(operation,value)=>siteRequest(spec.route,operation,value);
-  if(spec.kind==='provider_alias'){mountProviderEditor(slot,request).open=true;return true;}
+  if(spec.kind==='provider_alias'){mountProviderEditor(slot,request).open=true;if(spec.queue_aliases)mountQueueAliases(slot,request);return true;}
   if(spec.kind==='prompt_editor'){mountPromptEditor(slot,request);return true;}
   if(spec.kind==='routine_editor'){mountRoutineEditor(slot,request);return true;}
   if(spec.kind==='chat_navigation'){
@@ -285,7 +343,7 @@ export function mountSiteProjector(slot, spec) {
     refresh();setInterval(refresh,1000);return true;
   }
   if(spec.kind==='tool_editor'||spec.kind==='mcp_editor'){
-    mountScopedEditor(slot,request,spec.kind.split('_')[0]);return true;
+    mountScopedEditor(slot,request,spec.kind.split('_')[0],spec.command_choices);return true;
   }
   if(spec.kind==='symbolviewer'){
     const view=document.createElement('div');slot.classList.add('wg-symbolviewer');view.className='wg-conversation-log';view.setAttribute('role','log');slot.append(view);

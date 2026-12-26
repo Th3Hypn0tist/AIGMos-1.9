@@ -19,12 +19,12 @@ export const commandArguments = Object.freeze({
 });
 
 function mountBindings(host, spec, read, write) {
-  const bar=make('div'), head=control('input'), count=control('input'), rows=make('div'), preview=make('pre');
+  const bar=make('div'), head=control(spec.choices?'select':'input'), count=control('input'), rows=make('div'), preview=make('pre');
   bar.className='wg-definition-heading';count.type='number';count.min=0;count.max=spec.max;count.step=1;
   rows.className='wg-definition-bindings';preview.setAttribute('aria-label','Command preview');
   bar.append(field('CS command',head),field('Argument count',count));
   host.append(bar,rows,field('Preview',preview));
-  let value=null, owner=null, disabled=true;head.disabled=count.disabled=true;host.hidden=true;
+  let value=null, owner=null, disabled=true, choices=null;head.disabled=count.disabled=true;host.hidden=true;
   const show=()=>{preview.textContent=owner
     ? [owner[spec.head],...owner[spec.list].map(row=>object(row)&&Object.keys(row).length===1
       ? ('literal' in row?row.literal:'<'+Object.values(row)[0]+'>'):'<?>')].join(' ') : '';};
@@ -45,6 +45,20 @@ function mountBindings(host, spec, read, write) {
       line.append(field('Argument '+(index+1),input),field('Binding',binding));rows.append(line);
     });
   }
+  function renderHead(){
+    const current=owner?.[spec.head]??'';
+    if(spec.choices){
+      const available=choices??[];
+      head.replaceChildren(...available.map(choice=>new Option(choice,choice)));
+      if(!available.includes(current))head.append(new Option(current+' (unavailable)',current));
+    }
+    head.value=current;
+    head.disabled=disabled||Boolean(spec.choices&&!choices);
+  }
+  if(spec.choices)Promise.resolve().then(()=>spec.choices()).then(rows=>{
+    if(!Array.isArray(rows)||rows.some(row=>typeof row!=='string'))throw Error('Invalid command inventory');
+    choices=rows;renderHead();
+  }).catch(()=>{choices=[];renderHead();});
   function load(){
     try{
       value=read();owner=spec.owner.reduce((node,key)=>object(node)?node[key]:null,value);
@@ -53,9 +67,9 @@ function mountBindings(host, spec, read, write) {
     }catch{owner=null;}
     host.hidden=!owner;
     if(!owner){rows.replaceChildren();return;}
-    head.value=owner[spec.head];count.value=owner[spec.list].length;render();show();
+    renderHead();count.value=owner[spec.list].length;render();show();
   }
-  head.oninput=()=>{owner[spec.head]=head.value;write(value);show();};
+  head.oninput=()=>{if(!owner||disabled)return;owner[spec.head]=head.value;write(value);show();};
   count.onchange=()=>{
     if(!owner||disabled)return;
     const n=count.valueAsNumber, data=owner[spec.list];
@@ -64,7 +78,7 @@ function mountBindings(host, spec, read, write) {
     while(data.length<n)data.push({[spec.kinds[0]]:''});
     data.length=n;write(value);render();show();
   };
-  return {load,disable(on){if(disabled===on)return;disabled=on;head.disabled=count.disabled=on;render();}};
+  return {load,disable(on){if(disabled===on)return;disabled=on;count.disabled=on;renderHead();render();}};
 }
 
 export function mountDefinitionEditor(host, options) {

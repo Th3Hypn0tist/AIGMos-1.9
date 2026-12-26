@@ -216,7 +216,78 @@ def test_cancel_close():
     assert result.poll().is_failure() and not service._actors
 
 
-QC_SERVICE_CASES = (("QC_SERVICE.ingress", test_ingress),
+def test_local_ordered_qc():
+    """Local operator chooses exact refs; one request, no role/history/tool grant."""
+    from system.cm.q.local import LocalQContext
+    from system.cm.q.composition import SelectedQ
+    trace = []
+    digest = "a" * 64
+    profile = {"provider": "ollama", "model": "fixture", "digest": digest,
+               "timeout_seconds": 10, "max_tokens": 128, "num_ctx": 1024,
+               "stream": False, "think": False, "view_thinking": False}
+    config = {"state": {"backend": "mem", "bindings": {"$MEM": {"adapter": "mem", "config": {}}}},
+              "event": {"capacity": 4}, "runner": {"capacity": 4}, "ac": {"enabled": False}}
+
+    class Provider:
+        def check_pin(self, row):
+            return row["model"] == "fixture" and row["digest"] == digest
+
+        def invoke(self, request, deadline):
+            raise AssertionError("Structured provider path selected")
+
+        def chat(self, request, deadline):
+            trace.append(request)
+            return {"request_id": request["request_id"], "model": "fixture",
+                    "digest": digest, "text": "exact output"}
+
+    def resource(kind, value):
+        return "model:" + value["provider"] + ":" + value["model"] + ":" + value["digest"] if kind == "model" else value
+
+    service = SelectedQ({"ollama": Provider()}, {"ollama": "local"}, Roles({}), {},
+                        resource, lambda *args: True, ordered_qc_aliases=("default", "coder"))
+
+    def restore(state, components):
+        state.set("$first", "old")
+        state.set("$second", {"task": "build"})
+        state.set("$out", "original")
+        return {}, {}, {}
+
+    def local_setup(registry, execute, restricted, components, errors):
+        context = LocalQContext(execute, restricted, ("qc", "qc.default", "qc.coder"),
+                                (), (), ())
+        service(registry, context, components, errors)
+        return service
+
+    boot = Boot("CP", ".", ("$MEM",), (), "$MEM", {"mem": (mem, ("storage", "navigation"))},
+                None, restore, lambda *args: True, owners={"q": service.validator()},
+                reader=lambda path: json.dumps({"default": profile, "coder": profile}
+                    if path.endswith("/config/q.json") else config),
+                script_reader=lambda root: None,
+                contextual_command_setup=lambda registry, raw, ter, expose, config, components, errors, execute, authorize:
+                    register(registry, errors, raw, ter, expose),
+                local_deferred_setup=local_setup)
+    try:
+        boot.start()
+        assert boot.execute("qc.coder $out literal").is_failure()
+        missing = boot.execute("qc.coder $out $missing").require_success()
+        advance(boot)
+        assert missing.poll().is_failure() and not trace
+        assert boot.execute("get $out").value == "original"
+        job = boot.execute("qc.coder $out $first $second $first").require_success()
+        boot.execute('set $first "new"').require_success()
+        advance(boot)
+        assert job.poll().require_success().value == "exact output"
+        assert boot.execute("get $out").value == "exact output"
+        assert len(trace) == 1
+        assert trace[0]["role"] == {"system": ""}
+        assert trace[0]["messages"] == [{"role": "user", "content": 'new\n\n{"task":"build"}\n\nnew'}]
+        assert boot.execute("get $Q:ch").is_failure()
+    finally:
+        boot.close()
+
+
+QC_SERVICE_CASES = (("QC_SERVICE.local_ordered", test_local_ordered_qc),
+                    ("QC_SERVICE.ingress", test_ingress),
                     ("QC_SERVICE.revocation", test_revocation),
                     ("QC_SERVICE.runner", test_runner),
                     ("QC_SERVICE.cancel_close", test_cancel_close))

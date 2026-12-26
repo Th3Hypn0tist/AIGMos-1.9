@@ -11,16 +11,57 @@ queue ownership and publication remain on the scheduler owner thread.
 """
 import time
 from system.lib.provider_flow import drive
-from system.hc.cs.parser import parse_line
+from system.hc.cs.parser import parse_line, parse_arguments
 from system.hc.cs.outcome import Outcome, failure, success
 from system.lib.contracts.errors import Error
 from system.lib.structured import check_schema, decode, encode, validate, _json_value
 
 
+def address(value):
+    return (type(value) is str and len(value) > 1 and value[0] in "$#"
+            and all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.:" for c in value[1:])
+            and all(value[1:].split(":")))
+
+
+def ordered_references(raw, minimum=1):
+    refs = parse_arguments(raw, min_args=minimum, max_args=65)
+    if not all(address(ref) for ref in refs):
+        raise ValueError("QC requires exact prompt references")
+    return refs
+
+
+def compose_prompts(refs, read):
+    """Preserve argument order; text is exact and structured values are JSON."""
+    parts, total = [], 0
+    for ref in refs:
+        value = read(ref)
+        part = value if type(value) is str else encode(value)
+        total += len(part.encode("utf-8")) + (2 if parts else 0)
+        if total > 262144:
+            raise ValueError("QC prompt exceeds bound")
+        parts.append(part)
+    text = "\n\n".join(parts)
+    if not text.strip():
+        raise ValueError("QC prompt is empty")
+    return text
+
+
+def plain_response(job, profile, response):
+    if (type(response) is not dict or set(response) not in
+            ({"request_id", "model", "digest", "text"},
+             {"request_id", "model", "digest", "text", "usage"})
+            or type(response["request_id"]) is not int
+            or response["request_id"] != job.number
+            or response["model"] != profile["model"]
+            or response["digest"] != profile["digest"]):
+        raise ValueError("Invalid correlated plain response")
+    return response["text"]
+
+
 class Worker:
     def __init__(self, queue, profiles, roles, providers, prepare, authorize,
                  resolve_symbol, validate_result, publish, errors, clock=None, tasks=None, chats=None, tool_tasks=None, tool_dispatch=None,
-                 chat_tools=None, qc_tools=None, live_open=None):
+                 chat_tools=None, qc_tools=None, live_open=None, ordered_qc_aliases=()):
         if (type(providers) is not dict
                 or any(not callable(getattr(p, "check_pin", None))
                        or not (callable(getattr(p, "invoke", None))
@@ -45,6 +86,7 @@ class Worker:
         self._live_open = live_open
         self._chat_tools = {} if chat_tools is None else dict(chat_tools)
         self._qc_tools = {} if qc_tools is None else dict(qc_tools)
+        self._ordered_qc = frozenset(ordered_qc_aliases)
         self._chats = {} if chats is None else dict(chats)
         self._tasks = {} if tasks is None else dict(tasks)
         if any(alias not in profiles.aliases() or not all(callable(getattr(task, name, None))
@@ -90,6 +132,10 @@ class Worker:
                 return number, outcome
             if job.family != "qc":
                 self._fail("Q_FAMILY")
+            if job.alias in self._ordered_qc:
+                outcome = yield from self._ordered(job)
+                status = "ok"
+                return number, outcome
             profile = self._profiles.resolve(job.alias)
             provider = self._providers.get(profile["provider"])
             if provider is None:
@@ -205,6 +251,44 @@ class Worker:
             self._queue.finish(job, status)
 
 
+    def _ordered(self, job):
+        """One stateless local QC request in the existing worker and queue."""
+        profile = dict(job.profile) if job.profile is not None else self._profiles.resolve(job.alias)
+        profile["stream"] = False
+        provider = self._providers.get(profile["provider"])
+        if not callable(getattr(provider, "chat", None)):
+            self._fail("Q_PROVIDER")
+        deadline = self._clock() + profile["timeout_seconds"]
+        _, raw = parse_line(job.line)
+        target, *refs = ordered_references(raw, minimum=2)
+        plan = {"target": target}
+        self._allowed(job, "start", profile, plan)
+        prompt = compose_prompts(refs, lambda ref: self._resolve(job, ref))
+        if (yield (provider.check_pin, (dict(profile),))) is not True:
+            self._fail("Q_MODEL_PIN")
+        self._allowed(job, "submit", profile, plan)
+        self._check_deadline(deadline)
+        request = {"request_id": job.number, "profile": dict(profile),
+                   "role": {"system": ""},
+                   "messages": [{"role": "user", "content": prompt}]}
+        response = yield (provider.chat, (decode(encode(request)), deadline))
+        self._check_deadline(deadline)
+        try:
+            text = plain_response(job, profile, response)
+            if (type(text) is not str or not text.strip()
+                    or len(text.encode("utf-8")) > 262144
+                    or any(mark in text.lower() for mark in ("<think>", "</think>"))):
+                raise ValueError("Invalid QC output")
+        except ValueError:
+            self._fail("Q_CORRELATION")
+        if (yield (provider.check_pin, (dict(profile),))) is not True:
+            self._fail("Q_MODEL_PIN")
+        if self._validate(decode(encode(plan)), text) is not True:
+            self._fail("Q_RESULT")
+        self._allowed(job, "complete", profile, plan)
+        self._check_deadline(deadline)
+        return self._publish(job, target, text).require_success()
+
     def _chat(self, job):
         binding = self._chats.get(job.alias)
         if binding is None:
@@ -274,13 +358,9 @@ class Worker:
             response = {"request_id": job.number, "model": profile["model"],
                         "digest": profile["digest"], "text": value}
         self._check_deadline(deadline)
-        if (type(response) is not dict or set(response) not in
-                ({"request_id", "model", "digest", "text"},
-                 {"request_id", "model", "digest", "text", "usage"})
-                or type(response["request_id"]) is not int
-                or response["request_id"] != job.number
-                or response["model"] != profile["model"]
-                or response["digest"] != profile["digest"]):
+        try:
+            plain_response(job, profile, response)
+        except ValueError:
             self._fail("Q_CORRELATION")
         if (yield (provider.check_pin, (dict(profile),))) is not True:
             self._fail("Q_MODEL_PIN")

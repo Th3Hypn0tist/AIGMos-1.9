@@ -4,7 +4,17 @@
 """Validate and save an inert Tool V1 definition, never grant or invoke."""
 from system.hc.cs.outcome import success
 from system.lib.structured import decode
-from system.lib.tools import Tools
+from system.lib.tools import Tools, _segment
+
+
+def allowed_handler(registry, name):
+    return (type(name) is str and all(_segment(part) for part in name.split("."))
+            and registry.effect(name) in ("read", "compute", "result"))
+
+
+def handler_inventory(registry):
+    """Selected effect-class inventory; descriptors still need owner validation."""
+    return [name for name in registry.names() if allowed_handler(registry, name)]
 
 
 def save(errors, state, registry, ref, row, context):
@@ -14,7 +24,7 @@ def save(errors, state, registry, ref, row, context):
                 ref[3:].split(":")[0].casefold() == "system"):
             raise ValueError("System tools are read only")
         selected = Tools({ref: row}).resolve(ref)
-        if registry.effect(selected["handler"]["ref"]) not in ("read", "compute", "result"):
+        if not allowed_handler(registry, selected["handler"]["ref"]):
             raise ValueError("Tool handler is not selected read/compute/result CS")
     except (ValueError, KeyError, TypeError):
         errors.fail("TOOL_DEFINITION", "Tool definition rejected", "TOOL", cs=context)

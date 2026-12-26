@@ -499,9 +499,9 @@ def local_chat_selection(root, modules, provider=None):
     from system.cm.q.service import address
 
     try:
-        specs, _ = local_owner(local_q_document(root))
+        specs, defaults = local_owner(local_q_document(root))
     except FileNotFoundError:
-        specs = {"ollama": {"type": "ollama", "port": 11434}}
+        specs, defaults = {"ollama": {"type": "ollama", "port": 11434}}, {}
     providers = local_provider_adapters(specs, provider)
     roles = Roles.from_roots(SOURCE_ROOT / "system/library/roles", None)
     bindings, chats = {}, {}
@@ -547,6 +547,7 @@ def local_chat_selection(root, modules, provider=None):
         raise ValueError("Unselected local Q resource")
     q = SelectedQ(providers, {alias: "local" for alias in specs}, roles, {}, resource,
                   lambda plan, value: True, chats=bindings, parallelism=1,
+                  ordered_qc_aliases=tuple(sorted(defaults)),
                   backend_groups={alias: "local" for alias in specs})
     q.local_provider_specs = specs
     return q, chats
@@ -572,6 +573,10 @@ def attach_local_q(q, chats, registry, execute, restricted, components, errors, 
         if row.get("prompt_scope"):
             inputs.update((row["prompt_selection"], "#P:system:development"))
             scopes.add(row["prompt_scope"])
+    for alias in q.ordered_qc_aliases:
+        commands.add("qc." + alias)
+        if alias == "default":
+            commands.add("qc")
     context = LocalQContext(execute, restricted, commands, resources, inputs, outputs, scopes,
                             providers=q.locality)
 
@@ -603,7 +608,8 @@ def local_site_sharing(sharing):
 
 
 def make_site_projection(source, port, errors, execute, restricted, target, chats, jobs, sharing=None, models=None,
-                         model_profile=None, model_select=None, provider_specs=None, definitions_enabled=False):
+                         model_profile=None, model_select=None, provider_specs=None, definitions_enabled=False,
+                         queue_profiles=None, tool_commands=None):
     from system.library.expose.site_projection import SiteProjection
     from system.library.expose.webengine import public_assets
     from system.view.engine import resolve_template, parse_layout
@@ -628,7 +634,7 @@ def make_site_projection(source, port, errors, execute, restricted, target, chat
                           lambda site, projectors: public_assets(source, site=site, projectors=projectors),
                           {alias: row for alias, row in chats.items()
                            if row["root"] == "$Q:" + target[len("#SITE:"):]}, jobs, local_site_sharing(sharing), models,
-                           model_profile, model_select, provider_specs, definitions_enabled)
+                           model_profile, model_select, provider_specs, definitions_enabled, queue_profiles, tool_commands)
 
 
 def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provider=None):
@@ -658,6 +664,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
     setup_enabled = False
     install_enabled = False
     initial_script = []
+    tool_commands = None
     q, chats = local_chat_selection(root, chat_modules, q_provider) if chat_modules else (None, {})
     jobs = {}
     from system.library.commands.install import bind as bind_install, installed_definitions, installed_views
@@ -690,12 +697,13 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
 
     def commands(registry, state, ter, expose, config, components,
                  errors, execute, authorize):
-        nonlocal setup_enabled, install_enabled
+        nonlocal setup_enabled, install_enabled, tool_commands
         from system.library.commands.help import register as register_help
         editors_enabled = set(library_bindings()).issubset(config["state"]["bindings"])
         writers = {}
         if editors_enabled:
-            from system.library.commands.tool.save import save as save_tool
+            from system.library.commands.tool.save import save as save_tool, handler_inventory
+            tool_commands = lambda: handler_inventory(registry)
             from system.library.commands.mcp.save import save as save_mcp
             writers = {
                 "#T": lambda ref, value, context: save_tool(errors, state, registry, ref, value, context),
@@ -806,7 +814,9 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 result[name] = make_site_projection(SOURCE_ROOT, port, errors, execute, restricted,
                     rows[name]["site"], chats, jobs, expose_sharing(rows[name].get("sharing", {})),
                     inventory, q.resolve_chat_profile, select_model, q.local_provider_specs,
-                    set(library_bindings()).issubset(config["state"]["bindings"])).binding
+                    set(library_bindings()).issubset(config["state"]["bindings"]),
+                    lambda: {alias: q.profiles.resolve(alias) for alias in q.profiles.aliases()},
+                    tool_commands).binding
             elif rows[name].get("authoring") is True:
                 result[name] = make_definition_projection(root, SOURCE_ROOT, port, errors, execute, restricted).binding
             else:
@@ -1091,17 +1101,23 @@ def edit_local_provider(root, alias, port):
     write_local_q_owner(root, original, updated)
 
 
-def select_local_q_model(root, alias, model, *, context=None, max_tokens=None, provider=None):
+def select_local_q_model(root, alias, model, *, context=None, max_tokens=None, provider=None, provider_alias=None):
     """Explicit offline Q-owner default-model edit; never callable from WebEngine."""
     from system.cm.q.profiles import Profiles
+    from system.cm.q.queue import alias_name
+    if not alias_name(alias) or alias in ("status", "cancel") or len(alias) > 64:
+        raise ValueError("Invalid Q alias")
     original, specs, defaults = editable_local_q_owner(root)
     locality = {name: "local" for name in specs}
-    profile = Profiles(defaults, locality).resolve(alias)
-    adapter = local_provider_adapters(specs)[profile["provider"]] if provider is None else provider
+    profile = Profiles(defaults, locality).resolve(alias if alias in defaults else "default")
+    selected = profile["provider"] if provider_alias is None else provider_alias
+    if selected not in specs:
+        raise ValueError("Unselected local provider")
+    adapter = local_provider_adapters(specs)[selected] if provider is None else provider
     matches = [digest for name, digest in adapter.installed() if name == model]
     if len(matches) != 1:
         raise ValueError("Select an exact installed local Ollama model")
-    row = dict(defaults[alias], model=model, digest=matches[0])
+    row = dict(defaults.get(alias, defaults["default"]), provider=selected, model=model, digest=matches[0])
     if context is not None:
         row["num_ctx"] = context
     if max_tokens is not None:
@@ -1124,12 +1140,12 @@ def main(argv=None):
     parser.add_argument("--chat-context", type=int, default=None)
     parser.add_argument("--chat-max-tokens", type=int, default=None)
     parser.add_argument("--q-models", action="store_true", help="List installed models from a selected local provider")
-    parser.add_argument("--q-provider-name", help="Provider alias for --q-models")
+    parser.add_argument("--q-provider-name", help="Provider alias for --q-models or --q-alias")
     parser.add_argument("--q-providers", action="store_true", help="List selected local provider aliases")
     parser.add_argument("--q-provider", nargs=2, metavar=("ALIAS", "PORT"),
                         help="Offline Q owner edit: create/update loopback Ollama provider alias")
     parser.add_argument("--q-default-model", "--q-alias", dest="q_alias", nargs=2, metavar=("QUEUE", "MODEL"),
-                        help="Offline Q owner edit: repin a boot fallback to an installed model")
+                        help="Offline Q owner edit: create or repin a queue alias to an installed model")
     parser.add_argument("--root", default=str(SOURCE_ROOT),
                         help="Installation root containing config/config.json, config/exposes.json and optional boot.cs")
     args = parser.parse_args(argv)
@@ -1144,8 +1160,8 @@ def main(argv=None):
         if sum((args.setup_chat is not None, args.setup_editors, args.q_alias is not None, args.q_models,
                 args.q_providers, args.q_provider is not None)) > 1:
             parser.error("Select one owner operation")
-        if args.q_provider_name is not None and not args.q_models:
-            parser.error("--q-provider-name requires --q-models")
+        if args.q_provider_name is not None and not (args.q_models or args.q_alias is not None):
+            parser.error("--q-provider-name requires --q-models or --q-alias")
         if args.q_models or args.q_alias is not None or args.q_providers or args.q_provider is not None:
             try:
                 if args.q_provider is not None:
@@ -1168,8 +1184,8 @@ def main(argv=None):
                             print(model + " " + digest)
                 else:
                     select_local_q_model(root, *args.q_alias, context=args.chat_context,
-                                         max_tokens=args.chat_max_tokens)
-                    print("Q boot fallback selected. Restart ordinary AIGMos to apply; chat overrides and history are unchanged.")
+                                         max_tokens=args.chat_max_tokens, provider_alias=args.q_provider_name)
+                    print("Q boot alias selected. Restart ordinary AIGMos to apply; chat overrides and history are unchanged.")
             except (OSError, ValueError, TypeError, KeyError) as error:
                 print("ERROR: Q owner: " + str(error), file=sys.stderr)
                 return 1

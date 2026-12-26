@@ -11,6 +11,7 @@ config/q.json validation; family selection is trusted composition.
 from system.cm.q.queue import alias_name
 from system.cm.q.profiles import Profiles
 from system.cm.q.service import QCService, address
+from system.cm.q.worker import ordered_references, compose_prompts
 from system.cm.q.chat import Chat
 from system.cm.q.tool_task import ToolTask
 from system.lib.structured import check_schema, decode, encode
@@ -40,13 +41,15 @@ class QCInputs:
         return dict(self._rows[alias])
 
     def __call__(self, alias, prompt, read):
-        if alias not in self._rows or not address(prompt):
-            raise ValueError("QC requires a selected binding and TEXT reference")
+        if alias not in self._rows:
+            raise ValueError("QC requires a selected binding")
+        refs = ordered_references(prompt)
         row = self.binding(alias)
-        # Both inputs resolve through the original actor's guarded CS
-        # at dequeue; neither is an instruction or configuration source.
+        # Ordered prompt parts and the existing pinned structured definition
+        # resolve through the original actor's guarded CS at dequeue.
         return {"role": row["role"], "role_digest": row["role_digest"],
-                "TEXT": read(prompt), "DEFINITION": read(row["definition"])}
+                "TEXT": (read(refs[0]) if len(refs) == 1 else compose_prompts(refs, read)),
+                "DEFINITION": read(row["definition"])}
 
 
 class SelectedQ(QCService):
@@ -59,7 +62,7 @@ class SelectedQ(QCService):
         super().__init__(providers, locality, roles, inputs, resource,
                          validate_result, qc_aliases=inputs.aliases(), **options)
         self._inputs = inputs
-        if not (self.qc_aliases or self.chats or self.tool_tasks):
+        if not (self.qc_aliases or self.ordered_qc_aliases or self.chats or self.tool_tasks):
             raise ValueError("No Q command family selected")
 
     def _role(self, ref, digest, structured):
@@ -81,12 +84,12 @@ class SelectedQ(QCService):
     def _preflight(self, config):
         profiles = Profiles(config, self.locality)
         aliases = set(profiles.aliases())
-        selected = set(self.qc_aliases) | set(self.chats) | set(self.tool_tasks)
+        selected = set(self.qc_aliases) | set(self.ordered_qc_aliases) | set(self.chats) | set(self.tool_tasks)
         if (not selected.issubset(aliases)
                 or not set(self.tasks).issubset(self.qc_aliases)
                 or not set(self.qc_tools).issubset(self.qc_aliases)
                 or not set(self.chat_tools).issubset(self.chats)
-                or set(self.qc_aliases).intersection(("status", "cancel"))
+                or (set(self.qc_aliases) | set(self.ordered_qc_aliases)).intersection(("status", "cancel"))
                 or set(self.chats).intersection(("models", "live"))
                 or ((self.tool_tasks or self.chat_tools or self.qc_tools)
                     and not callable(self.tool_setup))):
@@ -100,6 +103,8 @@ class SelectedQ(QCService):
             provider = self.providers[profile["provider"]]
             if not callable(getattr(provider, "check_pin", None)):
                 raise ValueError("Missing selected model pin capability")
+            if alias in self.ordered_qc_aliases and not callable(getattr(provider, "chat", None)):
+                raise ValueError("Missing selected ordered QC capability")
             if alias in self.qc_aliases:
                 if profile["stream"]:
                     raise ValueError("Structured streaming is not supported")

@@ -1,5 +1,5 @@
 # deps: ["HC.CS"]
-# libs: ["ERROR", "REST"]
+# libs: ["ERROR", "REST", "SYMBOL_SYNTAX"]
 # target: CP
 """One trusted local SITE projection using the existing WebEngine/REST transport.
 
@@ -11,13 +11,15 @@ when AC is selected.
 """
 import json
 from system.hc.cs.outcome import PendingOutcome, success
+from system.lib.contracts.symbol_syntax import is_hierarchical_name
 from system.library.expose.rest import Rest
 from system.library.expose.rest_http_cp import ShareableRESTBinding
 
 
 class SiteProjection:
     def __init__(self, port, errors, execute, restricted, select, assets, chats, jobs, sharing=None, models=None,
-                 model_profile=None, model_select=None, provider_specs=None, definitions_enabled=False):
+                 model_profile=None, model_select=None, provider_specs=None, definitions_enabled=False,
+                 queue_profiles=None, tool_commands=None):
         self.errors, self.execute, self.restricted = errors, execute, restricted
         self.select, self.assets, self.chats, self.jobs = select, assets, chats, jobs
         self.routes = {}
@@ -28,6 +30,8 @@ class SiteProjection:
         self.model_profile, self.model_select = model_profile, model_select
         self.provider_specs = {name: dict(row) for name, row in (provider_specs or {}).items()}
         self.definitions_enabled = definitions_enabled is True
+        self.queue_profiles = queue_profiles
+        self.tool_commands = tool_commands
         self._discovery_response = None
         self.binding = ShareableRESTBinding(Rest("#", self.read, errors, self.write,
             self._responds, max_body_bytes=65536), port, self.project, sharing or {})
@@ -84,12 +88,14 @@ class SiteProjection:
                         continue
                     if not self.provider_specs:
                         raise ValueError("Unselected provider editor")
-                    projectors[page][panel] = {"kind": kind, "route": target}
+                    projectors[page][panel] = {"kind": kind, "route": target,
+                                               "queue_aliases": callable(self.queue_profiles)}
                     continue
                 if kind in ("tool_editor", "mcp_editor"):
                     mode = kind.split("_", 1)[0]
                     if self._definition_allowed(alias, mode):
-                        projectors[page][panel] = {"kind": kind, "route": target}
+                        projectors[page][panel] = {"kind": kind, "route": target,
+                                                   "command_choices": mode == "tool" and callable(self.tool_commands)}
                     continue
                 projectors[page][panel] = {"kind": kind, "role": self.chats[alias]["label"], "route": target,
                                            "definition_editors": [],
@@ -111,6 +117,10 @@ class SiteProjection:
                     return alias, parts[1]
                 local = self.binding.declared_endpoint().get("visibility") in ("local", "lan")
                 operation = parts[1]
+                if (local and kind == "provider_alias" and prefix == "?REST:panel:"
+                        and callable(self.queue_profiles)
+                        and (operation == "queue_aliases" or operation.startswith("alias-models-"))):
+                    return alias, operation
                 if kind == "chat_settings" and operation in ("status", "context", "model"):
                     return alias, operation
                 if local and kind == "chat_settings" and operation == "providers":
@@ -163,19 +173,18 @@ class SiteProjection:
             raise ValueError("Unselected prompt editor")
         if name == "system.development" and not mutable:
             return "#P:system:development"
-        if (type(name) is not str or not 1 <= len(name) <= 64
-                or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in name)):
+        if not is_hierarchical_name(name):
             raise ValueError("Invalid owned prompt name")
         return scope + ":" + name
 
     def _prompt_names(self, alias):
         scope = self.chats[alias]["prompt_scope"]
-        names = self.restricted("ls " + scope).require_success().value
-        if type(names) not in (list, tuple):
+        refs = self.restricted("ls " + scope + "*").require_success().value
+        if type(refs) not in (list, tuple):
             raise ValueError("Invalid prompt inventory")
-        return [name for name in names if type(name) is str and 1 <= len(name) <= 64
-                and all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in name)]
-
+        prefix = scope + ":"
+        return [ref[len(prefix):] for ref in refs
+                if type(ref) is str and ref.startswith(prefix) and is_hierarchical_name(ref[len(prefix):])]
 
     def _definition_allowed(self, alias, mode):
         return (self.definitions_enabled and mode in ("tool", "mcp")
@@ -184,11 +193,7 @@ class SiteProjection:
 
     @staticmethod
     def _definition_name(mode, name):
-        return (type(name) is str and 1 <= len(name) <= 256
-                and all(0 < len(part) <= 64 and
-                        all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in part)
-                        for part in name.split(":"))
-                and (mode == "tool" or ":" not in name))
+        return is_hierarchical_name(name) and (mode == "tool" or ":" not in name)
 
     def _definition_ref(self, alias, mode, name):
         if not self._definition_allowed(alias, mode) or not self._definition_name(mode, name):
@@ -379,6 +384,11 @@ class SiteProjection:
             if (not self._definition_allowed(alias, "mcp") or payload is None or payload[0] != alias):
                 self.errors.fail("EXP_MISSING", "No current discovery response", "WEBENGINE")
             return success(payload[1])
+        if operation == "tool_commands":
+            alias, _ = self._select(address, "?REST:panel:", (operation,))
+            if not self._definition_allowed(alias, "tool") or not callable(self.tool_commands):
+                raise ValueError("Unselected tool command inventory")
+            return success(self.tool_commands())
         for mode in ("tool", "mcp"):
             if operation == mode + "s":
                 alias, _ = self._select(address, "?REST:panel:", (operation,))
@@ -390,6 +400,20 @@ class SiteProjection:
                 if mode == "tool":
                     name = name.replace(".", ":")
                 return self._definition_read(alias, mode, name)
+        if operation == "queue_aliases":
+            self._select(address, "?REST:panel:", (operation,))
+            profiles = self.queue_profiles()
+            return success([{"alias": name, **{key: row[key] for key in
+                            ("provider", "model", "num_ctx", "max_tokens")}}
+                            for name, row in sorted(profiles.items())])
+        if operation.startswith("alias-models-"):
+            alias, _ = self._select(address, "?REST:panel:", (operation,))
+            if self._status(alias) == "pending":
+                raise ValueError("Chat busy")
+            provider = operation[len("alias-models-"):]
+            if provider not in self.provider_specs:
+                raise ValueError("Unselected provider alias")
+            return success(self._models(provider))
         if operation.startswith(("models-", "catalog-")):
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             if self._status(alias) == "pending":
@@ -398,9 +422,19 @@ class SiteProjection:
             if not self.provider_specs or provider not in self.provider_specs:
                 raise ValueError("Unselected provider alias")
             return success(self._model_catalog(provider) if operation.startswith("catalog-") else self._models(provider))
-        if operation.startswith("prompt-"):
+        if operation.startswith(("prompt-", "prompt_read-")):
             alias, _ = self._select(address, "?REST:panel:", (operation,))
-            return self.restricted("cat " + self._prompt_ref(alias, operation[7:]))
+            if operation.startswith("prompt_read-"):
+                try:
+                    key = operation[len("prompt_read-"):]
+                    name = bytes.fromhex(key).decode("ascii")
+                    if name.encode("ascii").hex() != key:
+                        raise ValueError("Noncanonical prompt key")
+                except (ValueError, UnicodeError):
+                    raise ValueError("Invalid prompt key")
+            else:
+                name = operation[7:]
+            return self.restricted("cat " + self._prompt_ref(alias, name))
         alias, operation = self._select(address, "?REST:panel:", ("history", "status", "context", "prompts", "model", "providers"))
         if operation == "providers":
             if not self.provider_specs:

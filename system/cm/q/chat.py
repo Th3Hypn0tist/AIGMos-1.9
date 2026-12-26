@@ -1,5 +1,5 @@
 # deps: []
-# libs: ["STRUCTURED"]
+# libs: ["STRUCTURED", "SYMBOL_SYNTAX"]
 # target: CP
 """Explicit q target and completed chat history, UNLOCKED.
 
@@ -9,6 +9,8 @@ No layout resolver, tool loop, stream cache or implicit history reset.
 """
 from system.cm.q.profiles import _digest
 from system.lib.structured import encode, decode
+
+from system.lib.contracts.symbol_syntax import is_hierarchical_name
 
 
 class Chat:
@@ -30,7 +32,7 @@ class Chat:
             return value
         if type(value) is str and self.prompt_scope and value.startswith(self.prompt_scope + ":"):
             name = value[len(self.prompt_scope) + 1:]
-            if 1 <= len(name) <= 64 and all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in name):
+            if is_hierarchical_name(name):
                 return value
         raise ValueError("Unselected chat prompt")
 

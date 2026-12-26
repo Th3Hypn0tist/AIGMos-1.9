@@ -9,23 +9,18 @@ bounded and scoped to the originating local identity.
 """
 from system.cm.q.queue import AliasQueue, alias_name
 from system.cm.q.profiles import Profiles, owner_validator
-from system.cm.q.worker import Worker
+from system.cm.q.worker import Worker, address, ordered_references
 from system.lib.structured import encode, decode
 from system.hc.cs.outcome import PendingOutcome, success, failure
 from system.lib.contracts.errors import Error
 
-
-def address(value):
-    return (type(value) is str and len(value) > 1 and value[0] in "$#"
-            and all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.:" for c in value[1:])
-            and all(value[1:].split(":")))
 
 
 class QCService:
     def __init__(self, providers, locality, roles, prepare, resource,
                  validate_result, capacity=16, history_limit=128, catalog=None, tasks=None, chats=None, tool_tasks=None, tool_setup=None,
                  chat_tools=None, qc_tools=None, parallelism=0,
-                 backend_groups=None, backend_limits=None, qc_aliases=None):
+                 backend_groups=None, backend_limits=None, qc_aliases=None, ordered_qc_aliases=()):
         if (type(providers) is not dict or type(locality) is not dict
                 or set(providers) != set(locality)
                 or not all(callable(fn) for fn in (prepare, resource, validate_result))
@@ -38,6 +33,12 @@ class QCService:
                 or len(set(qc_aliases)) != len(qc_aliases))):
             raise ValueError('Invalid QC alias selection')
         self.qc_aliases = None if qc_aliases is None else tuple(qc_aliases)
+        if (type(ordered_qc_aliases) not in (tuple, list)
+                or not all(alias_name(a) for a in ordered_qc_aliases)
+                or len(set(ordered_qc_aliases)) != len(ordered_qc_aliases)
+                or set(ordered_qc_aliases).intersection(self.qc_aliases or ())):
+            raise ValueError("Invalid ordered QC selection")
+        self.ordered_qc_aliases = tuple(ordered_qc_aliases)
         self.providers = dict(providers)
         self.locality = dict(locality)
         self.roles = roles
@@ -90,10 +91,13 @@ class QCService:
         self.boundary = boundary
         self.profiles = Profiles(components.get("q"), self.locality)
         self.aliases = self.profiles.aliases()
-        qc_aliases = self.aliases if self.qc_aliases is None else self.qc_aliases
+        qc_aliases = self.aliases if self.qc_aliases is None else self.qc_aliases + self.ordered_qc_aliases
+        if self.ordered_qc_aliases and not callable(getattr(boundary, "capture_ordered_qc", None)):
+            self._fail("Q_CONFIG")
         if (not set(qc_aliases).issubset(self.aliases)
                 or not set(self.tasks).issubset(qc_aliases)
                 or not set(self.qc_tools).issubset(qc_aliases)
+                or set(self.ordered_qc_aliases).intersection(set(self.tasks) | set(self.qc_tools))
                 or set(qc_aliases).intersection(('status', 'cancel'))
                 or set(self.chats).intersection(('models', 'live'))):
             self._fail('Q_CONFIG')
@@ -117,7 +121,8 @@ class QCService:
                              self.validate_result, self._publish, errors, tasks=self.tasks, chats=self.chats,
                              tool_tasks=self.tool_tasks, tool_dispatch=tool_dispatch,
                              chat_tools=self.chat_tools, qc_tools=self.qc_tools,
-                             live_open=self._open_live if self.parallelism else None)
+                             live_open=self._open_live if self.parallelism else None,
+                             ordered_qc_aliases=self.ordered_qc_aliases)
         for alias in qc_aliases:
             name = "qc" if alias == "default" else "qc." + alias
             registry.register(name, self._handler(name, alias), effect="control")
@@ -176,18 +181,28 @@ class QCService:
 
     def _handler(self, name, alias, chat=None):
         def run(raw, context):
-            parts = raw.split(None, 1)
-            if len(parts) != 2 or not address(parts[0]):
-                self._fail("Q_ARGUMENT")
-            if chat is not None and parts[0] != chat.root:
-                self._fail("Q_ARGUMENT")
-            target = parts[0] if chat is None else chat.target
+            ordered = chat is None and name in ("qc", "qc." + alias) and alias in self.ordered_qc_aliases
+            if ordered:
+                try:
+                    target, *refs = ordered_references(raw, minimum=2)
+                except ValueError:
+                    self._fail("Q_ARGUMENT")
+            else:
+                parts = raw.split(None, 1)
+                if len(parts) != 2 or not address(parts[0]):
+                    self._fail("Q_ARGUMENT")
+                if chat is not None and parts[0] != chat.root:
+                    self._fail("Q_ARGUMENT")
+                target = parts[0] if chat is None else chat.target
             dynamic = chat is not None and self.chat_profile is not None
             try:
                 profile = self.resolve_chat_profile(alias) if dynamic else self.profiles.resolve(alias)
             except (ValueError, TypeError, KeyError):
                 self._fail("Q_CONFIG")
-            if dynamic:
+            if ordered:
+                identity = {key: profile[key] for key in ("provider", "model", "digest")}
+                actor = self.boundary.capture_ordered_qc(name, self.resource("model", identity), target, refs)
+            elif dynamic:
                 identity = {key: profile[key] for key in ("provider", "model", "digest")}
                 actor = self.boundary.capture_chat(name, self.resource("model", identity))
             else:
@@ -195,7 +210,7 @@ class QCService:
             try:
                 if not self._allow(actor, "start", profile, {"target": target}):
                     self._fail("AC_DENIED")
-                number = self.queue.enqueue(name + " " + raw, actor, profile if dynamic else None)
+                number = self.queue.enqueue(name + " " + raw, actor, profile if dynamic or ordered else None)
             except BaseException:
                 actor.close()
                 raise
@@ -209,7 +224,7 @@ class QCService:
             return pending
         return run
 
-    def _allow(self, actor, phase, profile, plan):
+    def _allow(self, actor, phase, profile, plan, ordered=False):
         if not actor.valid() or not actor.command("set"):
             return False
         identity = {key: profile[key] for key in ("provider", "model", "digest")}
@@ -218,14 +233,15 @@ class QCService:
             ident = self.resource(kind, value)
             if type(ident) is not str or not actor.authorize(action, ident):
                 return False
-        if phase != "start":
+        if phase != "start" and not ordered:
             ident = self.resource("role", plan["role"])
             if type(ident) is not str or not actor.authorize("read", ident):
                 return False
         return True
 
     def _authorize(self, job, phase, profile, plan):
-        return self._allow(job.context, phase, profile, plan)
+        return self._allow(job.context, phase, profile, plan,
+                           ordered=job.family == "qc" and job.alias in self.ordered_qc_aliases)
 
     def _resolve(self, job, symbol):
         if not address(symbol):
