@@ -19,7 +19,7 @@ def bot_identity(value):
 
 
 class Chat:
-    def __init__(self, root, role, digest, *, prompt_selection=None, prompt_scope=None, history=None):
+    def __init__(self, root, role, digest, *, prompt_selection=None, prompt_scope=None, history=None, system_prompts=()):
         bot = type(root) is str and root.startswith("#BOT:")
         legacy = (type(root) is str and root.startswith("$Q")
                   and all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$-:." for c in root)
@@ -39,6 +39,12 @@ class Chat:
         if history is not None and not valid_history:
             raise ValueError("Invalid chat history symbol")
         self.prompt_selection, self.prompt_scope = prompt_selection, prompt_scope
+        if (type(system_prompts) not in (tuple, list) or len(system_prompts) > 16
+                or any(type(ref) is not str or not ref.startswith("#P:system:")
+                       or not is_hierarchical_name(ref[len("#P:system:"):]) for ref in system_prompts)
+                or len(set(system_prompts)) != len(system_prompts)):
+            raise ValueError("Invalid selected system prompts")
+        self.system_prompts = tuple(system_prompts)
 
     def prompt_reference(self, value):
         if value == "":

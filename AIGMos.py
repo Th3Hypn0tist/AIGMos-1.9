@@ -503,7 +503,7 @@ def local_chat_row(identity, row, roles):
     if (not alias_name(identity) or len(identity) > 64 or identity.casefold() in ("system", "q")
             or type(row) is not dict or not {"alias", "root", "input", "role"}.issubset(row)
             or set(row) - {"alias", "root", "input", "role", "prompt_scope",
-                          "model_selection", "tool_scope", "mcp_scope", "history"}
+                          "model_selection", "tool_scope", "mcp_scope", "history", "system_prompts"}
             or not alias_name(row["alias"])
             or (row["root"] != "$Q:" + identity and
                 not (bot_identity(identity) and row["root"] == "#BOT:" + identity))
@@ -521,7 +521,7 @@ def local_chat_row(identity, row, roles):
     scope = row.get("prompt_scope")
     selection = "$" + identity + ":prompt" if scope else None
     binding = Chat(row["root"], role_ref, pin, prompt_selection=selection,
-                   prompt_scope=scope, history=row.get("history"))
+                   prompt_scope=scope, history=row.get("history"), system_prompts=row.get("system_prompts", ()))
     return binding, dict(row, role=role_ref, identity=identity, history=binding.target,
                         prompt_selection=selection, label=role["role_id"].title(),
                         role_name=role["role_id"], model_selection="$" + identity + ":model")
@@ -680,6 +680,10 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, 
         found, history = state.get_entry(binding.target)
         if found and validate_history:
             binding.history(history)
+        for ref in binding.system_prompts:
+            present, value = state.get_entry(ref)
+            if not present or type(value) is not str or not value.strip() or len(value.encode("utf-8")) > 32768:
+                raise ValueError("Unselected system prompt")
         if binding.prompt_selection:
             found, ref = state.get_entry(binding.prompt_selection)
             if found:
@@ -958,7 +962,7 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
             binding, row, profile, roles = q.local_chat_resolve(job.chat_id)
             if row["alias"] != job.alias:
                 raise ValueError("Queue alias changed")
-            inputs = {row["input"], binding.target}
+            inputs = {row["input"], binding.target, *binding.system_prompts}
             if binding.prompt_selection:
                 inputs.update((binding.prompt_selection, "#P:system:development"))
             resources = {("read", binding.target), ("write", binding.target), ("read", binding.role)}

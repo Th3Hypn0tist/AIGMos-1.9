@@ -327,9 +327,22 @@ class Worker:
                 self._fail("Q_ROLE")
             role = roles.tool(binding.role, binding.digest,
                                     lambda address: self._resolve(job, address))
+        # Exact owner-selected system prompts precede the optional existing
+        # instance prompt. Resolve once at execution start before provider IO.
+        def selected_system_prompt(ref):
+            value = self._resolve(job, ref)
+            if type(value) is not str or not value.strip() or len(value.encode("utf-8")) > 32768:
+                self._fail("Q_ARGUMENT")
+            return value
+
+        if binding.system_prompts:
+            extra = compose_prompts(binding.system_prompts, selected_system_prompt)
+            if len(extra.encode("utf-8")) > 32768:
+                self._fail("Q_ARGUMENT")
+            role["system"] += "\n\n" + extra
         if binding.prompt_selection is not None:
             ref = binding.prompt_reference(self._resolve(job, binding.prompt_selection))
-            if ref:
+            if ref and ref not in binding.system_prompts:
                 extra = self._resolve(job, ref)
                 if type(extra) is not str or len(extra.encode("utf-8")) > 32768:
                     self._fail("Q_ARGUMENT")

@@ -2800,6 +2800,7 @@ def test_metamodule_chat_composition():
     alternate = "b" * 64
     other_digest = "c" * 64
     queued_a_started = threading.Event()
+    expected_system = None
     class Provider:
         def __init__(self, alias):
             self.alias = alias
@@ -2826,6 +2827,8 @@ def test_metamodule_chat_composition():
                 assert profile["model"] == "fixture" and profile["num_ctx"] == 4096
             if request["messages"][-1]["content"] == "world":
                 assert request["role"]["system"].endswith("MODE = fixture")
+            if request["messages"][-1]["content"] == "after-migration":
+                assert expected_system and expected_system in request["role"]["system"]
             return {"request_id": request["request_id"], "model": profile["model"],
                     "digest": profile["digest"], "text": "Hello " + request["messages"][-1]["content"],
                     "usage": {"prompt_eval_count": 40, "eval_count": 5, "eval_duration": 1000000000}}
@@ -3246,6 +3249,13 @@ def test_metamodule_chat_composition():
             call("set #BOT:SM:note " + json.dumps("shared")).require_success()
             check(call("get #BOT:SM:note").require_success().value == "shared",
                   "Shared namespace not stored")
+            declaration = call("get #BOT:jeeves_chat").require_success().value
+            refs = ["#P:system:coder_routine", "#P:system:development"]
+            expected_system = "\n\n".join(call("get " + ref).require_success().value for ref in refs)
+            invalid = dict(declaration, system_prompts=refs + refs[:1])
+            check(call("set #BOT:jeeves_chat " + json.dumps(invalid)).is_failure(),
+                  "Duplicate system prompt selection accepted")
+            call("set #BOT:jeeves_chat " + json.dumps(dict(declaration, system_prompts=refs))).require_success()
             admitted = call("q $Q:jeeves_chat after-migration").require_success()
             deadline = time.monotonic() + 8
             while admitted.poll() is None and time.monotonic() < deadline:

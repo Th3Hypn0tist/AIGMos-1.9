@@ -106,6 +106,19 @@ def test_bot_history_binding():
     legacy = setup_and_close()[-1]
     binding = Chat("#BOT:jeeves", legacy.role, legacy.digest)
     assert binding.target == "#BOT:jeeves:chat"
+    ordered = ["#P:system:coder_routine", "#P:system:development"]
+    configured = Chat("#BOT:jeeves", legacy.role, legacy.digest, system_prompts=ordered)
+    assert configured.system_prompts == tuple(ordered)
+    ordered.reverse()
+    assert configured.system_prompts == ("#P:system:coder_routine", "#P:system:development")
+    for bad in ("#P:system:development", ["#P:user:custom"],
+                ["#P:system:development"] * 2, ["#P:system:"], [None]):
+        try:
+            Chat("#BOT:jeeves", legacy.role, legacy.digest, system_prompts=bad)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid system prompt binding accepted")
     assert binding.append({}, "hello", "world")[0] == {
         "1": {"prompt": "hello", "response": "world", "done": 1}}
     for root, history in (("#BOT:SM", None), ("#BOT:sm", None),

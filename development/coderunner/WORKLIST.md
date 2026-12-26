@@ -1,3 +1,13 @@
+## BOT OneShot — implementation increment 3 (2026-12-26)
+
+**P3/P4 PARTIAL — ordered system prompt admission.**
+- Existing selected Chat/BOT declaration accepts optional `system_prompts` (ordered list of at most 16 distinct exact `#P:system:<name>` references). No automatic discovery, implicit inheritance, arbitrary user-prefix reads or recursive prompt interpretation. Existing role pin and optional instance prompt are preserved.
+- Owner writer checks referenced values are existing non-empty strings in the selected LIB mount. At Q execution start, exact references are included in the local job read capability and resolved in order before provider IO. Reuses existing compose_prompts mechanism, bounded to 32768 bytes for the system list. Optional existing prompt is appended afterwards unless already included in the list. Existing legacy declarations without the field are unchanged. Studio Chat Editor uses its existing generic declaration JSON.
+- Regression source covers immutable ordered selection, invalid/duplicate references and ordered provider request composition using existing System Library prompts. Python syntax checked only; runtime tests not executed.
+- New complete source-grounded System Definition, role prompts and Coder module-specific prompt library/coverage matrix remain open; no System Library files or MetaModule packages modified in this increment. P5/P6/P7 UI, actual tool/provider admission, AC-active BOT composition and owner acceptance remain open.
+
+---
+
 ## BOT OneShot — implementation increment 2 (2026-12-26)
 
 **P1/P2 PARTIAL — local selected actor capability and shared Studio memory.**
