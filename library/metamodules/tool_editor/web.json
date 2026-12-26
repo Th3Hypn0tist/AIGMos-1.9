@@ -1,6 +1,6 @@
 {
   "title": "Tool Editor",
   "mode": "tool",
-  "target": "#T:studio:example",
+  "target": "#T",
   "body": "tool_body"
 }

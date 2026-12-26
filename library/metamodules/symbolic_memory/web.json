@@ -1,6 +1,6 @@
 {
   "title": "Symbolic Memory",
   "mode": "memory",
-  "target": "$studio:memory:architecture",
+  "target": "$studio:memory",
   "body": "memory_body"
 }

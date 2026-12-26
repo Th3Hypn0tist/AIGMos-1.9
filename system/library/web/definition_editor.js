@@ -86,6 +86,7 @@ export function mountDefinitionEditor(host, options) {
   const controls=make('div'), status=make('p'), editor=control('textarea'), result=make('div');
   const load=control('button','Load'), save=control('button','Save'), remove=control('button','Delete');
   const discover=control('button','Discover tools'), pick=control('select'), name=control('input');
+  const chooseModel=control('button','Choose installed model');
   host.classList.add('wg-editor-panel');controls.className='wg-definition-controls';
   status.setAttribute('role','status');editor.rows=12;editor.spellcheck=false;
   editor.setAttribute('aria-label',options.title+' source');
@@ -117,6 +118,7 @@ export function mountDefinitionEditor(host, options) {
   controls.append(load,save);
   if(options.remove)controls.append(remove);
   if(options.discover)controls.append(discover);
+  if(options.modelChoices)controls.append(chooseModel);
   const actions=(options.actions??[]).map(action=>[action,control('button',action.label)]);
   for(const [,button] of actions)controls.append(button);
   host.append(controls,status,result);
@@ -125,6 +127,7 @@ export function mountDefinitionEditor(host, options) {
     load.disabled=busy;save.disabled=busy||!mutable;
     remove.disabled=busy||!mutable||!exists();
     discover.disabled=busy||!loaded||dirty||!same||(dynamic&&!exists());
+    chooseModel.disabled=busy||!mutable||!exists();
     editor.disabled=busy||!loaded;editor.readOnly=readOnly();pick.disabled=busy;name.disabled=busy;
     bindings?.disable(busy||!mutable);
     for(const [action,button] of actions)button.disabled=busy||
@@ -203,6 +206,24 @@ export function mountDefinitionEditor(host, options) {
       }catch(error){status.textContent=error.message;}
     };
     result.append(list,apply);status.textContent='Discovered; save explicit selection to keep it';
+  });
+  chooseModel.onclick=()=>run(async()=>{
+    const draft=parse(), rows=await options.modelChoices(current,draft);
+    result.replaceChildren();
+    const select=control('select'), apply=control('button','Use selected model');
+    select.setAttribute('aria-label','Installed models');
+    rows.forEach((row,i)=>select.append(new Option(row.model,String(i))));
+    apply.disabled=!rows.length;
+    apply.onclick=()=>{
+      if(busy||readOnly())return;
+      try{
+        const row=rows[Number(select.value)], value=parse();
+        if(!row)return;
+        editor.value=format({...value,provider:row.provider,model:row.model,digest:row.digest});
+        dirty=true;status.textContent='Unsaved model selection';state();
+      }catch(error){status.textContent=error.message;}
+    };
+    result.append(select,apply);status.textContent=rows.length?'Choose installed model':'No installed models';
   });
   for(const [action,button] of actions)button.onclick=()=>run(async()=>{
     await action.run(current);await inventory();status.textContent=action.done??'Updated';

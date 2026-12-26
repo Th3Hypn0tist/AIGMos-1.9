@@ -13,6 +13,7 @@ import json
 import hashlib
 from system.hc.cs.outcome import PendingOutcome, success
 from system.hc.cs.parser import is_hierarchical_name
+from system.library.expose.definition_projection import routine_inventory, routine_name, routine_value, tool_template
 from system.library.expose.rest import Rest
 from system.library.expose.rest_http_cp import ShareableRESTBinding
 
@@ -300,16 +301,7 @@ class SiteProjection:
         if mode == "mcp":
             return success({"endpoint": "http://127.0.0.1:9999/mcp", "tools": []})
         target = self.chats[alias]["input"]
-        return success({"kind":"AIGMOS_TOOL", "protocol":"AIGMOS_TOOL_V1", "version":1,
-            "id":ref[3:], "status":"inactive", "summary":"Read the selected chat input",
-            "handler":{"kind":"command_module","ref":"get","arguments":[{"literal":target}]},
-            "input_schema":{"type":"object","properties":{},"required":[],"additionalProperties":False},
-            "output_schema":{"type":"string"}, "scope_contract":{"resources":[target]},
-            "effect_contract":{"effect_class":"read_only","confirmation_policy":"none_when_role_granted","dry_run_supported":True},
-            "permission_contract":{"permissions":["read"]},
-            "runtime_limits":{"timeout_ms":5000,"calls_per_minute":4,"concurrency":1,
-                              "max_payload_size":1024,"max_output_size":16384,"retry":"none"},
-            "audit_contract":{"required":True,"persistent":False}})
+        return success(tool_template(ref, target))
 
     def _definition_write(self, alias, mode, verb, value):
         if not self.runtime_chats and self._status(alias) == "pending":
@@ -360,38 +352,11 @@ class SiteProjection:
         return [row["name"] for row in self._model_catalog(provider)]
 
     def _routine_inventory(self):
-        names = {}
-        # Exact prefix enumeration is owned by STATE, including nested
-        # library mounts and native ordered lists. No editor-side tree walk.
-        for prefix in ("#R", "&"):
-            refs = self.restricted("ls " + prefix + "*").require_success().value
-            for ref in refs:
-                if not ref.startswith("#R:" if prefix == "#R" else "&"):
-                    continue
-                name = ref[3:] if prefix == "#R" else ref[1:]
-                if not all(self._routine_name(part) for part in name.split(":")):
-                    continue
-                result = self.restricted("cat " + ref)
-                if not result.is_failure() and type(result.value) is list:
-                    names[ref] = ref.startswith("#R:system:")
-                    if len(names) > 512:
-                        raise ValueError("Routine inventory exceeds bounds")
-        installed = self.restricted("get $system.install:modules")
-        if installed.is_failure():
-            if installed.error.record["code"] != "STATE_MISSING":
-                installed.require_success()
-        else:
-            for record in installed.value.values():
-                for ref in record.get("runners", {}).values():
-                    if ref in names:
-                        names[ref] = True
-        return names
+        return routine_inventory(self.restricted)
 
     @staticmethod
     def _routine_name(name):
-        return (type(name) is str and 0 < len(name) <= 128 and
-                all(part and all(c.isascii() and (c.isalnum() or c in "_-") for c in part)
-                    for part in name.split(".")))
+        return routine_name(name)
 
     def _routine_read(self, operation):
         inventory = self._routine_inventory()
@@ -420,17 +385,7 @@ class SiteProjection:
             ref = name
         else:
             raise ValueError("New routine requires &name")
-        lines = raw.splitlines()
-        if len(raw.encode("utf-8")) > 32768 or not lines or any(not line.strip() or "\x00" in line for line in lines):
-            raise ValueError("One command per line required")
-        # Validate on an isolated temporary entry. Existing TER performs validation.
-        import secrets
-        temp = "$definition_editor:routine:" + secrets.token_hex(16)
-        self.execute("set " + temp + " " + json.dumps(lines)).require_success()
-        try:
-            self.execute("run.validate " + temp).require_success()
-        finally:
-            self.execute("delete " + temp).require_success()
+        lines = routine_value(self.execute, raw)
         return self.execute("set " + ref + " " + json.dumps(lines))
 
     def _routine_delete(self, name):

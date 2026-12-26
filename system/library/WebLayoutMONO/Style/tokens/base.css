@@ -5,7 +5,7 @@
   --font-family-mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
 
   --font-size-sm: 0.875rem;
-  --font-size-md: 1rem;
+  --font-size-md: 0.9375rem;
   --font-size-lg: 1.25rem;
 
   --line-height-ui: 1.5;
@@ -22,7 +22,7 @@
 
   --border-width: 1px;
 
-  --control-height: 2.5rem;
+  --control-height: 2.25rem;
   --content-max-width: 90rem;
 
   --transition-fast: 120ms;

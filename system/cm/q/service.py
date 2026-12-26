@@ -144,6 +144,7 @@ class QCService:
             if callable(self.alias_profile) and callable(self.alias_selection):
                 registry.register("q.aliases", self._runtime_aliases, effect="read")
                 registry.register("q.alias", self._runtime_select_alias, effect="write")
+                registry.register("q.alias.models", self._runtime_alias_models, effect="read")
             for alias in self.aliases:
                 registry.register("q." + alias, self._runtime_alias(alias), effect="control")
         for alias, binding in self.chats.items():
@@ -235,6 +236,20 @@ class QCService:
         if raw:
             self._fail("Q_ARGUMENT")
         return success({alias: self.alias_profile(alias) for alias in self.aliases})
+
+    def _runtime_alias_models(self, raw, context):
+        if not alias_name(raw) or raw not in self.providers:
+            self._fail("Q_ARGUMENT")
+        method = getattr(self.providers[raw], "installed", None)
+        if not callable(method):
+            self._fail("Q_PROVIDER")
+        try:
+            rows = method()
+            models = [{"provider":raw, "model":name, "digest":digest}
+                      for name,digest in rows]
+            return success(models)
+        except (ValueError, OSError, TypeError):
+            self._fail("Q_PROVIDER")
 
     def _runtime_select_alias(self, raw, context):
         try:

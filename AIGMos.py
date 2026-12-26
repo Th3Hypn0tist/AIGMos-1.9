@@ -40,7 +40,7 @@ MAX_LINE_BYTES = 65536
 POLL_SECONDS = 0.01
 
 
-def make_definition_projection(root, source, port, errors, execute, restricted):
+def make_definition_projection(root, source, port, errors, execute, restricted, tool_commands=None):
     """Host composition of selected SYSTEM interfaces; no peer imports."""
     from system.library.commands.install import installed_views
     from system.view.engine import resolve_template, project_web_layout
@@ -54,7 +54,7 @@ def make_definition_projection(root, source, port, errors, execute, restricted):
                      for module in records[composition]["components"])
 
     return DefinitionProjection(root, source, port, errors, execute, restricted,
-                                selected_layouts=selected_layouts, public_assets=public_assets)
+                                selected_layouts=selected_layouts, public_assets=public_assets, tool_commands=tool_commands)
 
 
 def default_exposes():
@@ -497,6 +497,7 @@ def local_provider_adapters(specs, supplied=None):
 def local_chat_row(identity, row, roles):
     """Validate a bounded instance declaration; identity is not a queue alias."""
     from system.cm.q.chat import Chat
+    from system.cm.q.roles import _symbol
     from system.cm.q.queue import alias_name
     if (not alias_name(identity) or len(identity) > 64 or identity.casefold() in ("system", "q")
             or type(row) is not dict or not {"alias", "root", "input", "role"}.issubset(row)
@@ -509,15 +510,16 @@ def local_chat_row(identity, row, roles):
     for field, prefix in (("prompt_scope", "#P:"), ("tool_scope", "#T:"), ("mcp_scope", "#MCP:")):
         if field in row and row[field] != prefix + identity:
             raise ValueError("Chat scope must be instance-owned")
-    pin = roles.pin(row["role"])
-    role = roles.resolve(row["role"], pin)
+    role_ref = "#ROLE:" + _symbol(row["role"])[7:-5]
+    pin = roles.pin(role_ref)
+    role = roles.resolve(role_ref, pin)
     if "system_prompt" not in role or "output_schema" in role or role.get("tool_grants"):
         raise ValueError("Selected local chat requires a plain chat role")
     scope = row.get("prompt_scope")
     selection = "$" + identity + ":prompt" if scope else None
-    binding = Chat(row["root"], row["role"], pin, prompt_selection=selection,
+    binding = Chat(row["root"], role_ref, pin, prompt_selection=selection,
                    prompt_scope=scope, history=row.get("history"))
-    return binding, dict(row, identity=identity, history=binding.target,
+    return binding, dict(row, role=role_ref, identity=identity, history=binding.target,
                         prompt_selection=selection, label=role["role_id"].title(),
                         role_name=role["role_id"], model_selection="$" + identity + ":model")
 
@@ -691,7 +693,7 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False):
                 if ref is not None and not state.get_entry(ref)[0]:
                     state.set(ref, value)
                     created.append(ref)
-            state.set("#CHAT:" + identity, raw)
+            state.set("#CHAT:" + identity, dict(raw, role=row["role"]))
         except Exception:
             for ref in reversed(created):
                 state.delete(ref)
@@ -1088,7 +1090,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                     lambda: {alias: q.alias_profile(alias) for alias in q.profiles.aliases()},
                     tool_commands, package_root=root).binding
             elif rows[name].get("authoring") is True:
-                result[name] = make_definition_projection(root, SOURCE_ROOT, port, errors, execute, restricted).binding
+                result[name] = make_definition_projection(root, SOURCE_ROOT, port, errors, execute, restricted, tool_commands).binding
             else:
                 target = rows[name].get("site")
                 result[name] = WebEngineBinding(SOURCE_ROOT, bind, port, errors,

@@ -1,3 +1,13 @@
+## Follow-up — shared editor collections and Style
+
+Studio authoring now selects named definitions via the existing shared definition editor, not hardcoded example documents: routines (native & and #R, admitted/system rows read-only), prompts (#P), tools (#T, selected command inventory and inactive schema draft), MCP (#MCP and item-specific discovery), symbolic memory (selected $studio:memory scope only), role/chat collections and alias installed-model selection. Exact owner CS reads/writes/deletes; routine validation and inventory shared with the existing SITE editor. Alias Editor chooses an installed model pin through the Q-selected provider inventory, not external provider configuration. Studio adds a bindings.tmpl view while preserving existing view snapshots; component migration remains explicit/additive.
+
+Style: shared semantic tokens drive compact default, authoring layout no private hardcoded palette, removed arbitrary three-cell collapse; default workspace controls and navigation styled via shared classes. Selected site package CSS remains bounded/isolated to that SITE; composed authoring pages optionally accept selected package style/tokens.json (allowlisted color/size token values only, wrapper-scoped, no arbitrary CSS or client-selected paths). Legacy role spelling is normalized to singular extensionless #ROLE for new published chat definitions, existing role source remains read-only. No locked contract/model change.
+
+Remaining verification: runtime/manual native test and full GUI behavior, formal canonical correspondence, and explicit AC-enabled host runtime composition (existing AC static Q unchanged; ordinary local launcher intentionally rejects active AC). Project-level symbolic memory remains unavailable without its existing selected mount/grants. Do not equate source integration with tested implementation. No autonomous runtime tests run.
+
+---
+
 ## Follow-up — install-time chat admission
 
 The Q host now reads chat.json only for an explicitly selected package install or a previous installed legacy migration; new Q-selected builds no longer seed uninstalled chat packages at BOOT. The existing installer invokes a narrow host prepare/apply callback after plan validation. Creation within #CHAT initializes missing symbols only, records migration, preserves existing edited definitions/history, and returns ordinary-error rollback to the installer. Q-free installs of chat packages reject rather than creating unusable definitions. Old unmounted legacy installations remain compatible; #CHAT/role roots are provisioned once, then runtime creation/installation does not require BOOT. This closes the previously recorded install-time admission item. Source syntax parsed; runtime tests not executed.

@@ -1,6 +1,6 @@
 {
   "title": "Prompt Editor",
   "mode": "prompt",
-  "target": "#P:studio.example",
+  "target": "#P",
   "body": "prompt_body"
 }

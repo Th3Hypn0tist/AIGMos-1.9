@@ -135,16 +135,6 @@ try {
       slot.classList.add('we-layout-unbound');
     }
   }
-  for(const row of composition.page.querySelectorAll('.we-layout-row')){
-    const cells=Array.from(row.children).filter(el=>el.classList.contains('we-layout-cell'));
-    if(cells.length!==3)continue;
-    for(const [cell,label] of [[cells[0],'Left pane'],[cells[2],'Right pane']]){
-      const button=document.createElement('button');button.className='wg-button we-pane-toggle';button.textContent=label;
-      button.setAttribute('aria-expanded','true');button.onclick=()=>{
-        const hidden=cell.classList.toggle('we-pane-collapsed');button.setAttribute('aria-expanded',String(!hidden));
-      };composition.header.append(button);
-    }
-  }
   document.title = node.label;
   host.replaceWith(composition.root);
 } catch {
@@ -392,11 +382,11 @@ export function mountSiteProjector(slot, spec) {
   if(spec.kind==='routine_editor'){mountRoutineEditor(slot,request);return true;}
   if(spec.kind==='chat_navigation'){
     const title=document.createElement('h3'),list=document.createElement('nav'),note=document.createElement('p');
-    title.textContent='Chats';slot.append(title,list,note);
+    title.textContent='Chats';slot.classList.add('wg-panel');list.className='wg-nav-stack';slot.append(title,list,note);
     let last='',busy=false;
     async function refresh(){if(busy)return;busy=true;try{const rows=await request('chats'),serial=JSON.stringify(rows);
       if(serial===last)return;last=serial;list.replaceChildren();
-      for(const row of rows){const a=document.createElement('a');a.textContent=row.label;
+      for(const row of rows){const a=document.createElement('a');a.textContent=row.label;a.className='wg-nav-link';
         a.href=row.id?'/#chat='+encodeURIComponent(row.id):'/';if(row.id)a.onclick=event=>{event.preventDefault();location.hash='chat='+encodeURIComponent(row.id);location.reload();};if(row.active)a.setAttribute('aria-current','page');list.append(a);}
       note.textContent='';
     }catch(e){note.textContent=e.message;}finally{busy=false;}}
@@ -436,8 +426,8 @@ export function mountSiteProjector(slot, spec) {
   }
   if(spec.kind==='cs'){
     const input=document.createElement('textarea'),send=document.createElement('button'),status=document.createElement('pre');
-    slot.classList.add('wg-cs-panel');input.className='wg-input';input.rows=2;input.setAttribute('aria-label','CS');input.placeholder=spec.chat?'Message or run <command>':'CS command';
-    send.className='wg-button';send.textContent='Execute';status.setAttribute('role','status');slot.append(input,send,status);
+    slot.classList.add('wg-cs-panel');input.className='wg-input';input.rows=2;input.setAttribute('aria-label',spec.chat?'Message':'CS');input.placeholder=spec.chat?'Message or run <command>':'CS command';
+    send.className='wg-button';send.dataset.variant='primary';send.textContent=spec.chat?'Send':'Execute';status.setAttribute('role','status');slot.append(input,send,status);
     send.onclick=async()=>{if(send.disabled||!input.value.trim())return;send.disabled=true;try{
       const result=await request('execute',input.value);status.textContent=typeof result==='string'?result:JSON.stringify(result,null,2);input.value='';
     }catch(error){status.textContent=error.message;}finally{send.disabled=false;}};
