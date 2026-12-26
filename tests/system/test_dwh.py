@@ -110,7 +110,15 @@ def test_exact_admission():
         assert boot.execute("get " + index + ":unknown").error.record["code"] == "DWH_DENIED"
         assert boot.execute("get " + index + ":private:secret").error.record["code"] == "DWH_DENIED"
         assert boot.execute("get " + index + ":unbound:0001").error.record["code"] == "MOUNT_UNKNOWN"
+        # Logical navigation includes separately mounted, exactly declared
+        # children, but not undeclared entries or unbound mounts.
+        assert boot.execute("ls " + index).value == ["0001", "0002", "private"]
+        assert boot.execute("ls " + index + ":private").value == []
+        private_key = (index + ":private", "")
+        private_row = rows.pop(private_key)
         assert boot.execute("ls " + index).value == ["0001", "0002"]
+        assert boot.execute("ls " + index + ":private").error.record["code"] == "DWH_DENIED"
+        rows[private_key] = private_row
         assert boot.execute("delete " + knowledge + ":0001").error.record["code"] == "DWH_DENIED"
         boot.execute("set " + knowledge + ":0001 null").require_success()
         assert boot.execute("get " + knowledge + ":0001").value is None
