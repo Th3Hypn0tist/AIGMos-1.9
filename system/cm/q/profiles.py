@@ -83,6 +83,19 @@ class Profiles:
         return dict(row)
 
 
+def chat_model_profile(base, selection, providers):
+    """Overlay only a chat's model pin and budgets on its selected provider.
+
+    This is not a provider registry or a mutable Q owner configuration.
+    Legacy installations use the boot profile until selecting an override.
+    """
+    if selection is None:
+        return dict(base)
+    if type(selection) is not dict or set(selection) != {"model", "digest", "num_ctx", "max_tokens"}:
+        raise ValueError("Invalid chat model selection")
+    return Profiles({"default": dict(base, **selection)}, providers).resolve("default")
+
+
 def owner_validator(providers):
     """Register as owners['q'] only in selected Q-containing BOOT."""
     if type(providers) is not dict:

@@ -71,6 +71,7 @@ class QCService:
         self.chat_tools = {} if chat_tools is None else dict(chat_tools)
         self.qc_tools = {} if qc_tools is None else dict(qc_tools)
         self.queue = None
+        self.chat_profile = None  # optional, trusted AC-free local composition only
         self._actors = {}
         self._live = {}
         self._records = {}
@@ -146,6 +147,12 @@ class QCService:
     def _fail(self, code):
         self.errors.fail(code, "QC service operation rejected", "Q")
 
+    def resolve_chat_profile(self, alias):
+        base = self.profiles.resolve(alias)
+        if self.chat_profile is None:
+            return base
+        return self.chat_profile(alias, base)
+
     def _handler(self, name, alias, chat=None):
         def run(raw, context):
             parts = raw.split(None, 1)
@@ -154,12 +161,20 @@ class QCService:
             if chat is not None and parts[0] != chat.root:
                 self._fail("Q_ARGUMENT")
             target = parts[0] if chat is None else chat.target
-            actor = self.boundary.capture_deferred(name)
+            dynamic = chat is not None and self.chat_profile is not None
             try:
-                profile = self.profiles.resolve(alias)
+                profile = self.resolve_chat_profile(alias) if dynamic else self.profiles.resolve(alias)
+            except (ValueError, TypeError, KeyError):
+                self._fail("Q_CONFIG")
+            if dynamic:
+                identity = {key: profile[key] for key in ("provider", "model", "digest")}
+                actor = self.boundary.capture_chat(name, self.resource("model", identity))
+            else:
+                actor = self.boundary.capture_deferred(name)
+            try:
                 if not self._allow(actor, "start", profile, {"target": target}):
                     self._fail("AC_DENIED")
-                number = self.queue.enqueue(name + " " + raw, actor)
+                number = self.queue.enqueue(name + " " + raw, actor, profile if dynamic else None)
             except BaseException:
                 actor.close()
                 raise

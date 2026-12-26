@@ -475,8 +475,10 @@ def local_chat_selection(root, modules, provider=None):
         if len(raw) > 16384:
             raise ValueError("Chat declaration too large")
         row = json.loads(raw.decode("utf-8"))
-        if (type(row) is not dict or set(row) not in
-                ({"alias", "root", "input", "role"}, {"alias", "root", "input", "role", "prompt_scope"})
+        required = {"alias", "root", "input", "role"}
+        if (type(row) is not dict or not required.issubset(row)
+                or not set(row).issubset(required | {"prompt_scope", "model_selection"})
+                or row.get("model_selection", "$" + module + ":model") != "$" + module + ":model"
                 or not alias_name(row["alias"]) or row["alias"] in chats
                 or not address(row["input"]) or row["input"] != "$" + module + ":input"
                 or row["root"] != "$Q:" + module):
@@ -491,7 +493,8 @@ def local_chat_selection(root, modules, provider=None):
         bindings[alias] = binding
         chats[alias] = dict(row, history=binding.target, prompt_selection=selection,
             command="q" if alias == "default" else "q." + alias,
-            label=roles.resolve(row["role"], pin)["role_id"].title())
+            label=roles.resolve(row["role"], pin)["role_id"].title(),
+            model_selection="$" + module + ":model")
     def resource(kind, value):
         if kind == "model":
             return "model:" + ":".join(value[k] for k in ("provider", "model", "digest"))
@@ -505,7 +508,7 @@ def local_chat_selection(root, modules, provider=None):
 
 def attach_local_q(q, chats, registry, execute, restricted, components, errors):
     from system.cm.q.local import LocalQContext
-    from system.cm.q.profiles import Profiles
+    from system.cm.q.profiles import Profiles, chat_model_profile
     profiles = Profiles(components["q"], q.locality)
     commands, resources, inputs, outputs, scopes = set(), set(), set(), set(), set()
     for alias, row in chats.items():
@@ -521,6 +524,14 @@ def attach_local_q(q, chats, registry, execute, restricted, components, errors):
             inputs.update((row["prompt_selection"], "#P:system:development"))
             scopes.add(row["prompt_scope"])
     context = LocalQContext(execute, restricted, commands, resources, inputs, outputs, scopes)
+
+    def selected_model(alias, base):
+        result = restricted("get " + chats[alias]["model_selection"])
+        if result.is_failure() and result.error.record["code"] == "STATE_MISSING":
+            return base
+        return chat_model_profile(base, result.require_success().value, q.locality)
+
+    q.chat_profile = selected_model
     q(registry, context, components, errors)
     return q
 
@@ -537,7 +548,8 @@ def local_site_sharing(sharing):
     return selected
 
 
-def make_site_projection(source, port, errors, execute, restricted, target, chats, jobs, sharing=None, models=None):
+def make_site_projection(source, port, errors, execute, restricted, target, chats, jobs, sharing=None, models=None,
+                         model_profile=None, model_select=None):
     from system.library.expose.site_projection import SiteProjection
     from system.library.expose.webengine import public_assets
     from system.view.engine import resolve_template, parse_layout
@@ -561,7 +573,8 @@ def make_site_projection(source, port, errors, execute, restricted, target, chat
     return SiteProjection(port, errors, execute, restricted, select,
                           lambda site, projectors: public_assets(source, site=site, projectors=projectors),
                           {alias: row for alias, row in chats.items()
-                           if row["root"] == "$Q:" + target[len("#SITE:"):]}, jobs, local_site_sharing(sharing), models)
+                           if row["root"] == "$Q:" + target[len("#SITE:"):]}, jobs, local_site_sharing(sharing), models,
+                           model_profile, model_select)
 
 
 def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provider=None):
@@ -613,6 +626,8 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 state.set(chat["history"], {})
             if chat.get("prompt_selection") and not state.get_entry(chat["prompt_selection"])[0]:
                 state.set(chat["prompt_selection"], "")
+            if not state.get_entry(chat["model_selection"])[0]:
+                state.set(chat["model_selection"], None)
         return installed_definitions(state) if install_enabled else ({}, {}, {})
 
     def scripts(path):
@@ -698,15 +713,26 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
             if kind == "static":
                 result[name] = StaticHTMLBinding(str(root), bind, port, errors)
             elif rows[name].get("interactive") is True:
-                from system.cm.q.profiles import Profiles
-                profiles = Profiles(components["q"], q.locality)
-                site_chats = {alias: dict(row, model=profiles.resolve(alias)["model"],
-                                          capacity=profiles.resolve(alias)["num_ctx"],
-                                          max_tokens=profiles.resolve(alias)["max_tokens"])
-                              for alias, row in chats.items()}
+                from system.cm.q.profiles import chat_model_profile
+                inventory = getattr(q.providers["ollama"], "installed", None)
+
+                def select_model(alias, value):
+                    if (type(value) is not dict or set(value) != {"model", "num_ctx", "max_tokens"}
+                            or type(value["model"]) is not str or not callable(inventory)):
+                        raise ValueError("Invalid chat model selection")
+                    matches = [digest for model, digest in inventory() if model == value["model"]]
+                    if len(matches) != 1:
+                        raise ValueError("Select an exact installed model")
+                    base = q.profiles.resolve(alias)
+                    selection = dict(value, digest=matches[0])
+                    checked = chat_model_profile(base, selection, q.locality)
+                    selection = {key: checked[key] for key in selection}
+                    return execute("set " + chats[alias]["model_selection"] + " " +
+                                   json.dumps(selection, ensure_ascii=True))
+
                 result[name] = make_site_projection(SOURCE_ROOT, port, errors, execute, restricted,
-                    rows[name]["site"], site_chats, jobs, expose_sharing(rows[name].get("sharing", {})),
-                    getattr(q.providers["ollama"], "installed", None)).binding
+                    rows[name]["site"], chats, jobs, expose_sharing(rows[name].get("sharing", {})),
+                    inventory, q.resolve_chat_profile, select_model).binding
             elif rows[name].get("authoring") is True:
                 result[name] = make_definition_projection(root, SOURCE_ROOT, port, errors, execute, restricted).binding
             else:
@@ -941,7 +967,7 @@ def main(argv=None):
     parser.add_argument("--chat-max-tokens", type=int, default=None)
     parser.add_argument("--q-models", action="store_true", help="List installed local Ollama models")
     parser.add_argument("--q-alias", nargs=2, metavar=("ALIAS", "MODEL"),
-                        help="Offline Q owner edit: repin an existing alias to an installed model")
+                        help="Offline Q owner edit: repin a boot fallback to an installed model")
     parser.add_argument("--root", default=str(SOURCE_ROOT),
                         help="Installation root containing config/config.json, config/exposes.json and optional boot.cs")
     args = parser.parse_args(argv)
@@ -964,7 +990,7 @@ def main(argv=None):
                 else:
                     select_local_q_model(root, *args.q_alias, context=args.chat_context,
                                          max_tokens=args.chat_max_tokens)
-                    print("Q alias selected. Restart ordinary AIGMos to apply; history is unchanged.")
+                    print("Q boot fallback selected. Restart ordinary AIGMos to apply; chat overrides and history are unchanged.")
             except (OSError, ValueError, TypeError, KeyError) as error:
                 print("ERROR: Q owner: " + str(error), file=sys.stderr)
                 return 1

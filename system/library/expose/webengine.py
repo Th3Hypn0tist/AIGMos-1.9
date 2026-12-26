@@ -148,37 +148,42 @@ _SITE_PROJECTORS = b"""export function mountSiteProjector(slot, spec) {
     if(!reply.ok)throw Error('Request rejected ('+reply.status+')');
     return reply.status===204?null:reply.json();
   }
-  if(spec.alias_editor){
+  if(spec.model_selector){
     const box=document.createElement('details'), summary=document.createElement('summary');
     const models=document.createElement('select'), ctx=document.createElement('input'), budget=document.createElement('input');
-    const prepare=document.createElement('button'), result=document.createElement('textarea'), note=document.createElement('p');
-    summary.textContent='Model alias'; models.setAttribute('aria-label','Installed model');
-    ctx.type='number'; ctx.min=1; ctx.max=16777216; ctx.setAttribute('aria-label','Context capacity');
-    budget.type='number'; budget.min=1; budget.max=1048576; budget.setAttribute('aria-label','Output token limit');
-    prepare.textContent='Prepare owner command'; result.readOnly=true; result.rows=3;
-    result.setAttribute('aria-label','Offline owner command'); note.setAttribute('role','status');
-    box.append(summary,models,ctx,budget,prepare,result,note); slot.insertBefore(box,history);
-    let alias='';
-    box.ontoggle=async()=>{
-      if(!box.open)return;
-      prepare.disabled=true;
+    const apply=document.createElement('button'), note=document.createElement('p'), provider=document.createElement('p');
+    const modelLabel=document.createElement('label'), ctxLabel=document.createElement('label'), budgetLabel=document.createElement('label');
+    summary.textContent='Model settings'; modelLabel.textContent='Installed model'; modelLabel.append(models);
+    ctx.type='number'; ctx.min=1; ctx.max=16777216; ctxLabel.textContent='Context capacity'; ctxLabel.append(ctx);
+    budget.type='number'; budget.min=1; budget.max=1048576; budgetLabel.textContent='Output token limit'; budgetLabel.append(budget);
+    apply.textContent='Select model'; apply.disabled=true; note.setAttribute('role','status');
+    box.append(summary,provider,modelLabel,ctxLabel,budgetLabel,apply,note); slot.insertBefore(box,history);
+    async function readModels(){
+      apply.disabled=true;
       try{
-        const data=await request('alias'); alias=data.alias;
+        const data=await request('model');
+        provider.textContent='Provider: '+data.provider;
         models.replaceChildren(...data.models.map(model=>new Option(model,model)));
         models.value=data.model; ctx.value=data.capacity; budget.value=data.max_tokens;
-        note.textContent='Stop AIGMos, run the prepared command as owner, then restart.';
-        prepare.disabled=false;
+        note.textContent=models.value?'Selected: '+data.model:'Selected model is not installed';
+        apply.disabled=false;
       }catch(error){note.textContent=error.message;}
-    };
-    prepare.onclick=()=>{
+    }
+    box.ontoggle=()=>{if(box.open)readModels();};
+    apply.onclick=async()=>{
       const capacity=Number(ctx.value), max=Number(budget.value);
-      if(!alias||!models.value||!Number.isInteger(capacity)||!Number.isInteger(max)||
+      if(!models.value||!Number.isInteger(capacity)||!Number.isInteger(max)||
          capacity<1||capacity>16777216||max<1||max>1048576||max>capacity){
         note.textContent='Invalid model or token budget';return;
       }
-      const quote=value=>"'"+value.replace(/'/g,String.fromCharCode(39,92,39,39))+"'";
-      result.value='python3 AIGMos.py --q-alias '+quote(alias)+' '+quote(models.value)+
-        ' --chat-context '+capacity+' --chat-max-tokens '+max;
+      apply.disabled=true;
+      try{
+        await request('model_select',{model:models.value,num_ctx:capacity,max_tokens:max});
+        meter.hidden=true; context.textContent='Context: unknown';
+        note.textContent='Selected for next turn; history retained.';
+        await refresh();
+      }catch(error){note.textContent=error.message;}
+      finally{apply.disabled=false;}
     };
   }
   if(spec.prompts){

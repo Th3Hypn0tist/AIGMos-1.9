@@ -4,8 +4,9 @@ This package selects the existing plain Q chat capability with the portable
 System ROLE Jeeves. The installed SITE root is `#SITE:jeeves_chat`. WebEngine
 uses the shared chat projector, not a separate app or runtime. Chat history
 `$Q:jeeves_chat:ch`, input `$jeeves_chat:input`, optional future memory
-`$jeeves_chat:memory` are package-owned. Model profile is selected by the
-existing Q owner `config/q.json` (default). No tool/MCP grants are selected. The package installs the native chat routine,
+`$jeeves_chat:memory` are package-owned. The boot model defaults come from the
+existing Q owner `config/q.json` (default); the chat owns the independent model
+selection `$jeeves_chat:model`. No tool/MCP grants are selected. The package installs the native chat routine,
 runner and event; the current web chat projector still uses the direct Q turn.
 Tools and routine loops remain explicit bindings, not implicit permissions.
 
@@ -26,18 +27,27 @@ without replacing its SITE or chat history. To exercise the runner from CS, set
 
 ## Model, context and prompt controls
 
-The shared chat projector exposes the installed-model list (local Ollama only)
-and prepares an explicit offline owner command. Stop AIGMos, run the command,
-then restart. For example:
+Open **Model settings** in the shared chat projector, choose an installed model
+from the selected local Ollama provider and set the context/output budgets.
+Select model applies to the next admitted turn, with no restart or history
+reset. The selection is persisted in the chat's ordinary STATE:
+`$jeeves_chat:model` = {model, digest, num_ctx, max_tokens}. The server resolves
+the digest from installed inventory; the browser cannot select a provider
+endpoint or supply a pin. Each admitted turn snapshots its exact profile.
+An invalid selection leaves the previous selection unchanged.
 
-    python3 AIGMos.py --q-models
-    python3 AIGMos.py --q-alias default gemma4:12b --chat-context 32768 --chat-max-tokens 4096
+The legacy Q owner config remains the boot fallback and the CS alias retains
+its existing queue/command identity during this compatibility increment.
+`set $jeeves_chat:model null` explicitly returns to the boot default.
+`python3 AIGMos.py --q-models` and the offline `--q-alias` owner edit
+are still available; offline repinning changes the boot fallback, not an
+existing chat override. Provider Alias Editor and separate load/generation
+profile schemas remain future work.
 
-This repins the existing alias in config/q.json; it does not install a model
-or reset chat history. Other alias settings are retained. The WebEngine never
-writes protected config. Context is unknown until a measured turn; the meter
-uses native prompt_eval_count + eval_count against requested num_ctx, not
-estimated text length or a guaranteed next-turn count. Restart clears metrics.
+The context meter uses native prompt_eval_count + eval_count against requested
+num_ctx, not estimated text length or guaranteed next-turn count. Results are
+correlated to request, provider, model and digest; model selection invalidates
+the old measurement. Restart clears metrics. No tokenizer dependency.
 
 Prompt controls opt in via chat.json prompt_scope. The package owns
 `#P:jeeves_chat:<name>` and the selected reference `$jeeves_chat:prompt`.

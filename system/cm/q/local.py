@@ -28,6 +28,12 @@ class LocalQContext:
             raise ValueError("Unselected local Q command")
         return _LocalJob(self)
 
+    def capture_chat(self, name, model_resource):
+        """Trusted Q admission pins one local model resource to this job."""
+        if name not in self._commands or type(model_resource) is not str or not model_resource.startswith("model:ollama:"):
+            raise ValueError("Unselected local chat model")
+        return _LocalJob(self, model_resource)
+
     def current_identity(self):
         return "local-operator"
 
@@ -38,8 +44,9 @@ class LocalQContext:
 class _LocalJob:
     user = "local-operator"
 
-    def __init__(self, context):
+    def __init__(self, context, model_resource=None):
         self._context = context
+        self._model_resource = model_resource
         self._active = True
 
     def valid(self):
@@ -49,6 +56,8 @@ class _LocalJob:
         return self._active and name in ("get", "set")
 
     def authorize(self, action, resource):
+        if action == "infer" and self._model_resource is not None:
+            return self._active and resource == self._model_resource
         return self._active and self._context.authorize_resource(action, resource)
 
     def execute(self, line, restricted=False):

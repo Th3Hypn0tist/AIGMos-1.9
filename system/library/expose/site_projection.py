@@ -4,7 +4,9 @@
 """One trusted local SITE projection using the existing WebEngine/REST transport.
 
 Only approved panel capabilities leave the host; no browser-selected CS,
-addresses, role pins or model configuration. No access when AC is selected.
+addresses, role pins or provider configuration. Model selection is limited
+to the selected local chat and its installed provider inventory. No access
+when AC is selected.
 """
 import json
 from system.hc.cs.outcome import PendingOutcome, success
@@ -13,12 +15,14 @@ from system.library.expose.rest_http_cp import ShareableRESTBinding
 
 
 class SiteProjection:
-    def __init__(self, port, errors, execute, restricted, select, assets, chats, jobs, sharing=None, models=None):
+    def __init__(self, port, errors, execute, restricted, select, assets, chats, jobs, sharing=None, models=None,
+                 model_profile=None, model_select=None):
         self.errors, self.execute, self.restricted = errors, execute, restricted
         self.select, self.assets, self.chats, self.jobs = select, assets, chats, jobs
         self.routes = {}
         self.metrics = {}
         self.models = models
+        self.model_profile, self.model_select = model_profile, model_select
         self.binding = ShareableRESTBinding(Rest("#", self.read, errors, self.write,
             lambda _: False, max_body_bytes=65536), port, self.project, sharing or {})
 
@@ -37,7 +41,8 @@ class SiteProjection:
                 routes[target] = alias
                 projectors[page][panel] = {"kind": "chat", "role": self.chats[alias]["label"], "route": target,
                                            "prompts": bool(self.chats[alias].get("prompt_scope")),
-                                           "alias_editor": callable(self.models)}
+                                           "model_selector": all(callable(fn) for fn in
+                                               (self.models, self.model_profile, self.model_select))}
         self.routes = routes
         return self.assets(site, projectors)
 
@@ -84,14 +89,16 @@ class SiteProjection:
         if operation.startswith("prompt-"):
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             return self.restricted("get " + self._prompt_ref(alias, operation[7:]))
-        alias, operation = self._select(address, "?REST:panel:", ("history", "status", "context", "prompts", "alias"))
-        if operation == "alias":
-            if not callable(self.models) or self._status(alias) == "pending":
-                raise ValueError("Model inventory unavailable or chat busy")
-            chat = self.chats[alias]
+        alias, operation = self._select(address, "?REST:panel:", ("history", "status", "context", "prompts", "model"))
+        if operation == "model":
+            if not all(callable(fn) for fn in (self.models, self.model_profile, self.model_select)):
+                raise ValueError("Unselected model selector")
+            if self._status(alias) == "pending":
+                raise ValueError("Chat busy")
+            profile = self.model_profile(alias)
             names = sorted({name for name, _ in self.models()})
-            return success({"alias": alias, "model": chat["model"], "models": names,
-                            "capacity": chat["capacity"], "max_tokens": chat["max_tokens"]})
+            return success({"provider": profile["provider"], "model": profile["model"], "models": names,
+                            "capacity": profile["num_ctx"], "max_tokens": profile["max_tokens"]})
         if operation == "prompts":
             chat = self.chats[alias]
             if not chat.get("prompt_scope"):
@@ -108,13 +115,27 @@ class SiteProjection:
         if operation == "context":
             state = self._status(alias)
             metrics = self.metrics.get(alias)
-            return success({"measurement": metrics, "stale": state != "complete",
-                            "model": self.chats[alias].get("model"),
-                            "capacity": self.chats[alias].get("capacity")})
+            profile = self.model_profile(alias) if callable(self.model_profile) else {}
+            if metrics is not None and profile and any(
+                    metrics.get(key) != profile.get(key) for key in ("provider", "model", "digest", "max_tokens")):
+                metrics = None
+            if metrics is not None and profile and metrics.get("capacity") != profile["num_ctx"]:
+                metrics = None
+            return success({"measurement": metrics, "stale": state != "complete" or metrics is None,
+                            "model": profile.get("model", self.chats[alias].get("model")),
+                            "capacity": profile.get("num_ctx", self.chats[alias].get("capacity"))})
         return self.restricted("get " + self.chats[alias]["history"])
 
     def write(self, address, value):
-        alias, operation = self._select(address, "#REST:panel:", ("send", "prompt_save", "prompt_delete", "prompt_bind"))
+        alias, operation = self._select(address, "#REST:panel:", ("send", "prompt_save", "prompt_delete", "prompt_bind", "model_select"))
+        if operation == "model_select":
+            if not callable(self.model_select) or self._status(alias) == "pending":
+                raise ValueError("Unselected model selector or chat busy")
+            result = self.model_select(alias, value)
+            result.require_success()
+            self.jobs.pop(alias, None)
+            self.metrics.pop(alias, None)
+            return success()
         if operation != "send":
             if self._status(alias) == "pending":
                 raise ValueError("Chat turn pending")

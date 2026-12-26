@@ -3,5 +3,6 @@
   "root": "$Q:jeeves_chat",
   "input": "$jeeves_chat:input",
   "role": "#ROLES:system:jeeves.role",
-  "prompt_scope": "#P:jeeves_chat"
+  "prompt_scope": "#P:jeeves_chat",
+  "model_selection": "$jeeves_chat:model"
 }

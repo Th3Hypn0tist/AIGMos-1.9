@@ -2,6 +2,13 @@
 
 Read CURRENT_ARCHITECTURE.md first. This list supersedes conflicting historical ordering. All items pending unless verified against current source and owner results.
 
+## First implementation increment — live model selector (source prepared 2026-12-26)
+- [x] Local Jeeves model/budget selection through the existing WebEngine panel and scoped STATE, no restart. Legacy boot profile remains fallback, CS queue aliases unchanged.
+- [x] Exact installed digest resolved server-side; per-admission model snapshot, model-specific local deferred authority, history retained, telemetry includes provider/model/digest/request ID.
+- [x] Extend BUILD.local_jeeves_expose for invalid selections, switching, context, restart and queued snapshots.
+- [ ] Owner runs regressions and verifies live browser behavior.
+- [ ] Provider Alias Editor, multi-chat shared provider setup, separate load/generation profiles, locked-contract migration and remaining P0/P1 closure.
+
 ## P0 — structural closure
 - [ ] Verify HEAD, pinned CCF/CW/NodeTypes/Dependency Rules, selected manifests and current source. Record actual CS registrations, providers, effects and duplicate commands.
 - [ ] Map Q provider alias, independent model/profile, parameter ownership, chat bindings and migration; preserve history and other chats.

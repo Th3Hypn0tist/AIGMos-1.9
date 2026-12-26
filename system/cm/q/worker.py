@@ -209,7 +209,7 @@ class Worker:
         binding = self._chats.get(job.alias)
         if binding is None:
             self._fail("Q_FAMILY")
-        profile = self._profiles.resolve(job.alias)
+        profile = self._profiles.resolve(job.alias) if job.profile is None else dict(job.profile)
         provider = self._providers.get(profile["provider"])
         tool_binding = self._chat_tools.get(job.alias)
         streaming = profile["stream"]
@@ -293,7 +293,9 @@ class Worker:
                     or sum(usage.values()) > profile["num_ctx"]):
                 self._fail("Q_CORRELATION")
             used = sum(usage.values())
-            context = dict(usage, model=profile["model"], capacity=profile["num_ctx"],
+            context = dict(usage, provider=profile["provider"], model=profile["model"],
+                           digest=profile["digest"], request_id=job.number,
+                           capacity=profile["num_ctx"], max_tokens=profile["max_tokens"],
                            used=used, remaining=profile["num_ctx"] - used)
         updated, key = binding.append(history, prompt, response["text"])
         self._allowed(job, "complete", profile, plan)

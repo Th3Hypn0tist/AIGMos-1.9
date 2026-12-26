@@ -2694,17 +2694,27 @@ def test_local_jeeves_expose():
     check("system/cm/q/worker.py" in selected["selected"], "Selected Q closure")
     check("system/cm/accesscore/engine.py" not in selected["selected"], "Local Q selected AC")
     digest = "a" * 64
+    alternate = "b" * 64
     class Provider:
+        def installed(self):
+            return [("fixture", digest), ("fixture:second", alternate)]
         def check_pin(self, profile):
-            return profile["digest"] == digest
+            return (profile["model"], profile["digest"]) in self.installed()
         def invoke(self, request, deadline):
             raise AssertionError("Unexpected structured inference")
         def chat(self, request, deadline):
             assert request["role"]["role_id"] == "jeeves"
+            profile = request["profile"]
+            assert (profile["model"], profile["digest"]) in self.installed()
+            if request["messages"][-1]["content"] in ("next", "runner", "queued-a"):
+                assert profile["model"] == "fixture:second" and profile["num_ctx"] == 8192
+                assert profile["max_tokens"] == 2048
+            if request["messages"][-1]["content"] == "queued-b":
+                assert profile["model"] == "fixture" and profile["num_ctx"] == 4096
             if request["messages"][-1]["content"] == "world":
                 assert request["role"]["system"].endswith("MODE = fixture")
-            return {"request_id": request["request_id"], "model": "fixture",
-                    "digest": digest, "text": "Hello " + request["messages"][-1]["content"],
+            return {"request_id": request["request_id"], "model": profile["model"],
+                    "digest": profile["digest"], "text": "Hello " + request["messages"][-1]["content"],
                     "usage": {"prompt_eval_count": 40, "eval_count": 5}}
 
     with tempfile.TemporaryDirectory() as directory:
@@ -2776,6 +2786,34 @@ def test_local_jeeves_expose():
                       "Q history projection")
                 check(request("/rest/panel/0/prompt_bind", "")[0] == 204, "Prompt unbind")
                 check(request("/rest/panel/0/prompt_delete", "fixture")[0] == 204, "Owned prompt delete")
+                status, payload = request("/rest/panel/0/model")
+                check(status == 200 and json.loads(payload)["provider"] == "ollama"
+                      and json.loads(payload)["model"] == "fixture", "Provider/model selection")
+                check(request("/rest/panel/0/model_select", {"model":"missing","num_ctx":8192,"max_tokens":2048})[0] != 204,
+                      "Uninstalled model selected")
+                check(request("/rest/panel/0/model_select", {"model":"fixture:second","num_ctx":100,"max_tokens":2048})[0] != 204,
+                      "Invalid budget selected")
+                check(request("/rest/panel/0/model_select", {"model":"fixture:second","num_ctx":8192,"max_tokens":2048})[0] == 204,
+                      "Live model selection")
+                status, payload = request("/rest/panel/0/context")
+                check(status == 200 and json.loads(payload)["measurement"] is None
+                      and json.loads(payload)["model"] == "fixture:second", "Old context survived switch")
+                check(request("/rest/panel/0/send", "next")[0] == 204, "Switched Q turn not admitted")
+                deadline = time.monotonic() + 8
+                while time.monotonic() < deadline:
+                    status, payload = request("/rest/panel/0/status")
+                    if status == 200 and json.loads(payload) == "complete":
+                        break
+                    time.sleep(.02)
+                else:
+                    raise AssertionError("Switched Q turn not completed")
+                status, payload = request("/rest/panel/0/context")
+                measurement = json.loads(payload)["measurement"]
+                check(status == 200 and measurement["digest"] == alternate
+                      and measurement["remaining"] == 8147, "Switched model context")
+                status, payload = request("/rest/panel/0/history")
+                check(status == 200 and json.loads(payload)["1"]["response"] == "Hello world"
+                      and json.loads(payload)["2"]["response"] == "Hello next", "History reset on model switch")
             except BaseException as error:
                 errors.append(error)
             finally:
@@ -2806,7 +2844,7 @@ def test_local_jeeves_expose():
             call("expose.start >jeeves_chat").require_success()
             worker = threading.Thread(target=browser, daemon=True)
             worker.start()
-            deadline = time.monotonic() + 12
+            deadline = time.monotonic() + 24
             while not finished.is_set() and time.monotonic() < deadline:
                 boot.step()
                 time.sleep(.002)
@@ -2831,11 +2869,22 @@ def test_local_jeeves_expose():
             while time.monotonic() < deadline:
                 boot.step()
                 history = boot.execute("get $Q:jeeves_chat:ch").require_success().value
-                if "2" in history:
+                if "3" in history:
                     break
                 time.sleep(.002)
-            check(history.get("2", {}).get("response") == "Hello runner",
+            check(history.get("3", {}).get("response") == "Hello runner",
                   "Event/runner routine failed to complete Q turn")
+            first = boot.execute("q $Q:jeeves_chat queued-a").require_success()
+            boot.execute('set $jeeves_chat:model null').require_success()
+            second = boot.execute("q $Q:jeeves_chat queued-b").require_success()
+            deadline = time.monotonic() + 8
+            while time.monotonic() < deadline and (first.poll() is None or second.poll() is None):
+                boot.step()
+                time.sleep(.002)
+            check(first.poll() is not None and second.poll() is not None, "Queued model turns timed out")
+            check(first.poll().require_success().value["context"]["model"] == "fixture:second"
+                  and second.poll().require_success().value["context"]["model"] == "fixture",
+                  "Queued model selection changed after admission")
         finally:
             boot.close()
 
