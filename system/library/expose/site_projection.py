@@ -4,7 +4,8 @@
 """One trusted local SITE projection using the existing WebEngine/REST transport.
 
 Only approved panel capabilities leave the host; no browser-selected CS,
-addresses, role pins or provider configuration. Model selection is limited
+arbitrary addresses, role pins or provider configuration. Definition names
+are restricted to the opted-in chat's own scopes. Model selection is limited
 to the selected local chat and its installed provider inventory. No access
 when AC is selected.
 """
@@ -16,7 +17,7 @@ from system.library.expose.rest_http_cp import ShareableRESTBinding
 
 class SiteProjection:
     def __init__(self, port, errors, execute, restricted, select, assets, chats, jobs, sharing=None, models=None,
-                 model_profile=None, model_select=None, provider_specs=None):
+                 model_profile=None, model_select=None, provider_specs=None, definitions_enabled=False):
         self.errors, self.execute, self.restricted = errors, execute, restricted
         self.select, self.assets, self.chats, self.jobs = select, assets, chats, jobs
         self.routes = {}
@@ -24,8 +25,10 @@ class SiteProjection:
         self.models = models
         self.model_profile, self.model_select = model_profile, model_select
         self.provider_specs = {name: dict(row) for name, row in (provider_specs or {}).items()}
+        self.definitions_enabled = definitions_enabled is True
+        self._discovery_response = None
         self.binding = ShareableRESTBinding(Rest("#", self.read, errors, self.write,
-            lambda _: False, max_body_bytes=65536), port, self.project, sharing or {})
+            self._responds, max_body_bytes=65536), port, self.project, sharing or {})
 
     def project(self):
         site, specs = self.select()
@@ -33,7 +36,7 @@ class SiteProjection:
         for page, panels in specs.items():
             projectors[page] = {}
             for kind, panel, attrs in panels:
-                if kind not in ("chat", "provider_alias"):
+                if kind not in ("chat", "provider_alias", "tool_editor", "mcp_editor"):
                     continue
                 if set(attrs) != {"alias"} or attrs["alias"] not in self.chats:
                     raise ValueError("Unselected SITE projector")
@@ -45,7 +48,14 @@ class SiteProjection:
                         raise ValueError("Unselected provider editor")
                     projectors[page][panel] = {"kind": kind, "route": target}
                     continue
+                if kind in ("tool_editor", "mcp_editor"):
+                    mode = kind.split("_", 1)[0]
+                    if self._definition_allowed(alias, mode):
+                        projectors[page][panel] = {"kind": kind, "route": target}
+                    continue
                 projectors[page][panel] = {"kind": "chat", "role": self.chats[alias]["label"], "route": target,
+                                           "definition_editors": [mode for mode in ("tool", "mcp")
+                                                                  if self._definition_allowed(alias, mode)],
                                            "prompts": bool(self.chats[alias].get("prompt_scope")),
                                            "model_selector": all(callable(fn) for fn in
                                                (self.models, self.model_profile, self.model_select)),
@@ -58,9 +68,20 @@ class SiteProjection:
             parts = address[len(prefix):].split(":")
             if len(parts) == 2 and parts[0] in self.routes and parts[1] in operations:
                 alias, kind = self.routes[parts[0]]
-                if kind == "chat" or (prefix == "?REST:panel:" and parts[1] == "providers"):
+                if kind == "chat" or (kind == "provider_alias" and prefix == "?REST:panel:" and parts[1] == "providers"):
                     return alias, parts[1]
+                if kind in ("tool_editor", "mcp_editor"):
+                    mode = kind.split("_", 1)[0]
+                    if (self._definition_allowed(alias, mode)
+                            and (parts[1] == mode + "s" or parts[1].startswith((mode + "-", mode + "_")))):
+                        return alias, parts[1]
         self.errors.fail("EXP_MISSING", "Unselected SITE panel route", "WEBENGINE")
+
+    def _responds(self, address):
+        if not address.endswith(":mcp_discover"):
+            return False
+        alias, _ = self._select(address, "?REST:panel:", ("mcp_discover",))
+        return self._definition_allowed(alias, "mcp")
 
     def _status(self, alias):
         job = self.jobs.get(alias)
@@ -93,6 +114,67 @@ class SiteProjection:
         return [name for name in names if type(name) is str and 1 <= len(name) <= 64
                 and all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in name)]
 
+
+    def _definition_allowed(self, alias, mode):
+        return (self.definitions_enabled and mode in ("tool", "mcp")
+                and self.binding.declared_endpoint().get("visibility") in ("local", "lan")
+                and bool(self.chats[alias].get(mode + "_scope")))
+
+    def _definition_ref(self, alias, mode, name):
+        if (not self._definition_allowed(alias, mode) or type(name) is not str
+                or not 1 <= len(name) <= 64
+                or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in name)):
+            raise ValueError("Unselected owned definition")
+        return self.chats[alias][mode + "_scope"] + ":" + name
+
+    def _definition_names(self, alias, mode):
+        if not self._definition_allowed(alias, mode):
+            raise ValueError("Unselected definition editor")
+        names = self.restricted("ls " + self.chats[alias][mode + "_scope"]).require_success().value
+        if type(names) not in (list, tuple):
+            raise ValueError("Invalid definition inventory")
+        return [name for name in names if type(name) is str and 1 <= len(name) <= 64
+                and all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in name)]
+
+    def _definition_read(self, alias, mode, name):
+        ref = self._definition_ref(alias, mode, name)
+        outcome = self.restricted("get " + ref)
+        if not outcome.is_failure() or outcome.error.record["code"] != "STATE_MISSING":
+            return outcome
+        if mode == "mcp":
+            return success({"endpoint": "http://127.0.0.1:9999/mcp", "tools": []})
+        target = self.chats[alias]["input"]
+        return success({"kind":"AIGMOS_TOOL", "protocol":"AIGMOS_TOOL_V1", "version":1,
+            "id":ref[3:], "status":"inactive", "summary":"Read the selected chat input",
+            "handler":{"kind":"command_module","ref":"get","arguments":[{"literal":target}]},
+            "input_schema":{"type":"object","properties":{},"required":[],"additionalProperties":False},
+            "output_schema":{"type":"string"}, "scope_contract":{"resources":[target]},
+            "effect_contract":{"effect_class":"read_only","confirmation_policy":"none_when_role_granted","dry_run_supported":True},
+            "permission_contract":{"permissions":["read"]},
+            "runtime_limits":{"timeout_ms":5000,"calls_per_minute":4,"concurrency":1,
+                              "max_payload_size":1024,"max_output_size":16384,"retry":"none"},
+            "audit_contract":{"required":True,"persistent":False}})
+
+    def _definition_write(self, alias, mode, verb, value):
+        if self._status(alias) == "pending":
+            raise ValueError("Chat turn pending")
+        if verb == "save":
+            if type(value) is not dict or set(value) != {"name", "definition"} or type(value["definition"]) is not dict:
+                raise ValueError("Object definition required")
+            ref = self._definition_ref(alias, mode, value["name"])
+            return self.execute(mode + ".save " + json.dumps({"symbol":ref, "definition":value["definition"]},
+                                                             ensure_ascii=True, allow_nan=False))
+        ref = self._definition_ref(alias, mode, value)
+        if verb == "discover" and mode == "mcp":
+            self._discovery_response = None
+            result = self.execute("mcp.discover " + ref).require_success()
+            self._discovery_response = (alias, result.value)
+            return success()
+        if verb == "delete":
+            # These are inert owned definitions; no local model grants are selected.
+            return self.execute("delete " + ref)
+        raise ValueError("Unselected definition operation")
+
     def _models(self, provider):
         if not callable(self.models):
             raise ValueError("Unselected model inventory")
@@ -106,6 +188,19 @@ class SiteProjection:
 
     def read(self, address):
         operation = address.rsplit(":", 1)[-1]
+        if operation == "mcp_discover":
+            alias, _ = self._select(address, "?REST:panel:", (operation,))
+            payload, self._discovery_response = self._discovery_response, None
+            if (not self._definition_allowed(alias, "mcp") or payload is None or payload[0] != alias):
+                self.errors.fail("EXP_MISSING", "No current discovery response", "WEBENGINE")
+            return success(payload[1])
+        for mode in ("tool", "mcp"):
+            if operation == mode + "s":
+                alias, _ = self._select(address, "?REST:panel:", (operation,))
+                return success(self._definition_names(alias, mode))
+            if operation.startswith(mode + "-"):
+                alias, _ = self._select(address, "?REST:panel:", (operation,))
+                return self._definition_read(alias, mode, operation[len(mode) + 1:])
         if operation.startswith("models-"):
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             if self._status(alias) == "pending":
@@ -165,7 +260,12 @@ class SiteProjection:
         return self.restricted("get " + self.chats[alias]["history"])
 
     def write(self, address, value):
-        alias, operation = self._select(address, "#REST:panel:", ("send", "prompt_save", "prompt_delete", "prompt_bind", "model_select"))
+        alias, operation = self._select(address, "#REST:panel:", (
+            "send", "prompt_save", "prompt_delete", "prompt_bind", "model_select",
+            "tool_save", "tool_delete", "mcp_save", "mcp_delete", "mcp_discover"))
+        if operation.startswith(("tool_", "mcp_")):
+            mode, verb = operation.split("_", 1)
+            return self._definition_write(alias, mode, verb, value)
         if operation == "model_select":
             if not callable(self.model_select) or self._status(alias) == "pending":
                 raise ValueError("Unselected model selector or chat busy")

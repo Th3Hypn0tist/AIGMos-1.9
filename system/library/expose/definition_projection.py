@@ -43,7 +43,8 @@ class DefinitionProjection:
         self.composition = composition
         self.selected_layouts, self.public_assets = selected_layouts, public_assets
         self.docs = {}
-        mapping = Rest("#", self.read, errors, self.write, lambda _: False,
+        self._discovery_response = None
+        mapping = Rest("#", self.read, errors, self.write, self._responds,
                        max_body_bytes=60000)
         self.binding = LocalRESTBinding(mapping, port, public_assets=self.assets)
 
@@ -102,7 +103,16 @@ class DefinitionProjection:
             self.errors.fail("EXP_MISSING", "Unselected authoring route", "WEBENGINE")
         return self.docs[key]
 
+    def _responds(self, address):
+        return address.endswith(":discover") and self._doc(address[:-9], "?REST:document:")["mode"] == "mcp"
+
     def read(self, address):
+        if address.endswith(":discover"):
+            spec = self._doc(address[:-9], "?REST:document:")
+            payload, self._discovery_response = self._discovery_response, None
+            if spec["mode"] != "mcp" or payload is None or payload[0] != address:
+                self.errors.fail("EXP_MISSING", "No current discovery response", "WEBENGINE")
+            return success(payload[1])
         spec = self._doc(address, "?REST:document:")
         mode, target = spec["mode"], spec["target"]
         if mode == "layout":
@@ -120,6 +130,14 @@ class DefinitionProjection:
         return result
 
     def write(self, address, value):
+        if address.endswith(":discover"):
+            spec = self._doc(address[:-9], "#REST:document:")
+            if spec["mode"] != "mcp" or value != {}:
+                raise ValueError("Unselected discovery operation")
+            self._discovery_response = None
+            result = self.execute("mcp.discover " + spec["target"]).require_success()
+            self._discovery_response = ("?" + address[1:], result.value)
+            return success()
         spec = self._doc(address, "#REST:document:")
         mode, target = spec["mode"], spec["target"]
         if len(_encode(value)) > 60000 or (type(value) is str and len(value.encode("utf-8")) > _LIMIT):

@@ -69,6 +69,8 @@ def public_assets(source_root, selected_pages=None, site=None, *, projectors=Non
         for name in names:
             with (base / directory / name).open("rb") as stream:
                 assets[prefix + name] = (mime, stream.read(MAX_ASSET_BYTES + 1))
+    with (Path(source_root) / "system/library/web/definition_editor.js").open("rb") as stream:
+        assets["/lib/webengine/definition-editor.js"] = (_JS, stream.read(MAX_ASSET_BYTES + 1))
     if selected_pages is not None:
         for path, row in validate_public_assets(selected_pages).items():
             if path != "/" and (path in assets or path.startswith(("/lib/", "/style/"))):
@@ -131,7 +133,19 @@ try {
 """
 
 
-_SITE_PROJECTORS = b"""function mountProviderEditor(slot,request,before=null){
+_SITE_PROJECTORS = b"""import { mountDefinitionEditor } from './definition-editor.js';
+
+function mountScopedEditor(slot,request,mode){
+  const title=mode==='tool'?'Tool Editor':'MCP Editor';
+  const options={title,list:()=>request(mode+'s'),
+    read:name=>request(mode+'-'+name),
+    save:(name,definition)=>request(mode+'_save',{name,definition}),
+    remove:name=>request(mode+'_delete',name)};
+  if(mode==='mcp')options.discover=name=>request('mcp_discover',name);
+  mountDefinitionEditor(slot,options);
+}
+
+function mountProviderEditor(slot,request,before=null){
     const box=document.createElement('details'), summary=document.createElement('summary');
     const aliases=document.createElement('select'), name=document.createElement('input'), port=document.createElement('input');
     const prepare=document.createElement('button'), command=document.createElement('textarea'), note=document.createElement('p');
@@ -174,6 +188,9 @@ async function siteRequest(route,operation,value){
 export function mountSiteProjector(slot, spec) {
   const request=(operation,value)=>siteRequest(spec.route,operation,value);
   if(spec.kind==='provider_alias'){mountProviderEditor(slot,request);return true;}
+  if(spec.kind==='tool_editor'||spec.kind==='mcp_editor'){
+    mountScopedEditor(slot,request,spec.kind.split('_')[0]);return true;
+  }
   if (spec.kind !== 'chat') return false;
   const heading=document.createElement('h2'), history=document.createElement('div'), label=document.createElement('label');
   const input=document.createElement('textarea'), send=document.createElement('button'), status=document.createElement('p');
@@ -185,6 +202,12 @@ export function mountSiteProjector(slot, spec) {
   slot.append(heading,context,meter,history,label,send,status);
   let busy=false, loading=false, last='';
   if(spec.provider_editor)mountProviderEditor(slot,request,history);
+  for(const mode of spec.definition_editors??[]){
+    const box=document.createElement('details'), summary=document.createElement('summary');
+    summary.textContent=mode==='tool'?'Tool Editor':'MCP Editor';
+    box.append(summary);slot.insertBefore(box,history);
+    box.ontoggle=()=>{if(box.open){box.ontoggle=null;mountScopedEditor(box,request,mode);}};
+  }
   if(spec.model_selector){
     const box=document.createElement('details'), summary=document.createElement('summary');
     const models=document.createElement('select'), ctx=document.createElement('input'), budget=document.createElement('input');

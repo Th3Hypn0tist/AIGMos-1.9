@@ -516,7 +516,7 @@ def local_chat_selection(root, modules, provider=None):
         row = json.loads(raw.decode("utf-8"))
         required = {"alias", "root", "input", "role"}
         if (type(row) is not dict or not required.issubset(row)
-                or not set(row).issubset(required | {"prompt_scope", "model_selection"})
+                or not set(row).issubset(required | {"prompt_scope", "model_selection", "tool_scope", "mcp_scope"})
                 or row.get("model_selection", "$" + module + ":model") != "$" + module + ":model"
                 or not alias_name(row["alias"]) or row["alias"] in chats
                 or not address(row["input"]) or row["input"] != "$" + module + ":input"
@@ -527,6 +527,10 @@ def local_chat_selection(root, modules, provider=None):
         scope = row.get("prompt_scope")
         if scope is not None and (scope != "#P:" + module or module.casefold() == "system"):
             raise ValueError("Chat prompt scope must be package-owned")
+        for field, prefix in (("tool_scope", "#T:"), ("mcp_scope", "#MCP:")):
+            owned = row.get(field)
+            if owned is not None and (owned != prefix + module or module.casefold() == "system"):
+                raise ValueError("Chat editor scope must be package-owned")
         selection = "$" + module + ":prompt" if scope else None
         binding = Chat(row["root"], row["role"], pin, prompt_selection=selection, prompt_scope=scope)
         bindings[alias] = binding
@@ -594,7 +598,7 @@ def local_site_sharing(sharing):
 
 
 def make_site_projection(source, port, errors, execute, restricted, target, chats, jobs, sharing=None, models=None,
-                         model_profile=None, model_select=None, provider_specs=None):
+                         model_profile=None, model_select=None, provider_specs=None, definitions_enabled=False):
     from system.library.expose.site_projection import SiteProjection
     from system.library.expose.webengine import public_assets
     from system.view.engine import resolve_template, parse_layout
@@ -619,7 +623,7 @@ def make_site_projection(source, port, errors, execute, restricted, target, chat
                           lambda site, projectors: public_assets(source, site=site, projectors=projectors),
                           {alias: row for alias, row in chats.items()
                            if row["root"] == "$Q:" + target[len("#SITE:"):]}, jobs, local_site_sharing(sharing), models,
-                           model_profile, model_select, provider_specs)
+                           model_profile, model_select, provider_specs, definitions_enabled)
 
 
 def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provider=None):
@@ -786,7 +790,8 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
 
                 result[name] = make_site_projection(SOURCE_ROOT, port, errors, execute, restricted,
                     rows[name]["site"], chats, jobs, expose_sharing(rows[name].get("sharing", {})),
-                    inventory, q.resolve_chat_profile, select_model, q.local_provider_specs).binding
+                    inventory, q.resolve_chat_profile, select_model, q.local_provider_specs,
+                    set(library_bindings()).issubset(config["state"]["bindings"])).binding
             elif rows[name].get("authoring") is True:
                 result[name] = make_definition_projection(root, SOURCE_ROOT, port, errors, execute, restricted).binding
             else:
@@ -913,6 +918,43 @@ def chat_expose_entry(module, existing, port=None):
         entry = dict(existing)
     entry["port"] = port if port is not None else entry.get("port", WEBENGINE_PORT)
     return entry
+
+
+def setup_local_editors(root):
+    """Explicit offline enablement of the existing extended library mounts."""
+    import tempfile
+    paths = (root / "config/config.json", root / "config/exposes.json")
+    if paths[0].parent.is_symlink() or any(path.is_symlink() for path in paths):
+        raise ValueError("Linked owner configuration rejected")
+    config, expose = (json.loads(path.read_text(encoding="utf-8")) for path in paths)
+    if not _local_dependencies(root, config, {"exposes": expose}):
+        raise ValueError("Invalid existing local owner configuration")
+    if not set(base_library_bindings()).issubset(config["state"]["bindings"]):
+        raise ValueError("Install the System Library through onboarding first")
+    original = json.loads(json.dumps(config))
+    provision_user_libraries(root)
+    config["state"]["bindings"].update(library_bindings())
+    if not _local_dependencies(root, config, {"exposes": expose}):
+        raise ValueError("Extended definition library unavailable")
+    if config == original:
+        return
+    staged = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=paths[0].parent, delete=False) as out:
+            staged = Path(out.name)
+            json.dump(config, out, ensure_ascii=True, indent=2)
+            out.write("\n")
+            out.flush()
+            os.fsync(out.fileno())
+        if paths[0].is_symlink() or paths[1].is_symlink() or (
+                json.loads(paths[0].read_text(encoding="utf-8")) != original
+                or json.loads(paths[1].read_text(encoding="utf-8")) != expose):
+            raise ValueError("Owner configuration changed; retry explicitly")
+        os.replace(staged, paths[0])
+        staged = None
+    finally:
+        if staged is not None:
+            staged.unlink(missing_ok=True)
 
 
 def setup_local_chat(root, module, model, *, port=None, context=8192, max_tokens=4096):
@@ -1060,6 +1102,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="AIGMos 1.9 local CP runtime")
     parser.add_argument("--setup-chat", nargs=2, metavar=("PACKAGE", "MODEL"),
                         help="Explicit owner setup of a local chat package and WebEngine endpoint")
+    parser.add_argument("--setup-editors", action="store_true",
+                        help="Offline owner enablement of existing Tool and MCP library mounts")
     parser.add_argument("--chat-port", type=int, default=None,
                         help="Set WebEngine port explicitly (new instance default: 80; existing port retained)")
     parser.add_argument("--chat-context", type=int, default=None)
@@ -1082,7 +1126,7 @@ def main(argv=None):
     status = 1
     try:
         root = Path(args.root).resolve()
-        if sum((args.setup_chat is not None, args.q_alias is not None, args.q_models,
+        if sum((args.setup_chat is not None, args.setup_editors, args.q_alias is not None, args.q_models,
                 args.q_providers, args.q_provider is not None)) > 1:
             parser.error("Select one owner operation")
         if args.q_provider_name is not None and not args.q_models:
@@ -1114,6 +1158,14 @@ def main(argv=None):
             except (OSError, ValueError, TypeError, KeyError) as error:
                 print("ERROR: Q owner: " + str(error), file=sys.stderr)
                 return 1
+            return 0
+        if args.setup_editors:
+            try:
+                setup_local_editors(root)
+            except (OSError, ValueError, TypeError, KeyError) as error:
+                print("ERROR: Editor setup: " + str(error), file=sys.stderr)
+                return 1
+            print("Extended definition libraries selected. Restart ordinary AIGMos.")
             return 0
         if args.setup_chat is not None:
             try:

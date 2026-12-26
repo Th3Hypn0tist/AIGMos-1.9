@@ -16,3 +16,16 @@ Requires extended authoring library mounts described in Studio README.
 ## Package boundary
 
 `install.json` and `views/view.tmpl` are both required. Copy the complete directory. The view and installation relationships are local package definitions; shared CS, STATE, ViewEngine and other named runtime capabilities are external platform dependencies, not copied implementations. No unused routine or prompt is declared.
+
+## Shared WebEngine editor
+
+`views/site.tmpl` declares the reusable interactive #SITE panel; the
+existing `view.tmpl` remains the Studio/console layout. Jeeves embeds
+the same JSON editor and command validators. Its selected chat defines
+the owned #T:jeeves_chat:<name> namespace.
+The standalone panel only exposes its own definition operations and
+does not gain chat or arbitrary CS access. Authoring is restricted to
+local/trusted LAN sessions, with the extended library mounts selected.
+New definitions start inactive and use the exact Tool V1 descriptor. Saving does not grant model access.
+The matching System Library view is a provisioning copy, not a second
+authoritative definition.

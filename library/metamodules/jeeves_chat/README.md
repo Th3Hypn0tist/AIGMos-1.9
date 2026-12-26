@@ -66,3 +66,23 @@ development prompt, and bind one prompt per chat. No generic library browser,
 arbitrary CS, role mutation or tool grants; text is appended to the role
 instruction at dequeue and never recursively expanded. Unbind before deleting.
 For existing local checkouts, update package chat.json and restart AIGMos.
+
+## Tool and MCP authoring
+
+The shared Tool Editor and MCP Editor appear in the existing chat WebEngine
+when the extended library mounts are selected. Each package owns its scopes
+declared in chat.json: `#T:jeeves_chat:<name>` and
+`#MCP:jeeves_chat:<name>`. List/load/save/delete act only on a single owned
+document through existing CS and LIB. New Tool V1 drafts use an inactive
+read-only example; system/other package addresses cannot be selected here.
+The MCP editor saves an explicit loopback endpoint and a list of selected tool
+names. Discover tools invokes only the existing manual initialize,
+initialized and tools/list operation; applying discovered names only edits a
+draft until explicit Save. No tools/call, model tool grants or implicit
+execution have been added.
+
+Existing older installations with only the base library mounts can stop
+AIGMos and run `python3 AIGMos.py --setup-editors`, then restart. This is
+an explicit owner action, not an automatic BOOT migration. A separate
+installation root also needs the updated chat.json. Authoring is available
+locally or in explicitly selected trusted LAN mode, never public sharing.

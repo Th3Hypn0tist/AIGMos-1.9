@@ -89,3 +89,23 @@ switches between configured aliases and installed models live. Alias deletion,
 non-loopback endpoints, Studio's general editor composition, independent
 multi-chat setup and separate load/generation profiles remain pending.
 Native tests have been extended, not run; owner acceptance pending.
+
+## Shared Tool/MCP authoring increment — 2026-12-26
+
+Tool and MCP editors are available in the existing Jeeves interactive SITE,
+with package-scoped #T and #MCP definitions and the same reusable JSON editor
+as Studio. The separate tool_editor and mcp_editor MetaModules also own
+reusable SITE panel templates. The prior console/Studio view remains intact.
+The selected chat must explicitly declare its own scopes; the extended LIB
+mounts must exist. Older base-only installations can explicitly enable
+them offline with --setup-editors. Public sharing cannot author or discover.
+
+Tool save delegates to tool.save; inactive starter descriptor and selected
+read/compute/result handlers only. MCP save delegates to mcp.save, manual
+discovery to mcp.discover with an immediate one-response projection, not a
+second persisted discovery registry. User applies selected discovered names
+to the draft and saves explicitly. Owned deletion is explicit and does not
+grant or remove any runtime policy. Actual model-callable tools, role
+membership and MCP tools/call admission are still pending. No new
+dependencies or locked contracts. Regression source extended; owner tests
+not executed here.

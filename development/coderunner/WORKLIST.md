@@ -16,6 +16,14 @@ Read CURRENT_ARCHITECTURE.md first. This list supersedes conflicting historical 
 - [x] Extend scripted BUILD and Ollama tests for provider alias isolation, migration, invalid selections and provider switching.
 - [ ] Owner runs regressions and live WebEngine check. Alias deletion, LAN/remote provider policy, Studio composition, independent multi-chat provisioning and load/generation profiles remain open.
 
+## Tool/MCP authoring increment — 2026-12-26 (owner tests pending)
+- [x] Shared JSON definition editor reused by Studio and the normal Jeeves #SITE; independent Tool/MCP panel templates and package ownership.
+- [x] List/load/create/update/delete owned #T and #MCP documents, existing CS validators, explicit MCP discovery and selected tool names; no new registry or execution grant.
+- [x] Deny cross-scope names, invalid write handlers, external MCP hosts and public authoring; direct standalone editor routes cannot send chat or mutate other definition types.
+- [x] Explicit owner migration of existing extended LIB mounts; no BOOT config mutation.
+- [ ] Owner runs regressions and browser checks, including invalid definitions and fake MCP discovery.
+- [ ] Next: explicit role/tool/MCP binding admission through existing ToolDispatch/Q/TER; model-callable execution only after authority, provider capability and real FS-MCP scope checks.
+
 ## P0 — structural closure
 - [ ] Verify HEAD, pinned CCF/CW/NodeTypes/Dependency Rules, selected manifests and current source. Record actual CS registrations, providers, effects and duplicate commands.
 - [ ] Map Q provider alias, independent model/profile, parameter ownership, chat bindings and migration; preserve history and other chats.

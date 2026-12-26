@@ -293,6 +293,7 @@
     "views/cs/view.tmpl",
     "views/expose/view.tmpl",
     "views/layout_editor/view.tmpl",
+    "views/mcp_editor/site.tmpl",
     "views/mcp_editor/view.tmpl",
     "views/onboarding/view.tmpl",
     "views/prompt_editor/view.tmpl",
@@ -301,8 +302,10 @@
     "views/studio/index.tmpl",
     "views/studio/workbench.tmpl",
     "views/symbolic_memory/view.tmpl",
+    "views/tool_editor/site.tmpl",
     "views/tool_editor/view.tmpl",
     "web/authoring.css",
-    "web/authoring.js"
+    "web/authoring.js",
+    "web/definition_editor.js"
   ]
 }

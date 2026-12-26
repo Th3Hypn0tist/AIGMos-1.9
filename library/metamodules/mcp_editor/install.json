@@ -6,7 +6,8 @@
   "events": {},
   "runners": {},
   "views": [
-    "view.tmpl"
+    "view.tmpl",
+    "site.tmpl"
   ],
   "components": []
 }

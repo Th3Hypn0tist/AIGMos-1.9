@@ -2635,7 +2635,16 @@ def test_metamodule_views():
             assets = projection.assets()
             check(b"AIGMos Studio" in assets["/"][1], "Local authoring shell")
             check(len(projection.docs) == 6, "Missing authoring selections")
+            check("/lib/webengine/definition-editor.js" in assets, "Shared definition editor missing")
             mapping = projection.binding._mapping
+            status, _ = mapping.handle("GET", "/rest/document/mcp_editor/discover")
+            check(status != 200, "Studio GET admitted discovery")
+            methods.clear()
+            with patch.object(discovery, "_rpc", fake_rpc):
+                status, body = mapping.handle("POST", "/rest/document/mcp_editor/discover", b"{}", "application/json")
+            check(status == 200 and json.loads(body)["tools"][0]["name"] == "read_file"
+                  and methods == ["initialize","notifications/initialized","tools/list"],
+                  "Studio did not share MCP discovery boundary")
             status, body = mapping.handle("GET", "/rest/document/routine_editor")
             check(status == 200 and json.loads(body) == "", "New routine draft projection")
             status, _ = mapping.handle("POST", "/rest/document/routine_editor",
@@ -2685,14 +2694,36 @@ def test_local_jeeves_expose():
     import threading
     import time
     import http.client
-    from AIGMos import build, SOURCE_ROOT, default_exposes, expose_options, edit_local_provider
-    from system.lib.onboarding import configuration, import_system_library, provision_user_libraries, library_bindings
+    from AIGMos import build, SOURCE_ROOT, default_exposes, expose_options, edit_local_provider, setup_local_editors
+    from system.lib.onboarding import (configuration, import_system_library, provision_user_libraries,
+                                       library_bindings, base_library_bindings)
     from system.lib.build.local_profile import Q_CP_ROOTS
     if os.name != "posix":
         return
     selected = selection(real_snapshot(), "CP", ROOTS + Q_CP_ROOTS)
     check("system/cm/q/worker.py" in selected["selected"], "Selected Q closure")
     check("system/cm/accesscore/engine.py" not in selected["selected"], "Local Q selected AC")
+    from system.library.expose.site_projection import SiteProjection
+    from system.lib.contracts.errors import ErrorSystem
+    operations = []
+    def unavailable(line):
+        operations.append(line)
+        raise AssertionError("Public authoring reached CS")
+    projection = SiteProjection(8886, ErrorSystem(), unavailable, unavailable,
+        lambda: (None, {"/":[("chat","chat",{"alias":"default"}),
+                             ("tool_editor","tool",{"alias":"default"})]}),
+        lambda site, projectors: projectors,
+        {"default":{"label":"Jeeves","tool_scope":"#T:jeeves_chat","mcp_scope":"#MCP:jeeves_chat"}},
+        {}, {"public":{"bind_ip":"0.0.0.0","scheme":"https","host":"example.test"}},
+        definitions_enabled=True)
+    projection.binding.prepare_share("public")
+    projected = projection.project()["/"]
+    check(projected["chat"]["definition_editors"] == [] and "tool" not in projected,
+          "Public SITE projected authoring")
+    public_mapping = projection.binding._mapping
+    check(public_mapping.handle("GET", "/rest/panel/0/tools")[0] != 200 and
+          public_mapping.handle("POST", "/rest/panel/0/mcp_discover", b'"fs"', "application/json")[0] != 200
+          and not operations, "Public authoring invoked CS")
     digest = "a" * 64
     alternate = "b" * 64
     other_digest = "c" * 64
@@ -2734,9 +2765,11 @@ def test_local_jeeves_expose():
         # without requiring a second Expose or granting its route chat rights.
         template = package / "views/index.tmpl"
         template.write_text(template.read_text().replace("</layout>",
-            '<row><provider_alias id="providers" alias="default"></row></layout>'))
+            '<row><provider_alias id="providers" alias="default"></row>'
+            '<row><tool_editor id="tools" alias="default"></row>'
+            '<row><mcp_editor id="mcps" alias="default"></row></layout>'))
         cfg = configuration(32, 32)
-        cfg["state"]["bindings"].update(library_bindings())
+        cfg["state"]["bindings"].update(base_library_bindings())
         cfg["state"]["bindings"]["#SITE"] = {"adapter": "sqlite", "config": {"path": "site.sqlite"}}
         (root / "config").mkdir()
         (root / "config/config.json").write_text(json.dumps(cfg))
@@ -2750,6 +2783,12 @@ def test_local_jeeves_expose():
         invalid["instances"][">jeeves_chat"]["bind_ip"] = "0.0.0.0"
         rejects(lambda: expose_options(invalid), "Interactive SITE requires loopback")
         (root / "config/exposes.json").write_text(json.dumps(catalog))
+        setup_local_editors(root)
+        migrated_editors = json.loads((root / "config/config.json").read_text())
+        check(all(migrated_editors["state"]["bindings"][name] == spec
+                  for name, spec in library_bindings().items()), "Extended editor mount migration")
+        setup_local_editors(root)
+        check(json.loads((root / "config/config.json").read_text()) == migrated_editors, "Editor setup not idempotent")
         (root / "config/q.json").write_text(json.dumps({"default": {"provider": "ollama",
             "model": "fixture", "digest": digest, "num_ctx": 4096, "max_tokens": 1024,
             "timeout_seconds": 10, "stream": False, "think": False, "view_thinking": False}}))
@@ -2759,7 +2798,7 @@ def test_local_jeeves_expose():
         check(migrated_q["profiles"] == legacy_q and migrated_q["providers"] ==
               {"ollama":{"type":"ollama","port":11434}, "second":{"type":"ollama","port":11435}},
               "Provider migration changed model defaults")
-        rejects(lambda: edit_local_provider(root, "second", 0), "Invalid provider port")
+        rejects(lambda: edit_local_provider(root, "second", 0), "Invalid local provider alias or port")
         check(json.loads((root / "config/q.json").read_text()) == migrated_q, "Rejected provider edit mutated owner")
         providers = {alias: Provider(alias) for alias in ("ollama", "second")}
         boot = build(root, q_provider=providers)
@@ -2781,6 +2820,36 @@ def test_local_jeeves_expose():
                 check(status == 200 and b"Jeeves" in data and b"$Q:" not in data,
                       "SITE projector leaked symbolic bindings")
                 check(request("/rest/panel/999/send", "bad")[0] == 404, "Unknown panel admitted")
+                status, payload = request("/rest/panel/2/tool-example")
+                check(status == 200 and json.loads(payload)["id"] == "jeeves_chat:example",
+                      "Owned tool starter")
+                tool = json.loads(payload)
+                check(request("/rest/panel/0/tool_save", {"name":"example","definition":tool})[0] == 204,
+                      "Jeeves tool save")
+                check(request("/rest/panel/2/tools")[0] == 200 and
+                      json.loads(request("/rest/panel/2/tools")[1]) == ["example"], "Tool inventory")
+                bad = dict(tool, handler=dict(tool["handler"], ref="set"))
+                check(request("/rest/panel/2/tool_save", {"name":"example","definition":bad})[0] != 204,
+                      "Write handler admitted")
+                check(request("/rest/panel/2/tool_save", {"name":"system:unsafe","definition":tool})[0] != 204,
+                      "Cross-scope tool save")
+                check(json.loads(request("/rest/panel/2/tool-example")[1]) == tool, "Rejected tool mutated definition")
+                check(request("/rest/panel/2/send", "bad")[0] != 204, "Tool projector acquired chat route")
+                check(request("/rest/panel/2/tool_delete", "example")[0] == 204, "Owned tool delete")
+                check(request("/rest/panel/2/tools")[1] == b"[]", "Tool not deleted")
+                mcp = {"endpoint":"http://127.0.0.1:9999/mcp","tools":["read_file","missing"]}
+                check(request("/rest/panel/3/mcp_save", {"name":"fs","definition":mcp})[0] == 204, "Owned MCP save")
+                check(request("/rest/panel/3/mcp_save", {"name":"fs","definition":dict(mcp, endpoint="http://example.test:9999/mcp")})[0] != 204,
+                      "External MCP endpoint admitted")
+                check(request("/rest/panel/3/mcp_discover")[0] != 200, "GET triggered MCP discovery")
+                code, payload = request("/rest/panel/3/mcp_discover", "fs")
+                found = json.loads(payload)
+                check(code == 200 and found["missing"] == ["missing"] and found["tools"][0]["name"] == "read_file",
+                      "MCP discovery projection")
+                check(json.loads(request("/rest/panel/0/mcp-fs")[1]) == mcp, "Discovery modified selection")
+                check(request("/rest/panel/3/tool_save", {"name":"example","definition":tool})[0] != 204,
+                      "MCP projector acquired tool mutation")
+                check(request("/rest/panel/3/mcp_delete", "fs")[0] == 204, "Owned MCP delete")
                 check(request("/rest/panel/0/prompt_save", {"name":"fixture","text":"MODE = fixture"})[0] == 204,
                       "Owned prompt save")
                 check(request("/rest/panel/0/prompt_save", {"name":"system.development","text":"bad"})[0] != 204,
@@ -2891,12 +2960,25 @@ def test_local_jeeves_expose():
             check(call("get #SITE:jeeves_chat:index.tmpl").require_success().value ==
                   (package / "views/index.tmpl").read_text(), "Owned SITE not published")
             call("expose.start >jeeves_chat").require_success()
-            worker = threading.Thread(target=browser, daemon=True)
-            worker.start()
-            deadline = time.monotonic() + 32
-            while not finished.is_set() and time.monotonic() < deadline:
-                boot.step()
-                time.sleep(.002)
+            from unittest.mock import patch
+            from system.library.commands.mcp import discover as discovery
+            methods = []
+            def fake_rpc(port, method, params, identity):
+                check(port == 9999, "Unselected discovery endpoint")
+                methods.append(method)
+                if method == "initialize":
+                    return {"protocolVersion":"2025-06-18"}
+                if method == "tools/list":
+                    return {"tools":[{"name":"read_file","inputSchema":{"type":"object"}}]}
+                return None
+            with patch.object(discovery, "_rpc", fake_rpc):
+                worker = threading.Thread(target=browser, daemon=True)
+                worker.start()
+                deadline = time.monotonic() + 40
+                while not finished.is_set() and time.monotonic() < deadline:
+                    boot.step()
+                    time.sleep(.002)
+            check(methods == ["initialize","notifications/initialized","tools/list"], "Unselected discovery operation")
             check(finished.is_set(), "Local chat browser timed out")
             if errors:
                 raise errors[0]
