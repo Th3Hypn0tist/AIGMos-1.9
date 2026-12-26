@@ -1292,6 +1292,14 @@ Supersedes conflicting earlier ordering and Jeeves-specific feature assumptions.
 - [x] Source-confirmed: MCP save accepts exact #MCP:<owner>:<instance>, endpoint http://127.0.0.1:<unprivileged-port>/mcp and explicit tools list. Discovery performs initialize/initialized/tools/list, not tools/call. Local #T admission accepts only fixed get/cat/ls against selected SQLite BOT resources. Adding MCP definitions or changing prompts cannot close this gap.
 - [ ] Audit remaining runner pending-result/nested-routine semantics, ordered QC parser and local actor publication before selecting the minimal binding change. Confirm exact command registration and argument grammar.
 - [ ] Close MCP invocation at existing MCP owner, with explicit selected endpoint/tool, schema validation, bounded transport, fail-closed errors and no model-selected endpoint. Integrate via existing ToolDispatch admission, not a second model loop. Determine exact descriptor/authority mapping before implementation.
-- [ ] Expose independent selected tool-task execution through existing Q service/Worker._tool and local actor boundary; separate E4B tool profile from conversation profile. Explicit per-chat reusable routine binding; preserve actor, result scope and history isolation. Do not broaden current fixed BOT read subset implicitly.
+- [ ] Restore tool-aware Q/QC composition according to owner correction below. Do not expose or restore qt.
 - [ ] Derive executable CS sequence from registered handlers only, including setup of ports 9999/9997, tool grants, E4B task and parent result. Owner runs actual endpoint and Ollama acceptance; no autonomous runtime tests.
-Status: source audit partial; no runtime changes in this increment. Existing handover remains authoritative. Proposed implementation direction is not an approved new contract.
+Status: source audit partial; no runtime changes in this increment. Existing handover remains authoritative. The qt proposal is rejected by owner; see superseding direction below.
+
+### Superseding owner correction — Q/QC composition (2026-12-26)
+- qt was rejected previously. Do not restore it or introduce another tool command family. ToolTask is an internal Q/QC mechanism.
+- Presence of #T in Q/QC composition activates tool handling; #MCP follows the same mechanism. Other symbols resolve normally. Audit existing grammar and historical implementation before changing handlers; presence selects capability, not authorization. Preserve explicit scope and admission.
+- Chat system prompt must be easily editable through the generic chat instance, using existing prompt ownership/binding; no Jeeves-specific runtime or duplicate prompt store.
+- Symbolic memory must be integrated into the same work package. Preserve existing #BOT:SM shared symbolic memory and BOT isolation; audit current memory owner, editor and Q/QC symbol resolution before selecting implementation. Do not invent memory syntax or implicit write grants.
+- Retain separate E4B tool-loop model and reusable subroutine requirement from handover, implemented through Q/QC, not qt. Audit how to compose this using existing primitives.
+- Next: trace historical Q/QC #T/#MCP handling, current ordered argument resolution, generic chat prompt binding and symbolic memory; reconcile with ToolDispatch and MCP invocation gap. No autonomous runtime tests.
