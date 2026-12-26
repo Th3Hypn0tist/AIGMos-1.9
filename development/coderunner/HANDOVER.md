@@ -399,3 +399,8 @@ configured providers, change token limits, verify history remains, next-turn
 context resets then measures real usage; test denied catalog and selection
 routes, layout on wide/narrow screens, existing editors and missing inventory.
 Regression assertions added; not executed here. Backup full Jeeves package.
+
+
+## Latest handover — CS navigation and project-scoped memory tools (2026-12-26)
+
+Next active OneShot: see the final section of [WORKLIST.md](WORKLIST.md), “Active OneShot — CS navigation and project-scoped memory tools”. Restore ls/cat semantics from 1.8 new(3).zip before repairing editor inventory. Resource-type-directed delegation, single CS parser, no new AC integration. Add read-only #TOOL ls/cat scoped to the system-bound project symbolic root, never system-wide navigation. Scope enforced by execution mechanism, not prompt. Native routine save HTTP 500 remains unresolved; inventory structural drift confirmed, exact first failure unconfirmed. Verify live HEAD and reopen reference archive. Documentation only; no implementation or tests executed in this update. Earlier outstanding work remains open unless explicitly superseded. Owner runs tests locally.
