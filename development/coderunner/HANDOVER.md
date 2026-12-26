@@ -287,3 +287,22 @@ Owner demonstrated normal browser Jeeves chat working before the latest implemen
 New owner decision: q.alias identifies provider, model is independent. Same provider can serve multiple chats with distinct models. Model switch must preserve chat identity/history and not require provider repin or runtime restart. Study Unsloth for workflows only, no copied code. See JEEVES_NEXT_WORK_PACKAGE.md and latest WORKLIST.md section for ordered acceptance.
 
 Normal AIGMos.py and existing Expose/WebEngine, selected #SITE, complete declarative MetaModule packages; every new feature also available in Jeeves. System Library RO, explicit user ownership, no expanded authority. Local Q without AC allowed; when AC active normal authorization applies. No autonomous tests or cloud code execution; owner tests locally. No new dependencies, duplicate runtime, or locked contract changes without authorization. Preserve historical notes but follow newest owner decisions. Inspect current source before claiming any implementation status.
+
+
+## Shared chat workspace and model picker (2026-12-26)
+
+Unsloth workflow reference only: use a searchable installed-model catalog and
+keep the conversation central, navigation on the left and run controls on the
+right; original AIGMos theme and components, no copied code. The shared
+WebEngine chat projector is mounted from the existing #SITE; no extra app,
+new dependencies or new State schema. Provider alias remains independent;
+catalog exposes selected native installed names, parameter size, quantization,
+family and file size only when reported. Existing name-only API retained.
+Click an installed variant to select on the next turn; independent context and
+output controls, server-side pin resolution, history retained. No automatic
+download, sampling sliders, multi-chat list, hardware telemetry or fabricated
+capabilities. Owner validation: open Jeeves, search/select models from two
+configured providers, change token limits, verify history remains, next-turn
+context resets then measures real usage; test denied catalog and selection
+routes, layout on wide/narrow screens, existing editors and missing inventory.
+Regression assertions added; not executed here. Backup full Jeeves package.

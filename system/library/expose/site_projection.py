@@ -175,7 +175,7 @@ class SiteProjection:
             return self.execute("delete " + ref)
         raise ValueError("Unselected definition operation")
 
-    def _models(self, provider):
+    def _model_catalog(self, provider):
         if not callable(self.models):
             raise ValueError("Unselected model inventory")
         if self.provider_specs:
@@ -184,7 +184,24 @@ class SiteProjection:
             rows = self.models(provider)
         else:
             rows = self.models()
-        return sorted({name for name, _ in rows})
+        # Old adapter fixtures may return name/digest pairs without metadata.
+        # Only allowlisted display fields cross the selected SITE boundary.
+        catalog = {}
+        for name, digest in rows:
+            raw = rows.get((name, digest), {}) if type(rows) is dict else {}
+            row = {"name": name}
+            for key in ("parameter_size", "quantization", "family"):
+                value = raw.get(key)
+                if type(value) is str and value:
+                    row[key] = value
+            size = raw.get("size_bytes")
+            if type(size) is int and size >= 0:
+                row["size_bytes"] = size
+            catalog[name] = row
+        return [catalog[name] for name in sorted(catalog)]
+
+    def _models(self, provider):
+        return [row["name"] for row in self._model_catalog(provider)]
 
     def read(self, address):
         operation = address.rsplit(":", 1)[-1]
@@ -201,14 +218,14 @@ class SiteProjection:
             if operation.startswith(mode + "-"):
                 alias, _ = self._select(address, "?REST:panel:", (operation,))
                 return self._definition_read(alias, mode, operation[len(mode) + 1:])
-        if operation.startswith("models-"):
+        if operation.startswith(("models-", "catalog-")):
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             if self._status(alias) == "pending":
                 raise ValueError("Chat busy")
-            provider = operation[len("models-"):]
+            provider = operation.split("-", 1)[1]
             if not self.provider_specs or provider not in self.provider_specs:
                 raise ValueError("Unselected provider alias")
-            return success(self._models(provider))
+            return success(self._model_catalog(provider) if operation.startswith("catalog-") else self._models(provider))
         if operation.startswith("prompt-"):
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             return self.restricted("get " + self._prompt_ref(alias, operation[7:]))
@@ -224,11 +241,12 @@ class SiteProjection:
                 raise ValueError("Chat busy")
             profile = self.model_profile(alias)
             try:
-                names = self._models(profile["provider"])
+                catalog = self._model_catalog(profile["provider"])
                 available = True
             except Exception:
-                names, available = [], False
-            return success({"provider": profile["provider"], "model": profile["model"], "models": names,
+                catalog, available = [], False
+            return success({"provider": profile["provider"], "model": profile["model"],
+                            "models": [row["name"] for row in catalog], "catalog": catalog,
                             "providers": sorted(self.provider_specs) or [profile["provider"]],
                             "inventory_available": available,
                             "capacity": profile["num_ctx"], "max_tokens": profile["max_tokens"]})

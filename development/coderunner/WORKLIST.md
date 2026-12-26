@@ -604,3 +604,22 @@ Supersedes earlier conflicting alias/model assumptions. See JEEVES_NEXT_WORK_PAC
 - [ ] Report actual verification and blockers; commit only within explicit owner authorization, no force/main merge.
 
 Reference policy: study Unsloth workflows and failure modes, never copy code or add compatibility dependencies. Web first, normal Expose/WebEngine reads selected #SITE; no separate app. Preserve working Jeeves.
+
+
+## Shared chat workspace and model picker (2026-12-26)
+
+Unsloth workflow reference only: use a searchable installed-model catalog and
+keep the conversation central, navigation on the left and run controls on the
+right; original AIGMos theme and components, no copied code. The shared
+WebEngine chat projector is mounted from the existing #SITE; no extra app,
+new dependencies or new State schema. Provider alias remains independent;
+catalog exposes selected native installed names, parameter size, quantization,
+family and file size only when reported. Existing name-only API retained.
+Click an installed variant to select on the next turn; independent context and
+output controls, server-side pin resolution, history retained. No automatic
+download, sampling sliders, multi-chat list, hardware telemetry or fabricated
+capabilities. Owner validation: open Jeeves, search/select models from two
+configured providers, change token limits, verify history remains, next-turn
+context resets then measures real usage; test denied catalog and selection
+routes, layout on wide/narrow screens, existing editors and missing inventory.
+Regression assertions added; not executed here. Backup full Jeeves package.

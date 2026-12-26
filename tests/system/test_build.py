@@ -2732,7 +2732,7 @@ def test_local_jeeves_expose():
             self.alias = alias
         def installed(self):
             if self.alias == "second":
-                return [("fixture:second", other_digest)]
+                return {("fixture:second", other_digest): {"parameter_size": "20B", "quantization": "Q4", "size_bytes": 1234, "digest": other_digest}}
             return [("fixture", digest), ("fixture:second", alternate)]
         def check_pin(self, profile):
             return profile["provider"] == self.alias and (profile["model"], profile["digest"]) in self.installed()
@@ -2879,6 +2879,8 @@ def test_local_jeeves_expose():
                 status, payload = request("/rest/panel/0/model")
                 check(status == 200 and json.loads(payload)["provider"] == "ollama"
                       and json.loads(payload)["model"] == "fixture", "Provider/model selection")
+                check(json.loads(payload)["catalog"] == [{"name":"fixture"}, {"name":"fixture:second"}],
+                      "Legacy inventory catalog")
                 check(request("/rest/panel/0/model_select", {"model":"missing","num_ctx":8192,"max_tokens":2048})[0] != 204,
                       "Uninstalled model selected")
                 check(request("/rest/panel/0/model_select", {"model":"fixture:second","num_ctx":100,"max_tokens":2048})[0] != 204,
@@ -2912,6 +2914,11 @@ def test_local_jeeves_expose():
                 status, payload = request("/rest/panel/0/models-second")
                 check(status == 200 and json.loads(payload) == ["fixture:second"], "Wrong provider inventory")
                 check(request("/rest/panel/0/models-unselected")[0] != 200, "Unknown provider inventory")
+                status, payload = request("/rest/panel/0/catalog-second")
+                check(status == 200 and json.loads(payload) == [{"name":"fixture:second", "parameter_size":"20B",
+                      "quantization":"Q4", "size_bytes":1234}], "Provider catalog metadata or pin leak")
+                check(request("/rest/panel/0/catalog-unselected")[0] != 200 and
+                      request("/rest/panel/1/catalog-second")[0] != 200, "Unselected catalog access")
                 check(request("/rest/panel/0/model_select", {"provider":"unselected","model":"fixture:second",
                      "num_ctx":8192,"max_tokens":2048})[0] != 204, "Unknown provider selected")
                 check(request("/rest/panel/0/model_select", {"provider":"second","model":"fixture:second",

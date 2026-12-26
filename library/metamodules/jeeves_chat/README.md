@@ -27,10 +27,15 @@ without replacing its SITE or chat history. To exercise the runner from CS, set
 
 ## Model, context and prompt controls
 
-Open **Model settings** in the shared chat projector, choose a configured
-provider alias, then an installed model and the context/output budgets.
-Select model applies to the next admitted turn, with no restart or history
-reset. The selection is persisted in the chat's ordinary STATE:
+The shared chat projector uses a three-area workspace: navigation, scrolling
+conversation and run settings. The composer exposes the active model/provider
+via a searchable local model picker; choose a configured provider, filter by
+name, family, parameter size or quantization, and click an installed variant.
+Reported size and quantization come from the provider inventory; missing
+metadata is not estimated. Selection applies to the next admitted turn with
+the current token budgets, without a restart or history reset. Context and
+output limits are separate explicit controls in Run settings. No model download,
+remote catalog, sampling preset or GPU monitor is implemented by this increment. The selection is persisted in the chat's ordinary STATE:
 `$jeeves_chat:model` = {provider, model, digest, num_ctx, max_tokens}.
 The server resolves the digest from the selected provider inventory; the
 browser cannot supply a provider endpoint or a pin. Each admitted turn

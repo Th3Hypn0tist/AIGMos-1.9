@@ -177,6 +177,7 @@ function mountProviderEditor(slot,request,before=null){
       }
       command.value='python3 AIGMos.py --q-provider '+name.value+' '+n;
     };
+    return box;
   }
 
 async function siteRequest(route,operation,value){
@@ -199,68 +200,120 @@ export function mountSiteProjector(slot, spec) {
   input.rows=4; send.textContent='Send'; send.disabled=true;
   const context=document.createElement('p'), meter=document.createElement('progress');
   context.textContent='Context: unknown'; meter.hidden=true; meter.setAttribute('aria-label','Context usage');
-  slot.append(heading,context,meter,history,label,send,status);
-  let busy=false, loading=false, last='';
-  if(spec.provider_editor)mountProviderEditor(slot,request,history);
+  // A chat projector owns its internal presentation; SITE still chooses its placement.
+  const rail=document.createElement('nav'), center=document.createElement('section'), settings=document.createElement('aside');
+  const top=document.createElement('header'), composer=document.createElement('div'), toolbar=document.createElement('div');
+  const settingsTitle=document.createElement('h3'), railTitle=document.createElement('strong');
+  slot.classList.add('wg-workspace'); slot.closest('.we-shell')?.classList.add('we-workspace-shell'); rail.className='wg-workspace-nav'; rail.setAttribute('aria-label','Chat navigation');
+  center.className='wg-conversation'; settings.className='wg-workspace-settings'; settings.setAttribute('aria-label','Run settings');
+  top.className='wg-conversation-header'; history.className='wg-conversation-log';
+  composer.className='wg-composer'; toolbar.className='wg-composer-toolbar';
+  railTitle.textContent='AIGMos'; settingsTitle.textContent='Run settings';
+  heading.className='wg-conversation-title'; context.className='wg-status'; meter.className='wg-context-meter';
+  label.className='wg-field'; input.className='wg-input'; input.placeholder='Message '+spec.role;
+  send.className='wg-button'; send.dataset.variant='primary'; status.className='wg-status';
+  const chatLink=document.createElement('button'); chatLink.className='wg-button wg-nav-link';
+  chatLink.textContent=spec.role; chatLink.onclick=()=>input.focus(); rail.append(railTitle,chatLink);
+  const settingsToggle=document.createElement('button'); settingsToggle.className='wg-button';
+  settingsToggle.textContent='Settings'; settingsToggle.setAttribute('aria-expanded','true');
+  settingsToggle.onclick=()=>{const hidden=slot.classList.toggle('wg-settings-hidden');settingsToggle.setAttribute('aria-expanded',String(!hidden));};
+  top.append(heading,context,meter,settingsToggle); composer.append(label,toolbar,status);toolbar.append(send);
+  center.append(top,history,composer); settings.append(settingsTitle); slot.append(rail,center,settings);
+  let busy=false, loading=false, modelChanging=false, last='';
+  function editorLink(box,title){
+    const button=document.createElement('button');button.className='wg-button wg-nav-link';button.textContent=title;
+    button.onclick=()=>{slot.classList.remove('wg-settings-hidden');settingsToggle.setAttribute('aria-expanded','true');box.open=true;box.scrollIntoView({block:'nearest'});};
+    box.classList.add('wg-settings-section');rail.append(button);
+  }
+  if(spec.provider_editor)editorLink(mountProviderEditor(settings,request),'Provider aliases');
   for(const mode of spec.definition_editors??[]){
     const box=document.createElement('details'), summary=document.createElement('summary');
     summary.textContent=mode==='tool'?'Tool Editor':'MCP Editor';
-    box.append(summary);slot.insertBefore(box,history);
+    box.append(summary);settings.append(box);editorLink(box,summary.textContent);
     box.ontoggle=()=>{if(box.open){box.ontoggle=null;mountScopedEditor(box,request,mode);}};
   }
   if(spec.model_selector){
     const box=document.createElement('details'), summary=document.createElement('summary');
-    const models=document.createElement('select'), ctx=document.createElement('input'), budget=document.createElement('input');
-    const apply=document.createElement('button'), note=document.createElement('p'), provider=document.createElement('select');
-    const providerLabel=document.createElement('label'), modelLabel=document.createElement('label'), ctxLabel=document.createElement('label'), budgetLabel=document.createElement('label');
-    summary.textContent='Model settings';providerLabel.textContent='Provider alias';providerLabel.append(provider);
-    modelLabel.textContent='Installed model'; modelLabel.append(models);
-    ctx.type='number'; ctx.min=1; ctx.max=16777216; ctxLabel.textContent='Context capacity'; ctxLabel.append(ctx);
-    budget.type='number'; budget.min=1; budget.max=1048576; budgetLabel.textContent='Output token limit'; budgetLabel.append(budget);
-    apply.textContent='Select model'; apply.disabled=true; note.setAttribute('role','status');
-    box.append(summary,providerLabel,modelLabel,ctxLabel,budgetLabel,apply,note); slot.insertBefore(box,history);
-    let selected=null, generation=0;
-    function modelOptions(names, model=''){
-      models.replaceChildren(new Option('Select model',''),...names.map(name=>new Option(name,name)));
-      models.value=names.includes(model)?model:'';apply.disabled=!models.value;
+    const panel=document.createElement('div'), list=document.createElement('div'), search=document.createElement('input');
+    const provider=document.createElement('select'), providerLabel=document.createElement('label'), note=document.createElement('p');
+    const options=document.createElement('details'), optionsTitle=document.createElement('summary');
+    const ctx=document.createElement('input'), budget=document.createElement('input'), apply=document.createElement('button');
+    const ctxLabel=document.createElement('label'), budgetLabel=document.createElement('label'), optionNote=document.createElement('p');
+    box.className='wg-picker'; summary.className='wg-picker-trigger'; summary.textContent='Select model';
+    panel.className='wg-picker-panel wg-stack'; list.className='wg-choice-list';
+    search.className='wg-input'; search.type='search'; search.placeholder='Search installed models'; search.setAttribute('aria-label','Search installed models');
+    provider.className='wg-select'; providerLabel.className='wg-field';providerLabel.textContent='Provider';providerLabel.append(provider);
+    note.className='wg-status';note.setAttribute('role','status');optionNote.className='wg-status';optionNote.setAttribute('role','status');
+    list.setAttribute('aria-label','Installed models');
+    panel.append(providerLabel,search,list,note);box.append(summary,panel);toolbar.prepend(box);
+    optionsTitle.textContent='Model parameters';options.className='wg-settings-section';options.open=true;
+    ctx.type='number';ctx.min=1;ctx.max=16777216;ctx.className='wg-input';ctxLabel.className='wg-field';ctxLabel.textContent='Context capacity';ctxLabel.append(ctx);
+    budget.type='number';budget.min=1;budget.max=1048576;budget.className='wg-input';budgetLabel.className='wg-field';budgetLabel.textContent='Output token limit';budgetLabel.append(budget);
+    apply.className='wg-button';apply.textContent='Apply parameters';apply.disabled=true;
+    options.append(optionsTitle,ctxLabel,budgetLabel,apply,optionNote);settings.prepend(options);settings.prepend(settingsTitle);
+    let selected=null, rows=[], working=false;
+    function setWorking(value){
+      working=value;provider.disabled=value;search.disabled=value;ctx.disabled=value;budget.disabled=value;
+      apply.disabled=value||!selected;render();
+    }
+    function render(){
+      const term=search.value.trim().toLowerCase();
+      const matches=rows.filter(row=>[row.name,row.family,row.parameter_size,row.quantization].filter(Boolean).join(' ').toLowerCase().includes(term));
+      list.replaceChildren();
+      for(const row of matches){
+        const button=document.createElement('button'), title=document.createElement('strong'), meta=document.createElement('small');
+        button.type='button';button.className='wg-choice';button.disabled=working;
+        button.setAttribute('aria-pressed',String(selected?.provider===provider.value&&selected?.model===row.name));
+        title.textContent=row.name;
+        meta.textContent=[row.parameter_size,row.quantization,Number.isFinite(row.size_bytes)?(row.size_bytes/1073741824).toFixed(2)+' GiB':''].filter(Boolean).join(' / ');
+        button.append(title);if(meta.textContent)button.append(meta);
+        button.onclick=()=>selectModel(provider.value,row.name,selected.capacity,selected.max_tokens,note,true);
+        list.append(button);
+      }
+      if(!matches.length&&!working){const empty=document.createElement('small');empty.textContent=rows.length?'No matching models':'No installed models';list.append(empty);}
+    }
+    function showSelected(data){
+      selected=data;summary.textContent=data.model+' / '+data.provider;
+      ctx.value=data.capacity;budget.value=data.max_tokens;
     }
     async function readModels(){
-      const ticket=++generation;apply.disabled=true;
+      if(working)return;
+      setWorking(true);note.textContent='Reading installed models...';
       try{
         const data=await request('model');
-        if(ticket!==generation)return;
-        selected=data;provider.replaceChildren(...data.providers.map(alias=>new Option(alias,alias)));
-        provider.value=data.provider;ctx.value=data.capacity;budget.value=data.max_tokens;
-        modelOptions(data.models,data.model);
-        note.textContent=data.inventory_available?(models.value?'Selected: '+data.model:'Selected model is not installed'):'Provider inventory unavailable';
-      }catch(error){if(ticket===generation)note.textContent=error.message;}
+        showSelected(data);provider.replaceChildren(...data.providers.map(alias=>new Option(alias,alias)));
+        provider.value=data.provider;rows=data.catalog;
+        note.textContent=data.inventory_available?(rows.some(row=>row.name===data.model)?'':'Active model not installed'):'Provider inventory unavailable';
+      }catch(error){rows=[];note.textContent=error.message;}
+      finally{setWorking(false);}
     }
     box.ontoggle=()=>{if(box.open)readModels();};
+    search.oninput=render;
     provider.onchange=async()=>{
-      const ticket=++generation,alias=provider.value;modelOptions([]);
-      try{
-        const names=await request('models-'+alias);
-        if(ticket!==generation)return;
-        modelOptions(names,selected&&selected.provider===alias?selected.model:'');
-        note.textContent=names.length?'Choose a model from '+alias:'No installed models';
-      }catch(error){if(ticket===generation)note.textContent=error.message;}
+      if(working)return;
+      rows=[];setWorking(true);note.textContent='Reading installed models...';
+      try{rows=await request('catalog-'+provider.value);note.textContent='';}
+      catch(error){note.textContent=error.message;}
+      finally{setWorking(false);}
     };
-    models.onchange=()=>{apply.disabled=!models.value;};
-    apply.onclick=async()=>{
-      const capacity=Number(ctx.value), max=Number(budget.value);
-      if(!provider.value||!models.value||!Number.isInteger(capacity)||!Number.isInteger(max)||
+    async function selectModel(alias,model,capacity,max,message,close){
+      if(working||busy||modelChanging||!selected)return;
+      if(!alias||!model||!Number.isInteger(capacity)||!Number.isInteger(max)||
          capacity<1||capacity>16777216||max<1||max>1048576||max>capacity){
-        note.textContent='Invalid model or token budget';return;
+        message.textContent='Invalid context or output limit';return;
       }
-      apply.disabled=true;provider.disabled=true;models.disabled=true;
+      modelChanging=true;send.disabled=true;setWorking(true);
       try{
-        await request('model_select',{provider:provider.value,model:models.value,num_ctx:capacity,max_tokens:max});
-        meter.hidden=true; context.textContent='Context: unknown';
-        await readModels();note.textContent='Selected for next turn; history retained.';
-        await refresh();
-      }catch(error){note.textContent=error.message;}
-      finally{apply.disabled=!models.value;provider.disabled=false;models.disabled=false;}
-    };
+        await request('model_select',{provider:alias,model,num_ctx:capacity,max_tokens:max});
+        showSelected({...selected,provider:alias,model,capacity,max_tokens:max});
+        meter.hidden=true;context.textContent='Context: unknown';
+        message.textContent='Selected for next turn; history retained.';
+        if(close)box.open=false;
+      }catch(error){message.textContent=error.message;}
+      finally{modelChanging=false;setWorking(false);await refresh();}
+    }
+    apply.onclick=()=>{if(selected)selectModel(selected.provider,selected.model,Number(ctx.value),Number(budget.value),optionNote,false);};
+    readModels();
   }
   if(spec.prompts){
     const box=document.createElement('details'), summary=document.createElement('summary');
@@ -272,7 +325,7 @@ export function mountSiteProjector(slot, spec) {
     save.textContent='Save'; remove.textContent='Delete'; bind.textContent='Bind to chat'; unbind.textContent='Unbind';
     create.textContent='New'; note.setAttribute('role','status');
     box.append(summary,select,create,name,body,save,remove,bind,unbind,note);
-    slot.insertBefore(box,history);
+    settings.append(box);editorLink(box,'Prompts');
     let active='', editing=false;
     async function guarded(fn){
       if(editing)return;
@@ -327,18 +380,19 @@ export function mountSiteProjector(slot, spec) {
         for(const key of Object.keys(rows).sort((a,b)=>Number(a)-Number(b))){
           for(const [name,value] of [['You',rows[key].prompt],[spec.role,rows[key].response]]){
             const entry=document.createElement('div'), title=document.createElement('strong'), body=document.createElement('p');
+            entry.className='wg-message';entry.dataset.speaker=name==='You'?'user':'assistant';
             title.textContent=name; body.textContent=value; entry.append(title,body); history.append(entry);
           }
         }
-        last=serial;
+        last=serial;history.scrollTop=history.scrollHeight;
       }
       status.textContent=state;
-      send.disabled=state==='pending';
+      send.disabled=state==='pending'||modelChanging;
     }catch(error){status.textContent=error.message; send.disabled=true;}
     finally{loading=false;}
   }
   send.onclick=async()=>{
-    if(busy||loading||!input.value.trim())return;
+    if(busy||loading||modelChanging||!input.value.trim())return;
     busy=true; send.disabled=true; status.textContent='Sending...';
     try{await request('send',input.value); input.value='';}
     catch(error){status.textContent=error.message;}

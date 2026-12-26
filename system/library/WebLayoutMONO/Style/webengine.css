@@ -113,3 +113,14 @@
   padding: var(--space-3);
   color: var(--text-secondary);
 }
+
+/* Full-width workbench when a selected SITE mounts a workbench projector. */
+.we-workspace-shell .we-main { box-sizing: border-box; width: 100%; padding: 0; }
+.we-workspace-shell .we-page { gap: 0; }
+.we-workspace-shell .we-page > h1 { margin: var(--space-2) var(--space-4); font-size: var(--font-size-lg); }
+.we-workspace-shell .we-page > .we-nav { padding-inline: var(--space-4); }
+.we-workspace-shell.we-site-preview .we-layout-layout { height: calc(100dvh - 9rem); }
+.we-workspace-shell .we-layout-panel.wg-workspace { overflow: hidden; }
+@media (max-width: 900px) {
+  .we-workspace-shell .we-layout-panel.wg-workspace { overflow: auto; }
+}
