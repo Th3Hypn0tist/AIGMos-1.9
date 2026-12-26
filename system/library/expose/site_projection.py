@@ -182,21 +182,32 @@ class SiteProjection:
                 and self.binding.declared_endpoint().get("visibility") in ("local", "lan")
                 and bool(self.chats[alias].get(mode + "_scope")))
 
+    @staticmethod
+    def _definition_name(mode, name):
+        return (type(name) is str and 1 <= len(name) <= 256
+                and all(0 < len(part) <= 64 and
+                        all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in part)
+                        for part in name.split(":"))
+                and (mode == "tool" or ":" not in name))
+
     def _definition_ref(self, alias, mode, name):
-        if (not self._definition_allowed(alias, mode) or type(name) is not str
-                or not 1 <= len(name) <= 64
-                or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in name)):
+        if not self._definition_allowed(alias, mode) or not self._definition_name(mode, name):
             raise ValueError("Unselected owned definition")
         return self.chats[alias][mode + "_scope"] + ":" + name
 
     def _definition_names(self, alias, mode):
         if not self._definition_allowed(alias, mode):
             raise ValueError("Unselected definition editor")
-        names = self.restricted("ls " + self.chats[alias][mode + "_scope"]).require_success().value
-        if type(names) not in (list, tuple):
+        scope = self.chats[alias][mode + "_scope"]
+        # Canonical STATE leaf enumeration, not a physical directory walk.
+        # Filter exact namespace boundary: a similarly named sibling is not owned.
+        refs = self.restricted("ls " + scope + "*").require_success().value
+        if type(refs) not in (list, tuple):
             raise ValueError("Invalid definition inventory")
-        return [name for name in names if type(name) is str and 1 <= len(name) <= 64
-                and all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in name)]
+        prefix = scope + ":"
+        return [ref[len(prefix):] for ref in refs
+                if type(ref) is str and ref.startswith(prefix)
+                and self._definition_name(mode, ref[len(prefix):])]
 
     def _definition_read(self, alias, mode, name):
         ref = self._definition_ref(alias, mode, name)
@@ -283,7 +294,10 @@ class SiteProjection:
                     if len(names) > 512:
                         raise ValueError("Routine inventory exceeds bounds")
         installed = self.restricted("get $system.install:modules")
-        if not installed.is_failure():
+        if installed.is_failure():
+            if installed.error.record["code"] != "STATE_MISSING":
+                installed.require_success()
+        else:
             for record in installed.value.values():
                 for ref in record.get("runners", {}).values():
                     if ref in names:
@@ -336,6 +350,12 @@ class SiteProjection:
             self.execute("delete " + temp).require_success()
         return self.execute("set " + ref + " " + json.dumps(lines))
 
+    def _routine_delete(self, name):
+        inventory = self._routine_inventory()
+        if type(name) is not str or name not in inventory or inventory[name]:
+            raise ValueError("Unselected or read-only routine")
+        return self.execute("delete " + name)
+
     def read(self, address):
         operation = address.rsplit(":", 1)[-1]
         if operation == "chats":
@@ -365,7 +385,11 @@ class SiteProjection:
                 return success(self._definition_names(alias, mode))
             if operation.startswith(mode + "-"):
                 alias, _ = self._select(address, "?REST:panel:", (operation,))
-                return self._definition_read(alias, mode, operation[len(mode) + 1:])
+                name = operation[len(mode) + 1:]
+                # Dots are transport separators only; Tool V1 segments forbid dots.
+                if mode == "tool":
+                    name = name.replace(".", ":")
+                return self._definition_read(alias, mode, name)
         if operation.startswith(("models-", "catalog-")):
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             if self._status(alias) == "pending":
@@ -444,7 +468,7 @@ class SiteProjection:
 
     def write(self, address, value):
         alias, operation = self._select(address, "#REST:panel:", (
-            "execute", "send", "routine_save", "prompt_save", "prompt_delete", "prompt_bind", "model_select",
+            "execute", "send", "routine_save", "routine_delete", "prompt_save", "prompt_delete", "prompt_bind", "model_select",
             "tool_save", "tool_delete", "mcp_save", "mcp_delete", "mcp_discover"))
         if operation == "execute":
             if self.binding.declared_endpoint().get("visibility") not in ("local", "lan"):
@@ -455,6 +479,8 @@ class SiteProjection:
             return success()
         if operation == "routine_save":
             return self._routine_write(value)
+        if operation == "routine_delete":
+            return self._routine_delete(value)
         if operation.startswith(("tool_", "mcp_")):
             mode, verb = operation.split("_", 1)
             return self._definition_write(alias, mode, verb, value)

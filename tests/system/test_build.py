@@ -2868,6 +2868,19 @@ def test_metamodule_chat_composition():
                 check(len(rows) == 1, "Saved native routine missing or duplicated")
                 status, payload = request(routines + "routine-" + rows[0]["key"])
                 check(status == 200 and json.loads(payload) == ["get $fixture"], "Native routine read")
+                installed = [
+                    item for item in json.loads(request(routines + "routines")[1])
+                    if item["name"] == "&jeeves_chat:chat"]
+                check(len(installed) == 1 and installed[0]["read_only"],
+                      "Installed runner source not protected in inventory")
+                check(request(routines + "routine_delete", installed[0]["name"])[0] != 204,
+                      "Installed runner source deleted")
+                check(request(routines + "routine-" + installed[0]["key"])[0] == 200,
+                      "Rejected delete lost installed routine")
+                check(request(routines + "routine_delete", "&fixture.task")[0] == 204,
+                      "Owned native routine delete")
+                check(not any(item["name"] == "&fixture.task" for item in
+                              json.loads(request(routines + "routines")[1])), "Deleted routine still listed")
 
                 check(request("/rest/panel/999/send", "bad")[0] == 404, "Unknown panel admitted")
                 check(request(cs + "execute", "run set $fixture 42")[0] == 200, "CS command not dispatched")
@@ -2886,6 +2899,15 @@ def test_metamodule_chat_composition():
                 check(request(tools + "tool_save", {"name":"system:unsafe","definition":tool})[0] != 204,
                       "Cross-scope tool save")
                 check(json.loads(request(tools + "tool-example")[1]) == tool, "Rejected tool mutated definition")
+                nested = dict(tool, id="jeeves_chat:group:nested")
+                check(request(tools + "tool_save", {"name":"group:nested","definition":nested})[0] == 204,
+                      "Nested tool save")
+                check(json.loads(request(tools + "tools")[1]) == ["example", "group:nested"],
+                      "Canonical nested tool inventory")
+                check(json.loads(request(tools + "tool-group.nested")[1]) == nested,
+                      "Nested tool read")
+                check(request(tools + "tool_delete", "group:nested")[0] == 204,
+                      "Nested tool delete")
                 check(request(tools + "send", "bad")[0] != 204, "Tool projector acquired chat route")
                 check(request(tools + "tool_delete", "example")[0] == 204, "Owned tool delete")
                 check(request(tools + "tools")[1] == b"[]", "Tool not deleted")

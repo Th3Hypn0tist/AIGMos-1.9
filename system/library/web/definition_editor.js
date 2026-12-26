@@ -125,7 +125,18 @@ export function mountDefinitionEditor(host, options) {
     if(!dynamic)return;
     const rows=await options.list();
     entries=new Map(rows.map(row=>typeof row==='string'?[row,{name:row}]:[row.name,row]));
-    pick.replaceChildren(new Option('New definition',''),...Array.from(entries,([id,row])=>new Option(id+(row.read_only?' (read only)':''),id)));
+    pick.replaceChildren(new Option('New definition',''));
+    const groups=new Map();
+    for(const [id,row] of entries){
+      const parts=options.hierarchy?id.split(':'):[id], leaf=parts.pop();
+      const parent=parts.join(':');
+      const option=new Option(leaf+(row.read_only?' (read only)':''),id);
+      if(!parent){pick.append(option);continue;}
+      if(!groups.has(parent)){
+        const group=make('optgroup');group.label=parent;groups.set(parent,group);pick.append(group);
+      }
+      groups.get(parent).append(option);
+    }
     pick.value=entries.has(current)?current:'';
   }
   function checkedName(){

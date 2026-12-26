@@ -157,11 +157,14 @@ _SITE_PROJECTORS = br"""import { mountDefinitionEditor, commandArguments } from 
 function mountScopedEditor(slot,request,mode){
   const title=mode==='tool'?'Tool Editor':'MCP Editor';
   const options={title,list:()=>request(mode+'s'),
-    read:name=>request(mode+'-'+name),
+    read:name=>request(mode+'-'+(mode==='tool'?name.replaceAll(':','.'):name)),
     save:(name,definition)=>request(mode+'_save',{name,definition}),
     remove:name=>request(mode+'_delete',name)};
   if(mode==='mcp')options.discover=name=>request('mcp_discover',name);
-  else options.mapping=commandArguments;
+  else {
+    options.mapping=commandArguments;options.hierarchy=true;options.maxName=256;
+    options.validateName=name=>name.length<=256&&name.split(':').every(part=>/^[A-Za-z0-9_-]{1,64}$/.test(part));
+  }
   mountDefinitionEditor(slot,options);
 }
 
@@ -249,7 +252,8 @@ function mountRoutineEditor(slot,request){
     format:value=>value.join('\n'),parse:text=>text,
     list:()=>request('routines'),
     read:(name,row)=>row?request('routine-'+row.key):[],
-    save:(name,text)=>request('routine_save',{name,text})
+    save:(name,text)=>request('routine_save',{name,text}),
+    remove:name=>request('routine_delete',name)
   });
 }
 
