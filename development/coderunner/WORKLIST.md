@@ -1,3 +1,7 @@
+## 2026-12-27 — implementation checkpoint
+
+Scoped source audit CLOSED (f4796c406273e1d9287e6035e2aa3f3ca38ca21f); implementation started. [Implementation checkpoint](IMPLEMENTATION_CHECKPOINT.md) records 3f84c7592ef9438eb9e5d63b4e9e5ed5d021c994 (canonical local /clear and queue owner fence) and 0572e29929ea86d2526e74bc6480759c7174f3e1 (shared Q tool regression transfer). B5/B6 PARTIAL; B1–B4 and coordinated QT applicability activation remain open, B7/B8 pending. Historical open-audit wording below is superseded by the scoped closure. AST syntax only; operator runtime tests not executed. No new dependencies or locked-contract edits.
+
 ## 2026-12-27 — legacy-removal implementation gate CLOSED
 
 Owner approved change-impact audit scope. [Audit closure](AUDIT_CLOSURE.md) at f4796c406273e1d9287e6035e2aa3f3ca38ca21f supersedes earlier open A1–A3 status for this OneShot. B1–B8 in [integrated worklist](LEGACY_REMOVAL_ONESHOT.md) remain the implementation and acceptance gates. Implement B1–B6 together before activation; B7 review and B8 operator-only acceptance. No full CW certification, no runtime acceptance yet. Preserve locked history, no new dependencies or legacy fallback.
