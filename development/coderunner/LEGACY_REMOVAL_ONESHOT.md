@@ -4,7 +4,7 @@ Audit checkpoint: 05ee532959dff313144d9d3671060b334c011489. See [REGRESSION_DEPE
 
 ## Additional regression source evidence
 
-The recursive coderunner tree contains 34 Python files under tests/system (catalog included), seven Python scripts/modules elsewhere under tests, and ten historical .tmpl fixtures. Reconcile against actual tree if it changes. Additional tracked tests under system/library/WebLayoutMONO are component tests; developer/tests contains manifest/error-log contract fixtures. Their scope must not be conflated with native Q runtime, nor assumed fully inspected.
+The recursive coderunner tree contains 37 Python files under tests/system (catalog included), seven Python scripts/modules elsewhere under tests, and ten historical .tmpl fixtures. Reconcile against actual tree if it changes. Additional tracked tests under system/library/WebLayoutMONO are component tests; developer/tests contains manifest/error-log contract fixtures. Their scope must not be conflated with native Q runtime, nor assumed fully inspected.
 
 | Path | Blob | Source dependency and disposition |
 |---|---|---|
@@ -40,3 +40,25 @@ Remaining source review: test_build.py middle sections, individual .tmpl source 
 - [ ] B8 Owner-run test all and actual Ollama / MCP 9999/9997 acceptance, setup/upgrade/restart, shared histories, /clear active/queued/empty history, denied actions, independent instances; report actual results before declaring accepted.
 
 Status: A1–A3 not yet closed. B1–B8 not started. No runtime edits and no tests executed in this checkpoint.
+
+## Pinned specification content comparison — exact source retrieval
+
+Repository model root `Model/model.cw` blob 6c98cabb327f6004eb671b71df8b80b659777b11 is unlocked v0.6.10, format_version 2.1, immutable specification_ref `git-blob:Th3Hypn0tist/CW/spec_sets/CW_CORE_v1.6.0.json@3b712798e8a21a15c4981119188f340a335334b7`. Fetched that exact bundle and its three exact content blobs:
+- CCF 2.6.0 `e6bc90a1d06542862296ff46ec3c8dc4dacb6fa0`
+- NodeTypes 1.19.0 `773db9e7bb1cfb2a9cadfe02741d077b18817e38`
+- Rulesets 4.4.0 `70524fa9c7e3c23fd0650dd0a5a317208b7e06a6`
+
+Compared parsed JSON values, not filenames. The pinned bundle is opt-in UNLOCKED CodeMarkup candidate, not equivalent to the supplied locked/project baseline. Never switch model pin or rewrite historical contracts to resolve this difference.
+- CCF: unchanged top-level bootstrap, contract_shape, representation, dependency_rules, property_type_model, event/effect models, traceability, model_implementation_correspondence, version_identity_coherence and reference compatibility. Changed fundamental/core invariants, lifecycle, canonical_core, reference resolution, validator, identity/link model and semantic reference resolution. New property_address_model. Pinned format adds deterministic generic navigation when specialized semantics unavailable, without canonical mutation.
+- NodeTypes: old registry has 17 NodeTypes, pinned 22; retained IDs, added topology_entity/code/abs/doc/contract. Old detailed mandatory required-link/readiness, binding, specification and resolution sections no longer appear as top-level sections; pinned registry explicitly limits NodeTypes to ID/inheritance/available sections, Rulesets own interpretation. Do not equate missing sections with removal of all semantics; they are reorganized.
+- Rulesets: same seven property ruleset IDs, changed contents; link registry adds RULESET_LINK and RULESET_LINK_CONTRACT_AFFILIATION, removes RULESET_LINK_RELATION (17 -> 18). Includes new generic_link_model, node_ruleset, contract_scope, core_topologies, canonical_reference_model, interpretation_capability_resolution and code_markup. Old detailed readiness, function/event semantics and validation test-oracle top-level sections reorganized/absent. Generic links distinguish canonical topology identity versus literal relation label; topology edges do not confer dependency, ownership, authority, causality or implementation. Reference mode preserves canonical identities, owner and fields and cannot hide conflicts. Contract membership and implementation affiliation are distinct. CodeMarkup applies registered targets; CP/MP examples not universal restrictions.
+- Model root has 101 unique shard references and all 101 artifact paths exist in the recursive repository tree; root entities empty and explicit gap list remains. This checks file closure only, not all shard contents.
+- Model/ABS/CoreModules.cw `ea395fb0c4035bb983476f4d4b0457a7ea20897b`: abs Entity, empty Properties. No Q/CHAT/BOT/QT semantic ownership edges declared there.
+- Model/ABS/AIGMos.cw `74a3cc27403bc87ffea79956821c3034d4679ed3`: 22 generic topology Links stored under root abstraction, including CORE_MODULES and HC.STATE. No implicit Q ownership/authorization or tool/queue semantics from hierarchy.
+- Model/LOGIC/HC_STATE.cw `274bdf2e67de76b73ee567484100c3bd879743d7`: code Entity, data address/value, read/write functions (CS-only with restricted INPUT exception; default MEM, no implicit FILE mirror); generic default/explicit routes to MEM/FILE. Normalized logic and runtime symbols explicitly UNRESOLVED. Does not authorize a new BOT storage path outside STATE.
+- Model/CTRCT/Q/OPTIONAL_Q_BOOT.cw `5970e5ed78659273a7463594f93572caebb2cadb`: Q optional at build time; Q-containing build requires valid default profile, Q-free requires no Q code/config/validators/deps. Contract members empty; implementation_member_status unmapped. No QT-specific requirement in this shard.
+- Model/CTRCT/BUILD/SOURCE_DEPENDENCY_AUTHORITY.cw `794a37cb5b122e1e2a9a27779375372629990269`: direct dependencies/libs separate, actual imports/closure/CS references/target/permissions independently validated, source headers authoritative, no competing requires list; unmapped implementation.
+- Model/CTRCT/STORAGE/MOUNT_BINDINGS.cw `c8f61e24ee956f11c101f0c1863ac04f2038389a`: fixed standard mount identities, config selects adapter, active module missing required binding fails boot, changes require restart.
+- Model/CTRCT/SYSTEM/DATA_OWNER_ISOLATION.cw `ab71b1d52a3c38cdd67762a98fe1ea504fd729d3`: Q owns its profiles, queues, tasks/history; STATE storage service not semantic owner. Use canonical BOT owner without transferring ownership to presentation. Both contract shards are unlocked development evidence, not locked proof of implementation.
+
+A1 source version and top-level content comparison completed; relevant entity samples inspected. Full 101-shard semantic review, exact active contract ownership and field-level compatibility review remain not closed. No validator or tests run. 
