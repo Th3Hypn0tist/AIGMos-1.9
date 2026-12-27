@@ -76,6 +76,7 @@ class QCService:
         self.local_chat_jobs = None
         self.chat_inventory = None  # selected local runtime definition reader
         self.chat_start = None
+        self.ordered_start = None  # optional owner-selected BOT QC composition
         self.alias_profile = None
         self.alias_selection = None
         self.chat_profile = None  # optional, trusted AC-free local composition only
@@ -126,7 +127,8 @@ class QCService:
                              tool_tasks=self.tool_tasks, tool_dispatch=tool_dispatch,
                              chat_tools=self.chat_tools, qc_tools=self.qc_tools,
                              live_open=self._open_live if self.parallelism else None,
-                             ordered_qc_aliases=self.ordered_qc_aliases, chat_start=self.chat_start)
+                             ordered_qc_aliases=self.ordered_qc_aliases, chat_start=self.chat_start,
+                             ordered_start=self.ordered_start)
         for alias in qc_aliases:
             name = "qc" if alias == "default" else "qc." + alias
             registry.register(name, self._handler(name, alias), effect="control")

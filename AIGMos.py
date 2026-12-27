@@ -1177,6 +1177,7 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
             errors.fail("Q_CONFIG", "Chat admission changed or invalid", "Q")
 
     q.chat_start = start
+    q.ordered_start = start
     q.chat_inventory = q.local_chat_inventory
     q.local_chat_jobs = jobs
     q(registry, context, dict(components, q=defaults), errors)

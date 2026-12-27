@@ -61,7 +61,7 @@ def plain_response(job, profile, response):
 class Worker:
     def __init__(self, queue, profiles, roles, providers, prepare, authorize,
                  resolve_symbol, validate_result, publish, errors, clock=None, tasks=None, chats=None, tool_tasks=None, tool_dispatch=None,
-                 chat_tools=None, qc_tools=None, live_open=None, ordered_qc_aliases=(), chat_start=None):
+                 chat_tools=None, qc_tools=None, live_open=None, ordered_qc_aliases=(), chat_start=None, ordered_start=None):
         if (type(providers) is not dict
                 or any(not callable(getattr(p, "check_pin", None))
                        or not (callable(getattr(p, "invoke", None))
@@ -89,6 +89,7 @@ class Worker:
         self._ordered_qc = frozenset(ordered_qc_aliases)
         self._chats = {} if chats is None else dict(chats)
         self._chat_start = chat_start
+        self._ordered_start = ordered_start
         self._tasks = {} if tasks is None else dict(tasks)
         if any(alias not in profiles.aliases() or not all(callable(getattr(task, name, None))
                 for name in ('prepare', 'check_role', 'project')) for alias, task in self._tasks.items()):
@@ -266,8 +267,8 @@ class Worker:
         self._allowed(job, "start", profile, plan)
         prompt = compose_prompts(refs, lambda ref: self._resolve(job, ref))
         system, tool_binding, local_dispatch = "", None, None
-        if callable(self._chat_start):
-            selected = self._chat_start(job, target)
+        if callable(self._ordered_start):
+            selected = self._ordered_start(job, target)
             if selected is not None:
                 binding, _, roles, system = selected
                 tool_binding, local_dispatch = job.context.chat_tools()
@@ -314,7 +315,16 @@ class Worker:
         if job.chat_id is not None:
             if not callable(self._chat_start):
                 self._fail("Q_FAMILY")
-            binding, profile, roles, selected_system = self._chat_start(job)
+            selected = self._chat_start(job)
+            # Original runtime chat admission returns the pinned binding,
+            # profile and roles. Only BOT composition adds a system override.
+            if type(selected) is not tuple or len(selected) not in (3, 4):
+                self._fail("Q_CONFIG")
+            binding, profile, roles = selected[:3]
+            if len(selected) == 4:
+                selected_system = selected[3]
+                if selected_system is not None and type(selected_system) is not str:
+                    self._fail("Q_CONFIG")
             tool_binding, local_dispatch = job.context.chat_tools()
         else:
             binding = self._chats.get(job.alias)

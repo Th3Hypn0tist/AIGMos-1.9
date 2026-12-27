@@ -2078,8 +2078,13 @@ def test_metamodule_install():
                 if definition.suffix == ".cs":
                     # Native package source candidates are not legacy System Library mirrors.
                     continue
-                check(definition.read_bytes() == (root / "system/library" / folder / definition.name).read_bytes(),
-                      "Coder package and provisioned definition differ")
+                provisioned = root / "system/library" / folder / definition.name
+                # Preserve the byte-exact mirror invariant, but identify the
+                # actual divergent source when an operator checkout differs.
+                check(definition.read_bytes() == provisioned.read_bytes(),
+                      "Coder package and provisioned definition differ: "
+                      + str(definition.relative_to(root)) + " != "
+                      + str(provisioned.relative_to(root)))
         for editor, mode in (("routine", "array"), ("prompt", "text")):
             raw = (source / "views" / (editor + ".tmpl")).read_text()
             _, specs, _ = parse_layout(raw)
