@@ -1,3 +1,7 @@
+## 2026-12-28 — package backup verified
+
+Owner explicitly authorized the one-way package copy. Complete Jeeves Chat and Chat Editor package directories (16 files) from source commit `1fc92cdf3e1219b834a50d20497658b47ce12f1d` mirrored to Th3Hypn0tist/AIGMos-metamodules main commit `cd2b303554a240469bef1b1631769ae6f2dc2afe`. All 16 destination file paths and Git blob SHAs compared against source; exact match. Backup manifest includes source provenance. Earlier backup blocker is resolved. No runtime changes or tests executed.
+
 ## 2026-12-27 — canonical local chat admission slice
 
 Source commit 1fc92cdf3e1219b834a50d20497658b47ce12f1d. Local runtime rejects #CHAT bindings and interactive SITE selection without BOT SQLite before mounting. Stateless Q/QC and Q-free profiles remain selected independently. Local chat inventory admits only persisted #BOT declarations; no unmounted package seeds, automatic BOOT migrations or #CHAT owner writer. Explicit stopped-runtime migration is the only reader of legacy declarations/history. New owner declarations require canonical BOT root and ROLE reference. Local Q/QC system selector path is BOT-only. Existing $Q selector alias remains selection-only; no legacy history lookup.
