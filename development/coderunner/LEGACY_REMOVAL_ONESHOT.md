@@ -1,0 +1,42 @@
+# Legacy removal — integrated OneShot worklist
+
+Audit checkpoint: 05ee532959dff313144d9d3671060b334c011489. See [REGRESSION_DEPENDENCY_AUDIT.md](REGRESSION_DEPENDENCY_AUDIT.md) and [WORKLIST.md](WORKLIST.md). Owner requests implementation after audit; no autonomous tests. This is a staged worklist, not a claim that the audit is closed.
+
+## Additional regression source evidence
+
+The recursive coderunner tree contains 34 Python files under tests/system (catalog included), seven Python scripts/modules elsewhere under tests, and ten historical .tmpl fixtures. Reconcile against actual tree if it changes. Additional tracked tests under system/library/WebLayoutMONO are component tests; developer/tests contains manifest/error-log contract fixtures. Their scope must not be conflated with native Q runtime, nor assumed fully inspected.
+
+| Path | Blob | Source dependency and disposition |
+|---|---|---|
+| tests/system/test_system1.py | a2c6b99e6121315acfd4a622849858f001c378bb | QC fixture + #ROLES:review.role; real CS/AC integration, native scoring, order/batches, invalid answers, pin/deadline/revocation. Preserve stateless structured QC and failure leaves output unchanged. |
+| tests/coderunner_expose.py | 45d6f44430e6ee1a885911e3c98abb544b07349a | Imports development.coderunner.expose initialize/compose/authoring_chats etc.; accesses $Q:coder:routine:ch, prompt:ch, jeeves:ch on restart; migrate all to BOT and keep independent histories, auth REST, draft validation, restart persistence and review flows. This is an actual separate legacy consumer. |
+| development/coderunner/expose.py | d52a3f029bceeb2486e366fe21eb34de2a69f925 | authoring_chats constructs $Q:coder:<kind> / :ch and static Chat; legacy flow flag also present (review scope separately); composition initializes protected policy and service. Must change with fixture, not merely main BOOT. |
+| tests/coderunner_vertical.py | bff4e08b571a6e72430cba599e09593c14eaa493 | SelectedQ, Roles, Profiles; #CODERUNNER SQLite + #MCP:filesystem FILE; structured QC via TER and AC. Preserve stateless role, pin, event and runner authorization, restart publication, rejected output and read-only source. |
+| tests/foundation_live.py | 4a395bf835693603c886dece0c10ca39bb081c2a | IAM HTTP, CW PostgreSQL and HTTPS REST live probes; no chat-specific target in inspected source. Preserve. |
+| tests/ollama_live.py | 39faf1c9ebbbd1e5158ecca031d24ba64a361af1 | Direct adapter structured generate/chat/compatible with model digest and pin verification; preserve independent provider acceptance. |
+| tests/psql_live.py | b12e56cfe81c880ea73eb586dfc197f3bd01e0fb | Direct PSQL adapter probe, no chat target. Preserve. |
+| tests/q_runtime_live.py | 7009711b95b01f59fce01bae872a622ff1e60d39 | imports test_q_composition installation/resource/ROLE/CHAT, SelectedQ, Chat. Q command q $Q ping and reads $Q:ch incl stream mid-turn absence. Move Q fixture to BOT; preserve QC, provider and streaming checks. |
+| tests/test_web_layout_projection.py | d4369dff93f79676517ccd0b89bfc6f947c2ac2c | ViewFrame and selected SITE resolver; layout order, derived tree, duplicate identities, bounded include and rejection of unsafe/cyclic paths. Preserve single hierarchy. |
+| system/lib/build/local_profile.py | 227bfc778b8f528fd5f3f74e198b7a4226287f22 | Existing explicit source selection, includes tool_task.py; preserve shared owner, audit exact test source closure and dependency metadata when removing QT. |
+
+Remaining source review: test_build.py middle sections, individual .tmpl source and external component tests/contract fixtures as relevant. No test execution.
+
+## Source-verification gate
+- Project-provided source JSON read locally: CCF 2.4.2 (locked) SHA-256 4fa11d24f7908deca63041cc8e69cfde57430f602f35d120218c0afc2e48a897; NodeTypes 1.15.1 SHA-256 7ec8d337674f01b41fe3534d008904c8842e55bf8e0912e4c8933a1a44c84696; Dependency Rules 3.11.0 SHA-256 6a8ccd8fc1a1272f864f6e6503feff6f1adde61e9a80401dca39f433a90fb6ec.
+- Actual project CCF bootstrap prohibits retroactively substituting a later/current format for an artifact's declared format/version and immutable specification_ref. NodeTypes require explicit mandatory Link attachments, not inferred ordering or names. Dependency Rules explicitly prohibit inferring implementation or call relations from code proximity, filenames or naming; event_handler and function_call Links are canonical.
+- Repository tree contains Model/model.cw, Model/ABS/CoreModules.cw, Model/CTRCT/Q/OPTIONAL_Q_BOOT.cw, Model/CTRCT/BUILD/SOURCE_DEPENDENCY_AUTHORITY.cw, state/ownership contracts and other ABS/CTRCT/LOGIC .cw sources. Actual entity/link inspection and resolution of pinned spec content remain open; the pinned spec versions must not be replaced with project copies. Do not claim conformance from version numbers, tests or prose.
+
+## Ordered implementation (after audit closure)
+- [ ] A1 Finish test/build dependency audit and canonical Entity/Link plus pinned source content comparison. Record exact source references and discrepancies.
+- [ ] A2 QT replacement applicability: add a new explicit versioned active contract that excludes QT, records applicability and supersession of historical command surface, preserves shared queue/ownership/ordering/authorization/tool limit semantics; preserve historical locked files byte-exact. Determine actual contract ownership and registry before writing.
+- [ ] A3 Finalize /clear semantics and authorization: selection resolves exact BOT history owner; cancel/fence matching active and queued chat work before it can republish; shared history aliases included by resolved owner not alias string; other histories/stateless QC unaffected. Cancel uses existing queue and worker drain, no new scheduler. Clear uses existing STATE gateway; no direct GUI write or arbitrary slash execution. Decide failure/atomicity order and tests after source review.
+- [ ] B1 Provision required BOT SQLite through existing owner setup paths. Preserve Q-free and stateless Q/QC configuration. Explicit offline migration under existing core owner only, with backup, validated source/target, collision rejection, atomic destination publish, safe config switch and retry. Remove implicit BOOT migration, #CHAT mount/registry/writer and unmounted seed fallback. No silent data loss.
+- [ ] B2 Canonicalize Chat declaration/binding/history and admission across local/protected compositions and development/coderunner/expose.py. Same persistent SQLite path, exact ownership. Preserve legitimate $Q alias selection and structured stateless QC; no legacy history fallback. Keep invalid-instance diagnostics controlled and isolated.
+- [ ] B3 Converge Q and QC onto existing systemprompt and ToolTask.flow/ToolDispatch; explicit granted #T/#MCP, SM scope, pins, budgets, authorization, structured-vs-plain publication. Retain one queue and worker. Drop qt configuration, registration, queue family, worker dispatch and separate task execution route together. Keep active Q/QC command semantics.
+- [ ] B4 INSTALL existing prepare_chat hook and package declarations/routines become canonical BOT-only. Retain staging and rollback, selected chat authority, sibling isolation and package upgrade explicitness.
+- [ ] B5 WebEngine SITE selection/send/clear/export/history/usage routes use canonical instance ownership. Preserve human Run separation and console-only /clear. Retain exact literal input handling and synchronous clear vs PendingOutcome send distinction.
+- [ ] B6 Rewrite regression fixtures per audit; extract shared test_qt utility helpers before retiring test_qt suite/catalog metadata, transfer positive coverage to Q/QC; add actual registry rejection. Build source ownership and selected component closure aligned. Preserve manual live scripts.
+- [ ] B7 Review source for surviving active legacy paths; historical contracts/fixtures retained only as historical evidence. Static inspection only; no tests invoked by agent. Update WORKLIST/HANDOVER; commit implementation on coderunner. Back up full changed MetaModule definitions with exact source provenance if packages changed.
+- [ ] B8 Owner-run test all and actual Ollama / MCP 9999/9997 acceptance, setup/upgrade/restart, shared histories, /clear active/queued/empty history, denied actions, independent instances; report actual results before declaring accepted.
+
+Status: A1–A3 not yet closed. B1–B8 not started. No runtime edits and no tests executed in this checkpoint.
