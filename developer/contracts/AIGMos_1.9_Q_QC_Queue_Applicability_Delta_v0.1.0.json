@@ -1,0 +1,86 @@
+{
+  "identity": "AIGMOS19_Q_QC_QUEUE_APPLICABILITY_DELTA",
+  "version": "0.1.0",
+  "status": "unlocked",
+  "source_role": "registered_development_decision",
+  "purpose": "Versioned 1.9 applicability delta for the owner-directed removal of the active QT command family; not a replacement of historical source artifacts or a claim of certified runtime conformance.",
+  "owner_decision": {
+    "branch": "coderunner",
+    "scope": "AIGMos 1.9 legacy-removal OneShot",
+    "active_families": [
+      "q",
+      "qc"
+    ],
+    "chat_persistence": "#BOT SQLite only",
+    "common_system_prompt_and_tool_loop": true,
+    "historical_locked_artifacts_unchanged": true
+  },
+  "historical_sources": [
+    {
+      "repository": "Th3Hypn0tist/AIGMos_docs",
+      "path": "canonical/json/runtime/queue/00_Q_QC_QT_Queue_Profiles.json",
+      "blob": "78ebf18df00796c00c6c0de8dfe5f12ac5341b60",
+      "identity": "AIGMos_2.0_Q_QC_QT_Queue_Profiles",
+      "version": "1.1",
+      "status": "locked"
+    },
+    {
+      "repository": "Th3Hypn0tist/AIGMos_docs",
+      "path": "canonical/json/runtime/queue/01_Q_QC_QT_Runtime_Queue.json",
+      "blob": "3fcb43b6e3a52faf0d07a71eae1cf369aec30fdf",
+      "identity": "AIGMOS_RUNTIME_CONTRACT:q_qc_qt_alias_queue",
+      "version": 2,
+      "status": "locked"
+    }
+  ],
+  "applicability": {
+    "before": "Historical source contracts remain authoritative for their original release and historical evidence. Existing coderunner queue.py explicitly references them as historical contracts, not as dynamic runtime configuration.",
+    "activation": "Only when the audited coherent Q/QC-only OneShot is committed on coderunner; do not activate by standalone QT removal, and do not claim new locked CW status.",
+    "after": "This explicit scoped 1.9 delta supersedes ONLY the active family enumeration, QT-specific scheduling comparisons/examples and QT-specific named/default ingress. All invariant queue, ownership, authorization, payload and bounded-loop semantics carry forward. Historical files and their identifiers remain unchanged.",
+    "implementation_owner": [
+      "system/cm/q/composition.py",
+      "system/cm/q/service.py",
+      "system/cm/q/queue.py",
+      "system/cm/q/worker.py",
+      "system/cm/q/tool_task.py"
+    ],
+    "source_binding": "Reference this version in the existing queue.py source contract header on coordinated activation; retain historical provenance. No runtime contract loader or new registry. Canonical CW model correspondence is separate and must not be fabricated."
+  },
+  "requirements": [
+    {
+      "id": "QQC-001",
+      "rule": "Only q and qc are active inference families, with default/named aliases admitted by existing command registry. Reject qt, qt.default and qt.<alias>; no fallback or alias remapping."
+    },
+    {
+      "id": "QQC-002",
+      "rule": "One private queue per resolved alias; Q and QC share it, one active slot per alias, distinct aliases independent subject to existing backend capacity. Earliest waiting Q non-preemptive priority, otherwise FIFO among QC."
+    },
+    {
+      "id": "QQC-003",
+      "rule": "Private job identity and captured authority, exact raw command/literal, deferred input resolution, bounded terminal metadata/error history. Release active slot only with confirmed terminal completion, retain capacity until provider drain; stale replies cannot publish or release newer work."
+    },
+    {
+      "id": "QQC-004",
+      "rule": "Core worker constructs payload and resolves selected system prompt using shared Q/QC mechanism. Historical upper bound of sixteen resolution passes retained; narrower single-hop BOT selector permitted. Model and tool output inert; no model-granted tool rights, command execution or self-dispatch."
+    },
+    {
+      "id": "QQC-005",
+      "rule": "Existing shared ToolTask.flow/ToolDispatch mechanism for Q/QC, default max three complete model-tool rounds, explicit bounded override only. Core authorization, validation and exact selected #T/#MCP dispatch each round; no implicit grant. Map positive former QT tests before retiring active QT."
+    },
+    {
+      "id": "QQC-006",
+      "rule": "Q publishes only authorized canonical #BOT:<owner>:chat completed history; QC retains existing authorized explicit output and structured-role types. Preserve stateless QC without unintended chat-storage requirement."
+    },
+    {
+      "id": "QQC-007",
+      "rule": "Do not add dependencies, alternative queue, scheduler, loop, legacy fallback or historical file modifications. Existing source selection, build optionality and owner boundaries retained."
+    }
+  ],
+  "acceptance": [
+    "Real command registry rejects every QT variant after activation.",
+    "Same-alias Q/QC ordering, named/default aliases, capacity/terminal/cancellation and stale-reply assertions preserved.",
+    "Former QT positive/failure tool cases moved to shared Q/QC coverage; structured QC remains typed.",
+    "Historical sources unchanged; source header cites delta and historical provenance."
+  ],
+  "limitations": "No new CCF/CW conformance or locked status claimed. Runtime applicability not activated until audit closure and coherent implementation. Owner runs tests manually."
+}
