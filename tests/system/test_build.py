@@ -2630,15 +2630,15 @@ def test_metamodule_views():
             from unittest.mock import patch
             from system.library.commands.mcp import discover as discovery
             methods = []
-            def fake_rpc(port, method, params, identity):
-                check(port == 9999, "Unselected MCP port")
+            def fake_rpc(session, method, params, notification=False):
+                check(session.port == 9999, "Unselected MCP port")
                 methods.append(method)
                 if method == "initialize":
                     return {"protocolVersion": "2025-06-18"}
                 if method == "tools/list":
                     return {"tools": [{"name": "read_file", "inputSchema": {"type": "object"}}]}
                 return None
-            with patch.object(discovery, "_rpc", fake_rpc):
+            with patch.object(discovery.Session, "rpc", fake_rpc):
                 found = call("mcp.discover #MCP:filesystem:FS").require_success().value
             check(methods == ["initialize", "notifications/initialized", "tools/list"] and
                   found["missing"] == [] and found["tools"][0]["name"] == "read_file",
@@ -2682,7 +2682,7 @@ def test_metamodule_views():
             status, _ = mapping.handle("GET", discovery_route)
             check(status != 200, "Studio GET admitted discovery")
             methods.clear()
-            with patch.object(discovery, "_rpc", fake_rpc):
+            with patch.object(discovery.Session, "rpc", fake_rpc):
                 status, body = mapping.handle("POST", discovery_route, b"{}", "application/json")
             check(status == 200 and json.loads(body)["tools"][0]["name"] == "read_file"
                   and methods == ["initialize","notifications/initialized","tools/list"],
@@ -2813,9 +2813,12 @@ def test_metamodule_chat_composition():
         def invoke(self, request, deadline):
             raise AssertionError("Unexpected structured inference")
         def chat(self, request, deadline):
-            if request["messages"][-1]["content"] == "coder-test":
+            if request["messages"][-1]["content"] in ("qc parity", "qc empty"):
+                assert request["role"]["system"] == (expected_system if request["messages"][-1]["content"] == "qc parity" else "")
+                assert len(request["messages"]) == 1
+            elif request["messages"][-1]["content"] == "coder-test":
                 assert request["role"]["role_id"] == "coder"
-                assert "AIGMos module development guide" in request["role"]["system"]
+                assert request["role"]["system"] == ""
             else:
                 assert request["role"]["role_id"] == "jeeves"
             profile = request["profile"]
@@ -3179,15 +3182,15 @@ def test_metamodule_chat_composition():
             from unittest.mock import patch
             from system.library.commands.mcp import discover as discovery
             methods = []
-            def fake_rpc(port, method, params, identity):
-                check(port == 9999, "Unselected discovery endpoint")
+            def fake_rpc(session, method, params, notification=False):
+                check(session.port == 9999, "Unselected discovery endpoint")
                 methods.append(method)
                 if method == "initialize":
                     return {"protocolVersion":"2025-06-18"}
                 if method == "tools/list":
                     return {"tools":[{"name":"read_file","inputSchema":{"type":"object"}}]}
                 return None
-            with patch.object(discovery, "_rpc", fake_rpc):
+            with patch.object(discovery.Session, "rpc", fake_rpc):
                 worker = threading.Thread(target=browser, daemon=True)
                 worker.start()
                 deadline = time.monotonic() + 40
@@ -3265,8 +3268,10 @@ def test_metamodule_chat_composition():
         finally:
             boot.close()
         cfg["state"]["bindings"]["#BOT"] = {"adapter": "sqlite", "config": {"path": "bot.sqlite"}}
-        from system.lib.onboarding import role_library_bindings
+        from system.lib.onboarding import role_library_bindings, system_prompt_bindings
         cfg["state"]["bindings"].update(role_library_bindings())
+        cfg["state"]["bindings"].update(system_prompt_bindings())
+        (root / "library/bot/systemp").mkdir(parents=True, exist_ok=True)
         config_path.write_text(json.dumps(cfg))
         boot = build(root, q_provider=providers)
         try:
@@ -3283,7 +3288,12 @@ def test_metamodule_chat_composition():
                   "Shared namespace not stored")
             declaration = call("get #BOT:jeeves_chat").require_success().value
             refs = ["#P:system:coder_routine", "#P:system:development"]
-            expected_system = "\n\n".join(call("get " + ref).require_success().value for ref in refs)
+            expected_system = "Selected fixture system"
+            call('set #P:bot:systemp:fixture "Selected fixture system"').require_success()
+            call('set #BOT:jeeves_chat:system "#P:bot:systemp:fixture"').require_success()
+            check(call('set #BOT:jeeves_chat:system "arbitrary text"').is_failure(), "Free-form selector accepted")
+            check(call('delete #BOT:jeeves_chat:system').is_failure(), "Selector deletion bypass")
+            check(call('get #BOT:jeeves_chat:system').require_success().value == "#P:bot:systemp:fixture", "Selector changed")
             invalid = dict(declaration, system_prompts=refs + refs[:1])
             check(call("set #BOT:jeeves_chat " + json.dumps(invalid)).is_failure(),
                   "Duplicate system prompt selection accepted")
@@ -3300,6 +3310,28 @@ def test_metamodule_chat_composition():
                   "Migrated history append failed")
             check(call("get $Q:jeeves_chat:ch").require_success().value == old,
                   "Legacy history changed after migration")
+            call('set $qc_fixture "qc parity"').require_success()
+            pending = call("qc #BOT:jeeves_chat:result $qc_fixture").require_success()
+            deadline = time.monotonic() + 8
+            while pending.poll() is None and time.monotonic() < deadline:
+                boot.step()
+                time.sleep(.002)
+            check(pending.poll() is not None, "QC system prompt did not complete")
+            pending.poll().require_success()
+            check(call("get #BOT:jeeves_chat:result").require_success().value == "Hello qc parity",
+                  "QC output not published")
+            call("delete #P:bot:systemp:fixture").require_success()
+            call('set $qc_fixture "qc empty"').require_success()
+            pending = call("qc #BOT:jeeves_chat:result $qc_fixture").require_success()
+            deadline = time.monotonic() + 8
+            while pending.poll() is None and time.monotonic() < deadline:
+                boot.step()
+                time.sleep(.002)
+            check(pending.poll() is not None, "Deleted selector target did not complete")
+            pending.poll().require_success()
+            check(call("get #BOT:jeeves_chat:chat").require_success().value == updated,
+                  "QC modified chat history")
+
             coder = json.loads((SOURCE_ROOT / "library/metamodules/coder/bot.example.json").read_text())
             call("set #BOT:coder " + json.dumps(coder)).require_success()
             check(call("get #BOT:coder:chat").require_success().value == {}, "Coder history not independent")
@@ -3327,6 +3359,8 @@ def test_metamodule_chat_composition():
             role = dict(role, role_id="coder_tools", tool_grants=[tool_ref])
             call("set #ROLE:coder_tools " + json.dumps(role)).require_success()
             call("set #BOT:coder " + json.dumps(dict(coder, role="#ROLE:coder_tools"))).require_success()
+            call('set #P:bot:systemp:coder_tools "Use #T:coder:shared_list"').require_success()
+            call('set #BOT:coder:system "#P:bot:systemp:coder_tools"').require_success()
             job = call('q.send {"chat":"coder","prompt":"list shared memory"}').require_success()
             deadline = time.monotonic() + 8
             while job.poll() is None and time.monotonic() < deadline:
@@ -3414,6 +3448,7 @@ def test_bot_command_scope():
     for line in ('set #BOT:beta:note 1', 'set #BOT:alpha2:note 1',
                  'set #BOT:alpha {}', 'set #BOT:alpha:chat {}',
                  'set #BOT:alpha:redirect 1', 'set $outside 1',
+                 'set #BOT:alpha:system "#P:bot:systemp:test"', 'delete #BOT:alpha:system',
                  'cp #:note #BOT:beta:note', 'state.copy #:note $outside',
                  'delete #BOT:beta:note', 'delete #BOT:alpha'):
         check(alpha.execute_bot(line).is_failure(), "BOT boundary accepted " + line)

@@ -17,6 +17,18 @@ def bot_identity(value):
     return (alias_name(value) and len(value) <= 64
             and value.casefold() not in ("system", "q", "sm"))
 
+SYSTEM_PROMPT_ROOTS = ("#P:system:bot:systemp", "#P:bot:systemp")
+
+
+def system_prompt_reference(value):
+    """A selector, never free-form instructions or a recursive pointer."""
+    if value == "":
+        return value
+    if type(value) is str and any(value.startswith(root + ":")
+            and is_hierarchical_name(value[len(root) + 1:]) for root in SYSTEM_PROMPT_ROOTS):
+        return value
+    raise ValueError("Unselected system prompt")
+
 
 class Chat:
     def __init__(self, root, role, digest, *, prompt_selection=None, prompt_scope=None, history=None, system_prompts=()):
@@ -47,6 +59,8 @@ class Chat:
         self.system_prompts = tuple(system_prompts)
 
     def prompt_reference(self, value):
+        if self.root.startswith("#BOT:"):
+            return system_prompt_reference(value)
         if value == "":
             return value
         if type(value) is str and value == "#P:system:development":

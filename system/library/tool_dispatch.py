@@ -1,9 +1,10 @@
 # deps: ["HC.CS"]
 # libs: ["STRUCTURED", "ERROR"]
 # target: CP
-"""Selected read-only tool invocation gate, outside the inert registry.
+"""Selected native read-only and owner-admitted MCP invocation gate.
 
-Each call uses the original actor's live AC and restricted shared CS.
+Native calls use the original actor's live authority and restricted shared CS.
+MCP calls use the selected connection and explicit tool-name allowlist.
 Trusted composition explicitly binds exact descriptor to command and
 literal/JSON argument map; descriptor cannot choose an unapproved
 command grammar. No user-facing dispatcher or autonomous tool loop.
@@ -14,7 +15,7 @@ from system.lib.structured import encode, decode, validate
 
 
 class ToolDispatch:
-    def __init__(self, tools, registry, bindings, audit, redact, errors, clock=None, project_gate=None):
+    def __init__(self, tools, registry, bindings, audit, redact, errors, clock=None, project_gate=None, mcp=None, live=None):
         if not callable(audit) or not callable(redact) or type(bindings) is not dict:
             raise ValueError("Explicit tool composition required")
         self._tools, self._registry = tools, registry
@@ -23,6 +24,18 @@ class ToolDispatch:
         self._clock = time.monotonic if clock is None else clock
         self._active, self._rate = set(), {}
         self._project_gate = project_gate
+        # The local owner supplies exact discovered sessions and explicitly
+        # selected tool names, not model-controlled routes or a second registry.
+        self._mcp = {} if mcp is None else dict(mcp)
+        self._live = live
+        self._routes = {}
+        for ref, (session, descriptors) in self._mcp.items():
+            for descriptor in descriptors:
+                name = descriptor["name"]
+                route = ref + ":" + name
+                if route in self._routes:
+                    raise ValueError("MCP route collision")
+                self._routes[route] = (ref, session, descriptor)
 
     @staticmethod
     def _project(row):
@@ -50,17 +63,49 @@ class ToolDispatch:
     def select(self, selection, actor):
         """Return only explicit relevant leaves admitted by live authority."""
         output = []
-        for ref in self._tools.expand(selection):
+        if self._live is not None:
+            self._live()
+        native = [ref for ref in selection if ref not in self._mcp]
+        for ref in self._tools.expand(native):
             try:
                 row = self._admit(ref, actor)
             except Exception:
                 continue
             output.append({"symbol": ref, "summary": row["summary"],
                            "input_schema": row["input_schema"]})
+        for route, (ref, _, row) in self._routes.items():
+            if ref in selection and actor.valid() and actor.authorize("execute", ref):
+                output.append({"symbol": route, "summary": ref + " / " + row["name"] + ": " + row.get("description", ""),
+                               "input_schema": row["inputSchema"]})
         return output
 
     def invoke(self, selection, ref, arguments, actor, dry_run=False):
-        if type(dry_run) is not bool or ref not in self._tools.expand(selection):
+        if self._live is not None:
+            self._live()
+        if ref in self._routes:
+            connection, session, descriptor = self._routes[ref]
+            if (dry_run is not False or connection not in selection
+                    or not actor.valid() or not actor.authorize("execute", connection)):
+                self._fail()
+            validate(descriptor["inputSchema"], arguments)
+            if len(encode(arguments)) > 65536:
+                self._fail()
+            event = {"caller": actor.user, "symbol": connection, "tool": descriptor["name"],
+                     "effect": "remote", "dry_run": False}
+            self._audit(dict(event, status="start"))
+            status = "error"
+            try:
+                value = decode(encode(session.call(descriptor["name"], arguments)), 1048576)
+                if self._live is not None:
+                    self._live()
+                if not actor.valid() or not actor.authorize("execute", connection):
+                    self._fail()
+                status = "ok"
+                return success(value)
+            finally:
+                self._audit(dict(event, status=status))
+        native = [item for item in selection if item not in self._mcp]
+        if type(dry_run) is not bool or ref not in self._tools.expand(native):
             self._fail()
         row = self._admit(ref, actor)
         name, raw = self._tools.bind_arguments(ref, arguments)

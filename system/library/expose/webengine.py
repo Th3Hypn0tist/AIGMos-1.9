@@ -268,7 +268,7 @@ function mountPromptEditor(slot,request){
     validateName:name=>name.length<=256&&name.split(':').every(part=>/^[A-Za-z0-9_-]{1,64}$/.test(part)),
     list:async()=>{const data=await request('prompts');active=data.active;
       activeLabel.textContent='Active: '+(active||'none');
-      return data.names.map(name=>({name,read_only:name==='system.development'}));},
+      return data.names.map(name=>({name,read_only:name==='system.development'||name.startsWith('system:')}));},
     initial:()=>active,read:(name,row)=>row?request('prompt_read-'+Array.from(name,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('')):'',
     save:(name,text)=>request('prompt_save',{name,text}),
     remove:name=>request('prompt_delete',name),
@@ -478,9 +478,9 @@ export function mountSiteProjector(slot, spec) {
     let picker=null,working=false,polling=false;
     if(spec.prompt_selector){
       picker=document.createElement('select');picker.className='wg-select';picker.setAttribute('aria-label','Prompt');
-      picker.append(new Option('No extra prompt',''));bar.append(picker);picker.disabled=true;
+      picker.append(new Option('No system prompt',''));bar.append(picker);picker.disabled=true;
       async function refreshPrompt(){try{const data=await request('prompts');
-        picker.replaceChildren(new Option('No extra prompt',''),...data.names.map(name=>new Option(name,name)));
+        picker.replaceChildren(new Option('No system prompt',''),...data.names.map(name=>new Option(name,name)));
         picker.value=data.active;picker.disabled=false;
       }catch(error){status.textContent=error.message;}}
       refreshPrompt();

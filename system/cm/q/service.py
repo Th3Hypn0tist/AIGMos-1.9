@@ -291,6 +291,10 @@ class QCService:
             if ordered:
                 try:
                     target, *refs = ordered_references(raw, minimum=2)
+                    parts = target.split(":")
+                    if parts[0] == "#BOT" and (len(parts) < 2 or
+                            (parts[1] != "SM" and (len(parts) < 3 or parts[2] in ("system", "chat")))):
+                        raise ValueError("QC cannot publish a BOT declaration, selector or history")
                 except ValueError:
                     self._fail("Q_ARGUMENT")
             else:

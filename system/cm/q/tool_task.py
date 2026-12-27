@@ -1,7 +1,7 @@
 # deps: []
 # libs: ["STRUCTURED","PROVIDER_FLOW"]
 # target: CP
-"""Shared bounded Q/QC/QT tool loop. Model output is inert.
+"""Shared bounded Q/QC tool loop. Model output is inert.
 
 The selected binding names exact relevant tools, also present in the
 pinned role. ToolDispatch owns live authorization and restricted CS.
@@ -14,17 +14,18 @@ from system.lib.structured import encode, decode, validate
 
 
 class ToolTask:
-    def __init__(self, role, digest, selection, max_rounds=3):
+    def __init__(self, role, digest, selection, max_rounds=3, *, system_selected=False):
         if (type(role) is not str or not (role.startswith("#ROLE:")
                 or (role.startswith("#ROLES:") and role.endswith(".role")))
                 or not _digest(digest) or len(digest) != 64
                 or type(selection) not in (tuple, list) or len(selection) > 32
-                or any(type(ref) is not str or not ref.startswith("#T:") for ref in selection)
+                or any(type(ref) is not str or not ref.startswith(("#T:", "#MCP:") if system_selected else ("#T:",)) for ref in selection)
                 or len(set(selection)) != len(selection)
                 or type(max_rounds) is not int or not 1 <= max_rounds <= 3):
             raise ValueError("Invalid QT binding")
         self.role, self.digest = role, digest
         self.selection, self.max_rounds = tuple(selection), max_rounds
+        self.system_selected = system_selected
 
     def run(self, *args, **kwargs):
         return drive(self.flow(*args, **kwargs))
@@ -34,13 +35,15 @@ class ToolTask:
                 or not callable(getattr(provider, "tool_turn", None))
                 or type(prompt) is not str or not prompt.strip()
                 or len(prompt.encode("utf-8")) > 262144
-                or not set(self.selection).issubset(role["tool_grants"])):
+                or not {ref for ref in self.selection if ref.startswith("#T:")}.issubset(role["tool_grants"])):
             raise ValueError("Invalid QT request")
         # Selected references must be exact leaves: no implicit branch
         # expansion in this initial model-facing composition.
         allowed()
         rows = dispatch.select(list(self.selection), actor)
-        if any(row["symbol"] not in self.selection for row in rows):
+        if (len(rows) > 32 or (not self.system_selected and any(row["symbol"] not in self.selection for row in rows))
+                or (self.system_selected and not {ref for ref in self.selection if ref.startswith("#T:")}
+                    .issubset({row["symbol"] for row in rows}))):
             raise ValueError("QT requires exact tool leaves")
         mapped = {"t" + str(i): row for i, row in enumerate(rows)}
         messages = ([{"role": "user", "content": prompt}] if history is None
@@ -73,7 +76,7 @@ class ToolTask:
             exposed = mapped if turn < self.max_rounds else {}
             request = {"request_id": number, "profile": dict(profile, max_tokens=remaining),
                        "role": wire_role, "messages": messages,
-                       "tools": [{"name": name, "summary": row["summary"],
+                       "tools": [{"name": name, "summary": (row["symbol"] + ": " if self.system_selected else "") + row["summary"],
                                   "schema": row["input_schema"]} for name, row in exposed.items()]}
             reply = yield (provider.tool_turn, (decode(encode(request)), deadline))
             allowed()
@@ -124,7 +127,7 @@ class ToolTask:
             validate(row["input_schema"], call["arguments"])
             seen.add(ident)
             allowed()
-            result = dispatch.invoke([row["symbol"]], row["symbol"],
+            result = dispatch.invoke(list(self.selection) if self.system_selected else [row["symbol"]], row["symbol"],
                                      call["arguments"], actor).require_success()
             allowed()
             # Tool results are data, never CS or system instructions.

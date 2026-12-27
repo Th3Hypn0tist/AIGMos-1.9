@@ -32,7 +32,7 @@ from system.library.commands.expose_control import register as register_expose
 from system.library.commands.basic import register
 from system.library.adapters.mem import create_adapter as mem
 from system.library.adapters.sqlite import RootBoundSQLiteFactory
-from system.lib.onboarding import base_library_bindings, library_bindings, role_library_bindings, library_directory, provision_user_libraries
+from system.lib.onboarding import base_library_bindings, library_bindings, role_library_bindings, system_prompt_bindings, library_directory, provision_user_libraries
 
 
 SOURCE_ROOT = Path(__file__).resolve().parent
@@ -197,6 +197,9 @@ def _local_config(config, components):
     role_libraries = role_library_bindings()
     selected_roles = set(bindings).intersection(role_libraries)
     libraries.update(role_libraries)
+    prompt_libraries = system_prompt_bindings()
+    selected_prompts = set(bindings).intersection(prompt_libraries)
+    libraries.update(prompt_libraries)
     if (set(state) - {"backend", "structured", "bindings", "custom"}
             or state.get("backend", "sqlite") != "sqlite"
             or state.get("structured", False) != (bool({"#SETUPS", "#SITE", "#CHAT", "#BOT"}.intersection(bindings)) or bool(selected_libraries))
@@ -204,6 +207,7 @@ def _local_config(config, components):
             or set(bindings) - ({"$SQLITE", "$MEM", "#SETUPS", "#SITE", "#CHAT", "#BOT"} | set(libraries))
             or (selected_libraries and selected_libraries not in (set(base_library_bindings()), set(library_bindings())))
             or (selected_roles and selected_roles != set(role_libraries))
+            or (selected_prompts and selected_prompts != set(prompt_libraries))
             or "$SQLITE" not in bindings
             or set(config["event"]) != {"capacity"}
             or set(config["runner"]) - {"capacity", "modes"}
@@ -247,7 +251,7 @@ def _local_dependencies(root, config, components):
     if not _root_valid(config) or not _local_config(config, components):
         return False
     bindings = config["state"]["bindings"]
-    for mount, spec in {**library_bindings(), **role_library_bindings()}.items():
+    for mount, spec in {**library_bindings(), **role_library_bindings(), **system_prompt_bindings()}.items():
         if mount in bindings:
             try:
                 library_directory(root, spec["config"]["directory"])
@@ -255,7 +259,7 @@ def _local_dependencies(root, config, components):
                 return False
     protected = (root / "config").resolve()
     definition_dirs = tuple((root / spec["config"]["directory"]).resolve()
-                            for name, spec in {**library_bindings(), **role_library_bindings()}.items() if name in bindings)
+                            for name, spec in {**library_bindings(), **role_library_bindings(), **system_prompt_bindings()}.items() if name in bindings)
     sqlite_paths = []
     for mount in ("$SQLITE", "#SETUPS", "#SITE", "#CHAT", "#BOT"):
         if mount not in bindings:
@@ -521,10 +525,11 @@ def local_chat_row(identity, row, roles):
     grants = role.get("tool_grants", [])
     if grants and (not row["root"].startswith("#BOT:") or not row.get("tool_scope")
                    or len(grants) > 32
-                   or any(not ref.startswith(row["tool_scope"] + ":") for ref in grants)):
+                   or any(not ref.startswith("#T:") for ref in grants)):
         raise ValueError("Local BOT tools require exact instance-owned grants")
     scope = row.get("prompt_scope")
-    selection = "$" + identity + ":prompt" if scope else None
+    selection = (row["root"] + ":system" if row["root"].startswith("#BOT:")
+                 else "$" + identity + ":prompt" if scope else None)
     binding = Chat(row["root"], role_ref, pin, prompt_selection=selection,
                    prompt_scope=scope, history=row.get("history"), system_prompts=row.get("system_prompts", ()))
     return binding, dict(row, role=role_ref, identity=identity, history=binding.target,
@@ -640,6 +645,15 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, 
     q.alias_profile, q.alias_selection = alias_profile, select_alias
     q.local_tool_rows = lambda identity, grants: local_tool_rows(state, identity, grants)
     q.local_bot_definition = lambda identity: state.get_entry("#BOT:" + identity)
+    def system_entry(ref):
+        # A legacy broad #P mount must not masquerade as either new library.
+        from system.cm.q.chat import SYSTEM_PROMPT_ROOTS
+        for root in SYSTEM_PROMPT_ROOTS:
+            if ref.startswith(root + ":") and state.resource_identity(ref, "storage")[0] != root:
+                raise ValueError("System prompt library not provisioned")
+        return state.get_entry(ref)
+    q.local_system_entry = system_entry
+    q.local_system_bot = bot
 
     def raw_rows():
         if not selected:
@@ -674,11 +688,11 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, 
         profile = chat_model_profile(base, override if found else None, q.locality)
         provider = q.providers[profile["provider"]]
         grants = roles.resolve(binding.role, binding.digest).get("tool_grants", [])
-        if grants:
+        if grants and not bot:
             if profile["stream"]:
                 raise ValueError("Streaming tools are not selected")
             local_tool_rows(state, identity, grants)
-        method = "tool_turn" if grants else ("stream_chat" if profile["stream"] else "chat")
+        method = "tool_turn" if grants and not bot else ("stream_chat" if profile["stream"] else "chat")
         if not callable(getattr(provider, method, None)):
             raise ValueError("Missing selected provider capability")
         if binding.target != binding.own_target:
@@ -692,11 +706,11 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, 
         found, history = state.get_entry(binding.target)
         if found and validate_history:
             binding.history(history)
-        for ref in binding.system_prompts:
+        for ref in (() if bot else binding.system_prompts):
             present, value = state.get_entry(ref)
             if not present or type(value) is not str or not value.strip() or len(value.encode("utf-8")) > 32768:
                 raise ValueError("Unselected system prompt")
-        if binding.prompt_selection:
+        if binding.prompt_selection and not bot:
             found, ref = state.get_entry(binding.prompt_selection)
             if found:
                 ref = binding.prompt_reference(ref)
@@ -926,7 +940,7 @@ class BotCommandScope:
         if actor is not None:
             mount, key = self._state.resource_identity(address, "storage")
             parts = key.split(":")
-            own_data = (len(parts) > 1 and parts[0] == actor and parts[1] != "chat")
+            own_data = (len(parts) > 1 and parts[0] == actor and parts[1] not in ("chat", "system"))
             shared = parts[0] == "SM"
             if (mount != "#BOT" or address != "#BOT:" + key
                     or not (own_data or shared)):
@@ -940,7 +954,16 @@ class BotCommandScope:
         self._state.set(self._destination(address), value)
 
     def delete(self, address):
-        self._state.delete(self._destination(address))
+        address = self._destination(address)
+        parts = address.split(":")
+        if len(parts) >= 3 and parts[0] == "#BOT" and parts[1] != "SM" and parts[2] == "system":
+            self._errors.fail("BOT_SCOPE", "Select an empty system prompt instead", "Q")
+        self._state.delete(address)
+
+    def replace_tree(self, address, entries):
+        if address == "#BOT" or address.startswith("#BOT:"):
+            self._errors.fail("BOT_SCOPE", "BOT tree replacement is not selected", "Q")
+        return self._state.replace_tree(address, entries)
 
     def publish(self, address, value):
         """Guard selected BOT payload before any authority-bearing owner writer."""
@@ -966,7 +989,7 @@ def local_tool_rows(state, identity, grants):
     from system.lib.tools import Tools
     rows = {}
     for ref in grants:
-        if not ref.startswith("#T:" + identity + ":"):
+        if not ref.startswith("#T:"):
             raise ValueError("Unselected BOT tool")
         present, row = state.get_entry(ref)
         if not present:
@@ -983,7 +1006,7 @@ def local_tool_rows(state, identity, grants):
         if (mount != "#BOT" or target != "#BOT:" + key
                 or not (target == "#BOT:SM" or target.startswith("#BOT:SM:")
                         or (target.startswith("#BOT:" + identity + ":")
-                            and key.split(":")[1] != "chat"))
+                            and key.split(":")[1] not in ("chat", "system")))
                 or row["scope_contract"]["resources"] != [target]):
             raise ValueError("Unselected local BOT tool resource")
         rows[ref] = row
@@ -1002,69 +1025,155 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
     commands.update("qc." + alias for alias in q.ordered_qc_aliases)
     context = LocalQContext(execute, restricted, commands, (), (), (), providers=q.locality)
 
-    def start(job):
+    def start(job, qc_target=None):
         try:
-            binding, row, profile, roles = q.local_chat_resolve(job.chat_id)
-            if row["alias"] != job.alias:
+            from system.cm.q.chat import system_prompt_reference
+            from system.cm.q.tool_task import ToolTask
+            from system.lib.tools import Tools
+            from system.library.tool_dispatch import ToolDispatch
+            from system.library.commands.mcp.discover import Session
+            from system.library.commands.mcp.save import instance
+            from system.lib.structured import encode, check_schema
+            import re
+            import time
+
+            identity = job.chat_id
+            if qc_target is not None:
+                # The existing explicit target can name the owning BOT;
+                # no extra command argument, alias is still the model.
+                parts = qc_target.split(":")
+                if not (len(parts) >= 3 and parts[0] == "#BOT"
+                        and parts[1] != "SM" and parts[2] not in ("chat", "system")):
+                    return None
+                identity = parts[1]
+                if not q.local_bot_definition(identity)[0]:
+                    raise ValueError("Unselected QC BOT target")
+            binding, row, profile, roles = q.local_chat_resolve(identity)
+            if qc_target is None and row["alias"] != job.alias:
                 raise ValueError("Queue alias changed")
-            inputs = {row["input"], binding.target, *binding.system_prompts}
-            if binding.prompt_selection:
-                inputs.update((binding.prompt_selection, "#P:system:development"))
-            resources = {("read", binding.target), ("write", binding.target), ("read", binding.role)}
+            profile = dict(job.profile) if qc_target is not None else dict(profile)
             model = q.resource("model", profile)
+            inputs = {row["input"], binding.target, *binding.system_prompts}
+            resources = {("read", binding.target), ("write", binding.target), ("read", binding.role)}
             grants = roles.resolve(binding.role, binding.digest).get("tool_grants", [])
             tool_binding = tool_dispatch = tool_read = None
-            if grants:
-                from system.cm.q.tool_task import ToolTask
-                from system.lib.tools import Tools
-                from system.library.tool_dispatch import ToolDispatch
-                from system.lib.structured import encode
-                rows = q.local_tool_rows(row["identity"], grants)
-                root_definition = encode(list(q.local_bot_definition(row["identity"])))
-                def current_rows():
-                    if encode(list(q.local_bot_definition(row["identity"]))) != root_definition:
-                        raise ValueError("BOT definition changed")
-                    current = q.local_tool_rows(row["identity"], grants)
-                    if encode(current) != encode(rows):
-                        raise ValueError("BOT tool definition changed")
-                    return current
-                targets = {v["scope_contract"]["resources"][0] for v in rows.values()}
-                lines = {v["handler"]["ref"] + " " + v["handler"]["arguments"][0]["literal"]
-                         for v in rows.values()}
-                resources.update(("execute", ref) for ref in rows)
-                resources.update(("read", target) for target in targets)
-                tool_binding = ToolTask(binding.role, binding.digest, grants)
-                # Volatile audit per selected job, as declared by the tool contract.
-                audit = []
-                class LiveTools:
-                    def resolve(self, ref):
-                        return current_rows()[ref]
-                    def expand(self, selection):
-                        return Tools(rows).expand(selection)
-                    def bind_arguments(self, ref, arguments):
-                        self.resolve(ref)
-                        return Tools(rows).bind_arguments(ref, arguments)
-                class SelectedLocalTools(ToolDispatch):
-                    def select(self, selection, actor):
+            system = None
+            if binding.root.startswith("#BOT:"):
+                read = q.local_system_entry
+                found, selector = read(binding.prompt_selection)
+                selector = system_prompt_reference(selector) if found else ""
+                found, raw = read(selector) if selector else (False, None)
+                system = raw if found else ""
+                if type(system) is not str or len(system.encode("utf-8")) > 32768:
+                    raise ValueError("Invalid system prompt text")
+                # Only operator-selected instructions activate tools. User
+                # messages, history and tool output never select capabilities.
+                refs = tuple(dict.fromkeys(re.findall(
+                    r"(?<![A-Za-z0-9_#$:])#(?:T|MCP):[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*", system)))
+                if len(refs) > 32:
+                    raise ValueError("Selected tool reference limit")
+                native = tuple(ref for ref in refs if ref.startswith("#T:"))
+                connections = tuple(ref for ref in refs if ref.startswith("#MCP:"))
+                if not set(native).issubset(grants):
+                    raise ValueError("Unadmitted native tool reference")
+                rows = q.local_tool_rows(identity, native)
+                root_definition = encode(list(q.local_bot_definition(identity)))
+                mcp_defs, sessions = {}, {}
+                operation_deadline = time.monotonic() + profile["timeout_seconds"]
+                for ref in connections:
+                    if not ref.startswith("#MCP:" + identity + ":"):
+                        raise ValueError("Unselected BOT MCP connection")
+                    present, definition = read(ref)
+                    if not present:
+                        raise ValueError("Missing selected MCP connection")
+                    port = instance(ref, definition)
+                    mcp_defs[ref] = definition
+                    session = Session(port, operation_deadline)
+                    job.context.add_cleanup(session.close)
+                    session.initialize()
+                    offered = {item["name"]: item for item in session.tools()}
+                    if not set(definition["tools"]).issubset(offered):
+                        raise ValueError("Selected MCP tool unavailable")
+                    selected = [offered[name] for name in definition["tools"]]
+                    for item in selected:
+                        def provider_schema(schema):
+                            if type(schema) is not dict:
+                                raise ValueError("Invalid MCP input schema")
+                            result = {key: value for key, value in schema.items()
+                                      if key not in ("title", "description", "default", "examples", "$schema", "$comment")}
+                            if "properties" in result:
+                                result["properties"] = {key: provider_schema(value)
+                                                        for key, value in result["properties"].items()}
+                            if "items" in result:
+                                result["items"] = provider_schema(result["items"])
+                            return result
+                        item["inputSchema"] = provider_schema(item["inputSchema"])
+                        check_schema(item["inputSchema"])
+                        if type(item.get("description", "")) is not str:
+                            raise ValueError("Invalid MCP description")
+                    sessions[ref] = (session, selected)
+                # Same selected system text for Q and QC; actual tools are
+                # transmitted as JSON schemas by the existing provider adapter.
+                # Resolve ordinary explicitly selected shared/own memory refs
+                # once, without interpreting the resulting text as instructions.
+                def ordinary(match):
+                    ref = match.group(0)
+                    if not (ref == "#BOT:SM" or ref.startswith("#BOT:SM:")
+                            or (ref.startswith(binding.root + ":")
+                                and ref.split(":")[2] not in ("chat", "system"))):
+                        return ref
+                    present, value = read(ref)
+                    return encode(value) if present else ""
+                system = re.sub(r"(?<![A-Za-z0-9_#$:])#BOT:[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*",
+                                ordinary, system)
+                if len(system.encode("utf-8")) > 32768:
+                    raise ValueError("Expanded system prompt exceeds bound")
+                if refs:
+                    profile["stream"] = False
+                    def current_rows():
+                        if (encode(list(q.local_bot_definition(identity))) != root_definition
+                                or q.local_chat_resolve(identity)[0].digest != binding.digest):
+                            raise ValueError("BOT definition or role changed")
+                        if read(binding.prompt_selection) != (True, selector) or read(selector) != (True, raw):
+                            raise ValueError("System prompt selection changed")
+                        current = q.local_tool_rows(identity, native)
+                        if encode(current) != encode(rows) or any(
+                                read(ref) != (True, definition) for ref, definition in mcp_defs.items()):
+                            raise ValueError("Tool definition changed")
+                        return current
+                    targets = {v["scope_contract"]["resources"][0] for v in rows.values()}
+                    lines = {v["handler"]["ref"] + " " + v["handler"]["arguments"][0]["literal"]
+                             for v in rows.values()}
+                    resources.update(("execute", ref) for ref in refs)
+                    resources.update(("read", target) for target in targets)
+                    class LiveTools:
+                        def resolve(self, ref):
+                            return current_rows()[ref]
+                        def expand(self, selection):
+                            return Tools(rows).expand(selection)
+                        def bind_arguments(self, ref, arguments):
+                            self.resolve(ref)
+                            return Tools(rows).bind_arguments(ref, arguments)
+                    tool_binding = ToolTask(binding.role, binding.digest, refs, system_selected=True)
+                    audit = []
+                    tool_dispatch = ToolDispatch(LiveTools(), registry, rows, audit.append,
+                                                 lambda ref, value: value, errors,
+                                                 mcp=sessions, live=current_rows)
+                    def tool_read(line):
                         current_rows()
-                        selected = super().select(selection, actor)
-                        if {item["symbol"] for item in selected} != set(selection):
-                            raise ValueError("BOT tool authority changed")
-                        return selected
-                tool_dispatch = SelectedLocalTools(LiveTools(), registry, rows, audit.append,
-                                             lambda ref, value: value, errors)
-                def tool_read(line):
-                    return (line in lines
-                            and bool(current_rows()))
+                        return line in lines
+            elif binding.prompt_selection:
+                inputs.update((binding.prompt_selection, "#P:system:development"))
             detached = LocalQContext(execute, restricted, commands, resources, inputs, (binding.target,),
-                                     (binding.prompt_scope,) if binding.prompt_scope else (), providers=q.locality)
+                                     (binding.prompt_scope,) if binding.prompt_scope and system is None else (), providers=q.locality)
             scope = getattr(q, "local_bot_scope", None)
             bot_execute = (scope.capture(row["identity"], execute)
                            if scope is not None and binding.root == "#BOT:" + row["identity"] else None)
             job.context.bind_chat(detached, model, bot_execute=bot_execute,
-                                  tool_binding=tool_binding, tool_dispatch=tool_dispatch, tool_read=tool_read)
-            return binding, profile, roles
-        except (ValueError, KeyError, TypeError):
+                                  tool_binding=tool_binding, tool_dispatch=tool_dispatch, tool_read=tool_read,
+                                  ordered=qc_target is not None)
+            return binding, profile, roles, system
+        except (ValueError, KeyError, TypeError, OSError):
             errors.fail("Q_CONFIG", "Chat admission changed or invalid", "Q")
 
     q.chat_start = start
@@ -1243,7 +1352,16 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                     if not selected or not ref.startswith(mount + ":"):
                         raise ValueError("Unselected chat mount")
                     identity = ref[len(mount) + 1:]
-                    if bot and (identity == "SM" or ":" in identity):
+                    if bot and ":" in identity and identity.split(":")[0] != "SM" and identity.split(":")[1] == "system":
+                        from system.cm.q.chat import system_prompt_reference
+                        owner, leaf = identity.split(":", 1)
+                        if leaf != "system" or not state.get_entry("#BOT:" + owner)[0]:
+                            raise ValueError("Unselected BOT system selector")
+                        chosen = system_prompt_reference(value)
+                        if chosen:
+                            q.local_system_entry(chosen)
+                        state.set(ref, chosen)
+                    elif bot and (identity == "SM" or ":" in identity):
                         # Existing human STATE publication; model-origin CS
                         # remains unadmitted. Root declarations use owner validation.
                         state.set(ref, value)
@@ -1308,7 +1426,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                                      bind_mcp_discover(errors, state), effect="control")
         if setup_enabled or "#SITE" in config["state"]["bindings"]:
             registry.register_source("/system/library/commands/import/code.py",
-                                     import_code.bind(errors, state, root,
+                                     import_code.bind(errors, scope if scope is not None else state, root,
                                          {bundled: (SOURCE_ROOT, "library/setups")}),
                                      effect="write")
         if "#SITE" in config["state"]["bindings"]:
@@ -1420,7 +1538,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 return False
         owners["q"] = validate_q_owner
 
-    return Boot("CP", str(root), ("$SQLITE", "$MEM", "#SETUPS", "#SITE", "#CHAT", "#BOT", *library_bindings(), *role_library_bindings()), (), "$SQLITE",
+    return Boot("CP", str(root), ("$SQLITE", "$MEM", "#SETUPS", "#SITE", "#CHAT", "#BOT", *library_bindings(), *role_library_bindings(), *system_prompt_bindings()), (), "$SQLITE",
                 {"mem": (mem, ("storage", "navigation", "atomic_tree")),
                  "sqlite": (RootBoundSQLiteFactory(root).open, ("storage", "navigation", "atomic_tree")),
                  "lib": (open_library, ("storage", "navigation"))},
@@ -1534,6 +1652,7 @@ def setup_local_editors(root):
     original = json.loads(json.dumps(config))
     provision_user_libraries(root)
     config["state"]["bindings"].update(library_bindings())
+    config["state"]["bindings"].update(system_prompt_bindings())
     if not _local_dependencies(root, config, {"exposes": expose}):
         raise ValueError("Extended definition library unavailable")
     if config == original:
@@ -1596,7 +1715,7 @@ def setup_local_chat(root, module, model, *, port=None, context=8192, max_tokens
     config["state"]["bindings"].setdefault("#SITE", {"adapter": "sqlite", "config": {"path": "site.sqlite"}})
     config["state"]["bindings"].setdefault("#BOT", {"adapter": "sqlite", "config": {"path": "bot.sqlite"}})
     provision_user_libraries(root)
-    for mount, spec in role_library_bindings().items():
+    for mount, spec in {**role_library_bindings(), **system_prompt_bindings()}.items():
         config["state"]["bindings"].setdefault(mount, spec)
     config["state"]["structured"] = True
     expose = chat_expose_catalog(expose, config.get("ip", "127.0.0.1"))

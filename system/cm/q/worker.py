@@ -265,14 +265,32 @@ class Worker:
         plan = {"target": target}
         self._allowed(job, "start", profile, plan)
         prompt = compose_prompts(refs, lambda ref: self._resolve(job, ref))
+        system, tool_binding, local_dispatch = "", None, None
+        if callable(self._chat_start):
+            selected = self._chat_start(job, target)
+            if selected is not None:
+                binding, _, roles, system = selected
+                tool_binding, local_dispatch = job.context.chat_tools()
+                grants = roles.resolve(binding.role, binding.digest).get("tool_grants", [])
         if (yield (provider.check_pin, (dict(profile),))) is not True:
             self._fail("Q_MODEL_PIN")
         self._allowed(job, "submit", profile, plan)
         self._check_deadline(deadline)
         request = {"request_id": job.number, "profile": dict(profile),
-                   "role": {"system": ""},
+                   "role": {"system": system or ""},
                    "messages": [{"role": "user", "content": prompt}]}
-        response = yield (provider.chat, (decode(encode(request)), deadline))
+        if tool_binding is not None:
+            def allowed():
+                self._allowed(job, "submit", profile, plan)
+                self._check_deadline(deadline)
+                return True
+            role = dict(request["role"], digest=binding.digest, tool_grants=grants)
+            value = yield from tool_binding.flow(job.number, profile, role, prompt, provider,
+                                                local_dispatch, job.context, allowed, deadline)
+            response = {"request_id": job.number, "model": profile["model"],
+                        "digest": profile["digest"], "text": value}
+        else:
+            response = yield (provider.chat, (decode(encode(request)), deadline))
         self._check_deadline(deadline)
         try:
             text = plain_response(job, profile, response)
@@ -292,10 +310,11 @@ class Worker:
 
     def _chat(self, job):
         roles = self._roles
+        selected_system = None
         if job.chat_id is not None:
             if not callable(self._chat_start):
                 self._fail("Q_FAMILY")
-            binding, profile, roles = self._chat_start(job)
+            binding, profile, roles, selected_system = self._chat_start(job)
             tool_binding, local_dispatch = job.context.chat_tools()
         else:
             binding = self._chats.get(job.alias)
@@ -320,7 +339,12 @@ class Worker:
         plan = {"target": target, "role": binding.role}
         self._allowed(job, "start", profile, plan)
         self._allowed(job, "submit", profile, plan)
-        if tool_binding is None:
+        if selected_system is not None:
+            definition = roles.resolve(binding.role, binding.digest)
+            role = {"system": selected_system, "digest": binding.digest,
+                    "role_id": definition["role_id"], "version": definition["version"],
+                    "tool_grants": definition.get("tool_grants", [])}
+        elif tool_binding is None:
             role = roles.chat(binding.role, binding.digest,
                                     lambda address: self._resolve(job, address))
         else:
@@ -336,12 +360,12 @@ class Worker:
                 self._fail("Q_ARGUMENT")
             return value
 
-        if binding.system_prompts:
+        if selected_system is None and binding.system_prompts:
             extra = compose_prompts(binding.system_prompts, selected_system_prompt)
             if len(extra.encode("utf-8")) > 32768:
                 self._fail("Q_ARGUMENT")
             role["system"] += "\n\n" + extra
-        if binding.prompt_selection is not None:
+        if selected_system is None and binding.prompt_selection is not None:
             ref = binding.prompt_reference(self._resolve(job, binding.prompt_selection))
             if ref and ref not in binding.system_prompts:
                 extra = self._resolve(job, ref)

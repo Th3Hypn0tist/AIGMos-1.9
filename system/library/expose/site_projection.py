@@ -96,7 +96,7 @@ class SiteProjection:
                         "role":self.chats[alias]["label"] if alias is not None else None,
                         "chat":alias is not None}
                     if kind == "cs" and alias is not None:
-                        projectors[page][panel]["prompt_selector"] = bool(self.chats[alias].get("prompt_scope"))
+                        projectors[page][panel]["prompt_selector"] = bool(self.chats[alias].get("prompt_selection") or self.chats[alias].get("prompt_scope"))
                     continue
                 if kind == "chat_actions":
                     if (set(attrs) not in ({"alias"}, {"alias", "export"}, {"instance"}, {"instance", "export"})
@@ -261,7 +261,22 @@ class SiteProjection:
         self.metrics[alias] = result.value.get("context")
         return "complete"
 
+    def _bot_prompt(self, alias):
+        return (self.chats[alias].get("prompt_selection") or "").startswith("#BOT:")
+
     def _prompt_ref(self, alias, name, mutable=False):
+        if self._bot_prompt(alias):
+            if name.startswith("system:"):
+                if mutable:
+                    raise ValueError("Read-only system prompt")
+                root, name = "#P:system:bot:systemp", name[7:]
+            else:
+                root = "#P:bot:systemp"
+                if name.startswith("user:"):
+                    name = name[5:]
+            if not is_hierarchical_name(name):
+                raise ValueError("Invalid system prompt name")
+            return root + ":" + name
         scope = self.chats[alias].get("prompt_scope")
         if not scope:
             raise ValueError("Unselected prompt editor")
@@ -272,13 +287,18 @@ class SiteProjection:
         return scope + ":" + name
 
     def _prompt_names(self, alias):
-        scope = self.chats[alias]["prompt_scope"]
-        refs = self.restricted("ls " + scope + "*").require_success().value
-        if type(refs) not in (list, tuple):
-            raise ValueError("Invalid prompt inventory")
-        prefix = scope + ":"
-        return [ref[len(prefix):] for ref in refs
-                if type(ref) is str and ref.startswith(prefix) and is_hierarchical_name(ref[len(prefix):])]
+        if self._bot_prompt(alias):
+            scopes = (("#P:system:bot:systemp", "system:"), ("#P:bot:systemp", "user:"))
+        else:
+            scopes = ((self.chats[alias]["prompt_scope"], ""),)
+        names = []
+        for scope, label in scopes:
+            refs = self.restricted("ls " + scope + "*").require_success().value
+            prefix = scope + ":"
+            names.extend(label + ref[len(prefix):] for ref in refs
+                         if type(ref) is str and ref.startswith(prefix)
+                         and is_hierarchical_name(ref[len(prefix):]))
+        return names
 
     def _definition_allowed(self, alias, mode):
         return (self.definitions_enabled and mode in ("tool", "mcp")
@@ -512,12 +532,15 @@ class SiteProjection:
                             "presence_penalty": profile.get("presence_penalty", 0)})
         if operation == "prompts":
             chat = self.chats[alias]
-            if not chat.get("prompt_scope"):
+            if not chat.get("prompt_scope") and not self._bot_prompt(alias):
                 raise ValueError("Unselected prompt editor")
-            active = self.restricted("get " + chat["prompt_selection"]).require_success().value
+            selection = self.restricted("get " + chat["prompt_selection"])
+            active = ("" if self._bot_prompt(alias) and selection.is_failure()
+                      and selection.error.record["code"] == "STATE_MISSING"
+                      else selection.require_success().value)
             names = self._prompt_names(alias)
             system = self.restricted("get #P:system:development")
-            if not system.is_failure():
+            if not self._bot_prompt(alias) and not system.is_failure():
                 names.insert(0, "system.development")
             return success({"names": names, "active": next((name for name in names
                             if self._prompt_ref(alias, name) == active), "")})
@@ -594,22 +617,22 @@ class SiteProjection:
             if not self.runtime_chats and self._status(alias) == "pending":
                 raise ValueError("Chat turn pending")
             chat = self.chats[alias]
-            if not chat.get("prompt_scope"):
+            if not chat.get("prompt_scope") and not self._bot_prompt(alias):
                 raise ValueError("Unselected prompt editor")
             if operation == "prompt_bind":
                 ref = "" if value == "" else self._prompt_ref(alias, value)
-                if ref:
+                if ref and not self._bot_prompt(alias):
                     self.restricted("get " + ref).require_success()
                 return self.execute("set " + chat["prompt_selection"] + " " + json.dumps(ref))
             if operation == "prompt_save":
                 if (type(value) is not dict or set(value) != {"name", "text"}
-                        or type(value["text"]) is not str or not value["text"].strip()
+                        or type(value["text"]) is not str or (not self._bot_prompt(alias) and not value["text"].strip())
                         or len(value["text"].encode("utf-8")) > 32768):
                     raise ValueError("Invalid prompt text")
                 ref = self._prompt_ref(alias, value["name"], mutable=True)
                 return self.execute("set " + ref + " " + json.dumps(value["text"], ensure_ascii=True))
             ref = self._prompt_ref(alias, value, mutable=True)
-            if self.restricted("get " + chat["prompt_selection"]).require_success().value == ref:
+            if not self._bot_prompt(alias) and self.restricted("get " + chat["prompt_selection"]).require_success().value == ref:
                 raise ValueError("Unbind active prompt before deleting")
             return self.execute("delete " + ref)
         pending = self._submit_cs(alias, value, chat_only=True)

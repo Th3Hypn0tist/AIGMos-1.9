@@ -67,10 +67,17 @@ class _LocalJob:
         self._bot_execute = None
         self._chat_tool_binding, self._chat_tool_dispatch = None, None
         self._tool_read = None
+        self._cleanup = []
 
-    def bind_chat(self, context, model_resource, *, bot_execute=None, tool_binding=None, tool_dispatch=None, tool_read=None):
+    def add_cleanup(self, close):
+        if not self._active or not callable(close):
+            raise ValueError("Invalid Q cleanup")
+        self._cleanup.append(close)
+
+    def bind_chat(self, context, model_resource, *, bot_execute=None, tool_binding=None, tool_dispatch=None, tool_read=None, ordered=False):
         """One execution-scoped local capability; never union chat scopes."""
-        if not self._active or self._model_resource is not None or self._qc_target is not None:
+        if (not self._active or (ordered and (self._qc_target is None or self._model_resource != model_resource))
+                or (not ordered and (self._model_resource is not None or self._qc_target is not None))):
             raise ValueError("Q job already bound")
         if not isinstance(context, LocalQContext):
             raise ValueError("Invalid local Q context")
@@ -128,6 +135,9 @@ class _LocalJob:
 
     def close(self):
         self._active = False
+        for close in self._cleanup:
+            close()
+        self._cleanup.clear()
         self._bot_execute = None
         self._chat_tool_binding, self._chat_tool_dispatch = None, None
         self._tool_read = None

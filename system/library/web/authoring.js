@@ -51,7 +51,8 @@ function open(page) {
         if(page.mode==='alias'||/^system(?:[:.]|$)/i.test(name))return false;
         if(page.mode==='routine')return /^&[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/.test(name)||/^#R:(?!system(?:[:.]|$))[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*(?:\.[A-Za-z0-9_-]+)*$/i.test(name);
         if(['chat','memory'].includes(page.mode))return /^[A-Za-z0-9_-]{1,64}$/.test(name);
-        if(['tool','mcp'].includes(page.mode))return /^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$/.test(name);
+        if(page.mode==='mcp')return /^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$/.test(name);
+        if(page.mode==='tool')return /^[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*$/.test(name);
         return /^[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*(?:\.[A-Za-z0-9_-]+)*$/.test(name);
       };
       if(page.mode!=='alias')options.remove=name=>request(page,{},true,item(name)+'/delete');
@@ -68,6 +69,39 @@ function open(page) {
       options.discover=()=>request(page,{},true,'/discover');
     }else if(page.mode==='tool'){
       options.mapping=commandArguments;
+    }
+    if(page.mode==='chat'&&page.target==='#BOT'){
+      const panel=caption, label=make('label','System prompt');
+      const bot=make('select','','wg-select'), picker=make('select','','wg-select');
+      const status=make('p','','authoring-secondary');
+      const suffix=()=>'/item-'+Array.from(bot.value,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('')+'/system-prompts';
+      async function loadPrompts(){
+        picker.disabled=true;
+        if(!bot.value)return;
+        try{
+          const data=await request(page,undefined,false,suffix());
+          picker.replaceChildren(new Option('No system prompt',''),...data.items.map(ref=>new Option(ref,ref)));
+          if(data.active&&!data.items.includes(data.active))picker.append(new Option(data.active+' (missing)',data.active));
+          picker.value=data.active;picker.disabled=false;status.textContent='';
+        }catch(error){status.textContent=error.message;}
+      }
+      async function refreshBots(){
+        try{
+          const rows=await request(page,undefined,false,'/list'), previous=bot.value;
+          bot.replaceChildren(new Option('Select BOT',''),...rows.map(row=>new Option(row.name,row.name)));
+          if(rows.some(row=>row.name===previous))bot.value=previous;
+          await loadPrompts();
+        }catch(error){status.textContent=error.message;}
+      }
+      bot.setAttribute('aria-label','BOT');picker.setAttribute('aria-label','System prompt');
+      label.append(bot,picker);panel.append(label,status);
+      bot.onchange=loadPrompts;
+      picker.onchange=async()=>{picker.disabled=true;try{await request(page,picker.value,true,suffix());}
+        catch(error){status.textContent=error.message;}finally{await loadPrompts();}};
+      const save=options.save, remove=options.remove;
+      options.save=async(...args)=>{await save(...args);await refreshBots();};
+      options.remove=async(...args)=>{await remove(...args);await refreshBots();};
+      refreshBots();
     }
     mountDefinitionEditor(slots.get(page.body),options);
     for(const [id,slot] of slots) if(id!==page.body) {

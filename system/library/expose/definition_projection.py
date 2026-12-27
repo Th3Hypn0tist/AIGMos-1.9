@@ -237,7 +237,7 @@ class DefinitionProjection:
             return False
         if mode in ("chat", "alias", "memory"):
             return ":" not in name and len(name) <= 64
-        if mode in ("tool", "mcp") and name.count(":") != 1:
+        if mode == "mcp" and name.count(":") != 1:
             return False
         return True
 
@@ -305,6 +305,18 @@ class DefinitionProjection:
         return routine_value(self.execute, value)
 
     def read(self, address):
+        if address.endswith(":system-prompts") and ":item-" in address:
+            spec, name = self._collection(address[:-15], "?REST:document:")
+            if spec["mode"] != "chat" or self.chat_target != "#BOT" or name is None:
+                raise ValueError("Unselected system prompt selector")
+            refs = []
+            for root in ("#P:system:bot:systemp", "#P:bot:systemp"):
+                refs.extend(ref for ref in self.restricted("ls " + root + "*").require_success().value
+                            if ref.startswith(root + ":"))
+            selected = self.restricted("get #BOT:" + name + ":system")
+            active = ("" if selected.is_failure() and selected.error.record["code"] == "STATE_MISSING"
+                      else selected.require_success().value)
+            return success({"items": sorted(set(refs)), "active": active})
         if address.endswith(":commands"):
             spec = self._doc(address[:-9], "?REST:document:")
             if spec["mode"] != "tool" or not callable(self.tool_commands):
@@ -388,6 +400,11 @@ class DefinitionProjection:
         return result
 
     def write(self, address, value):
+        if address.endswith(":system-prompts") and ":item-" in address:
+            spec, name = self._collection(address[:-15], "#REST:document:")
+            if spec["mode"] != "chat" or self.chat_target != "#BOT" or name is None or type(value) is not str:
+                raise ValueError("Unselected system prompt selector")
+            return self.execute("set #BOT:" + name + ":system " + _encode(value))
         if address.endswith(":discover"):
             target = self._discover_target(address, "#REST:document:")
             if value != {}:
