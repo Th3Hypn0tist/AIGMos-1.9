@@ -1,1 +1,1 @@
-q $Q:jeeves_chat $jeeves_chat:input
+q #BOT:jeeves_chat $jeeves_chat:input

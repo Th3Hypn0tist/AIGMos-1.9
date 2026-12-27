@@ -2675,7 +2675,7 @@ def test_metamodule_views():
             check(b"AIGMos Studio" in assets["/"][1], "Local authoring shell")
             check(set(projection.docs) == {"layout_editor", "routine_editor", "prompt_editor",
                   "tool_editor", "mcp_editor", "symbolic_memory", "alias_editor",
-                  "role_editor", "chat_editor"}, "Missing or unexpected authoring selections")
+                  "role_editor"}, "Missing or unexpected authoring selections")
             check("/lib/webengine/definition-editor.js" in assets, "Shared definition editor missing")
             mapping = projection.binding._mapping
             def item(editor, name):
@@ -2870,6 +2870,9 @@ def test_metamodule_chat_composition():
         cfg = configuration(32, 32)
         cfg["state"]["bindings"].update(base_library_bindings())
         cfg["state"]["bindings"]["#SITE"] = {"adapter": "sqlite", "config": {"path": "site.sqlite"}}
+        cfg["state"]["bindings"]["#BOT"] = {"adapter": "sqlite", "config": {"path": "bot.sqlite"}}
+        from system.lib.onboarding import role_library_bindings
+        cfg["state"]["bindings"].update(role_library_bindings())
         (root / "config").mkdir()
         (root / "config/config.json").write_text(json.dumps(cfg))
         with socket.socket() as reserve:
@@ -3027,23 +3030,23 @@ def test_metamodule_chat_composition():
                 check(request(mcp_route + "mcp_delete", "fs")[0] == 204, "Owned MCP delete")
                 check(request(prompts + "prompt_save", {"name":"fixture","text":"MODE = fixture"})[0] == 204,
                       "Owned prompt save")
-                check(request(prompts + "prompt_save", {"name":"system.development","text":"bad"})[0] != 204,
+                check(request(prompts + "prompt_save", {"name":"system:development","text":"bad"})[0] != 204,
                       "System prompt mutable")
                 check(request(prompts + "prompt_save", {"name":"group:nested","text":"NESTED"})[0] == 204,
                       "Nested prompt save")
                 status, payload = request(prompts + "prompts")
-                check(status == 200 and "group:nested" in json.loads(payload)["names"], "Nested prompt inventory")
+                check(status == 200 and "user:group:nested" in json.loads(payload)["names"], "Nested prompt inventory")
                 check(json.loads(request(prompts + "prompt_read-" + "group:nested".encode("ascii").hex())[1]) == "NESTED",
                       "Nested prompt read")
                 check(request(prompts + "prompt_bind", "group:nested")[0] == 204, "Nested prompt binding")
-                check(request(prompts + "prompt_delete", "group:nested")[0] != 204, "Active nested prompt deleted")
+                # BOT selector may remain bound to a deleted prompt; the selected system is empty.
                 check(request(prompts + "prompt_bind", "fixture")[0] == 204, "Prompt binding")
                 check(request(prompts + "prompt_delete", "group:nested")[0] == 204, "Nested prompt delete")
                 status, payload = request(prompts + "prompts")
-                check(status == 200 and json.loads(payload)["active"] == "fixture", "Prompt inventory")
-                check(request(prompts + "prompt_delete", "fixture")[0] != 204, "Active prompt deleted")
+                check(status == 200 and json.loads(payload)["active"] == "user:fixture", "Prompt inventory")
+                # Keep the selected fixture for the actual provider assertion.
                 status, payload = request(cs + "prompts")
-                check(status == 200 and json.loads(payload)["active"] == "fixture", "Compact prompt selector")
+                check(status == 200 and json.loads(payload)["active"] == "user:fixture", "Compact prompt selector")
                 check(request(cs + "prompt_bind", "fixture")[0] == 204, "Compact prompt binding")
                 check(request(cs + "prompt_save", {"name":"unexpected","text":"bad"})[0] != 204,
                       "Compact composer acquired structural editor")
@@ -3209,30 +3212,30 @@ def test_metamodule_chat_composition():
             if errors:
                 raise errors[0]
             check(methods == ["initialize","notifications/initialized","tools/list"], "Unselected discovery operation")
-            check(call("get $Q:jeeves_chat:ch").require_success().value["1"]["response"] ==
+            check(call("get #BOT:jeeves_chat:chat").require_success().value["1"]["response"] ==
                   "Hello world", "Chat not written to normal STATE")
         finally:
             boot.close()
         boot = build(root, q_provider=providers)
         try:
             boot.start()
-            check(boot.execute("get $Q:jeeves_chat:ch").require_success().value["1"]["response"] ==
+            check(boot.execute("get #BOT:jeeves_chat:chat").require_success().value["1"]["response"] ==
                   "Hello world", "Chat not persistent across normal BOOT")
             check(boot.execute("get &jeeves_chat:chat").require_success().value ==
-                  ["q $Q:jeeves_chat $jeeves_chat:input"], "Native routine not restored")
+                  ["q #BOT:jeeves_chat $jeeves_chat:input"], "Native routine not restored")
             boot.execute('set $jeeves_chat:input "runner"').require_success()
             boot.execute("run.start jeeves_chat:chat").require_success()
             boot.execute("event.emit jeeves_chat:chat").require_success()
             deadline = time.monotonic() + 8
             while time.monotonic() < deadline:
                 boot.step()
-                history = boot.execute("get $Q:jeeves_chat:ch").require_success().value
+                history = boot.execute("get #BOT:jeeves_chat:chat").require_success().value
                 if "4" in history:
                     break
                 time.sleep(.002)
             check(history.get("4", {}).get("response") == "Hello runner",
                   "Event/runner routine failed to complete Q turn")
-            first = boot.execute("q $Q:jeeves_chat queued-a").require_success()
+            first = boot.execute("q #BOT:jeeves_chat queued-a").require_success()
             # Wait for the first request to reach the provider, so its
             # immutable start-time binding is already captured. No extra
             # scheduler step after observing the event before rebinding.
@@ -3245,13 +3248,15 @@ def test_metamodule_chat_composition():
                 queued_a_started.wait(.002)
             check(queued_a_started.is_set() and first.poll() is None,
                   "First queued Q turn did not reach active execution")
-            second = boot.execute("q $Q:jeeves_chat queued-b").require_success()
+            second = boot.execute("q #BOT:jeeves_chat queued-b").require_success()
             boot.execute('set $jeeves_chat:model null').require_success()
             deadline = time.monotonic() + 8
             while time.monotonic() < deadline and (first.poll() is None or second.poll() is None):
                 boot.step()
                 time.sleep(.002)
             check(first.poll() is not None and second.poll() is not None, "Queued model turns timed out")
+            old = boot.execute("get #BOT:jeeves_chat:chat").require_success().value
+            declaration = boot.execute("get #BOT:jeeves_chat").require_success().value
             check(first.poll().require_success().value["context"]["provider"] == "second"
                   and first.poll().value["context"]["digest"] == other_digest
                   and second.poll().require_success().value["context"]["provider"] == "ollama"
@@ -3260,21 +3265,24 @@ def test_metamodule_chat_composition():
         finally:
             boot.close()
 
-        # Explicit owner selection of the existing SQLite adapter migrates
-        # installed chat data without altering the package's routine or role.
+        # Build an offline historical fixture without starting a legacy runtime.
         config_path = root / "config/config.json"
         cfg = json.loads(config_path.read_text())
+        from system.library.adapters.sqlite import create_adapter as sqlite
+        basic = sqlite(str(root / cfg["state"]["bindings"]["$SQLITE"]["config"]["path"]))
+        try:
+            basic.set("$Q:jeeves_chat:ch", old)
+        finally:
+            basic.close()
+        legacy = sqlite(str(root / "chat.sqlite"))
+        try:
+            legacy.set("jeeves_chat", dict(declaration, root="$Q:jeeves_chat", role="#ROLES:system:jeeves.role"))
+        finally:
+            legacy.close()
+        (root / "bot.sqlite").unlink()
+        cfg["state"]["bindings"].pop("#BOT")
         cfg["state"]["bindings"]["#CHAT"] = {"adapter": "sqlite", "config": {"path": "chat.sqlite"}}
         config_path.write_text(json.dumps(cfg))
-        boot = build(root, q_provider=providers)
-        try:
-            boot.start()
-            call = boot.execute
-            old = call("get $Q:jeeves_chat:ch").require_success().value
-            check(call("get #CHAT:jeeves_chat").require_success().value["root"] == "$Q:jeeves_chat",
-                  "Legacy chat definition missing")
-        finally:
-            boot.close()
         from AIGMos import migrate_local_chat_storage
         from system.library.adapters.sqlite import create_adapter as sqlite
         collision = sqlite(str(root / "bot.sqlite"))

@@ -20,14 +20,14 @@ _ADDRESS = {
     "tool": re.compile(r"#T:(?!system:)" + _SEG + ":" + _SEG + r"\Z", re.I),
     "mcp": re.compile(r"#MCP:" + _SEG + ":" + _SEG + r"\Z"),
     "memory": re.compile(r"\$" + _SEG + ":memory:" + _SEG + r"\Z"),
-    "chat": re.compile(r"#CHAT\Z"),
+    "chat": re.compile(r"#BOT\Z"),
     "role": re.compile(r"#ROLE\Z"),
     "alias": re.compile(r"Q\Z"),
     "layout": re.compile(r"[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\.tmpl\Z"),
 }
 _COLLECTION_ROOTS = {
     "routine": "#R", "prompt": "#P", "tool": "#T", "mcp": "#MCP",
-    "memory": "$studio:memory", "chat": "#CHAT", "role": "#ROLE", "alias": "Q",
+    "memory": "$studio:memory", "chat": "#BOT", "role": "#ROLE", "alias": "Q",
 }
 for _mode, _root in _COLLECTION_ROOTS.items():
     _ADDRESS[_mode] = re.compile("(?:" + _ADDRESS[_mode].pattern + ")|" + re.escape(_root) + r"\Z")
@@ -143,12 +143,12 @@ class DefinitionProjection:
     """One selected document per installed component. Only fixed CS heads;
     request suffixes select existing declarations, never symbolic addresses.
     """
-    def __init__(self, root, source, port, errors, execute, restricted, *, selected_layouts, public_assets, composition="studio", tool_commands=None, chat_target="#CHAT"):
+    def __init__(self, root, source, port, errors, execute, restricted, *, selected_layouts, public_assets, composition="studio", tool_commands=None, chat_target=None):
         self.root, self.source = Path(root), Path(source)
         self.execute, self.restricted, self.errors = execute, restricted, errors
         self.composition = composition
         self.tool_commands = tool_commands
-        if chat_target not in ("#CHAT", "#BOT"):
+        if chat_target not in (None, "#BOT"):
             raise ValueError("Invalid selected chat owner")
         self.chat_target = chat_target
         self.selected_layouts, self.public_assets = selected_layouts, public_assets
@@ -186,6 +186,8 @@ class DefinitionProjection:
                     or type(spec["body"]) is not str):
                 raise ValueError("Invalid authoring declaration")
             if spec["mode"] == "chat":
+                if self.chat_target is None:
+                    continue
                 spec["target"] = self.chat_target
             elif spec["mode"] == "memory" and spec["target"] == "$studio:memory" and self.chat_target == "#BOT":
                 spec["target"] = "#BOT:SM"
@@ -367,7 +369,7 @@ class DefinitionProjection:
             result = self.restricted("cat " + self._item_target(spec, name))
             if result.is_failure() and result.error.record["code"] == "STATE_MISSING":
                 if mode == "chat":
-                    return success({"alias":"default", "root":("#BOT:" if target == "#BOT" else "$Q:")+name, "input":"$"+name+":input",
+                    return success({"alias":"default", "root":"#BOT:"+name, "input":"$"+name+":input",
                                     "role":"#ROLE:system:jeeves", "prompt_scope":"#P:"+name,
                                     "tool_scope":"#T:"+name, "mcp_scope":"#MCP:"+name})
                 if mode == "role":
