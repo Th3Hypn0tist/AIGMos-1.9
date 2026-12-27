@@ -33,7 +33,7 @@ def command_identity(line):
 
 class Job:
     """Private request envelope. Completion is bound to object identity."""
-    def __init__(self, number, family, alias, line, context, profile=None, *, chat_id=None, literal=None):
+    def __init__(self, number, family, alias, line, context, profile=None, *, chat_id=None, literal=None, history_owner=None):
         self.number = number
         self.family = family
         self.alias = alias
@@ -41,6 +41,7 @@ class Job:
         self.context = context
         self.profile = None if profile is None else dict(profile)
         self.chat_id, self.literal = chat_id, literal
+        self.history_owner = history_owner
 
 
 class AliasQueue:
@@ -75,7 +76,7 @@ class AliasQueue:
         if self._closed:
             self._fail("Q_CLOSED")
 
-    def enqueue(self, line, context=None, profile=None, *, chat_id=None, literal=None):
+    def enqueue(self, line, context=None, profile=None, *, chat_id=None, literal=None, history_owner=None):
         """Keep exact raw CSi; resolve symbols only after take()."""
         self._require_open()
         try:
@@ -88,7 +89,8 @@ class AliasQueue:
         if len(waiting) + int(alias in self._active) >= self._capacity:
             self._fail("Q_CAPACITY")
         self._next += 1
-        job = Job(self._next, family, alias, line, context, profile, chat_id=chat_id, literal=literal)
+        job = Job(self._next, family, alias, line, context, profile, chat_id=chat_id, literal=literal,
+                  history_owner=history_owner)
         waiting.append(job)
         return job.number
 
@@ -117,7 +119,7 @@ class AliasQueue:
         job.line = None
         job.context = None
         job.profile = None
-        job.chat_id = job.literal = None
+        job.chat_id = job.literal = job.history_owner = None
 
     def finish(self, job, status):
         """Only the currently active private ticket can release its slot.
@@ -145,6 +147,12 @@ class AliasQueue:
                     return True
         # Active cancellation must be confirmed by its actual worker.
         return False
+
+    def history_jobs(self, target):
+        """Private owner-thread snapshot of all Q jobs bound to one history."""
+        return tuple(job.number for job in (*self._active.values(),
+                     *(job for waiting in self._waiting.values() for job in waiting))
+                     if job.family == "q" and job.history_owner == target)
 
     def inventory(self):
         """Safe volatile metadata for trusted authorized projection."""

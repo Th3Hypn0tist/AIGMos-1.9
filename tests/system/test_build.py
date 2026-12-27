@@ -2805,6 +2805,7 @@ def test_metamodule_chat_composition():
     alternate = "b" * 64
     other_digest = "c" * 64
     queued_a_started = threading.Event()
+    clear_started = threading.Event()
     expected_system = None
     class Provider:
         def __init__(self, alias):
@@ -2821,7 +2822,9 @@ def test_metamodule_chat_composition():
             if request["messages"][-1]["content"] in ("qc parity", "qc empty"):
                 assert request["role"]["system"] == (expected_system if request["messages"][-1]["content"] == "qc parity" else "")
                 assert len(request["messages"]) == 1
-            elif request["messages"][-1]["content"] == "coder-test":
+            elif request["messages"][-1]["content"] in ("coder-test", "discard"):
+                if request["messages"][-1]["content"] == "discard":
+                    clear_started.set()
                 assert request["role"]["role_id"] == "coder"
                 assert request["role"]["system"] == ""
             else:
@@ -3351,6 +3354,31 @@ def test_metamodule_chat_composition():
                   "Hello coder-test", "Coder selected prompt/role/history")
             check(call("get #BOT:jeeves_chat:chat").require_success().value == updated,
                   "Coder changed Jeeves history")
+            # Clear one canonical owner, including a queued sharing instance.
+            shared = dict(coder, root="#BOT:shared_coder", input="$shared_coder:input",
+                          history="#BOT:coder:chat")
+            for field in ("model_selection", "prompt_scope", "tool_scope", "mcp_scope"):
+                shared.pop(field, None)
+            call("set #BOT:shared_coder " + json.dumps(shared)).require_success()
+            queued = call('q.send {"chat":"coder","prompt":"discard"}').require_success()
+            deadline = time.monotonic() + 8
+            while not clear_started.is_set() and time.monotonic() < deadline:
+                boot.step()
+                clear_started.wait(.002)
+            check(clear_started.is_set() and queued.poll() is None, "Clear fixture never reached active provider")
+            sibling = call('q.send {"chat":"shared_coder","prompt":"discard too"}').require_success()
+            cleared = call('q.send {"chat":"shared_coder","prompt":"/clear"}').require_success()
+            check(cleared.value == {"cleared": "#BOT:coder:chat"}, "Clear did not resolve owner")
+            check(sibling.poll() is not None and sibling.poll().is_failure(), "Shared queued job survived clear")
+            deadline = time.monotonic() + 8
+            while queued.poll() is None and time.monotonic() < deadline:
+                boot.step()
+                time.sleep(.002)
+            check(queued.poll() is not None and queued.poll().is_failure(), "Active pre-clear reply survived drain")
+            check(call("get #BOT:coder:chat").require_success().value == {}, "History not cleared")
+            check(call("get #BOT:jeeves_chat:chat").require_success().value == updated, "Clear changed sibling")
+            call('q.send {"chat":"coder","prompt":"/clear"}').require_success()
+            check(call("get #BOT:coder:chat").require_success().value == {}, "Empty clear failed")
             from tests.system.test_tools import definition
             tool_ref = "#T:coder:shared_list"
             tool = definition(tool_ref, handler={"kind": "command_module", "ref": "ls",

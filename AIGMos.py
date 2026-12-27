@@ -1049,8 +1049,9 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                 if not q.local_bot_definition(identity)[0]:
                     raise ValueError("Unselected QC BOT target")
             binding, row, profile, roles = q.local_chat_resolve(identity)
-            if qc_target is None and row["alias"] != job.alias:
-                raise ValueError("Queue alias changed")
+            if qc_target is None and (row["alias"] != job.alias or
+                                      binding.target != job.history_owner):
+                raise ValueError("Queue alias or history owner changed")
             profile = dict(job.profile) if qc_target is not None else dict(profile)
             model = q.resource("model", profile)
             inputs = {row["input"], binding.target, *binding.system_prompts}
@@ -1176,6 +1177,18 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
         except (ValueError, KeyError, TypeError, OSError):
             errors.fail("Q_CONFIG", "Chat admission changed or invalid", "Q")
 
+    if q.local_system_bot:
+        def prepare_clear(identity, target):
+            # This composition is explicitly AC-free single-operator ingress.
+            # Resolve again before fencing; use the existing human CS writer.
+            try:
+                binding, _, _, _ = q.local_chat_resolve(identity)
+                if binding.target != target or not target.startswith("#BOT:"):
+                    raise ValueError("Unselected history owner")
+            except (ValueError, KeyError, TypeError):
+                errors.fail("Q_CONFIG", "Invalid selected history owner", "Q")
+            return lambda: execute("set " + target + " {}")
+        q.chat_clear_prepare = prepare_clear
     q.chat_start = start
     q.ordered_start = start
     q.chat_inventory = q.local_chat_inventory

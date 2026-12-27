@@ -76,6 +76,7 @@ class QCService:
         self.local_chat_jobs = None
         self.chat_inventory = None  # selected local runtime definition reader
         self.chat_start = None
+        self.chat_clear_prepare = None  # trusted selected history owner
         self.ordered_start = None  # optional owner-selected BOT QC composition
         self.alias_profile = None
         self.alias_selection = None
@@ -207,7 +208,8 @@ class QCService:
             # The immutable literal is private queue data, not a mutable STATE slot.
             line = name + " " + row["root"] + " " + ("literal" if literal else prompt)
             number = self.queue.enqueue(line, actor, chat_id=identity,
-                                        literal=prompt if literal else None)
+                                        literal=prompt if literal else None,
+                                        history_owner=row["history"])
         except BaseException:
             actor.close()
             raise
@@ -233,6 +235,22 @@ class QCService:
                 raise ValueError("Invalid chat request")
         except (ValueError, TypeError):
             self._fail("Q_ARGUMENT")
+        if row["prompt"] == "/clear" and callable(self.chat_clear_prepare):
+            identity, selected = self._runtime_select(row["chat"])
+            target = selected["history"]
+            # Prepare validates the owner/authority before cancellation.
+            publish = self.chat_clear_prepare(identity, target)
+            if self._concurrent is not None:
+                self._concurrent._check_owner()
+            for number in self.queue.history_jobs(target):
+                if not self._cancel(number):
+                    self._fail("Q_CANCEL")
+            publish().require_success()
+            if self.local_chat_jobs is not None:
+                for name, binding in self.chat_inventory().items():
+                    if binding["history"] == target:
+                        self.local_chat_jobs.pop(name, None)
+            return success({"cleared": target})
         return self._runtime_enqueue(row["chat"], row["prompt"], literal=True)
 
     def _runtime_aliases(self, raw, context):

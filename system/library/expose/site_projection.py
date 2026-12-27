@@ -637,6 +637,14 @@ class SiteProjection:
             return self.execute("delete " + ref)
         pending = self._submit_cs(alias, value, chat_only=True)
         if not isinstance(pending, PendingOutcome):
+            if (self.runtime_chats and value == "/clear" and
+                    pending.value == {"cleared": self.chats[alias]["history"]}):
+                target = pending.value["cleared"]
+                for name, chat in self.chats.items():
+                    if chat["history"] == target:
+                        self.jobs.pop(name, None)
+                        self.metrics.pop(name, None)
+                return success()
             raise ValueError("Selected Q command did not admit a deferred turn")
         self.jobs[alias] = pending
         return success()
