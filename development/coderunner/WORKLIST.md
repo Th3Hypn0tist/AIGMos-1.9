@@ -1401,3 +1401,45 @@ Source implementation (owner runtime acceptance pending; no runtime tests execut
 - Direct interactive `test all` or `test <group>` shows TEST RUNNING before fixture loading, then TEST | START | group followed by each native case's existing result row on completion, in the existing bounded CS buffer. The original CSo report (including totals, failure detail and slowest tests) is preserved; already rendered rows are not duplicated on final completion.
 - Existing Test Runner and synchronous BOOT owner retained. Trusted optional presentation callback only; same-thread curses redraw, no new scheduler, thread, command, dependency or STATE write. Other invocations including noninteractive CS/REST keep their final report; input cannot be processed during the synchronous test case itself.
 - Added owner-run CS native live-report and PANEL live-buffer assertions for start order, per-case observation, final report, failure and deduplication. Python AST / git whitespace checks only; no autonomous runtime tests. No MetaModule package contents changed.
+
+### Legacy elimination and BOT vertical — owner decision 2026-12-27
+Supersedes earlier legacy compatibility decisions. Owner reported TOTAL 335 | OK 335 | ERROR 0 | 31458.560 ms. Live acceptance nevertheless reports NO_RUNTIME_TOOLS, ls #BOT* returns [], get #BOT:jeeves_chat:system returns MOUNT_UNKNOWN, while #MCP and #T definitions exist. After --setup-editors, #P:system:bot:systemp:jeeves exists; empty user prompt library is legal. /clear also reported nonfunctional; root cause not yet audited.
+#### Verified source findings
+- AIGMos.py setup_local_editors (1640ff) provisions library_bindings and system_prompt_bindings but not #BOT. setup_local_chat (1717) provisions #BOT SQLite bot.sqlite. This explains why editor upgrade alone does not create BOT storage; actual owner config has not been inspected.
+- Boot (1319ff) selects #BOT or #CHAT according to configured mounts. local_chat_store (603–900) has three paths: BOT, legacy CHAT with $Q history, and unmounted package seeds. This masks missing required storage. Do not retain runtime compatibility.
+- Existing restore() migrates legacy #CHAT declarations and installed seeds, normalizes $Q roots/history references, validates histories, detects collisions, stages writes and rolls back ordinary exceptions, records migration markers. It runs in runtime restoration; extract/reuse appropriate validation in explicit offline migration, not a boot fallback. Do not simply add #BOT before preserving existing data. Crash recovery and actual storage paths still require audit.
+- inventory() silently skips malformed definitions/roles. Keep isolation between instances but surface controlled diagnostics.
+- Keep $Q alias selection and other legitimate volatile symbols; remove legacy $Q history only. Preserve structured QC contract and authority boundaries.
+#### Worklist (audit then one coherent implementation)
+- [ ] 01 Inventory all #CHAT dependencies, adapters, commands, projections, tests and package declarations.
+- [x] 02 Identify missing BOT provision path (source verified; owner config not inspected).
+- [ ] 03 Correct owner provisioning of SQLite #BOT.
+- [ ] 04 Explicit one-time offline migration of definitions, histories and necessary bindings; validate collisions, interruption/retry and preservation.
+- [ ] 05 Remove #CHAT and unmounted seed runtime fallbacks, bot/legacy switches and legacy history resolution.
+- [ ] 06 Fail closed at boot for missing required chat mounts; no fallback or implicit migration.
+- [ ] 07 Audit BOT ownership, selector writes, admission and visible invalid-instance diagnostics.
+- [ ] 08 Unify Q/QC systemprompt composition; preserve distinct output targets and structured QC.
+- [ ] 09 Verify R/RW prompt libraries and legal empty selection.
+- [ ] 10 Audit/remove qt legacy execution and dependent tests.
+- [ ] 11 Verify native #T resolution.
+- [ ] 12 Verify #MCP discovery, selection and tools/call.
+- [ ] 13 Single ToolTask/ToolDispatch/loop and provider inventory; no implicit grants.
+- [ ] 14 Audit chat commands end to end.
+- [ ] 15 Restore generic instance-level /clear; clear only selected history, preserve alias, prompt, tools and memory.
+- [ ] 16 Chat Editor canonical bindings.
+- [ ] 17 Prompt Editor existing LIB.
+- [ ] 18 Tool Editor native definitions.
+- [ ] 19 MCP Editor connections and allowlists.
+- [ ] 20 #BOT:SM explicit authority.
+- [ ] 21 E4B reusable QC stage with explicit result.
+- [ ] 22 Verify nested runner completion/failure and fresh result.
+- [ ] 23 Jeeves generic composition.
+- [ ] 24 Coder generic composition.
+- [ ] 25 Replace tests requiring obsolete runtime architecture.
+- [ ] 26 Regression coverage for upgrade, mounts, migration, Q/QC, tools and chat commands.
+- [ ] 27 Validate against locked CCF 2.4.2 / NodeTypes 1.15.1 / Dependency Rules 3.11.0 supplied in project; no contract changes.
+- [ ] 28 Update contracts/docs/worklist/handover.
+- [ ] 29 Commit coherent implementation to coderunner.
+- [ ] 30 Backup complete changed MetaModule packages with source provenance.
+- [ ] 31 Owner-run test all and live MCP/Ollama acceptance.
+No new dependencies, autonomous runtime tests, widened authority or consumer-specific runtime. Migration is a one-time state transition, not compatibility. No runtime source changes in this audit checkpoint. Next inspect boot composition, SQLite/config storage and all legacy consumers before implementation.
