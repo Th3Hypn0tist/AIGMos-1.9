@@ -1462,3 +1462,12 @@ Status: configuration and BOOT storage selection audited, WebEngine target selec
 - INSTALL lookup at system/library/commands/install/__init__.py returned 404; locate actual tracked module via repository tree. INSTALL not audited in this pass.
 Acceptance: crash/retry-safe migration with no data loss or runtime legacy fallback; existing BOT rows preserved; no qt execution family after convergence; Q/QC authority and structured contracts preserved; /clear isolated to selected history with explicit pending-job semantics.
 Status: SQLite adapter and QCService inspected; migration design incomplete, Worker/Queue/Composition, INSTALL, WebEngine chat commands, tests and locked contracts still open. No runtime edits or autonomous tests. Not implementation-ready.
+
+#### INSTALL / Worker / Queue / Composition dependency checkpoint — 2026-12-27
+Targeted source dependency scan, not full functional audit:
+- system/library/commands/install.py:257,358: existing bind(..., prepare_chat=None) and prepare_chat(module) hook. Reuse existing installation composition; remove legacy behavior behind hook. Inspect application/rollback ordering before edits.
+- system/cm/q/worker.py:63,84,131,456ff: tool_tasks constructor/state, explicit job.family == "qt" dispatch and _tool() path. Remove separate qt execution family only after converging its admitted capabilities into Q/QC; retain shared ToolTask/ToolDispatch and protected authority.
+- system/cm/q/queue.py:16: _FAMILIES = ("q", "qc", "qt"). Remove qt family in concert with registration, parser, worker and tests; preserve queue and pending outcome semantics.
+- system/cm/q/composition.py:65,87,94,146–147: tool_tasks participates in selected-service validation, provider selection, setup and preflight. Remove obsolete qt configuration coherently, not just command registration.
+Dependency chain: Composition -> QCService -> command registry -> Queue -> Worker -> shared ToolTask/ToolDispatch. The last layer is retained.
+Acceptance: no qt-specific execution family/configuration/registration; Q/QC share tool execution without widening authority; INSTALL uses existing hook and canonical BOT admission with rollback. Remaining full functional checks include installer transaction ordering, worker/queue/composition admission and failure paths, WebEngine chat commands, regression inventory and locked contracts. No runtime edits/tests. Not implementation-ready.
