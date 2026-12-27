@@ -39,3 +39,15 @@ Ten additional shards read; no new contradiction with scoped OneShot, but explic
 
 ## Build regression inventory refinement
 Reopened full test_build.py blob 3ab4ddcff94faa67932025bc7feafef94df1c123 and extracted test function boundaries. Preserve build dialect/declaration/closure/target checks (36–212), emit/isolation and local restart/config/import protections (213–491), panel/view/onboarding closure and publication (492–739), expose/session/port/native test/static HTML and protected config (740–1218), manifest schema/class/communication/selection/pin/binding/adapter/alias and real selected modules (1219–1856), local expose/system library/install/SITE/layout/definition editor/view composition (1857–2734). Direct chat migration targets remain test_metamodule_chat_composition (2735–3390) and test_bot_command_scope (3391 onward). This is function-level inventory, not full assertion-level semantic verification: most cases use helper checks rather than Python assert, so extraction of assert statements is insufficient. Preserve helper-based assertions and inspect affected sections before editing. Ten additional shards read; no tests executed. Audit remains open.
+
+## BOOT, build and error semantics
+- BOOT_CS_SCRIPT eac79f7da7e08a12eece3459af6b43d66d173f72: explicit runner startup only; boot script failure aborts without rollback/retry. BOT migration must not be hidden in boot.cs.
+- BOOT_HARD_FAIL 2667b76cfeda94406ede02b6d4a337d3a227ca87 and EARLY_BOOT_ERROR 900dbaa8c2914388059daa087133bd17bc4639e2: selected invalid configuration fails boot, canonical error without fabricated CS invocation or actor.
+- BUILDER_ROLE db7321704bfdd137b12b2077e8d54767c2d5af02: existing Builder view and CS, no new engine.
+- BUILD_TARGET_PROVISIONING f59e0fd76b93f51a659e8bc0b3380b3913d79b44: preserve C6 target provisioning and host shims, physically strip optional Expose and recheck closure.
+- CODEMARKUP_SOURCE_CONTRACT 38cddc6f9f0bc7de6567d25e8a1cdeaca896436c: preserve ordered deps/libs/target metadata, prune variants and CP-first source; no CW specification changes.
+- TARGET_PRUNING ca453f5ca63ef53fdbd8b4a4d7b213a23b3e095e: CP does not imply all optional modules; preserve MP closure and optional BOT/Q selection.
+- CS_HARD_FAIL ad44e8b585fea0c9feec157933a1738bd744ad9d: actual failed CS invocation emits shared Error and one invocation trace; do not treat failed clear as success.
+- ERROR_AC_ACTOR a7d32b178b75660b346f5d9274701059cf08cd6b: retain available actor on errors independent of logging mode.
+- ERROR_BUFFER_OWNERSHIP 3b06a35c574056f8c8b49cd8a5700311fe1aca4e: shared Error owner, literal ERROR data is not an error event.
+Ten further shards inspected; no new conflict with OneShot. Audit remains open; no tests or runtime edits.
