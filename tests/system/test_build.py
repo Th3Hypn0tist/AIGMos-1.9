@@ -3275,18 +3275,38 @@ def test_metamodule_chat_composition():
                   "Legacy chat definition missing")
         finally:
             boot.close()
-        cfg["state"]["bindings"]["#BOT"] = {"adapter": "sqlite", "config": {"path": "bot.sqlite"}}
-        from system.lib.onboarding import role_library_bindings, system_prompt_bindings
-        cfg["state"]["bindings"].update(role_library_bindings())
-        cfg["state"]["bindings"].update(system_prompt_bindings())
-        (root / "library/bot/systemp").mkdir(parents=True, exist_ok=True)
-        config_path.write_text(json.dumps(cfg))
+        from AIGMos import migrate_local_chat_storage
+        from system.library.adapters.sqlite import create_adapter as sqlite
+        collision = sqlite(str(root / "bot.sqlite"))
+        try:
+            collision.set("jeeves_chat:chat", {"1":{"prompt":"collision","response":"keep","done":1}})
+        finally:
+            collision.close()
+        rejects(lambda: migrate_local_chat_storage(root), "BOT history migration collision")
+        check(json.loads(config_path.read_text()) == cfg, "Rejected migration changed owner config")
+        collision = sqlite(str(root / "bot.sqlite"))
+        try:
+            check(collision.get_entry("jeeves_chat:chat")[1]["1"]["response"] == "keep",
+                  "Rejected migration overwrote destination")
+        finally:
+            collision.close()
+        (root / "bot.sqlite").unlink()
+        archive = migrate_local_chat_storage(root)
+        migrated = json.loads(config_path.read_text())
+        check("#CHAT" not in migrated["state"]["bindings"] and
+              migrated["state"]["bindings"]["#BOT"]["adapter"] == "sqlite",
+              "Migration did not select canonical storage")
+        check(archive is not None and (archive / "state.sqlite").is_file() and
+              (archive / "chat.sqlite").is_file() and (root / "chat.sqlite").is_file(),
+              "Migration source backup missing")
+        check(migrate_local_chat_storage(root) is None, "Canonical migration not idempotent")
         boot = build(root, q_provider=providers)
         try:
             boot.start()
             call = boot.execute
             check(call("get #BOT:jeeves_chat").require_success().value["root"] == "#BOT:jeeves_chat",
                   "BOT definition not migrated")
+            check(call("get #CHAT:jeeves_chat").is_failure(), "Legacy catalog still mounted")
             check(call("get #BOT:jeeves_chat:chat").require_success().value == old,
                   "BOT history changed during migration")
             check(call("get $Q:jeeves_chat:ch").require_success().value == old,

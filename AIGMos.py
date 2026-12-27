@@ -600,7 +600,7 @@ def local_chat_selection(root, modules, provider=None):
     return q, chats
 
 
-def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, *, bot=False, legacy=False):
+def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, *, bot=False, legacy=False, migrate=False):
     """Existing STATE mount is authoritative; legacy unmounted sites are read-only seeds."""
     from system.cm.q.profiles import Profiles, chat_model_profile
     from system.cm.q.chat import bot_identity
@@ -802,6 +802,10 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, 
 
     def restore():
         if bot:
+            if not migrate:
+                inventory()
+                return
+            # Explicit offline owner migration only, against staged databases.
             # Migrate selected legacy definitions plus installed package seeds.
             # Preflight all histories before any write, preserve old keys, and
             # stage own histories before admitting explicit shared bindings.
@@ -1336,19 +1340,17 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
             _, defaults = local_owner(components["q"])
             bot = "#BOT" in config["state"]["bindings"]
             legacy = "#CHAT" in config["state"]["bindings"]
+            if bot and legacy:
+                raise ValueError("Stop runtime and run --migrate-chat-storage")
             selected = bot or legacy
             mount = "#BOT" if bot else "#CHAT"
             found, installed = state.get_entry("$system.install:modules")
             if found and type(installed) is not dict:
                 raise ValueError("Invalid installed module records")
-            for module in chat_modules:
+            for module in (() if bot else chat_modules):
                 if selected:
                     # Only migrate a previously installed package, once.
                     if not found or module not in installed or state.get_entry(("$Q:bot_migrated:" if bot else "$Q:chat_migrated:") + module)[0]:
-                        continue
-                    if bot and legacy and state.get_entry("$Q:chat_migrated:" + module)[0]:
-                        # The legacy catalog is authoritative even when the
-                        # operator previously removed the admitted definition.
                         continue
                     if not bot and state.get_entry("#CHAT:" + module)[0]:
                         state.set("$Q:chat_migrated:" + module, True)
@@ -1385,8 +1387,6 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                     errors.fail("Q_CONFIG", "Invalid chat definition", "Q", cs=context)
                 return success()
             writers[mount] = save_chat
-            if bot and legacy:
-                writers["#CHAT"] = save_chat
             if set(role_library_bindings()).issubset(config["state"]["bindings"]):
                 def save_role(ref, value, context):
                     from system.cm.q.roles import Roles
@@ -1690,6 +1690,192 @@ def setup_local_editors(root):
             staged.unlink(missing_ok=True)
 
 
+def migrate_local_chat_storage(root):
+    """Explicit stopped-runtime owner operation; never reached by ordinary BOOT.
+
+    Snapshot the source databases, run the existing admission/migration on
+    staged STATE mounts, then publish the BOT database and config in order.
+    Old databases and the original config remain as recovery evidence.
+    """
+    import shutil
+    import sqlite3
+    import tempfile
+    from system.cm.q.profiles import local_owner
+    from system.lib.contracts.errors import ErrorSystem
+    from system.lib.adapter_registry import AdapterRegistry
+    from system.lib.mount_registry import MountRegistry
+    from system.hc.state.engine import State
+    from system.library.adapters.lib import create_adapter as lib
+
+    root = Path(root).resolve()
+    config_path, expose_path = (root / "config" / name for name in ("config.json", "exposes.json"))
+    if config_path.parent.is_symlink() or any(path.is_symlink() for path in (config_path, expose_path)):
+        raise ValueError("Linked owner configuration rejected")
+    config, expose = (json.loads(path.read_text(encoding="utf-8")) for path in (config_path, expose_path))
+    original = json.loads(json.dumps(config))
+    qdoc = local_q_document(root)
+    if not _root_valid(config) or not _local_dependencies(root, config, {"exposes": expose}):
+        raise ValueError("Invalid existing local owner configuration")
+    bindings = config["state"]["bindings"]
+    if "#BOT" in bindings and "#CHAT" not in bindings:
+        selected_path = root / bindings["#BOT"]["config"]["path"]
+        if selected_path.is_symlink():
+            raise ValueError("Unsafe canonical database path")
+        if selected_path.is_file():
+            # A previous migration may already be committed. Do not recopy
+            # stale source history over the canonical owner.
+            return None
+    provision_user_libraries(root)
+    bindings.setdefault("#BOT", {"adapter": "sqlite", "config": {"path": "bot.sqlite"}})
+    for mount, spec in {**role_library_bindings(), **system_prompt_bindings()}.items():
+        bindings.setdefault(mount, spec)
+    config["state"]["structured"] = True
+    legacy = bindings.pop("#CHAT", None)
+    if not _local_dependencies(root, config, {"exposes": expose}):
+        raise ValueError("Invalid destination owner configuration")
+    # Validate combined source/dest selection as well: no shared physical DB.
+    combined = json.loads(json.dumps(config))
+    if legacy is not None:
+        combined["state"]["bindings"]["#CHAT"] = legacy
+    if not _local_dependencies(root, combined, {"exposes": expose}):
+        raise ValueError("Conflicting migration database selection")
+
+    def database(spec):
+        path = root / spec["config"]["path"]
+        if path.is_symlink() or (path.exists() and
+                (not path.is_file() or path.stat().st_nlink != 1)):
+            raise ValueError("Unsafe migration database path")
+        return path.resolve()
+
+    basic, target = database(bindings["$SQLITE"]), database(bindings["#BOT"])
+    source = database(legacy) if legacy is not None else None
+    if not basic.is_file() or (source is not None and not source.is_file()):
+        raise ValueError("Missing selected source database")
+    if not target.parent.is_dir():
+        raise ValueError("Missing destination database directory")
+    # The operator must stop AIGMos first; there is no claimed cross-process
+    # runtime lock. SQLite backup incorporates committed WAL data.
+    archive = Path(tempfile.mkdtemp(prefix=".chat-migration-", dir=root))
+    def backup(path, destination):
+        src = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+        try:
+            dst = sqlite3.connect(str(destination))
+            try:
+                src.backup(dst)
+            finally:
+                dst.close()
+        finally:
+            src.close()
+
+    (archive / "config.json").write_text(json.dumps(original, indent=2) + "\n", encoding="utf-8")
+    backup(basic, archive / "state.sqlite")
+    if source is not None:
+        backup(source, archive / "chat.sqlite")
+    if target.exists():
+        backup(target, archive / "bot.sqlite")
+    stage = None
+    staged_config = None
+    try:
+        # Stage on the destination filesystem. Preserve existing BOT payloads
+        # and markers in the snapshots; only the BOT file will be published.
+        fd, name = tempfile.mkstemp(prefix=".bot-migration-", dir=target.parent)
+        os.close(fd)
+        stage = Path(name)
+        if (archive / "bot.sqlite").exists():
+            shutil.copyfile(archive / "bot.sqlite", stage)
+        scratch = archive / "staged-state.sqlite"
+        shutil.copyfile(archive / "state.sqlite", scratch)
+        mounts = {"$SQLITE": {"adapter": "sqlite", "config": {"path": str(scratch)}},
+                  "#BOT": {"adapter": "sqlite", "config": {"path": str(stage)}}}
+        if source is not None:
+            legacy_copy = archive / "staged-chat.sqlite"
+            shutil.copyfile(archive / "chat.sqlite", legacy_copy)
+            mounts["#CHAT"] = {"adapter": "sqlite", "config": {"path": str(legacy_copy)}}
+        mounts.update({name: spec for name, spec in bindings.items() if spec["adapter"] == "lib"})
+        errors = ErrorSystem()
+        adapters = AdapterRegistry(errors)
+        for name, methods in LOCAL_ADAPTER_INTERFACES.items():
+            adapters.register_interface(name, methods)
+        adapters.register("sqlite", RootBoundSQLiteFactory(root).open,
+                          interfaces=("storage", "navigation", "atomic_tree"))
+        adapters.register("lib", lambda directory, mode, value_type=None, suffix=".json":
+                          lib(str(library_directory(root, directory)), mode, value_type, suffix),
+                          interfaces=("storage", "navigation"))
+        adapters.seal()
+        registry = MountRegistry(errors, adapters, tuple(mounts), ("$SQLITE", "#BOT"))
+        registry.configure(mounts)
+        try:
+            state = State(errors, registry, "$SQLITE", True)
+            q, _ = local_chat_selection(root, ())
+            _, defaults = local_owner(qdoc)
+            found, installed = state.get_entry("$system.install:modules")
+            if found and type(installed) is not dict:
+                raise ValueError("Invalid installed module records")
+            seeds = {}
+            for module in selected_chat_modules(root):
+                if not found or module not in installed:
+                    continue
+                if source is not None and state.get_entry("$Q:chat_migrated:" + module)[0]:
+                    continue
+                seed = local_chat_seed(root, module)
+                if seed is None:
+                    raise ValueError("Missing installed chat declaration")
+                seeds[module] = seed
+            inventory, resolve, _, restore, _ = local_chat_store(
+                q, state, True, seeds, defaults, True, bot=True,
+                legacy=source is not None, migrate=True)
+            restore()
+            # Inventory may omit an invalid definition for runtime isolation.
+            # Migration must instead reject the entire invalid destination.
+            for identity in state.list_entries("#BOT"):
+                if identity.casefold() != "sm" and state.get_entry("#BOT:" + identity)[0]:
+                    resolve(identity)
+            # Archive the old prompt selections with the original basic DB;
+            # do not reinterpret a legacy selector as a new system prompt.
+        finally:
+            registry.close()
+        scratch.unlink()
+        if source is not None:
+            legacy_copy.unlink()
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8",
+                                         dir=config_path.parent, delete=False) as out:
+            staged_config = Path(out.name)
+            json.dump(config, out, ensure_ascii=True, indent=2)
+            out.write("\n")
+            out.flush()
+            os.fsync(out.fileno())
+        if (config_path.is_symlink() or expose_path.is_symlink()
+                or json.loads(config_path.read_text(encoding="utf-8")) != original
+                or json.loads(expose_path.read_text(encoding="utf-8")) != expose
+                or local_q_document(root) != qdoc):
+            raise ValueError("Owner configuration changed; retry explicitly")
+        # No stale WAL may be attached to a replacement database.
+        if any(Path(str(target) + suffix).exists() for suffix in ("-wal", "-shm", "-journal")):
+            raise ValueError("Close all destination SQLite users before migration")
+        with stage.open("rb") as stream:
+            os.fsync(stream.fileno())
+        os.replace(stage, target)
+        stage = None
+        directory = os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+        os.replace(staged_config, config_path)
+        staged_config = None
+        directory = os.open(config_path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+        return archive
+    finally:
+        if stage is not None:
+            stage.unlink(missing_ok=True)
+        if staged_config is not None:
+            staged_config.unlink(missing_ok=True)
+
+
 def setup_local_chat(root, module, model, *, port=None, context=8192, max_tokens=4096):
     """Explicit owner action, never a CS operation or an implicit BOOT write."""
     from system.library.commands.install import read_plan
@@ -1726,6 +1912,9 @@ def setup_local_chat(root, module, model, *, port=None, context=8192, max_tokens
         raise ValueError("Local chat setup does not change active AccessCore")
     if not set(base_library_bindings()).issubset(config["state"]["bindings"]):
         raise ValueError("Install the System Library through onboarding first")
+    bindings = config["state"]["bindings"]
+    if "#CHAT" in bindings or ("#BOT" not in bindings and selected_chat_modules(root)):
+        raise ValueError("Stop runtime and run --migrate-chat-storage before chat setup")
     config["state"]["bindings"].setdefault("#SITE", {"adapter": "sqlite", "config": {"path": "site.sqlite"}})
     config["state"]["bindings"].setdefault("#BOT", {"adapter": "sqlite", "config": {"path": "bot.sqlite"}})
     provision_user_libraries(root)
@@ -1845,6 +2034,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="AIGMos 1.9 local CP runtime")
     parser.add_argument("--setup-chat", nargs=2, metavar=("PACKAGE", "MODEL"),
                         help="Explicit owner setup of a local chat package and WebEngine endpoint")
+    parser.add_argument("--migrate-chat-storage", action="store_true",
+                        help="Stopped-runtime owner migration to canonical BOT SQLite; retain source backups")
     parser.add_argument("--setup-editors", action="store_true",
                         help="Offline owner enablement of existing Tool and MCP library mounts")
     parser.add_argument("--chat-port", type=int, default=None,
@@ -1870,7 +2061,7 @@ def main(argv=None):
     try:
         root = Path(args.root).resolve()
         if sum((args.setup_chat is not None, args.setup_editors, args.q_alias is not None, args.q_models,
-                args.q_providers, args.q_provider is not None)) > 1:
+                args.q_providers, args.q_provider is not None, args.migrate_chat_storage)) > 1:
             parser.error("Select one owner operation")
         if args.q_provider_name is not None and not (args.q_models or args.q_alias is not None):
             parser.error("--q-provider-name requires --q-models or --q-alias")
@@ -1901,6 +2092,16 @@ def main(argv=None):
             except (OSError, ValueError, TypeError, KeyError) as error:
                 print("ERROR: Q owner: " + str(error), file=sys.stderr)
                 return 1
+            return 0
+        if args.migrate_chat_storage:
+            import sqlite3
+            try:
+                archive = migrate_local_chat_storage(root)
+            except (Error, OSError, ValueError, TypeError, KeyError, sqlite3.Error) as error:
+                print("ERROR: Chat migration: " + str(error), file=sys.stderr)
+                return 1
+            print("BOT storage already selected." if archive is None else
+                  "BOT storage migrated. Source backups: " + str(archive))
             return 0
         if args.setup_editors:
             try:
