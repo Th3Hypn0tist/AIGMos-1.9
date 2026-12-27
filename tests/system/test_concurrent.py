@@ -5,8 +5,7 @@
 from threading import Event, Lock, get_ident
 from time import monotonic, sleep
 from tests.system.test_qc_service import fixture
-from tests.system.test_shared_tool import setup
-from tests.system.test_qt import reply, bind
+from tests.system.test_shared_tool import setup, reply, bind
 
 
 def pump(boot, predicate, timeout=3):

@@ -6,12 +6,11 @@ from system.cm.q.roles import Roles
 from system.cm.q.tool_task import ToolTask
 from system.lib.tools import Tools
 from system.library.tool_dispatch import ToolDispatch
-from system.library.adapters.openai_compatible import OpenAIChat
 from tests.system.test_qc_service import fixture, advance, REF
 from tests.system.test_tools import definition
 
 
-TOOL = "#T:analysis:source"
+from tests.system.test_shared_tool import TOOL, reply, bind
 
 
 def setup(selection=(TOOL,), rounds=3, grants=(TOOL,)):
@@ -32,23 +31,6 @@ def setup(selection=(TOOL,), rounds=3, grants=(TOOL,)):
         tool_tasks={"default":ToolTask(REF,roles.pin(REF),selection,rounds)},
         tool_setup=tools)
     return boot, service, sessions, audit
-
-
-def reply(text=None, name="t0", ident="call_1", arguments="{}", completion=10):
-    message = {"role":"assistant","content":text}
-    reason = "stop"
-    if text is None:
-        reason = "tool_calls"
-        message["tool_calls"] = [{"id":ident,"type":"function",
-                                  "function":{"name":name,"arguments":arguments}}]
-    return {"object":"chat.completion","model":"fixture",
-            "choices":[{"index":0,"finish_reason":reason,"message":message}],
-            "usage":{"prompt_tokens":50,"completion_tokens":completion}}
-
-
-def bind(service, transport):
-    service.worker._providers["ollama"] = OpenAIChat(
-        "ollama",transport,{"fixture":1024},pin=lambda p:True)
 
 
 def test_round_trip():
