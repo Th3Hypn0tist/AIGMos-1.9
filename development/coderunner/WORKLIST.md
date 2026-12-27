@@ -1,3 +1,7 @@
+## 2026-12-27 — legacy-removal implementation gate CLOSED
+
+Owner approved change-impact audit scope. [Audit closure](AUDIT_CLOSURE.md) at f4796c406273e1d9287e6035e2aa3f3ca38ca21f supersedes earlier open A1–A3 status for this OneShot. B1–B8 in [integrated worklist](LEGACY_REMOVAL_ONESHOT.md) remain the implementation and acceptance gates. Implement B1–B6 together before activation; B7 review and B8 operator-only acceptance. No full CW certification, no runtime acceptance yet. Preserve locked history, no new dependencies or legacy fallback.
+
 ## BOT OneShot — implementation increment 4 (2026-12-26)
 
 ## 2026-12-26 — Operator GUI findings / next implementation gate (OPEN)
