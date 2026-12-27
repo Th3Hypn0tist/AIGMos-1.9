@@ -1,3 +1,7 @@
+## 2026-12-27 — legacy-removal implementation gate CLOSED
+
+Owner approved change-impact audit scope. [Audit closure](AUDIT_CLOSURE.md) at f4796c406273e1d9287e6035e2aa3f3ca38ca21f supersedes earlier open A1–A3 status for this OneShot. B1–B8 in [integrated worklist](LEGACY_REMOVAL_ONESHOT.md) remain the implementation and acceptance gates. Implement B1–B6 together before activation; B7 review and B8 operator-only acceptance. No full CW certification, no runtime acceptance yet. Preserve locked history, no new dependencies or legacy fallback.
+
 # Current handover — BOT OneShot P0 audit (2026-12-26)
 
 Controlling next work: WORKLIST.md top P0 audit checkpoints and Next OneShot P0–P8. Owner reported tests passing after f0c1031; GUI acceptance open. Latest owner decisions: #BOT:<id>:chat, shared #BOT:SM exposed as #, BOT-only own namespace/shared memory write restriction, Human Input Run human origin, cross-bot reads later AC, independent Chat Settings, compact composer selections, system/role/Coder prompt population. Audit confirms existing TER actor interface, SQLite, CS and Q mechanisms; local actor wiring, BOT schema/migration and canonical correspondence remain open. Runtime chat tools currently disabled by worker binding; Ollama chat text-only. MCP discovery is not invocation. No runtime tests or implementation in this audit. Preserve locked contracts, no new dependencies, no autonomous tests. Continue P0 remaining items in WORKLIST before affected implementation. Prior backup block remains open.
