@@ -7,7 +7,7 @@ from system.hc.cs.outcome import success
 from system.lib.test_runner import run_tests
 
 
-def register(registry, errors, groups, emit=None, aliases=None):
+def register(registry, errors, groups, emit=None, aliases=None, *, progress=None):
     """Explicit test groups: iterable cases or trusted zero-argument loaders.
 
     Each alias declares (parent_group, source), and is validated as a
@@ -49,6 +49,25 @@ def register(registry, errors, groups, emit=None, aliases=None):
             alias_cases(name)
 
     def handle(arguments, context):
+        # The report remains the ordinary CS result. An explicitly selected
+        # local presentation sink may additionally render it as it is produced.
+        report = []
+
+        def publish(line):
+            clean = "".join(c if c.isprintable() else " " for c in line)[:8192]
+            if emit is None:
+                report.append(clean)
+            else:
+                emit(line)
+            if progress is not None:
+                try:
+                    progress(clean)
+                except Exception:
+                    # Presentation failure must not change native fixture results.
+                    pass
+
+        if arguments == "all" or arguments in groups or arguments in aliases:
+            publish("TEST | START | " + arguments)
         if arguments == "all":
             cases = tuple(case for name in sorted(groups) for case in group_cases(name))
             for name in aliases:
@@ -62,16 +81,8 @@ def register(registry, errors, groups, emit=None, aliases=None):
         if not cases:
             errors.fail("TEST_GROUP", "Test group unavailable",
                         "TEST", cs=context)
-        report = []
-        count, failed = run_tests(cases, report.append if emit is None else emit)
-        if emit is None:
-            # Native fixture diagnostics belong to the invoking local CS
-            # output, never to stdout behind an interactive renderer.
-            report = ["".join(c if c.isprintable() else " " for c in line)[:8192]
-                      for line in report]
-            report_text = "\n".join(report)
-        else:
-            report_text = ""
+        count, failed = run_tests(cases, publish)
+        report_text = "\n".join(report) if emit is None else ""
         if failed:
             errors.fail("TEST_FAILED", report_text or "Native test group failed",
                         "TEST", cs=context)

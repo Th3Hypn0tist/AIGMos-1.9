@@ -1247,7 +1247,7 @@ def make_site_projection(source, port, errors, execute, restricted, target, chat
                           site_identity=target[len("#SITE:"):])
 
 
-def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provider=None):
+def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provider=None, test_progress=None):
     """Bind the existing runtime to an explicitly validated local selection."""
     root = Path(root).resolve()
     # Ordinary source closure gate before opening any selected adapter.
@@ -1398,7 +1398,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
         register_help(registry, errors)
         if test_enabled:
             from tests.system.native_catalog import register_native
-            register_native(registry, errors)
+            register_native(registry, errors, progress=test_progress)
         if view_info is not None:
             view_info["name"] = config.get("instance_name", "AIGMos")
         setup_enabled = "#SETUPS" in config["state"]["bindings"]
@@ -1917,7 +1917,14 @@ def main(argv=None):
             if not onboard(root):
                 print("Onboarding cancelled; no configuration created.", file=sys.stderr)
                 return 1
-        boot = build(root, interactive, view_info)
+        session = None
+
+        def test_progress(line):
+            if session is not None:
+                session.test_progress(line)
+
+        boot = build(root, interactive, view_info,
+                     test_progress=test_progress if interactive else None)
         boot.start()
         if interactive:
             from system.view.engine import ViewEngine, PanelRegistry, resolve_template

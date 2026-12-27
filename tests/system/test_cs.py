@@ -277,6 +277,37 @@ def test_native_group_aliases():
           "All summary count changed")
 
 
+def test_native_live_report():
+    from system.library.commands.test import register
+    observed = []
+
+    def fixture_one():
+        check(observed == ["TEST | START | all", "loaded"],
+              "Start indicator was not emitted before materialization")
+
+    def fixture_two():
+        check(observed[-1].startswith("fixture.one | OK |"),
+              "First case was not reported before next case")
+        raise AssertionError("fixture failure")
+
+    def load():
+        observed.append("loaded")
+        return (("fixture.one", fixture_one), ("fixture.two", fixture_two))
+
+    errors, registry = ErrorSystem(), CommandRegistry()
+    register(registry, errors, {"fixture": load}, progress=observed.append)
+    registry.seal()
+    result = Dispatcher(registry, errors, LogSystem()).execute("test all")
+    check(result.is_failure() and result.error.record["code"] == "TEST_FAILED",
+          "Live reporting changed failure status")
+    report = result.error.record["message"].splitlines()
+    check(report == [line for line in observed if line != "loaded"],
+          "Progress changed the final report")
+    check(any(line.startswith("TOTAL 2 | OK 1 | ERROR 1") for line in report),
+          "Live total mismatch")
+    check(any("fixture failure" in line for line in report), "Failure detail missing")
+
+
 def test_native_lazy_groups():
     from system.library.commands.test import register
     observed, calls, reports = [], [], []
@@ -435,6 +466,7 @@ CASES = (
     ("CS.command_source_invalid", test_command_source_invalid),
     ("CS.command_source_registry", test_command_source_registry),
     ("CS.native_group_aliases", test_native_group_aliases),
+    ("CS.native_live_report", test_native_live_report),
     ("CS.diagnostic_buffers", test_diagnostic_buffers),
     ("CS.native_lazy_groups", test_native_lazy_groups),
     ("CS.scoped_error_context", test_scoped_error_context),

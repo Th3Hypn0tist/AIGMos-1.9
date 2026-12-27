@@ -214,7 +214,7 @@ def _build_owner(*owners):
     return tuple(case for case in _build() if case[0].split(".", 1)[0] in owners)
 
 
-def register_native(registry, errors):
+def register_native(registry, errors, *, progress=None):
     # Trusted, statically declared imports, loaded only for a test request.
     register(registry, errors, {
         "cs": _cs,
@@ -263,4 +263,4 @@ def register_native(registry, errors):
         "metamodule": ("build", lambda: _build_owner("METAMODULE")),
         "site": ("build", lambda: _build_owner("SITE")),
         "editors": ("build", lambda: _build_owner("EDITOR", "LAYOUT")),
-    })
+    }, progress=progress)

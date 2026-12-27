@@ -529,6 +529,57 @@ def test_cs_view_session():
         view.close()
 
 
+def test_cs_live_test_buffer():
+    from system.view.cs_host import ConsoleSession, ConsolePanel
+    from system.hc.cs.outcome import failure
+    starts = "TEST | START | all"
+    first = "fixture.one | OK | 1.000 ms"
+    total = "TOTAL 1 | OK 1 | ERROR 0 | 1.000 ms"
+    redraws = []
+    failed = False
+
+    def execute(line):
+        assert session.test_running and line == "test all"
+        assert "TEST RUNNING" in ConsolePanel("label", session).frame().lines[0]
+        session.test_progress(starts)
+        session.test_progress(first)
+        assert session.lines[-1] == first
+        if failed:
+            detail = "fixture.two | ERROR | 1.000 ms"
+            failure_total = "TOTAL 2 | OK 1 | ERROR 1 | 2.000 ms"
+            report = [starts, first, detail, failure_total, "fixture.two: AssertionError"]
+            for row in report[2:]:
+                session.test_progress(row)
+            try:
+                ErrorSystem().fail("TEST_FAILED", "\n".join(report), "TEST")
+            except Error as error:
+                return failure(error)
+        session.test_progress(total)
+        return success("\n".join((starts, first, total)))
+
+    session = ConsoleSession(execute, lambda: None, "AIGMos")
+    session.redraw = lambda: redraws.append(tuple(session.lines))
+    session.test_progress("unselected")
+    assert session.lines[-1] != "unselected"
+    session.text = "test all"
+    session.submit()
+    assert not session.test_running
+    assert list(session.lines).count(first) == 1
+    assert session.lines[-1] == total
+    assert any(frame[-1] == first for frame in redraws)
+    failed = True
+    session.text = "test all"
+    session.submit()
+    assert not session.test_running and session.failed
+    assert list(session.lines).count(first) == 2
+    assert list(session.lines).count("fixture.two: AssertionError") == 1
+    assert session.lines[-1].startswith("[error] TEST_FAILED:")
+    assert "TEST RUNNING" not in ConsolePanel("label", session).frame().lines[0]
+
+
+PANEL_CASES += (("PANEL.cs_live_test_buffer", test_cs_live_test_buffer),)
+
+
 def test_expose_console_projection():
     import curses
     from system.view.cs_host import ConsoleSession

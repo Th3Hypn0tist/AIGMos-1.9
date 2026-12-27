@@ -73,11 +73,23 @@ class ConsoleSession:
         self.definition_request = None
         self.workspace_request = None
         self.site_title = None
+        self.test_running = False
+        self._test_lines = []
+        self.redraw = None  # selected synchronous presentation callback
         self.append("Ready | /help  /expose  /site  /layout  /routine  /prompt  /tool  /mcp  /memory  /workbench  /cs  /clear  /greeting  /exit | PgUp/PgDn scroll")
 
     def append(self, text):
         for line in str(text).split("\n"):
             self.lines.append("".join(c if c.isprintable() else " " for c in line)[:MAX_INPUT])
+
+    def test_progress(self, line):
+        # Only the operator's current direct test command owns this buffer.
+        # Other boot/runner/expose invocations keep their normal CS outcome.
+        if self.test_running:
+            self._test_lines.append(line)
+            self.append(line)
+            if self.redraw is not None:
+                self.redraw()
 
     def tick(self):
         result = self.step()
@@ -141,12 +153,36 @@ class ConsoleSession:
             self.append("\n".join(GREETING))
             return
         self.append("CS> " + line)
-        outcome = self.execute(line)
+        self.test_running = line.strip().split()[0] == "test"
+        self._test_lines = []
+        try:
+            if self.test_running and self.redraw is not None:
+                self.redraw()
+            outcome = self.execute(line)
+        finally:
+            self.test_running = False
+        emitted, self._test_lines = self._test_lines, []
+
+        def append_remaining(report):
+            lines = report.splitlines()
+            if emitted and lines[:len(emitted)] == emitted:
+                for remaining in lines[len(emitted):]:
+                    self.append(remaining)
+                return True
+            return False
+
         if outcome.is_failure():
             self.failed = True
-            self.append(diagnostic(outcome.error))
+            error = outcome.error
+            if (error.record["code"] == "TEST_FAILED"
+                    and append_remaining(error.record["message"])):
+                self.append("[error] TEST_FAILED: Native test group failed")
+            else:
+                self.append(diagnostic(error))
         else:
-            self.append(outcome.cso())
+            result = outcome.cso()
+            if not isinstance(result, str) or not append_remaining(result):
+                self.append(result)
 
     def refresh_expose(self):
         outcome = self.execute("expose.status")
@@ -345,8 +381,9 @@ class ConsolePanel:
         if self.kind == "monitor":
             lines = session.expose_lines() if session.expose_mode else tuple(session.lines)
         elif self.kind == "label":
-            lines = ("Expose | " + session.title if session.expose_mode else
-                     (session.site_title or session.title),)
+            title = ("Expose | " + session.title if session.expose_mode else
+                     (session.site_title or session.title))
+            lines = (title + (" | TEST RUNNING" if session.test_running else ""),)
         else:
             lines = (session.text,)
         return ViewFrame(self.kind, "", lines)
@@ -443,72 +480,8 @@ def run_console(view, session, load_site=None, load_studio=None, load_definition
             except curses.error:
                 pass
 
-        while not session.closed:
-            session.tick()
-            if session.workspace_request is not None:
-                request, session.workspace_request = session.workspace_request, None
-                try:
-                    if load_workspace is None:
-                        raise ValueError("Workspace not selected")
-                    replacement, controller = load_workspace(*request)
-                except Error as error:
-                    session.append(diagnostic(error))
-                except ValueError as error:
-                    session.append("[error] " + str(error))
-                else:
-                    if active is not view:
-                        active.close()
-                    active, studio = replacement, controller
-                    previous = None
-            if session.definition_request is not None:
-                request, session.definition_request = session.definition_request, None
-                try:
-                    if load_definition is None:
-                        raise ValueError("Definition editor not selected")
-                    replacement, controller = load_definition(*request)
-                except Error as error:
-                    session.append(diagnostic(error))
-                except ValueError as error:
-                    session.append("[error] " + str(error))
-                else:
-                    if active is not view:
-                        active.close()
-                    active, studio = replacement, controller
-                    previous = None
-            if session.studio_request is not None:
-                request, session.studio_request = session.studio_request, None
-                try:
-                    if load_studio is None:
-                        raise ValueError("Studio not selected")
-                    replacement, controller = load_studio(*request)
-                except Error as error:
-                    session.append(diagnostic(error))
-                except ValueError as error:
-                    session.append("[error] " + str(error))
-                else:
-                    if active is not view:
-                        active.close()
-                    active, studio = replacement, controller
-                    previous = None
-            if session.site_request is not None:
-                request, session.site_request = session.site_request, None
-                try:
-                    if not request:
-                        replacement = view
-                    elif load_site is None:
-                        raise ValueError("Site not selected")
-                    else:
-                        replacement = load_site(*request)
-                except Error as error:
-                    session.append(diagnostic(error))
-                except ValueError:
-                    session.append("[error] Site View unavailable or unsupported panel binding")
-                else:
-                    if active is not view:
-                        active.close()
-                    active = replacement
-                    session.site_title = None if active is view else active.title
-                    previous = None
+        def redraw():
+            nonlocal previous
             height, width = screen.getmaxyx()
             frames = active.frames()
             snapshot = (height, width, frames, session.cursor, session.scroll)
@@ -578,6 +551,78 @@ def run_console(view, session, load_site=None, load_studio=None, load_definition
                 except curses.error:
                     pass
                 screen.refresh()
+            return height
+
+        # No worker thread, event-loop recursion or BOOT.step inside redraw.
+        session.redraw = redraw
+
+        while not session.closed:
+            session.tick()
+            if session.workspace_request is not None:
+                request, session.workspace_request = session.workspace_request, None
+                try:
+                    if load_workspace is None:
+                        raise ValueError("Workspace not selected")
+                    replacement, controller = load_workspace(*request)
+                except Error as error:
+                    session.append(diagnostic(error))
+                except ValueError as error:
+                    session.append("[error] " + str(error))
+                else:
+                    if active is not view:
+                        active.close()
+                    active, studio = replacement, controller
+                    previous = None
+            if session.definition_request is not None:
+                request, session.definition_request = session.definition_request, None
+                try:
+                    if load_definition is None:
+                        raise ValueError("Definition editor not selected")
+                    replacement, controller = load_definition(*request)
+                except Error as error:
+                    session.append(diagnostic(error))
+                except ValueError as error:
+                    session.append("[error] " + str(error))
+                else:
+                    if active is not view:
+                        active.close()
+                    active, studio = replacement, controller
+                    previous = None
+            if session.studio_request is not None:
+                request, session.studio_request = session.studio_request, None
+                try:
+                    if load_studio is None:
+                        raise ValueError("Studio not selected")
+                    replacement, controller = load_studio(*request)
+                except Error as error:
+                    session.append(diagnostic(error))
+                except ValueError as error:
+                    session.append("[error] " + str(error))
+                else:
+                    if active is not view:
+                        active.close()
+                    active, studio = replacement, controller
+                    previous = None
+            if session.site_request is not None:
+                request, session.site_request = session.site_request, None
+                try:
+                    if not request:
+                        replacement = view
+                    elif load_site is None:
+                        raise ValueError("Site not selected")
+                    else:
+                        replacement = load_site(*request)
+                except Error as error:
+                    session.append(diagnostic(error))
+                except ValueError:
+                    session.append("[error] Site View unavailable or unsupported panel binding")
+                else:
+                    if active is not view:
+                        active.close()
+                    active = replacement
+                    session.site_title = None if active is view else active.title
+                    previous = None
+            height = redraw()
             try:
                 key = screen.get_wch()
             except curses.error:
@@ -595,6 +640,7 @@ def run_console(view, session, load_site=None, load_studio=None, load_definition
     try:
         return curses.wrapper(run)
     finally:
+        session.redraw = None
         try:
             if active is not view:
                 active.close()
