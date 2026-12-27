@@ -1,0 +1,12 @@
+# Legacy removal — scoped audit closure (2026-12-27)
+
+Owner accepted the change-impact scope on 2026-12-27. Audit baseline runtime commit 6650af505a2220fc92ce8dac299c87bd6ee83d03; evidence checkpoint 0c34e1a43e7315b0d21fecf212100fd257fe6067. This closes the **pre-implementation source audit for this OneShot**, not the entire CW model or runtime acceptance.
+
+## Gates
+- A1 CLOSED (change-impact scope): [regression inventory](REGRESSION_DEPENDENCY_AUDIT.md), [OneShot source comparison](LEGACY_REMOVAL_ONESHOT.md), [semantic continuation](SEMANTIC_AUDIT_CONTINUATION.md). Native test inventory reconciled, affected fixture imports and positive/negative behavioral expectations identified; all ten historical geometry fixtures preserved. Pinned CCF 2.6.0, NodeTypes 1.19.0 and Rules 4.4.0 content verified against actual immutable bundle and compared with older supplied sources. Relevant Entity/Link and owner/storage/build/TER/security boundaries inspected. No inferred authority from topology or imports. Unrelated shards and unrelated component test semantics are excluded from this change-impact closure; no full 101-shard certification or canonical validator result.
+- A2 CLOSED (applicability design): versioned unlocked Q/QC queue applicability delta v0.1.0; retain both historical locked source blobs unchanged. Coordinate activation with registry, worker, queue and fixture changes, not a second contract loader.
+- A3 CLOSED (behavior design): [clear history audit](CLEAR_HISTORY_AUDIT.md). Exact canonical history owner, existing authorization, cancel all matching pending Q jobs before clearing, fail closed on noncancellable jobs, drain existing backend before releasing slot, no stale publication; unrelated history and stateless QC unaffected. Exact /clear only. Active runtime enforcement remains implementation work.
+
+## Implementation order / acceptance
+Use B1–B8 in LEGACY_REMOVAL_ONESHOT.md as worklist. B1–B6 are a coordinated source change; do not activate a partially removed legacy mechanism. B7 source review and documentation/backup; B8 owner-run acceptance. Preserve Q-free and stateless QC builds, immutable historical contracts, selected authority and explicit migration with old data retained offline. No new dependency, fallback or scheduler. No automated runtime tests by agent.
+Status: IMPLEMENTATION_READY = TRUE (scoped audit). IMPLEMENTATION_COMPLETE = FALSE. RUNTIME_ACCEPTED = FALSE.
