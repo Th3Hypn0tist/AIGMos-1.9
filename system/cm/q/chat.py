@@ -1,5 +1,5 @@
 # deps: ["HC.CS"]
-# libs: ["STRUCTURED"]
+# libs: ["STRUCTURED", "SYMBOL_SYNTAX"]
 # target: CP
 """Explicit q target and completed chat history, UNLOCKED.
 
@@ -12,40 +12,11 @@ from system.cm.q.queue import alias_name
 from system.lib.structured import encode, decode
 
 from system.hc.cs.parser import is_hierarchical_name
+from system.lib.contracts.symbol_syntax import SYSTEM_PROMPT_ROOTS, prompt_collection, system_prompt_reference
 
 def bot_identity(value):
     return (alias_name(value) and len(value) <= 64
             and value.casefold() not in ("system", "q", "sm"))
-
-SYSTEM_PROMPT_ROOTS = ("#P:system:bot:systemp", "#P:bot:systemp")
-
-
-def prompt_collection(value):
-    """A named logical collection; never a wildcard or a physical path."""
-    if (type(value) is not str or value[:1] not in ("#", "$")
-            or not is_hierarchical_name(value[1:])):
-        raise ValueError("Invalid system prompt collection")
-    return value
-
-
-def system_prompt_roots(collection=None):
-    if collection is None:
-        return SYSTEM_PROMPT_ROOTS
-    return tuple(dict.fromkeys((*SYSTEM_PROMPT_ROOTS, prompt_collection(collection))))
-
-
-def system_prompt_reference(value, collection=None):
-    """Only exact leaves of the built-in or explicitly selected collection."""
-    if value == "":
-        return value
-    if type(value) is str:
-        for root in system_prompt_roots(collection):
-            if value.startswith(root + ":"):
-                name = value[len(root) + 1:]
-                if is_hierarchical_name(name) and (root[0] != "$" or ":" not in name):
-                    return value
-    raise ValueError("Unselected system prompt")
-
 
 class Chat:
     def __init__(self, root, role, digest, *, prompt_selection=None, prompt_scope=None, history=None, system_prompts=(), collection=None):

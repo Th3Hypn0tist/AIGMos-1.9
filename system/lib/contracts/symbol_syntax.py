@@ -45,3 +45,33 @@ def is_hierarchical_name(value, max_length=256, max_segment=64):
     return (type(value) is str and 1 <= len(value) <= max_length
             and all(0 < len(part) <= max_segment and all(c in alphabet for c in part)
                     for part in value.split(":")))
+
+
+SYSTEM_PROMPT_ROOTS = ("#P:system:bot:systemp", "#P:bot:systemp")
+
+
+def prompt_collection(value):
+    """A named logical collection; never a wildcard or a physical path."""
+    if (type(value) is not str or value[:1] not in ("#", "$")
+            or not is_hierarchical_name(value[1:])):
+        raise ValueError("Invalid system prompt collection")
+    return value
+
+
+def system_prompt_roots(collection=None):
+    if collection is None:
+        return SYSTEM_PROMPT_ROOTS
+    return tuple(dict.fromkeys((*SYSTEM_PROMPT_ROOTS, prompt_collection(collection))))
+
+
+def system_prompt_reference(value, collection=None):
+    """Only exact leaves of the built-in or explicitly selected collection."""
+    if value == "":
+        return value
+    if type(value) is str:
+        for root in system_prompt_roots(collection):
+            if value.startswith(root + ":"):
+                name = value[len(root) + 1:]
+                if is_hierarchical_name(name) and (root[0] != "$" or ":" not in name):
+                    return value
+    raise ValueError("Unselected system prompt")

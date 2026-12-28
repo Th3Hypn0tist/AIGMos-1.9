@@ -1,5 +1,5 @@
 # deps: ["HC.CS"]
-# libs: ["ERROR", "REST"]
+# libs: ["ERROR", "REST", "SYMBOL_SYNTAX"]
 # target: CP
 """One trusted local SITE projection using the existing WebEngine/REST transport.
 
@@ -275,7 +275,7 @@ class SiteProjection:
 
     def _prompt_ref(self, alias, name, mutable=False):
         if self._bot_prompt(alias):
-            from system.cm.q.chat import system_prompt_reference
+            from system.lib.contracts.symbol_syntax import system_prompt_reference
             if type(name) is not str:
                 raise ValueError("Invalid system prompt name")
             if name.startswith(("#", "$")):
@@ -749,7 +749,7 @@ class SiteProjection:
             if operation == "prompt_collection":
                 if not self._bot_prompt(alias):
                     raise ValueError("Unselected BOT prompt collection")
-                from system.cm.q.chat import prompt_collection
+                from system.lib.contracts.symbol_syntax import prompt_collection
                 root = chat["root"]
                 declaration = self.restricted("get " + root).require_success().value
                 updated = dict(declaration)

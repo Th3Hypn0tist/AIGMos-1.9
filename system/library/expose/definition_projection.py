@@ -1,5 +1,5 @@
 # deps: ["HC.CS"]
-# libs: ["ERROR", "REST"]
+# libs: ["ERROR", "REST", "SYMBOL_SYNTAX"]
 # target: CP
 """Explicit trusted local authoring projection; no arbitrary remote CS or paths."""
 import json
@@ -141,7 +141,7 @@ def tool_template(ref, target):
 
 def prompt_inventory(restricted, collection=None):
     """Project exact text leaves of the explicitly admitted prompt collections."""
-    from system.cm.q.chat import system_prompt_roots, system_prompt_reference
+    from system.lib.contracts.symbol_syntax import system_prompt_roots, system_prompt_reference
     result = set()
     for root in system_prompt_roots(collection):
         for ref in restricted("ls " + root + "*").require_success().value:
