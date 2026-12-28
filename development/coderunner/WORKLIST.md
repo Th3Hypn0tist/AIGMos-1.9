@@ -1,3 +1,25 @@
+# P0 — Remove remaining MCP/BOT legacy composition
+
+Status: OPEN; implementation next. Baseline: 3feb49a452f4b8e9e2b1a12b47f2cc9bf01d963d.
+
+## Evidence (local diagnostic report, 2026-12-28)
+STATE_MISSING: State entry does not exist: $jeeves_chat_mcp:input; CS.BASIC, get, invocation 42. REST_PATH also recorded, causal relationship unproven. MCP list_files previously completed successfully. Source audit found automatic composition removed from SITE/WebEngine, but existing BOT definitions and parent routines survive installation; local_parent_routine validates final Q, parent_run executes stored routine. Default Jeeves chat.cs is simply q #BOT:jeeves_chat $jeeves_chat:input. Exact local persisted caller remains to be verified.
+
+## Ordered implementation checklist
+- [ ] Inventory all readers/writers/validators/tests of BOT tools/mcp/tool_scope/mcp_scope and generated MCP stage bindings, including AIGMos.py local_chat_store, inventory, prepare_install, local_parent_routine, parent_run, SITE/definition projections, Q/QC and package definitions. Compare locked contracts before editing.
+- [ ] Identify actual persisted legacy artifacts by structure and provenance, not suffix alone: generated BOTs, input references, copied scopes, parent/stage routines, wrapper prompts, active selectors. Preserve legitimate user-created objects even if names resemble generated ones.
+- [ ] Implement explicit one-time cleanup using existing storage authority and validation; inventory and preserve user histories, original MCP definitions, prompts and custom routines; do not broaden permissions. Repair only verified generated bindings to canonical equivalents; ambiguous cases require operator resolution. No permanent migration fallback or legacy runtime path.
+- [ ] Remove redundant BOT tool grants/scope fields and their consumers where superseded by JIT, including installation defaults and editor controls; preserve role/AC authorization and locked contracts. Q resolves trusted dynamic systemprompt each invocation; QC accepts explicit scopes and arbitrary output, without chat admission or auxiliary BOT. Shared typed tool payload composition only.
+- [ ] Remove obsolete generators, handlers, selectors, validators, imports and fixtures; verify absence of live references. Never recreate $jeeves_chat_mcp:input as a workaround. Keep normal user-defined QC routines supported.
+- [ ] Verify default Jeeves routine remains q #BOT:jeeves_chat $jeeves_chat:input; optional explicit QC uses main input, e.g. qc #BOT:jeeves_chat:mcp_result #MCP:jeeves_chat $jeeves_chat:input, followed by Q only if deliberately composed. No automatic stage generation.
+- [ ] Update regression fixtures for clean install and upgraded persistent state, repeated cleanup safety, preserved histories, exact scope boundaries, denied grants, live prompt changes and actual provider tools payload. Do not execute tests autonomously.
+- [ ] Local manual acceptance: existing installation and fresh install; save MCP, send Jeeves message, verify actual tool call and result, no generated BOT or missing input, Errors report. Investigate REST_PATH separately if reproduced.
+- [ ] Update handover/contracts documentation; commit to coderunner; one-way backup complete changed MetaModule packages with source commit/blob IDs.
+
+Constraints: NO_LEGACY, NO_FALLBACK, NO_PARALLEL_MECHANISMS, NO_NEW_DEPENDENCIES, NO_AUTONOMOUS_TESTING, PRESERVE_LOCKED_CONTRACTS, PRESERVE_USER_DATA. AIGMos-1.9 is SSOT. No blanket suffix-based deletion, no silent grant expansion.
+
+---
+
 > **2026-12-28 JIT implementation:** [JIT_LOCAL_ACCEPTANCE.md](JIT_LOCAL_ACCEPTANCE.md) records source changes, explicit local migration and manual acceptance. No runtime tests executed. Native standalone role authority and AC ordered scope remain fail-closed; formal CW review pending.
 
 ## ACTIVE IMPLEMENTATION — 2026-12-28
