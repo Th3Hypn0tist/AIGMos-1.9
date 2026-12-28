@@ -51,6 +51,7 @@ class TER:
         self._once_serial = 0
         self._once_stack = ()
         self._once_trace = None
+        self._once_invocation = None
 
     def fail(self, code):
         self.errors.fail(code, "TER operation rejected", "HC.TER")
@@ -196,7 +197,10 @@ class TER:
         self._authorize(actor, "runner", runner)
         self.events.append((name, runner, routines[runner], actor))
 
-    def run_once(self, raw, read):
+    def routine_context(self):
+        return self._once_invocation
+
+    def run_once(self, raw, read, *, invocation=None):
         """Use the same command execution and deferred completion as TER.
 
         A symbol is resolved at admission; its ordered command list is detached
@@ -205,6 +209,8 @@ class TER:
         """
         raw = raw.strip()
         actor = self._actor()
+        if invocation is not None and self._once_invocation is not None:
+            self.fail("TER_ROUTINE_CYCLE")
         if len(self._once_stack) >= 32:
             self.fail("TER_ROUTINE_DEPTH")
         symbolic = raw.startswith(("&", "#", "$")) and not any(c.isspace() for c in raw)
@@ -222,7 +228,9 @@ class TER:
         stack = self._once_stack + (raw,)
         trace = self._once_trace if self._once_trace is not None else []
         job = {"routine": commands, "actor": actor, "stack": stack, "index": 0,
-               "trace": trace,
+               "trace": trace, "invocation": invocation if invocation is not None else (
+                   self._once_invocation[0] if self._once_invocation is not None else None),
+               "invocation_root": invocation is not None,
                "pending": None, "result": success(), "terminal": None}
         # Reserve capacity even across nested synchronous calls.
         if sum(1 for row in self.runners.values() if "once" in row) >= self.runner_capacity:
@@ -245,17 +253,26 @@ class TER:
             pending = job["pending"]
             if pending is None or pending.poll() is not None or pending.cancel() is True:
                 self.runners.pop(identity, None)
+                job["invocation"] = None
                 return True
             return False
 
         outcome = PendingOutcome({"status": "pending", "routine": raw if symbolic else "run"},
                                  lambda: job["terminal"], cancel)
         outcome.routine_trace = trace
+        def active_pending():
+            child = job['pending']
+            nested = getattr(child, 'active_pending', None)
+            return nested() if callable(nested) else child
+        outcome.active_pending = active_pending
         return outcome
 
     def _advance_once(self, job):
         previous, self._once_stack = self._once_stack, job["stack"]
         previous_trace, self._once_trace = self._once_trace, job["trace"]
+        previous_invocation = self._once_invocation
+        self._once_invocation = (job["invocation"], job["invocation_root"] and
+                                 job["index"] == len(job["routine"]) - 1) if job["invocation"] is not None else None
         try:
             pending = job["pending"]
             if pending is None:
@@ -278,8 +295,11 @@ class TER:
         except Error as error:
             job["terminal"] = failure(error)
         finally:
+            if job["terminal"] is not None:
+                job["invocation"] = None
             self._once_stack = previous
             self._once_trace = previous_trace
+            self._once_invocation = previous_invocation
 
     def trigger_step(self):
         for name in sorted(self.definitions[0]):

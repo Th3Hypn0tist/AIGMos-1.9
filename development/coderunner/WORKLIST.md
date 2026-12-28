@@ -1,3 +1,9 @@
+## 2026-12-28 — explicit parent routine ingress
+
+- [x] Selected BOT routine on q.send, existing TER nested stages, private literal delivery to ordered QC and final Q, queue exclusivity during parent, clear/cancel and live/trace projection. Runtime acceptance pending.
+- [x] Verify complete Jeeves Chat package source backup: 14/14 blob match, destination f3eb090af8c5b665f7fa55974c201c65fe62fea0.
+- [ ] Dedicated Chat Editor routine picker (owner can already edit BOT JSON), remaining legacy removal/event-runner trace and owner runtime acceptance.
+
 ## 2026-12-28 — declarative SITE popup implementation
 
 - [x] Declarative named popup destination on SITE button, actual projected target only, generic WebGUI popup binding, full-page or individual panel composition; replaced chat_actions and independent export access. Jeeves requires explicit `install jeeves_chat site`. Complete package backup to be verified separately.

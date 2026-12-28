@@ -1,3 +1,7 @@
+## 2026-12-28 — explicit parent routine ingress
+
+Selected BOT routine field now delegates q.send to existing TER. Parent must end in selected Q input; nested independent native and MCP QC stages get the immutable original prompt without changing shared input STATE. Current local implementation serializes composed turn against other Q/QC ingress. Existing owner validation and clear/cancel preserved. See TOOL_ROUTINE_COMPOSITION.md. Jeeves package backup verified 14 exact blobs at destination f3eb090af8c5b665f7fa55974c201c65fe62fea0. No tests run; local acceptance required.
+
 ## 2026-12-28 — declarative SITE popup implementation
 
 Jeeves now declares each popup button and independent Export target in .tmpl; existing installations must explicitly run `install jeeves_chat site` after update. Local edits remain protected. The old chat_actions mechanism is removed. Shared WebGUI bindPopup can attach to any trigger; WebEngine mounts the already admitted panel or existing whole-page layout without navigation. See SYMBOL_PROJECTION_CONSOLIDATION.md. No tests run. Package source backup must match current source commit and blobs.

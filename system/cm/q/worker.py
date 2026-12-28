@@ -265,7 +265,7 @@ class Worker:
         target, *refs = ordered_references(raw, minimum=2)
         plan = {"target": target}
         self._allowed(job, "start", profile, plan)
-        prompt = compose_prompts(refs, lambda ref: self._resolve(job, ref))
+        prompt = compose_prompts(refs, lambda ref: job.literal if ref == job.literal_ref else self._resolve(job, ref))
         system, tool_binding, local_dispatch = "", None, None
         if callable(self._ordered_start):
             selected = self._ordered_start(job, target)

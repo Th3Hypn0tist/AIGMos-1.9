@@ -2895,7 +2895,7 @@ def test_metamodule_chat_composition():
             result = {"request_id": request["request_id"], "model": profile["model"],
                       "digest": profile["digest"], "completion_tokens": 5,
                       "usage": {"prompt_eval_count": 40, "eval_count": 5}}
-            if request["messages"][0]["content"] == "mcp stage":
+            if request["messages"][0]["content"] == "mcp stage" or (request["messages"][0]["content"] == "composed stage" and len(request["tools"]) == 2):
                 assert len(request["tools"]) == 2
                 count = sum(row["role"] == "tool" for row in request["messages"])
                 if count:
@@ -3595,6 +3595,28 @@ def test_metamodule_chat_composition():
             check(call("get #BOT:mcpstage:result").require_success().value == "MCP results received",
                   "MCP routine did not return its loop result")
             check(call("get #BOT:mcpstage:chat").require_success().value == {}, "MCP stage wrote history")
+            parent_commands = ["run #R:system:bot:toolstage", "run #R:system:bot:mcpstage",
+                               "q #BOT:parent_fixture $parent_fixture:input"]
+            call("set &fixture.parent " + json.dumps(parent_commands)).require_success()
+            call("set #BOT:parent_fixture " + json.dumps({"root":"#BOT:parent_fixture",
+                "alias":"default","input":"$parent_fixture:input","role":"#ROLE:system:jeeves",
+                "routine":"&fixture.parent"})).require_success()
+            calls.clear()
+            with patch.object(Session, "rpc", rpc):
+                parent = call('q.send {"chat":"parent_fixture","prompt":"composed stage"}').require_success()
+                check(call('q.send {"chat":"parent_fixture","prompt":"overlap"}').is_failure(), "Overlapping parent admitted")
+                finish(parent)
+            check(parent.routine_trace == [parent_commands[0],
+                  "qc.e4b #BOT:toolstage:result $toolstage:input", parent_commands[1],
+                  "qc.e4b #BOT:mcpstage:result $mcpstage:input", parent_commands[2]],
+                  "Parent trace lost actual nested CS dispatch")
+            check(call("get #BOT:parent_fixture:chat").require_success().value["1"]["response"] == "Hello composed stage",
+                  "Parent Q did not complete original turn")
+            check(call("get $toolstage:input").require_success().value == "native stage" and
+                  call("get $mcpstage:input").require_success().value == "mcp stage",
+                  "Composed turn overwrote stage input symbols")
+            check([port for port, method in calls if method == "tools/call"] == [9997, 9999],
+                  "Parent failed to invoke selected MCP stage")
         finally:
             boot.close()
         boot = build(root, q_provider=providers)

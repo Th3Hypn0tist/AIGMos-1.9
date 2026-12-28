@@ -77,6 +77,9 @@ class QCService:
         self.chat_inventory = None  # selected local runtime definition reader
         self.chat_start = None
         self.chat_clear_prepare = None  # trusted selected history owner
+        self.local_parent_run = None
+        self.local_routine_context = None
+        self._parent = None
         self.ordered_start = None  # optional owner-selected BOT QC composition
         self.alias_profile = None
         self.alias_selection = None
@@ -195,9 +198,25 @@ class QCService:
             self._fail("Q_ARGUMENT")
         return matches[0]
 
+    def _parent_active(self):
+        if self._parent is not None and self._parent[2].poll() is not None:
+            self._parent = None
+        return self._parent
+
+    def _routine_context(self):
+        return self.local_routine_context() if callable(self.local_routine_context) else None
+
     def _runtime_enqueue(self, selector, prompt, *, literal=False, alias=None):
         identity, row = self._runtime_select(selector)
         selected = row["alias"]
+        invocation = self._routine_context()
+        if invocation is not None:
+            (owner, history, original), final = invocation
+            if not final or literal or identity != owner or row["history"] != history or prompt != row["input"]:
+                self._fail("Q_ARGUMENT")
+            prompt, literal = original, True
+        elif self._parent_active() is not None:
+            self._fail("Q_CAPACITY")
         if (alias is not None and selected != alias or selected not in self.aliases
                 or type(prompt) is not str or not prompt.strip()
                 or len(prompt.encode("utf-8")) > 262144):
@@ -218,7 +237,7 @@ class QCService:
         self._actors[number] = actor
         pending = PendingOutcome({"request_id": number, "status": "pending"},
                                  lambda: record["outcome"], lambda: self._cancel(number))
-        if self.local_chat_jobs is not None:
+        if self.local_chat_jobs is not None and invocation is None:
             self.local_chat_jobs[identity] = pending
         return pending
 
@@ -235,6 +254,8 @@ class QCService:
                 raise ValueError("Invalid chat request")
         except (ValueError, TypeError):
             self._fail("Q_ARGUMENT")
+        if self._routine_context() is not None:
+            self._fail("Q_ARGUMENT")
         if row["prompt"] == "/clear" and callable(self.chat_clear_prepare):
             identity, selected = self._runtime_select(row["chat"])
             target = selected["history"]
@@ -242,8 +263,17 @@ class QCService:
             publish = self.chat_clear_prepare(identity, target)
             if self._concurrent is not None:
                 self._concurrent._check_owner()
+            cancelled = None
+            parent = self._parent_active()
+            if parent is not None and parent[1] == target:
+                active = parent[2].active_pending()
+                if active is not None:
+                    cancelled = active.value.get("request_id")
+                if not parent[2].cancel():
+                    self._fail("Q_CANCEL")
+                self._parent = None
             for number in self.queue.history_jobs(target):
-                if not self._cancel(number):
+                if number != cancelled and not self._cancel(number):
                     self._fail("Q_CANCEL")
             publish().require_success()
             if self.local_chat_jobs is not None:
@@ -251,6 +281,21 @@ class QCService:
                     if binding["history"] == target:
                         self.local_chat_jobs.pop(name, None)
             return success({"cleared": target})
+        identity, selected = self._runtime_select(row["chat"])
+        if selected.get("routine") is not None:
+            prompt = row["prompt"]
+            if (not callable(self.local_parent_run) or type(prompt) is not str or not prompt.strip()
+                    or len(prompt.encode("utf-8")) > 262144):
+                self._fail("Q_ARGUMENT")
+            if self._parent_active() is not None or any(waiting or active is not None for _, waiting, active in self.queue.inventory()):
+                self._fail("Q_CAPACITY")
+            pending = self.local_parent_run(selected, prompt).require_success()
+            if not isinstance(pending, PendingOutcome):
+                self._fail("Q_ARGUMENT")
+            self._parent = (identity, selected["history"], pending)
+            if self.local_chat_jobs is not None:
+                self.local_chat_jobs[identity] = pending
+            return pending
         return self._runtime_enqueue(row["chat"], row["prompt"], literal=True)
 
     def _runtime_aliases(self, raw, context):
@@ -307,6 +352,10 @@ class QCService:
 
     def _handler(self, name, alias, chat=None):
         def run(raw, context):
+            invocation = self._routine_context()
+            if invocation is None and self._parent_active() is not None:
+                self._fail("Q_CAPACITY")
+            literal = literal_ref = None
             ordered = chat is None and name in ("qc", "qc." + alias) and alias in self.ordered_qc_aliases
             if ordered:
                 try:
@@ -315,6 +364,12 @@ class QCService:
                     if parts[0] == "#BOT" and (len(parts) < 2 or
                             (parts[1] != "SM" and (len(parts) < 3 or parts[2] in ("system", "chat")))):
                         raise ValueError("QC cannot publish a BOT declaration, selector or history")
+                    if invocation is not None and parts[0] == "#BOT" and parts[1] != "SM":
+                        stage = self.chat_inventory().get(parts[1])
+                        if stage is None or stage["alias"] != alias or stage.get("tools") and stage.get("mcp"):
+                            raise ValueError("Unselected independent tool stage")
+                        if stage["input"] in refs:
+                            literal_ref, literal = stage["input"], invocation[0][2]
                 except ValueError:
                     self._fail("Q_ARGUMENT")
             else:
@@ -342,7 +397,8 @@ class QCService:
             try:
                 if not self._allow(actor, "start", profile, {"target": target}):
                     self._fail("AC_DENIED")
-                number = self.queue.enqueue(name + " " + raw, actor, profile if dynamic or ordered else None)
+                number = self.queue.enqueue(name + " " + raw, actor, profile if dynamic or ordered else None,
+                                            literal=literal, literal_ref=literal_ref)
             except BaseException:
                 actor.close()
                 raise

@@ -508,13 +508,16 @@ def local_chat_row(identity, row, roles):
             or type(row) is not dict or not {"alias", "root", "input", "role"}.issubset(row)
             or set(row) - {"alias", "root", "input", "role", "prompt_scope",
                           "model_selection", "tool_scope", "mcp_scope", "history", "system_prompts",
-                          "tools", "mcp", "prompt_collection"}
+                          "tools", "mcp", "prompt_collection", "routine"}
             or not alias_name(row["alias"])
             or not bot_identity(identity) or row["root"] != "#BOT:" + identity
             or type(row["role"]) is not str or not row["role"].startswith("#ROLE:")
             or row["input"] != "$" + identity + ":input"
             or row.get("model_selection", "$" + identity + ":model") != "$" + identity + ":model"):
         raise ValueError("Invalid selected chat declaration")
+    if "routine" in row and (type(row["routine"]) is not str or len(row["routine"]) > 256
+            or not re.fullmatch(r"(?:&[A-Za-z0-9_.]+|#R:[A-Za-z0-9_.-]+)(?::[A-Za-z0-9_.-]+)*", row["routine"])):
+        raise ValueError("Invalid selected chat routine")
     for field, prefix in (("prompt_scope", "#P:"), ("tool_scope", "#T:"), ("mcp_scope", "#MCP:")):
         if field in row and row[field] != prefix + identity:
             raise ValueError("Chat scope must be instance-owned")
@@ -1361,6 +1364,20 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
         scope = BotCommandScope(state, errors) if q is not None and "#BOT" in config["state"]["bindings"] else None
         if q is not None:
             q.local_bot_scope = scope
+            if ter is not None:
+                def parent_run(row, prompt):
+                    from system.hc.cs.parser import parse_line
+                    ref = row["routine"]
+                    present, routine = state.get_entry(ref)
+                    if not present or type(routine) is not list or not routine:
+                        errors.fail("Q_CONFIG", "Selected chat routine missing", "Q")
+                    head, raw = parse_line(routine[-1])
+                    if head not in ("q", "q." + row["alias"]) or raw.split(None, 1) != [row["root"], row["input"]]:
+                        errors.fail("Q_CONFIG", "Chat routine must end with its selected Q input", "Q")
+                    return ter.run_once(ref, lambda address: (present, routine) if address == ref else state.get_entry(address),
+                                        invocation=(row["identity"], row["history"], prompt))
+                q.local_parent_run = parent_run
+                q.local_routine_context = ter.routine_context
         names = register(registry, errors, scope if scope is not None else state, ter, expose, writers=writers,
                          scoped_publish=scope.publish if scope is not None else None)
         register_expose(registry, errors, expose)

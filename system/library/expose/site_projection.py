@@ -614,6 +614,10 @@ class SiteProjection:
             job = self.jobs.get(alias)
             if job is None:
                 return success({"request_id": None, "live": None})
+            if callable(getattr(job, "active_pending", None)):
+                job = job.active_pending()
+            if job is None:
+                return success({"request_id": None, "live": None})
             number = job.value["request_id"]
             if job.poll() is not None:
                 return success({"request_id": number, "live": None})
@@ -623,11 +627,11 @@ class SiteProjection:
             ref = self.chats[alias]["history"] if alias is not None else self.symbols[address.split(":")[-2]]
             return self.restricted("cat " + ref)
         if operation == "routine_trace":
-            self._select(address, "?REST:panel:", (operation,))
+            alias, _ = self._select(address, "?REST:panel:", (operation,))
             selected = self._cs_trace
-            if selected is None or selected[0] != address:
+            outcome = selected[1] if selected is not None and selected[0] == address else self.jobs.get(alias)
+            if outcome is None or not hasattr(outcome, "routine_trace"):
                 return success({"commands": [], "pending": False})
-            outcome = selected[1]
             pending = isinstance(outcome, PendingOutcome) and outcome.poll() is None
             return success({"commands": list(outcome.routine_trace), "pending": pending})
         if operation == "execute":
@@ -860,6 +864,7 @@ class SiteProjection:
             if self.restricted("get " + chat["prompt_selection"]).require_success().value == ref:
                 raise ValueError("Unbind active prompt before deleting")
             return self.execute("delete " + ref)
+        self._cs_trace = None
         pending = self._submit_cs(alias, value, chat_only=True)
         if not isinstance(pending, PendingOutcome):
             if (self.runtime_chats and value == "/clear" and

@@ -42,3 +42,22 @@ This native example presupposes the named approved descriptor and role exist. Th
 
 ## Provisioning correction — 2026-12-28
 Owner regression reported `METAMODULE.chat_composition: TER_ROUTINE_MISSING`. Fresh temporary installations copy only `system/library/manifest.json` entries. The MCP routine and both stage prompts existed in the checkout but were omitted from the selection. Add all three exact paths and assert both imported stage routine/prompt resources before exercising TER. Existing native routine already selected. No TER/runtime change, fallback or autonomous test execution.
+
+## Implementation increment — explicit parent conversation routine
+
+- Selected BOT declaration may name an exact existing & or #R routine in optional routine field. q.send now delegates that explicit parent to the existing TER once-mode execution, with nested run stages. The parent must end in q #BOT:<owner> $<owner>:input (or its selected q.alias). This final Q receives the original immutable literal; no second scheduler and no automatic fallback to direct Q if the selected parent is missing or malformed. Unbound BOTs continue their ordinary direct Q admission.
+- Ordered QC under this parent receives the original literal for its explicitly named stage BOT input reference in the existing queue envelope. Ordinary stage references remain existing CS symbols. Stage aliases must match the stage BOT, and a stage cannot mix native and MCP selections. Stages independently execute their existing ToolTask flow and publish their selected results via existing QC; owner routines decide how to consume results using ordinary cp and admitted system-prompt references. No automatic copy into shared input slots, no inferred tool grant. The local queue serializes a composed turn against other Q/QC ingress while it runs, to avoid shared stage result races. The existing clear fence cancels the parent and its current child; real child live request and actual nested TER trace remain projected. No claim that real endpoints work before owner acceptance.
+- Jeeves package backup verified: source 9fdc388e202e0d75114d3f048d6808d380e7e436, destination Th3Hypn0tist/AIGMos-metamodules main f3eb090af8c5b665f7fa55974c201c65fe62fea0; 14 complete package files, exact blob comparison, zero differences. Explicit site upgrade needed after pull. No changed package in this parent-runtime increment.
+- Regression source exercises actual native/MCP stages and composed Q with unchanged stage input symbols; no autonomous runtime tests. Remaining legacy removal and event-runner trace, plus real MCP/Ollama owner acceptance.
+
+Example parent routine (after stage BOTs/aliases/selected MCP and native tools exist):
+
+```cs
+run #R:system:bot:toolstage
+run #R:system:bot:mcpstage
+cp #BOT:toolstage:result #BOT:jeeves_chat:tool_result
+cp #BOT:mcpstage:result #BOT:jeeves_chat:mcp_result
+q #BOT:jeeves_chat $jeeves_chat:input
+```
+
+Save the ordered array through the existing Routine Editor, then select that exact & routine in the BOT declaration's routine field using Chat Editor. A selected system prompt can reference the two own BOT result symbols. The user prompt is carried by the private existing Q queue, not persisted in the stage input slots. Do not select or claim endpoints not actually discovered.

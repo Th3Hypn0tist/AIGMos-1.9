@@ -575,7 +575,7 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
         input.value='';
       }catch(error){status.textContent=error.message;}
       finally{working=false;send.disabled=false;run.disabled=false;if(picker)picker.disabled=false;}
-      if(human)refreshTrace();else poll();
+      refreshTrace();if(!human)poll();
     }
     send.onclick=()=>submit(!spec.chat);run.onclick=()=>submit(true);
     input.onkeydown=event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();send.click();}};
