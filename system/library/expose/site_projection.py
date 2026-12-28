@@ -617,7 +617,8 @@ class SiteProjection:
             if inventory[name]:
                 raise ValueError("System or admitted runner source is read-only; explicit migration required")
             ref = name
-        elif name.startswith("&") and self._routine_name(name[1:]) and "-" not in name:
+        elif (name.startswith("&") and len(name) <= 129 and "-" not in name
+              and all(self._routine_name(part) for part in name[1:].split(":"))):
             ref = name
         else:
             raise ValueError("New routine requires &name")
