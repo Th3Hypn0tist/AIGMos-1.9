@@ -353,7 +353,9 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *, pre
                 ter.validate_routine(routine)
                 found, existing = state.get_entry(target)
                 if found and existing != routine:
-                    raise InstallDefinitionError("An explicit routine migration is required")
+                    raise InstallDefinitionError(
+                        "Existing routine differs; inspect with get " + target +
+                        " and migrate explicitly using set before reinstalling")
                 if not found:
                     missing.append(target)
                 staged[target] = routine

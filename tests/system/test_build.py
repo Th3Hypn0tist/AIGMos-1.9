@@ -3289,6 +3289,17 @@ def test_metamodule_chat_composition():
                   "View-only upgrade omitted native routine")
             check(call("install jeeves_chat").require_success().value["routines"] == 1,
                   "Native routine reinstall was not idempotent")
+            # Reinstall does not replace an explicitly edited routine.
+            edited_routine = ["get $fixture"]
+            call("set &jeeves_chat:chat " + json.dumps(edited_routine)).require_success()
+            rejected = call("install jeeves_chat")
+            check(rejected.is_failure() and "inspect with get &jeeves_chat:chat" in rejected.error.record["message"],
+                  "Routine mismatch did not identify explicit migration")
+            check(call("get &jeeves_chat:chat").require_success().value == edited_routine,
+                  "Install overwrote local routine")
+            call("set &jeeves_chat:chat " + json.dumps(
+                (package / "routines/chat.cs").read_text().splitlines())).require_success()
+            call("install jeeves_chat").require_success()
             check(call("get &jeeves_chat:chat").require_success().value ==
                   (package / "routines/chat.cs").read_text().splitlines(),
                   "Installed native routine differs from package")
