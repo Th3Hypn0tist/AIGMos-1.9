@@ -68,18 +68,50 @@ class Chat:
         for key, row in value.items():
             if (not key.isascii() or not key.isdigit() or len(key) > 12
                     or str(int(key)) != key or int(key) < 1
-                    or type(row) is not dict or set(row) != {"prompt", "response", "done"}
+                    or type(row) is not dict or not {"prompt", "response", "done"}.issubset(row)
+                    or not set(row).issubset({"prompt", "response", "done", "timestamp", "debug"})
                     or type(row["done"]) is not int or row["done"] != 1
                     or type(row["prompt"]) is not str or not row["prompt"].strip()
                     or type(row["response"]) is not str
                     or any(mark in row["response"].lower() for mark in ("<think>", "</think>"))):
                 raise ValueError("Invalid completed chat turn")
+            if "timestamp" in row and (type(row["timestamp"]) is not int or row["timestamp"] < 0):
+                raise ValueError("Invalid turn timestamp")
+            if "debug" in row:
+                Chat._debug(row["debug"])
         return value
+
+    @staticmethod
+    def _debug(debug):
+        if (type(debug) is not dict or set(debug) != {"streams", "omitted"}
+                or type(debug["omitted"]) is not int or debug["omitted"] < 0
+                or type(debug["streams"]) is not list or len(debug["streams"]) > 32):
+            raise ValueError("Invalid chat debug metadata")
+        for stage in debug["streams"]:
+            if (type(stage) is not dict or set(stage) != {"kind", "command", "status", "thinking", "response"}
+                    or stage["kind"] not in ("q", "qc")
+                    or stage["status"] not in ("ok", "error", "cancelled", "timeout", "rejected")
+                    or any(type(stage[key]) is not str or len(stage[key].encode("utf-8")) > 262144
+                           for key in ("command", "thinking", "response"))
+                    or (stage["kind"] == "q" and stage["response"])):
+                raise ValueError("Invalid chat debug stream")
+        return debug
 
     def messages(self, history, prompt):
         if (type(prompt) is not str or not prompt.strip()
                 or len(prompt.encode("utf-8")) > 262144):
             raise ValueError("Invalid chat prompt")
+        if self.root.startswith("#BOT:") and history:
+            # One compact model-facing text projection, with the system/role
+            # prompt still admitted separately by the worker. Metadata is never
+            # interpreted, and timestamps are not invented for existing turns.
+            lines = []
+            for key in sorted(history, key=int):
+                row = history[key]
+                stamp = str(row["timestamp"]) + " " if "timestamp" in row else ""
+                lines.append(stamp + ">Q< " + row["prompt"] + " >A< " + row["response"])
+            lines.append(">Q< " + prompt)
+            return [{"role": "user", "content": "\n".join(lines)}]
         messages = []
         for key in sorted(history, key=int):
             row = history[key]
@@ -88,7 +120,7 @@ class Chat:
         messages.append({"role": "user", "content": prompt})
         return messages
 
-    def append(self, history, prompt, response):
+    def append(self, history, prompt, response, *, timestamp=None, debug=None):
         if (type(response) is not str or not response.strip()
                 or len(response.encode("utf-8")) > 262144
                 or any(mark in response.lower() for mark in ("<think>", "</think>"))):
@@ -97,7 +129,22 @@ class Chat:
         key = str(max((int(k) for k in updated), default=0) + 1)
         if len(key) > 12:
             raise ValueError("Chat key exceeds bound")
-        updated[key] = {"prompt": prompt, "response": response, "done": 1}
+        row = updated[key] = {"prompt": prompt, "response": response, "done": 1}
+        if timestamp is not None:
+            if type(timestamp) is not int or timestamp < 0:
+                raise ValueError("Invalid turn timestamp")
+            row["timestamp"] = timestamp
+        if debug is not None:
+            self._debug(debug)
+            # Preserve the existing history bound and every previous turn.
+            # Omit whole excess debug stages explicitly, not partial strings.
+            row["debug"] = {"streams": [], "omitted": debug["omitted"] + len(debug["streams"])}
+            for stage in debug["streams"]:
+                row["debug"]["streams"].append(stage)
+                row["debug"]["omitted"] -= 1
+                if len(encode(updated).encode("ascii")) > 1048576:
+                    row["debug"]["streams"].pop()
+                    row["debug"]["omitted"] += 1
         if len(encode(updated).encode("ascii")) > 1048576:
             raise ValueError("Chat history exceeds bound")
         return updated, key

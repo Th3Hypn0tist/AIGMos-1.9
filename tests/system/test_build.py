@@ -2858,14 +2858,17 @@ def test_metamodule_chat_composition():
         def invoke(self, request, deadline):
             raise AssertionError("Unexpected structured inference")
         def chat(self, request, deadline):
-            if request["messages"][-1]["content"] in ("qc parity", "qc empty"):
-                assert request["role"]["system"] == (expected_system if request["messages"][-1]["content"] == "qc parity" else "")
+            payload = request["messages"][-1]["content"]
+            prompt_text = payload.rsplit("\n>Q< ", 1)[-1]
+            assert "private-debug" not in payload
+            if prompt_text in ("qc parity", "qc empty"):
+                assert request["role"]["system"] == (expected_system if prompt_text == "qc parity" else "")
                 assert len(request["messages"]) == 1
-            elif request["messages"][-1]["content"] == "inert capability text":
+            elif prompt_text == "inert capability text":
                 assert request["role"]["role_id"] == "coder_tools"
                 assert "#T:coder:shared_list" in request["role"]["system"]
-            elif request["messages"][-1]["content"] in ("coder-test", "discard"):
-                if request["messages"][-1]["content"] == "discard":
+            elif prompt_text in ("coder-test", "discard"):
+                if prompt_text == "discard":
                     clear_started.set()
                 assert request["role"]["role_id"] == "coder"
                 assert request["role"]["system"] == ""
@@ -2873,25 +2876,33 @@ def test_metamodule_chat_composition():
                 assert request["role"]["role_id"] == "jeeves"
             profile = request["profile"]
             assert self.check_pin(profile)
-            if request["messages"][-1]["content"] in ("next", "provider-next", "runner", "queued-a"):
+            if prompt_text in ("next", "provider-next", "runner", "queued-a"):
                 assert profile["model"] == "fixture:second" and profile["num_ctx"] == 8192
                 assert profile["max_tokens"] == 2048
-            if request["messages"][-1]["content"] in ("provider-next", "runner", "queued-a"):
+            if prompt_text in ("provider-next", "runner", "queued-a"):
                 assert profile["provider"] == "second" and profile["digest"] == other_digest
-            if request["messages"][-1]["content"] == "queued-a":
+            if prompt_text == "queued-a":
                 queued_a_started.set()
-            if request["messages"][-1]["content"] == "queued-b":
+            if prompt_text == "queued-b":
                 assert profile["model"] == "fixture" and profile["num_ctx"] == 4096
-            if request["messages"][-1]["content"] == "world":
+            if prompt_text == "world":
                 assert request["role"]["system"].endswith("MODE = fixture")
                 assert world_release.wait(8), "Pending-prompt inspection timed out"
-            if request["messages"][-1]["content"] == "after-migration":
+            if prompt_text == "after-migration":
                 assert expected_system and expected_system in request["role"]["system"]
             return {"request_id": request["request_id"], "model": profile["model"],
-                    "digest": profile["digest"], "text": "Hello " + request["messages"][-1]["content"],
+                    "digest": profile["digest"], "text": "Hello " + prompt_text,
                     "usage": {"prompt_eval_count": 40, "eval_count": 5, "eval_duration": 1000000000}}
 
-        def tool_turn(self, request, deadline):
+        def tool_turn(self, request, deadline, append=None):
+            result = self._tool_turn(request, deadline)
+            if request["profile"]["stream"]:
+                assert callable(append)
+                if result["text"] is not None:
+                    append("response", result["text"])
+            return result
+
+        def _tool_turn(self, request, deadline):
             profile = request["profile"]
             assert self.check_pin(profile)
             result = {"request_id": request["request_id"], "model": profile["model"],
@@ -3141,7 +3152,7 @@ def test_metamodule_chat_composition():
                     pending_status, pending_data = request(viewer + "live")
                     pending_frame = json.loads(pending_data)
                     check(pending_status == 200 and pending_frame["pending_prompt"] == "world"
-                          and pending_frame["history"] == {},
+                          and "history" not in pending_frame,
                           "Admitted prompt not projected before completion")
                 finally:
                     world_release.set()
@@ -3162,9 +3173,9 @@ def test_metamodule_chat_composition():
                 check(status == 200 and json.loads(payload)["1"]["response"] == "Hello world",
                       "Q history projection")
                 live_status, live_data = request(viewer + "live")
-                check(live_status == 200 and json.loads(live_data)["live"] is None
+                check(live_status == 200 and json.loads(live_data)["streams"] == []
                       and json.loads(live_data)["pending_prompt"] is None
-                      and json.loads(live_data)["history"] == json.loads(payload),
+                      and "history" not in json.loads(live_data),
                       "Terminal chat exposed a retained live stream")
                 check(request(export_route + "live")[0] != 200, "Actions acquired live stream access")
                 export_status, export_data = request(export_route + "history")
@@ -3664,8 +3675,12 @@ def test_metamodule_chat_composition():
                   "qc.e4b #BOT:toolstage:result $toolstage:input", parent_commands[1],
                   "qc.e4b #BOT:mcpstage:result $mcpstage:input", parent_commands[2]],
                   "Parent trace lost actual nested CS dispatch")
-            check(call("get #BOT:parent_fixture:chat").require_success().value["1"]["response"] == "Hello composed stage",
+            completed = call("get #BOT:parent_fixture:chat").require_success().value["1"]
+            check(completed["response"] == "Hello composed stage" and type(completed["timestamp"]) is int,
                   "Parent Q did not complete original turn")
+            check([row["response"] for row in completed["debug"]["streams"]] ==
+                  ["Listed shared memory", "MCP results received"],
+                  "Actual QC stream missing from parent chat debug metadata")
             check(call("get $toolstage:input").require_success().value == "native stage" and
                   call("get $mcpstage:input").require_success().value == "mcp stage",
                   "Composed turn overwrote stage input symbols")

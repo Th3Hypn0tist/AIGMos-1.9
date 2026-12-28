@@ -211,7 +211,7 @@ class QCService:
         selected = row["alias"]
         invocation = self._routine_context()
         if invocation is not None:
-            (owner, history, original), final = invocation
+            (owner, history, original, streams), final = invocation
             if not final or literal or identity != owner or row["history"] != history or prompt != row["input"]:
                 self._fail("Q_ARGUMENT")
             prompt, literal = original, True
@@ -228,7 +228,8 @@ class QCService:
             line = name + " " + row["root"] + " " + ("literal" if literal else prompt)
             number = self.queue.enqueue(line, actor, chat_id=identity,
                                         literal=prompt if literal else None,
-                                        history_owner=row["history"])
+                                        history_owner=row["history"],
+                                        routine_streams=streams if invocation is not None else None)
         except BaseException:
             actor.close()
             raise
@@ -241,8 +242,12 @@ class QCService:
         # to a second history or to the public serialized CS outcome.
         if literal:
             pending.chat_prompt = prompt
-        if self.local_chat_jobs is not None and invocation is None:
-            self.local_chat_jobs[identity] = pending
+        if self.local_chat_jobs is not None:
+            self._stream_receipt(record, pending, "q", name + " " + row["root"] +
+                                 " " + row["input"] if invocation is not None else name,
+                                 streams if invocation is not None else None)
+            if invocation is None:
+                self.local_chat_jobs[identity] = pending
         return pending
 
     def _runtime_chat(self, raw, context):
@@ -293,10 +298,12 @@ class QCService:
                 self._fail("Q_ARGUMENT")
             if self._parent_active() is not None or any(waiting or active is not None for _, waiting, active in self.queue.inventory()):
                 self._fail("Q_CAPACITY")
-            pending = self.local_parent_run(selected, prompt).require_success()
+            streams = {"items": [], "omitted": 0}
+            pending = self.local_parent_run(selected, prompt, streams).require_success()
             if not isinstance(pending, PendingOutcome):
                 self._fail("Q_ARGUMENT")
             pending.chat_prompt = prompt
+            pending.routine_streams = streams
             self._parent = (identity, selected["history"], pending)
             if self.local_chat_jobs is not None:
                 self.local_chat_jobs[identity] = pending
@@ -391,6 +398,10 @@ class QCService:
                            self.profiles.resolve(alias))
             except (ValueError, TypeError, KeyError):
                 self._fail("Q_CONFIG")
+            if ordered and invocation is not None:
+                # A chat-owned QC stage always captures native debug; its
+                # display policy may hide it but never changes inference.
+                profile = dict(profile, stream=True)
             if ordered:
                 identity = {key: profile[key] for key in ("provider", "model", "digest")}
                 actor = self.boundary.capture_ordered_qc(name, self.resource("model", identity), target, refs)
@@ -412,6 +423,8 @@ class QCService:
             self._actors[number] = actor
             pending = PendingOutcome({"request_id": number, "status": "pending"},
                                      lambda: record["outcome"], lambda: self._cancel(number))
+            if ordered and invocation is not None and self.local_chat_jobs is not None:
+                self._stream_receipt(record, pending, "qc", name + " " + raw, invocation[0][3])
             if chat is not None and self.local_chat_jobs is not None:
                 self.local_chat_jobs[alias] = pending
             return pending
@@ -452,9 +465,26 @@ class QCService:
         outcome.require_success()
         return success(value)
 
+    def _stream_receipt(self, record, pending, kind, command, streams):
+        # Only the selected local chat's existing pending receipt holds debug
+        # data. Nothing is serialized into CS outcomes or STATE history.
+        pending.stream_kind, pending.stream_command = kind, command
+        record["stream_receipt"] = pending
+        if streams is not None:
+            items = streams["items"]
+            if len(items) >= 32:
+                items.pop(0)
+                streams["omitted"] += 1
+            items.append(pending)
+
     def _complete(self, number, outcome, status):
-        self._drop_live(number)
         record = self._records[number]
+        pending = record.pop("stream_receipt", None)
+        live = self._live.get(number)
+        if pending is not None:
+            pending.stream_frame = live[0].snapshot() if live is not None else None
+            pending.stream_status = status
+        self._drop_live(number)
         record["outcome"], record["status"] = outcome, status
         self._actors.pop(number).close()
         self._completed.append(number)
@@ -496,10 +526,12 @@ class QCService:
 
     def _open_live(self, job, profile, plan):
         from system.cm.q.live import Live
-        if job.number in self._live or not self._allow(job.context, "submit", profile, plan):
+        ordered = job.family == "qc" and job.alias in self.ordered_qc_aliases
+        if job.number in self._live or not self._allow(job.context, "submit", profile, plan, ordered=ordered):
             self._fail("AC_DENIED")
-        live = Live(profile["think"] and profile["view_thinking"])
-        self._live[job.number] = (live, dict(profile), dict(plan))
+        local_view = "stream_receipt" in self._records[job.number]
+        live = Live(profile["think"] and (local_view or profile["view_thinking"]))
+        self._live[job.number] = (live, dict(profile), dict(plan), ordered)
         return live
 
     def _drop_live(self, number):
@@ -513,10 +545,10 @@ class QCService:
         if row is None:
             return success({"request_id": number, "status": record["status"],
                             "live": None})
-        live, profile, plan = row
+        live, profile, plan, ordered = row
         actor = self._actors[number]
         target = self.resource("target", plan["target"])
-        if (not self._allow(actor, "submit", profile, plan)
+        if (not self._allow(actor, "submit", profile, plan, ordered=ordered)
                 or not actor.authorize("read", target)
                 or (self.chat_inventory is None and not self.boundary.authorize_resource("read", target))):
             self._fail("AC_DENIED")

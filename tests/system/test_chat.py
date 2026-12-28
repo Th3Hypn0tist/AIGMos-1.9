@@ -121,6 +121,12 @@ def test_bot_history_binding():
             raise AssertionError("Invalid system prompt binding accepted")
     assert binding.append({}, "hello", "world")[0] == {
         "1": {"prompt": "hello", "response": "world", "done": 1}}
+    debug = {"streams": [{"kind": "qc", "command": "qc $result $input", "status": "ok",
+                          "thinking": "private-debug", "response": "tool-stage-output"}], "omitted": 0}
+    history, _ = binding.append({}, "hello", "world", timestamp=1790000000, debug=debug)
+    assert binding.history(history)["1"]["debug"] == debug
+    assert binding.messages(history, "next") == [
+        {"role": "user", "content": "1790000000 >Q< hello >A< world\n>Q< next"}]
     for root, history in (("#BOT:SM", None), ("#BOT:sm", None),
                           ("#BOT:jeeves:child", None), ("#BOT:jeeves", "$Q:jeeves:ch"),
                           ("#BOT:jeeves", "#BOT:SM:chat"),

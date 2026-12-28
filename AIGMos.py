@@ -508,7 +508,7 @@ def local_chat_row(identity, row, roles):
             or type(row) is not dict or not {"alias", "root", "input", "role"}.issubset(row)
             or set(row) - {"alias", "root", "input", "role", "prompt_scope",
                           "model_selection", "tool_scope", "mcp_scope", "history", "system_prompts",
-                          "tools", "mcp", "prompt_collection", "routine"}
+                          "tools", "mcp", "prompt_collection", "routine", "stream_view"}
             or not alias_name(row["alias"])
             or not bot_identity(identity) or row["root"] != "#BOT:" + identity
             or type(row["role"]) is not str or not row["role"].startswith("#ROLE:")
@@ -518,6 +518,14 @@ def local_chat_row(identity, row, roles):
     if "routine" in row and (type(row["routine"]) is not str or len(row["routine"]) > 256
             or not re.fullmatch(r"(?:&[A-Za-z0-9_.]+|#R:[A-Za-z0-9_.-]+)(?::[A-Za-z0-9_.-]+)*", row["routine"])):
         raise ValueError("Invalid selected chat routine")
+    stream_view = row.get("stream_view", {"response": "live", "thinking": "live", "qc": "live",
+                                         "thinking_auto_close": True, "qc_auto_close": True})
+    if (type(stream_view) is not dict or set(stream_view) !=
+            {"response", "thinking", "qc", "thinking_auto_close", "qc_auto_close"}
+            or stream_view["response"] not in ("live", "after")
+            or any(stream_view[key] not in ("live", "after", "hidden") for key in ("thinking", "qc"))
+            or any(type(stream_view[key]) is not bool for key in ("thinking_auto_close", "qc_auto_close"))):
+        raise ValueError("Invalid chat stream presentation")
     for field, prefix in (("prompt_scope", "#P:"), ("tool_scope", "#T:"), ("mcp_scope", "#MCP:")):
         if field in row and row[field] != prefix + identity:
             raise ValueError("Chat scope must be instance-owned")
@@ -550,6 +558,7 @@ def local_chat_row(identity, row, roles):
                    prompt_scope=scope, history=row.get("history"), system_prompts=row.get("system_prompts", ()),
                    collection=row.get("prompt_collection"))
     return binding, dict(row, role=role_ref, identity=identity, history=binding.target,
+                        stream_view=dict(stream_view),
                         prompt_selection=selection, label=role["role_id"].title(),
                         role_name=role["role_id"], model_selection="$" + identity + ":model")
 
@@ -1051,7 +1060,12 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
             if not set(native).issubset(grants):
                 raise ValueError("Unadmitted native tool reference")
             rows = q.local_tool_rows(identity, native)
-            root_definition = encode(list(q.local_bot_definition(identity)))
+            def execution_definition():
+                present, raw = q.local_bot_definition(identity)
+                if type(raw) is not dict:
+                    raise ValueError("Invalid BOT definition")
+                return encode([present, {key: value for key, value in raw.items() if key != "stream_view"}])
+            root_definition = execution_definition()
             mcp_defs, sessions = {}, {}
             operation_deadline = time.monotonic() + profile["timeout_seconds"]
             for ref in connections:
@@ -1105,9 +1119,8 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
             if len(system.encode("utf-8")) > 32768:
                 raise ValueError("Expanded system prompt exceeds bound")
             if refs:
-                profile["stream"] = False
                 def current_rows():
-                    if (encode(list(q.local_bot_definition(identity))) != root_definition
+                    if (execution_definition() != root_definition
                             or q.local_chat_resolve(identity)[0].digest != binding.digest):
                         raise ValueError("BOT definition or role changed")
                     if (read(binding.prompt_selection) != selector_entry
@@ -1365,7 +1378,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
         if q is not None:
             q.local_bot_scope = scope
             if ter is not None:
-                def parent_run(row, prompt):
+                def parent_run(row, prompt, streams):
                     from system.hc.cs.parser import parse_line
                     ref = row["routine"]
                     present, routine = state.get_entry(ref)
@@ -1375,7 +1388,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                     if head not in ("q", "q." + row["alias"]) or raw.split(None, 1) != [row["root"], row["input"]]:
                         errors.fail("Q_CONFIG", "Chat routine must end with its selected Q input", "Q")
                     return ter.run_once(ref, lambda address: (present, routine) if address == ref else state.get_entry(address),
-                                        invocation=(row["identity"], row["history"], prompt))
+                                        invocation=(row["identity"], row["history"], prompt, streams))
                 q.local_parent_run = parent_run
                 q.local_routine_context = ter.routine_context
         names = register(registry, errors, scope if scope is not None else state, ter, expose, writers=writers,

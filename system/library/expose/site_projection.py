@@ -169,7 +169,8 @@ class SiteProjection:
                                            "prompts": False,
                                            "model_selector": all(callable(fn) for fn in
                                                (self.models, self.model_profile, self.model_select)),
-                                           "provider_editor": False}
+                                           "provider_editor": False,
+                                           "stream_settings": self.runtime_chats and kind == "chat_settings"}
         # A trigger advertises only an explicitly declared, actually admitted
         # destination. Missing runtime capability never becomes a grant.
         for panels in projectors.values():
@@ -241,6 +242,8 @@ class SiteProjection:
                 if local and kind == "chat_settings" and operation == "providers":
                     return alias, operation
                 if local and kind == "chat_settings" and operation == "model_select":
+                    return alias, operation
+                if local and self.runtime_chats and kind == "chat_settings" and operation == "stream_settings":
                     return alias, operation
                 if local and kind == "chat_settings" and operation.startswith(("models-", "catalog-")):
                     return alias, operation
@@ -609,31 +612,55 @@ class SiteProjection:
         if operation == "routines" or operation.startswith("routine-"):
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             return self._routine_read(operation)
+        if operation == "stream_settings":
+            alias, _ = self._select(address, "?REST:panel:", (operation,))
+            return success(self.chats[alias]["stream_view"])
         if operation == "live":
             alias, _ = self._select(address, "?REST:panel:", (operation,))
-            # Read the canonical history and the admitted in-flight receipt in
-            # one owner-thread projection. No intermediate STATE history row.
-            history = self.restricted("cat " + self.chats[alias]["history"]).require_success().value
-            frame = {"request_id": None, "live": None, "history": history, "pending_prompt": None}
+            policy = self.chats[alias]["stream_view"]
+            frame = {"streams": [], "pending_prompt": None, "stream_view": policy, "omitted": 0}
             receipt = self.jobs.get(alias)
-            if receipt is None or receipt.poll() is not None:
+            if receipt is None:
                 return success(frame)
-            frame["pending_prompt"] = getattr(receipt, "chat_prompt", None)
-            child = receipt.active_pending() if callable(getattr(receipt, "active_pending", None)) else receipt
-            if child is None:
+            outcome = receipt.poll()
+            if outcome is not None and not outcome.is_failure():
+                # Completed Q already published the sole chat JSON record.
                 return success(frame)
-            number = child.value.get("request_id")
-            if number is None:
-                return success(frame)
-            frame["request_id"] = number
-            if child.poll() is not None:
-                # The final Q child may have committed before TER closes its
-                # parent. Do not project the same prompt a second time.
-                if getattr(child, "chat_prompt", None) is not None:
+            if outcome is None:
+                frame["pending_prompt"] = getattr(receipt, "chat_prompt", None)
+                child = receipt.active_pending() if callable(getattr(receipt, "active_pending", None)) else receipt
+                if child is not None and child.poll() is not None and getattr(child, "chat_prompt", None) is not None:
                     frame["pending_prompt"] = None
-                return success(frame)
-            snapshot = self.restricted("q.live " + str(number)).require_success().value
-            frame["live"] = snapshot["live"]
+                    if not child.poll().is_failure():
+                        return success(frame)
+            group = getattr(receipt, "routine_streams", {"items": [receipt], "omitted": 0})
+            frame["omitted"] = group["omitted"]
+            for pending in group["items"]:
+                kind = getattr(pending, "stream_kind", None)
+                if kind not in ("q", "qc") or (kind == "qc" and policy["qc"] == "hidden"):
+                    continue
+                number = pending.value["request_id"]
+                done = pending.poll() is not None
+                if done:
+                    live = getattr(pending, "stream_frame", None)
+                    status = getattr(pending, "stream_status", "complete")
+                elif kind == "qc" and policy["qc"] == "after":
+                    continue
+                else:
+                    snapshot = self.restricted("q.live " + str(number)).require_success().value
+                    live, status = snapshot["live"], snapshot["status"]
+                if live is None:
+                    continue
+                thinking, response = live["thinking"], live["response"]
+                if kind == "q":
+                    if policy["thinking"] == "hidden" or (policy["thinking"] == "after" and not done):
+                        thinking = ""
+                    # Completed Q response belongs exclusively to canonical history.
+                    if done or policy["response"] == "after":
+                        response = ""
+                if thinking or response:
+                    frame["streams"].append({"request_id": number, "kind": kind, "command": pending.stream_command,
+                                             "status": status, "done": done, "thinking": thinking, "response": response})
             return success(frame)
         if operation == "symbol":
             alias, _ = self._select(address, "?REST:panel:", (operation,))
@@ -792,7 +819,7 @@ class SiteProjection:
 
     def write(self, address, value):
         alias, operation = self._select(address, "#REST:panel:", (
-            "execute", "send", "routine_save", "routine_delete", "prompt_save", "prompt_delete", "prompt_bind", "prompt_collection", "model_select",
+            "execute", "send", "routine_save", "routine_delete", "prompt_save", "prompt_delete", "prompt_bind", "prompt_collection", "model_select", "stream_settings",
             "tool_save", "tool_delete", "tool_bind", "tool_unbind",
             "mcp_save", "mcp_delete", "mcp_discover", "mcp_bind", "mcp_unbind", "symbol_save", "symbol_delete"))
         if operation in ("symbol_save", "symbol_delete"):
@@ -824,6 +851,11 @@ class SiteProjection:
         if operation.startswith(("tool_", "mcp_")):
             mode, verb = operation.split("_", 1)
             return self._definition_write(alias, mode, verb, value)
+        if operation == "stream_settings":
+            root = self.chats[alias]["root"]
+            declaration = self.restricted("get " + root).require_success().value
+            # Reuse the BOT declaration's existing validated publication path.
+            return self.execute("set " + root + " " + json.dumps(dict(declaration, stream_view=value), ensure_ascii=True))
         if operation == "model_select":
             if not callable(self.model_select) or (not self.runtime_chats and self._status(alias) == "pending"):
                 raise ValueError("Unselected model selector or chat busy")

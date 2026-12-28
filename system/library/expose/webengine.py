@@ -480,61 +480,84 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
   }
   if(spec.kind==='symbolviewer'){
     const view=document.createElement('div');slot.classList.add('wg-symbolviewer');view.className='wg-conversation-log';view.setAttribute('role','log');slot.append(view);
-    const history=document.createElement('div'),pending=document.createElement('div');view.append(history,pending);
-    const live=document.createElement('div'),thinking=document.createElement('details'),summary=document.createElement('summary');
-    const thoughts=document.createElement('pre'),answer=document.createElement('div');
-    summary.textContent='Thinking';thinking.className='wg-thinking';thinking.append(summary,thoughts);thinking.hidden=true;
-    live.append(thinking,answer);if(spec.live)view.append(live);
-    let last='',lastPrompt=null,busy=false,again=false,requestId=null,previousThinking='',previousResponse='',thinkingActive=false,wasPending=false;
+    const history=document.createElement('div'),pending=document.createElement('div'),debug=document.createElement('div'),answer=document.createElement('div');
+    view.append(history,pending);if(spec.live)view.append(debug,answer);
+    const panels=new Map(),notice=document.createElement('small');debug.append(notice);
+    let last='',lastPrompt=null,busy=false,again=false,lastAnswer='';
     function message(name,value){
       const entry=document.createElement('div'),title=document.createElement('strong'),body=document.createElement('div');
       entry.className='wg-message';entry.dataset.speaker=name==='You'?'user':'assistant';
       title.textContent=name;renderMessage(body,value);entry.append(title,body);return entry;
     }
-    function finishThinking(){if(thinkingActive){thinking.open=false;thinkingActive=false;}}
-    function resetThinking(){
-      previousThinking=previousResponse='';thoughts.textContent='';answer.replaceChildren();
-      thinking.hidden=true;thinking.open=false;thinkingActive=false;
+    function streamPanel(host,row,policy){
+      const box=document.createElement('details'),title=document.createElement('summary'),thoughts=document.createElement('pre'),result=document.createElement('pre');
+      box.className='wg-thinking';title.textContent=row.kind==='qc'?row.command:'Thinking';
+      box.append(title,thoughts,result);host.append(box);
+      const autoClose=row.kind==='qc'?policy.qc_auto_close:policy.thinking_auto_close;
+      const finished=row.done||(row.kind==='q'&&Boolean(row.response));
+      box.open=!finished||!autoClose;
+      return {box,thoughts,result,finished};
+    }
+    function fillPanel(panel,row){
+      panel.thoughts.hidden=!row.thinking;
+      if(panel.thoughts.textContent!==row.thinking)panel.thoughts.textContent=row.thinking;
+      const output=row.kind==='qc'?row.response:'';
+      panel.result.hidden=!output;if(panel.result.textContent!==output)panel.result.textContent=output;
+    }
+    function storedDebug(host,row,policy){
+      if(!row.debug||!policy)return;
+      for(const stage of row.debug.streams){
+        if(stage.kind==='q'&&(policy.thinking==='hidden'||!stage.thinking))continue;
+        if(stage.kind==='qc'&&policy.qc==='hidden')continue;
+        const item={...stage,done:true};fillPanel(streamPanel(host,item,policy),item);
+      }
+      if(row.debug.omitted&&policy.qc!=='hidden'){
+        const note=document.createElement('small');note.textContent=row.debug.omitted+' stream(s) omitted by the history limit';host.append(note);
+      }
     }
     function refreshLive(frame){
-      const active=frame.pending_prompt!==null;
-      if((active&&!wasPending)||(frame.request_id!==null&&frame.request_id!==requestId)){
-        resetThinking();
+      const policy=frame.stream_view,seen=new Set();let response='';
+      notice.textContent=frame.omitted?frame.omitted+' earlier stream(s) omitted by the debug limit':'';
+      for(const row of frame.streams){
+        if(row.kind==='q')response=row.response;
+        if(!row.thinking&&row.kind==='q')continue;
+        const id=row.request_id;seen.add(id);
+        let panel=panels.get(id);
+        const autoClose=row.kind==='qc'?policy.qc_auto_close:policy.thinking_auto_close;
+        const finished=row.done||(row.kind==='q'&&Boolean(row.response));
+        if(!panel){
+          panel=streamPanel(debug,row,policy);panels.set(id,panel);
+        }else if(!panel.finished&&finished&&autoClose){
+          panel.box.open=false;
+        }
+        panel.finished=finished;fillPanel(panel,row);
       }
-      if(frame.request_id!==null)requestId=frame.request_id;
-      wasPending=active;
-      const data=frame.live;
-      if(!data){finishThinking();answer.replaceChildren();return;}
-      if(data.thinking&&data.thinking!==previousThinking){
-        thoughts.textContent=data.thinking;thinking.hidden=false;
-        if(!thinkingActive&&!data.response){thinkingActive=true;thinking.open=true;}
-      }
-      if(data.response!==previousResponse){
-        if(data.response)finishThinking();
-        answer.replaceChildren();if(data.response)answer.append(message(spec.role,data.response));
-      }
-      previousThinking=data.thinking;previousResponse=data.response;
+      for(const [id,panel] of panels)if(!seen.has(id)){panel.box.remove();panels.delete(id);}
+      if(response!==lastAnswer){lastAnswer=response;answer.replaceChildren();if(response)answer.append(message(spec.role,response));}
     }
     async function refresh(){
       if(busy){again=true;return;}busy=true;
       try{
-        const frame=spec.live?await request('live'):null;
-        const data=frame?frame.history:await request('symbol'),serial=JSON.stringify(data);
-        const atEnd=view.scrollHeight-view.scrollTop-view.clientHeight<48,scrollTop=view.scrollTop;
+        let data=await request('symbol'),frame=spec.live?await request('live'):null;
+        const prompt=frame?.pending_prompt??null;
+        // A terminal receipt can close between these two reads. Re-read only
+        // the authoritative history before removing its pending projection.
+        if(lastPrompt!==null&&prompt===null)data=await request('symbol');
+        const serial=JSON.stringify([data,frame?.stream_view]),atEnd=view.scrollHeight-view.scrollTop-view.clientHeight<48,scrollTop=view.scrollTop;
         if(serial!==last){
           last=serial;history.replaceChildren();
           for(const key of Object.keys(data).sort((a,b)=>Number(a)-Number(b))){
-            history.append(message('You',data[key].prompt),message(spec.role,data[key].response));
+            const row=data[key];history.append(message('You',row.prompt));
+            storedDebug(history,row,frame?.stream_view);history.append(message(spec.role,row.response));
           }
         }
-        const prompt=frame?.pending_prompt??null;
         if(prompt!==lastPrompt){
           lastPrompt=prompt;pending.replaceChildren();
           if(prompt!==null)pending.append(message('You',prompt));
         }
         if(frame)refreshLive(frame);
         view.scrollTop=atEnd?view.scrollHeight:scrollTop;
-      }catch(error){history.replaceChildren(document.createTextNode(error.message));last='';pending.replaceChildren();lastPrompt=null;finishThinking();answer.replaceChildren();}
+      }catch(error){history.replaceChildren(document.createTextNode(error.message));last='';pending.replaceChildren();lastPrompt=null;answer.replaceChildren();lastAnswer='';}
       finally{busy=false;if(again){again=false;refresh();}}
     }
     if(spec.live)document.addEventListener('aigmos-chat-admitted',refresh);
@@ -640,6 +663,29 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
     box.append(summary);settings.append(box);editorLink(box,summary.textContent);
     box.ontoggle=()=>{if(box.open){box.ontoggle=null;mountScopedEditor(box,request,mode);}};
   }
+  if(spec.stream_settings){
+    const box=document.createElement('details'),title=document.createElement('summary'),note=document.createElement('p'),save=document.createElement('button');
+    box.className='wg-settings-section';box.open=true;title.textContent='Chat streams';box.append(title);
+    const fields={};
+    for(const [key,label,choices] of [['response','Chat answer',['live','after']],['thinking','Thinking',['live','after','hidden']],['qc','QC routine debug',['live','after','hidden']]]){
+      const control=document.createElement('select'),line=document.createElement('label');
+      control.className='wg-select';control.append(...choices.map(value=>new Option({live:'Live',after:'After completion',hidden:'Hidden'}[value],value)));
+      line.className='wg-field';line.textContent=label;line.append(control);box.append(line);fields[key]=control;
+    }
+    for(const [key,label] of [['thinking_auto_close','Close thinking automatically'],['qc_auto_close','Close QC debug automatically']]){
+      const control=document.createElement('input'),line=document.createElement('label');control.type='checkbox';
+      line.append(control,document.createTextNode(label));box.append(line);fields[key]=control;
+    }
+    save.className='wg-button';save.textContent='Apply chat stream settings';save.disabled=true;note.setAttribute('role','status');box.append(save,note);settings.append(box);
+    async function readStreams(){try{const data=await request('stream_settings');for(const [key,control] of Object.entries(fields)){
+      if(control.type==='checkbox')control.checked=data[key]===true;else control.value=data[key];}save.disabled=false;
+      }catch(error){note.textContent=error.message;}}
+    save.onclick=async()=>{save.disabled=true;try{
+      await request('stream_settings',Object.fromEntries(Object.entries(fields).map(([key,control])=>[key,control.type==='checkbox'?control.checked:control.value])));
+      note.textContent='Saved for this chat.';document.dispatchEvent(new Event('aigmos-chat-admitted'));
+    }catch(error){note.textContent=error.message;}finally{save.disabled=false;}};
+    readStreams();
+  }
   if(spec.model_selector){
     const box=document.createElement('details'), summary=document.createElement('summary');
     const panel=document.createElement('div'), list=document.createElement('div'), search=document.createElement('input');
@@ -648,12 +694,13 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
     const ctx=document.createElement('input'), budget=document.createElement('input'), apply=document.createElement('button');
     const ctxLabel=document.createElement('label'), budgetLabel=document.createElement('label'), optionNote=document.createElement('p');
     const sampling={},flags={};
-    for(const [key,title] of [['stream','Stream response'],['think','Thinking'],['view_thinking','Show thinking stream']]){
+    for(const [key,title] of (spec.stream_settings?[['stream','Native stream transport'],['think','Model thinking']]:[['stream','Stream response'],['think','Thinking'],['view_thinking','Show thinking stream']])){
       const label=document.createElement('label'),input=document.createElement('input');
       input.type='checkbox';label.append(input,document.createTextNode(title));flags[key]={input,label};
     }
     function syncFlags(){
-      const show=flags.view_thinking.input;
+      const show=flags.view_thinking?.input;
+      if(!show)return;
       show.disabled=working||!flags.stream.input.checked||!flags.think.input.checked;
       if(!flags.stream.input.checked||!flags.think.input.checked)show.checked=false;
     }
@@ -740,6 +787,7 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
           params[key]=val;
         }
         const streamFlags=Object.fromEntries(Object.entries(flags).map(([key,row])=>[key,row.input.checked]));
+        if(spec.stream_settings)streamFlags.view_thinking=false;
         await request('model_select',{provider:alias,model,num_ctx:capacity,max_tokens:max,...params,...streamFlags});
         showSelected({...selected,...streamFlags,provider:alias,model,capacity,max_tokens:max,sampling:params,presence_penalty:params.presence_penalty??0});
         meter.hidden=true;context.textContent='Context: unknown';

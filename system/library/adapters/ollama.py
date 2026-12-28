@@ -325,9 +325,12 @@ class Ollama:
     def stream_chat(self, request, deadline, append):
         """Consume actual Ollama NDJSON fragments, never synthesize thinking."""
         payload = self._chat_payload(request, True)
+        return self._chat_result(request, self._stream_reply(payload, deadline, append, tools=False))
+
+    def _stream_reply(self, payload, deadline, append, *, tools):
         if not callable(append) or self._clock() >= deadline:
             raise ValueError("Invalid Ollama stream admission")
-        parts, final = [], None
+        parts, calls, final = [], [], None
         sizes = {"response": 0, "thinking": 0}
 
         def consume(frame):
@@ -339,9 +342,15 @@ class Ollama:
             message = frame.get("message")
             if message is None and frame["done"]:
                 message = {"role": "assistant", "content": ""}
-            if (type(message) is not dict or message.get("role") != "assistant"
-                    or message.get("tool_calls")):
+            if type(message) is not dict or message.get("role") != "assistant":
                 raise ValueError("Invalid Ollama stream message")
+            offered = message.get("tool_calls", [])
+            if offered:
+                if not tools or type(offered) is not list or len(offered) != 1 or calls:
+                    raise ValueError("One complete tool call per stream round required")
+                calls.extend(offered)
+            elif offered not in (None, []):
+                raise ValueError("Invalid Ollama stream tool calls")
             for key, kind in (("thinking", "thinking"), ("content", "response")):
                 fragment = message.get(key, "")
                 if type(fragment) is not str:
@@ -355,14 +364,17 @@ class Ollama:
                     parts.append(fragment)
                 append(kind, fragment)
             if frame["done"]:
-                final = dict(frame, message={"role": "assistant", "content": "".join(parts)})
+                message = {"role": "assistant", "content": "".join(parts)}
+                if calls:
+                    message["tool_calls"] = calls
+                final = dict(frame, message=message)
 
         self._transport("/api/chat", payload, deadline, consume)
         if self._clock() >= deadline or final is None:
             raise ValueError("Incomplete Ollama stream")
-        return self._chat_result(request, final)
+        return final
 
-    def tool_turn(self, request, deadline):
+    def tool_turn(self, request, deadline, append=None):
         """One native /api/chat turn; only the shared ToolTask executes calls."""
         from system.lib.structured import check_schema
         profile, role = request["profile"], request["role"]
@@ -371,7 +383,8 @@ class Ollama:
         if (type(number) is not int or number < 1
                 or profile.get("provider") != self._provider_alias
                 or digest is None or _normalized(digest) != digest
-                or profile.get("stream") is not False
+                or type(profile.get("stream")) is not bool
+                or profile["stream"] != callable(append)
                 or type(profile.get("think")) is not bool
                 or type(profile.get("view_thinking")) is not bool
                 or type(role.get("system")) is not str
@@ -428,7 +441,7 @@ class Ollama:
                 {"type": "function", "function": {"index": 0, "name": call["name"],
                                                    "arguments": call["arguments"]}}]},
                 {"role": "tool", "tool_name": call["name"], "content": result["content"]}])
-        payload = {"model": profile["model"], "stream": False, "think": profile["think"],
+        payload = {"model": profile["model"], "stream": profile["stream"], "think": profile["think"],
                    "messages": wire, "options": {"num_ctx": profile["num_ctx"],
                    "num_predict": profile["max_tokens"],
                    "presence_penalty": profile.get("presence_penalty", 0)}}
@@ -438,7 +451,8 @@ class Ollama:
         elif "schema" in role:
             check_schema(role["schema"])
             payload["format"] = role["schema"]
-        response = self._call("/api/chat", payload, deadline)
+        response = (self._stream_reply(payload, deadline, append, tools=True) if profile["stream"]
+                    else self._call("/api/chat", payload, deadline))
         message = response.get("message")
         prompt, completion = response.get("prompt_eval_count"), response.get("eval_count")
         if (response.get("model") != profile["model"] or response.get("done") is not True

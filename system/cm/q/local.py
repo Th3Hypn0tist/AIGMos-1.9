@@ -115,6 +115,10 @@ class _LocalJob:
     def authorize(self, action, resource):
         if self._qc_target is not None and action == "write":
             return self._active and resource == self._qc_target
+        if self._qc_target is not None and action == "read" and resource == self._qc_target:
+            # Only the operator's exact ordered QC target can expose its live result;
+            # execute() still restricts input reads to the admitted references.
+            return self._active
         if action == "infer" and self._model_resource is not None:
             return self._active and resource == self._model_resource
         return self._active and self._context.authorize_resource(action, resource)

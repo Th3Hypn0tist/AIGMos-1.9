@@ -252,11 +252,35 @@ def test_chat_stream():
     rejects(lambda: adapter.stream_chat(req, 10, lambda *args: None))
 
 
+def test_stream_tool_turn():
+    frame = {"model": "fixture", "done": False, "message": {"role": "assistant", "thinking": "actual fragment",
+             "content": "", "tool_calls": [{"function": {"name": "t0", "arguments": {}}}]}}
+    final = {"model": "fixture", "done": True, "done_reason": "stop",
+             "message": {"role": "assistant", "content": ""}, "prompt_eval_count": 24, "eval_count": 4}
+    frames = [frame, final]
+    def transport(route, payload, deadline, consume):
+        assert payload["stream"] is True and payload["tools"][0]["function"]["name"] == "t0"
+        for item in frames:
+            consume(item)
+    adapter = Ollama(transport, clock=lambda: 0)
+    req = {"request_id": 7, "profile": profile(stream=True, think=True),
+           "role": {"system": "Read only"}, "messages": [{"role": "user", "content": "read"}],
+           "tools": [{"name": "t0", "summary": "Read selected value", "schema": {"type": "object",
+                       "properties": {}, "required": [], "additionalProperties": False}}]}
+    fragments = []
+    result = adapter.tool_turn(req, 10, lambda kind, fragment: fragments.append((kind, fragment)))
+    assert result["call"] == {"id": "ollama_7_0", "name": "t0", "arguments": {}}
+    assert fragments == [("thinking", "actual fragment")] and result["text"] is None
+    frames.insert(1, frame)
+    rejects(lambda: adapter.tool_turn(req, 10, lambda *args: None))
+
+
 OLLAMA_CASES = (("OLLAMA.inventory", test_inventory),
                 ("OLLAMA.unknown_ambiguous", test_unknown_and_ambiguous),
                 ("OLLAMA.native_requests", test_native_requests),
                 ("OLLAMA.plain_chat", test_plain_chat),
                 ("OLLAMA.chat_stream", test_chat_stream),
+                ("OLLAMA.stream_tool_turn", test_stream_tool_turn),
                 ("OLLAMA.native_tool_turn", test_native_tool_turn),
                 ("OLLAMA.failures", test_failures),
                 ("OLLAMA.cs_integration", test_cs_integration))

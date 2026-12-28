@@ -33,7 +33,7 @@ def command_identity(line):
 
 class Job:
     """Private request envelope. Completion is bound to object identity."""
-    def __init__(self, number, family, alias, line, context, profile=None, *, chat_id=None, literal=None, history_owner=None, literal_ref=None):
+    def __init__(self, number, family, alias, line, context, profile=None, *, chat_id=None, literal=None, history_owner=None, literal_ref=None, routine_streams=None):
         self.number = number
         self.family = family
         self.alias = alias
@@ -43,6 +43,7 @@ class Job:
         self.chat_id, self.literal = chat_id, literal
         self.history_owner = history_owner
         self.literal_ref = literal_ref
+        self.routine_streams = routine_streams
 
 
 class AliasQueue:
@@ -77,7 +78,7 @@ class AliasQueue:
         if self._closed:
             self._fail("Q_CLOSED")
 
-    def enqueue(self, line, context=None, profile=None, *, chat_id=None, literal=None, history_owner=None, literal_ref=None):
+    def enqueue(self, line, context=None, profile=None, *, chat_id=None, literal=None, history_owner=None, literal_ref=None, routine_streams=None):
         """Keep exact raw CSi; resolve symbols only after take()."""
         self._require_open()
         try:
@@ -91,7 +92,7 @@ class AliasQueue:
             self._fail("Q_CAPACITY")
         self._next += 1
         job = Job(self._next, family, alias, line, context, profile, chat_id=chat_id, literal=literal,
-                  history_owner=history_owner, literal_ref=literal_ref)
+                  history_owner=history_owner, literal_ref=literal_ref, routine_streams=routine_streams)
         waiting.append(job)
         return job.number
 
@@ -120,7 +121,7 @@ class AliasQueue:
         job.line = None
         job.context = None
         job.profile = None
-        job.chat_id = job.literal = job.history_owner = job.literal_ref = None
+        job.chat_id = job.literal = job.history_owner = job.literal_ref = job.routine_streams = None
 
     def finish(self, job, status):
         """Only the currently active private ticket can release its slot.

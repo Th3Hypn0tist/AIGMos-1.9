@@ -256,10 +256,7 @@ class Worker:
     def _ordered(self, job):
         """One stateless local QC request in the existing worker and queue."""
         profile = dict(job.profile) if job.profile is not None else self._profiles.resolve(job.alias)
-        profile["stream"] = False
         provider = self._providers.get(profile["provider"])
-        if not callable(getattr(provider, "chat", None)):
-            self._fail("Q_PROVIDER")
         deadline = self._clock() + profile["timeout_seconds"]
         _, raw = parse_line(job.line)
         target, *refs = ordered_references(raw, minimum=2)
@@ -270,7 +267,8 @@ class Worker:
         if callable(self._ordered_start):
             selected = self._ordered_start(job, target)
             if selected is not None:
-                binding, _, roles, system = selected
+                binding, profile, roles, system = selected
+                provider = self._providers.get(profile["provider"])
                 tool_binding, local_dispatch = job.context.chat_tools()
                 grants = roles.resolve(binding.role, binding.digest).get("tool_grants", [])
         if (yield (provider.check_pin, (dict(profile),))) is not True:
@@ -280,18 +278,10 @@ class Worker:
         request = {"request_id": job.number, "profile": dict(profile),
                    "role": {"system": system or ""},
                    "messages": [{"role": "user", "content": prompt}]}
-        if tool_binding is not None:
-            def allowed():
-                self._allowed(job, "submit", profile, plan)
-                self._check_deadline(deadline)
-                return True
-            role = dict(request["role"], digest=binding.digest, tool_grants=grants)
-            value = yield from tool_binding.flow(job.number, profile, role, prompt, provider,
-                                                local_dispatch, job.context, allowed, deadline)
-            response = {"request_id": job.number, "model": profile["model"],
-                        "digest": profile["digest"], "text": value}
-        else:
-            response = yield (provider.chat, (decode(encode(request)), deadline))
+        role = (dict(request["role"], digest=binding.digest, tool_grants=grants)
+                if tool_binding is not None else request["role"])
+        response, _ = yield from self._chat_flow(job, profile, plan, role, prompt, request["messages"],
+                                              provider, tool_binding, local_dispatch, deadline)
         self._check_deadline(deadline)
         try:
             text = plain_response(job, profile, response)
@@ -308,6 +298,40 @@ class Worker:
         self._allowed(job, "complete", profile, plan)
         self._check_deadline(deadline)
         return self._publish(job, target, text).require_success()
+
+    def _chat_flow(self, job, profile, plan, role, prompt, messages, provider,
+                   tool_binding, local_dispatch, deadline):
+        """One Q/QC plain or tool flow, with the same optional live mailbox."""
+        streaming = profile["stream"]
+        method = ("tool_turn" if tool_binding is not None else
+                  "stream_chat" if streaming else "chat")
+        if (not callable(getattr(provider, method, None))
+                or (streaming and not callable(self._live_open))):
+            self._fail("Q_PROVIDER")
+        live = self._live_open(job, profile, plan) if streaming else None
+        request = {"request_id": job.number, "profile": dict(profile), "role": role, "messages": messages}
+        if tool_binding is None:
+            args = (decode(encode(request)), deadline)
+            if live is not None:
+                args += (live.append,)
+            response = yield (getattr(provider, method), args)
+        else:
+            def allowed():
+                self._allowed(job, "submit", profile, plan)
+                self._check_deadline(deadline)
+                return True
+            usage = {}
+            value = yield from tool_binding.flow(job.number, profile, role, prompt, provider,
+                local_dispatch if local_dispatch is not None else self._tool_dispatch,
+                job.context, allowed, deadline, history=messages, usage=usage.update,
+                append=live.append if live is not None else None)
+            response = {"request_id": job.number, "model": profile["model"],
+                        "digest": profile["digest"], "text": value}
+            if usage:
+                response["usage"] = usage
+        if live is not None and (type(response) is not dict or response.get("text") != live.snapshot()["response"]):
+            self._fail("Q_CORRELATION")
+        return response, live
 
     def _chat(self, job):
         roles = self._roles
@@ -334,12 +358,6 @@ class Worker:
             tool_binding = self._chat_tools.get(job.alias)
             local_dispatch = None
         provider = self._providers.get(profile["provider"])
-        streaming = profile["stream"]
-        if ((streaming and (tool_binding is not None or not callable(self._live_open)
-                           or not callable(getattr(provider, "stream_chat", None))))
-                or (not streaming and tool_binding is None
-                    and not callable(getattr(provider, "chat", None)))):
-            self._fail("Q_PROVIDER")
         deadline = self._clock() + profile["timeout_seconds"]
         _, raw = parse_line(job.line)
         parts = raw.split(None, 1)
@@ -394,28 +412,8 @@ class Worker:
             self._fail("Q_MODEL_PIN")
         self._allowed(job, "submit", profile, plan)
         self._check_deadline(deadline)
-        request = {"request_id": job.number, "profile": dict(profile),
-                   "role": role, "messages": messages}
-        if streaming:
-            live = self._live_open(job, profile, plan)
-            response = yield (provider.stream_chat, (decode(encode(request)), deadline, live.append))
-            if type(response) is not dict or response.get("text") != live.snapshot()["response"]:
-                self._fail("Q_CORRELATION")
-        elif tool_binding is None:
-            response = yield (provider.chat, (decode(encode(request)), deadline))
-        else:
-            def allowed():
-                self._allowed(job, "submit", profile, plan)
-                self._check_deadline(deadline)
-                return True
-            usage = {}
-            value = yield from tool_binding.flow(job.number, profile, role, prompt, provider,
-                                     local_dispatch if local_dispatch is not None else self._tool_dispatch,
-                                     job.context, allowed, deadline, history=messages, usage=usage.update)
-            response = {"request_id": job.number, "model": profile["model"],
-                        "digest": profile["digest"], "text": value}
-            if usage:
-                response["usage"] = usage
+        response, live = yield from self._chat_flow(job, profile, plan, role, messages[-1]["content"], messages,
+                                              provider, tool_binding, local_dispatch, deadline)
         self._check_deadline(deadline)
         try:
             plain_response(job, profile, response)
@@ -440,7 +438,28 @@ class Worker:
                            used=used, remaining=profile["num_ctx"] - used)
             if "eval_duration" in usage:
                 context["tokens_per_second"] = usage["eval_count"] * 1_000_000_000 / usage["eval_duration"]
-        updated, key = binding.append(history, prompt, response["text"])
+        metadata = {}
+        if job.chat_id is not None:
+            metadata["timestamp"] = int(time.time())
+            group = job.routine_streams
+            stages = []
+            omitted = group["omitted"] if group is not None else 0
+            for receipt in group["items"] if group is not None else ():
+                frame = getattr(receipt, "stream_frame", None)
+                if receipt.stream_kind == "qc" and frame is not None:
+                    stages.append(dict(frame, kind="qc", command=receipt.stream_command,
+                                       status=receipt.stream_status))
+            if live is not None:
+                thinking = live.snapshot()["thinking"]
+                if thinking:
+                    stages.append({"kind": "q", "command": job.line.split(None, 1)[0],
+                                   "status": "ok", "thinking": thinking, "response": ""})
+            if len(stages) > 32:
+                omitted += len(stages) - 32
+                stages = stages[-32:]
+            if stages or omitted:
+                metadata["debug"] = {"streams": stages, "omitted": omitted}
+        updated, key = binding.append(history, prompt, response["text"], **metadata)
         self._allowed(job, "complete", profile, plan)
         if encode(binding.history(self._resolve(job, target))) != snapshot:
             self._fail("Q_CHAT_CHANGED")

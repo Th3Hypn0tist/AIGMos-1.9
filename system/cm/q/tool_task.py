@@ -30,11 +30,11 @@ class ToolTask:
     def run(self, *args, **kwargs):
         return drive(self.flow(*args, **kwargs))
 
-    def flow(self, number, profile, role, prompt, provider, dispatch, actor, allowed, deadline, history=None, usage=None):
-        if (role["digest"] != self.digest or profile["stream"]
+    def flow(self, number, profile, role, prompt, provider, dispatch, actor, allowed, deadline, history=None, usage=None, append=None):
+        if (role["digest"] != self.digest or profile["stream"] != callable(append)
                 or not callable(getattr(provider, "tool_turn", None))
                 or type(prompt) is not str or not prompt.strip()
-                or len(prompt.encode("utf-8")) > 262144
+                or len(prompt.encode("utf-8")) > (1048576 if history is not None else 262144)
                 or not {ref for ref in self.selection if ref.startswith("#T:")}.issubset(role["tool_grants"])):
             raise ValueError("Invalid QT request")
         # Selected references must be exact leaves: no implicit branch
@@ -80,7 +80,10 @@ class ToolTask:
                        "role": wire_role, "messages": messages,
                        "tools": [{"name": name, "summary": (row["symbol"] + ": " if self.system_selected else "") + row["summary"],
                                   "schema": row["input_schema"]} for name, row in exposed.items()]}
-            reply = yield (provider.tool_turn, (decode(encode(request)), deadline))
+            args = (decode(encode(request)), deadline)
+            if profile["stream"]:
+                args += (append,)
+            reply = yield (provider.tool_turn, args)
             allowed()
             fields = {"request_id", "model", "digest", "text", "call", "completion_tokens"}
             if (type(reply) is not dict or set(reply) not in (fields, fields | {"usage"})
