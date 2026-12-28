@@ -310,11 +310,15 @@ class Worker:
             self._fail("Q_PROVIDER")
         capture = streaming or (job.chat_id is not None and callable(self._live_open))
         live = self._live_open(job, profile, plan) if capture else None
+        # Tool diagnostics belong to a selected BOT chat or its ordered QC
+        # stage, not to the ordinary Q live-overlay contract.
+        trace = (live.trace_tools if live is not None and
+                 (job.chat_id is not None or job.routine_streams is not None) else None)
         request = {"request_id": job.number, "profile": dict(profile), "role": role, "messages": messages}
         if tool_binding is None:
             args = (decode(encode(request)), deadline)
-            if live is not None:
-                live.trace_tools({"event": "request", "round": 0, "tools": []})
+            if trace is not None:
+                trace({"event": "request", "round": 0, "tools": []})
             if streaming:
                 args += (live.append,)
             response = yield (getattr(provider, method), args)
@@ -328,7 +332,7 @@ class Worker:
                 local_dispatch if local_dispatch is not None else self._tool_dispatch,
                 job.context, allowed, deadline, history=messages, usage=usage.update,
                 append=live.append if streaming else None,
-                trace=live.trace_tools if live is not None else None)
+                trace=trace)
             response = {"request_id": job.number, "model": profile["model"],
                         "digest": profile["digest"], "text": value}
             if usage:
@@ -405,7 +409,7 @@ class Worker:
                     self._fail("Q_ARGUMENT")
                 role["system"] += "\n\n" + extra
         history = binding.history(self._resolve(job, target))
-        snapshot = encode(history)
+        history_snapshot = encode(history)
         prompt = job.literal if job.literal is not None else parts[1]
         # Whole symbol only, resolved at job start. No expansion of
         # model responses or recursive user data.
@@ -454,8 +458,8 @@ class Worker:
                     stages.append(dict(frame, kind="qc", command=receipt.stream_command,
                                        status=receipt.stream_status))
             if live is not None:
-                snapshot = live.snapshot()
-                thinking, tools = snapshot["thinking"], snapshot.get("tools", [])
+                stream_snapshot = live.snapshot()
+                thinking, tools = stream_snapshot["thinking"], stream_snapshot.get("tools", [])
                 if thinking or tools:
                     stage = {"kind": "q", "command": job.line.split(None, 1)[0],
                              "status": "ok", "thinking": thinking, "response": ""}
@@ -469,7 +473,7 @@ class Worker:
                 metadata["debug"] = {"streams": stages, "omitted": omitted}
         updated, key = binding.append(history, prompt, response["text"], **metadata)
         self._allowed(job, "complete", profile, plan)
-        if encode(binding.history(self._resolve(job, target))) != snapshot:
+        if encode(binding.history(self._resolve(job, target))) != history_snapshot:
             self._fail("Q_CHAT_CHANGED")
         self._allowed(job, "complete", profile, plan)
         self._check_deadline(deadline)

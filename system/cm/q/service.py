@@ -414,7 +414,8 @@ class QCService:
                 if not self._allow(actor, "start", profile, {"target": target}):
                     self._fail("AC_DENIED")
                 number = self.queue.enqueue(name + " " + raw, actor, profile if dynamic or ordered else None,
-                                            literal=literal, literal_ref=literal_ref)
+                                            literal=literal, literal_ref=literal_ref,
+                                            routine_streams=invocation[0][3] if ordered and invocation is not None else None)
             except BaseException:
                 actor.close()
                 raise
