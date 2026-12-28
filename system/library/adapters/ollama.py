@@ -150,6 +150,8 @@ class LocalHTTP:
 
 
 class Ollama:
+    tool_streaming = True
+
     def __init__(self, transport=None, *, mode="generate", port=11434,
                  inventory_timeout=10, clock=None, provider_alias="ollama"):
         if (not alias_name(provider_alias) or mode not in ("generate", "chat")

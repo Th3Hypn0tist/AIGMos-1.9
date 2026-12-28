@@ -1,4 +1,4 @@
-# deps: ["HC.CS", "TEST", "TEST.CS", "TEST.ADAPTERS", "TEST.FILE", "TEST.SQLITE", "TEST.HARDCORE", "TEST.BOOT", "TEST.AC", "TEST.EXP", "TEST.REST", "TEST.DWH", "TEST.PSQL", "TEST.AUTH_EXPOSE", "TEST.SECURITY", "TEST.CW", "TEST.CW_SQL", "TEST.Q_QUEUE", "TEST.Q_PROFILE", "TEST.QC", "TEST.QC_SERVICE", "TEST.OLLAMA", "TEST.COMPATIBLE", "TEST.SYSTEM1", "TEST.TOOL", "TEST.MODEL_CATALOG", "TEST.CLASSIFIER", "TEST.REVIEW", "TEST.CHAT", "TEST.QT", "TEST.SHARED_TOOL", "TEST.CONCURRENT", "TEST.CANCEL", "TEST.STREAM", "TEST.Q_COMPOSITION", "TEST.LIVE_HARNESS", "TEST.BUILD", "TEST.PANEL"]
+# deps: ["HC.CS", "TEST", "TEST.CS", "TEST.ADAPTERS", "TEST.FILE", "TEST.SQLITE", "TEST.HARDCORE", "TEST.BOOT", "TEST.AC", "TEST.EXP", "TEST.REST", "TEST.DWH", "TEST.PSQL", "TEST.AUTH_EXPOSE", "TEST.SECURITY", "TEST.CW", "TEST.CW_SQL", "TEST.Q_QUEUE", "TEST.Q_PROFILE", "TEST.QC", "TEST.QC_SERVICE", "TEST.OLLAMA", "TEST.COMPATIBLE", "TEST.SYSTEM1", "TEST.TOOL", "TEST.MODEL_CATALOG", "TEST.CLASSIFIER", "TEST.REVIEW", "TEST.CHAT", "TEST.SHARED_TOOL", "TEST.CONCURRENT", "TEST.CANCEL", "TEST.STREAM", "TEST.Q_COMPOSITION", "TEST.LIVE_HARNESS", "TEST.BUILD", "TEST.PANEL"]
 # libs: ["ERROR", "LOGGING"]
 # target: CP
 """Explicit lazy native test catalog; no launcher or independent runtime."""
@@ -145,11 +145,6 @@ def _chat():
     return CHAT_CASES
 
 
-def _qt():
-    from tests.system.test_qt import QT_CASES
-    return QT_CASES
-
-
 def _shared_tool():
     from tests.system.test_shared_tool import SHARED_TOOL_CASES
     return SHARED_TOOL_CASES
@@ -245,7 +240,6 @@ def register_native(registry, errors, *, progress=None):
         "classifier": _classifier,
         "review": _review,
         "chat": _chat,
-        "qt": _qt,
         "shared_tool": _shared_tool,
         "concurrent": _concurrent,
         "cancel": _cancel,

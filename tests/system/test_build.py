@@ -1440,7 +1440,7 @@ def test_manifest_real_minimal():
         check(metadata["module_ids"] == ["BASIC", "MEM"], "Unexpected selected manifest owners")
         check(metadata["external_communication"] == [], "Unexpected direct communication declaration")
         check(metadata["communication_implementation_evidence"] == "unverified", "False isolation claim")
-        check(len(metadata["static_bindings"]["BASIC"]["bindings"]) == 15, "BASIC bindings incomplete")
+        check(len(metadata["static_bindings"]["BASIC"]["bindings"]) == 16, "BASIC bindings incomplete")
         check(len(metadata["static_bindings"]["MEM"]["bindings"]) == 8, "MEM bindings incomplete")
         for owner in metadata["module_ids"]:
             evidence = metadata["static_bindings"][owner]
@@ -2847,6 +2847,7 @@ def test_metamodule_chat_composition():
     world_release = threading.Event()
     expected_system = None
     class Provider:
+        tool_streaming = True
         def __init__(self, alias):
             self.alias = alias
         def installed(self):
@@ -2862,7 +2863,7 @@ def test_metamodule_chat_composition():
             prompt_text = payload.rsplit("\n>Q< ", 1)[-1]
             assert "private-debug" not in payload
             if prompt_text in ("qc parity", "qc empty"):
-                assert request["role"]["system"] == (expected_system if prompt_text == "qc parity" else "")
+                assert request["role"]["system"] == ""
                 assert len(request["messages"]) == 1
             elif prompt_text == "inert capability text":
                 assert request["role"]["role_id"] == "coder_tools"
@@ -2871,9 +2872,9 @@ def test_metamodule_chat_composition():
                 if prompt_text == "discard":
                     clear_started.set()
                 assert request["role"]["role_id"] == "coder"
-                assert request["role"]["system"] == ""
+                assert "#T:coder:shared_list" not in request["role"]["system"]
             else:
-                assert request["role"]["role_id"] == "jeeves"
+                assert request["role"]["role_id"] == ("toolstage" if prompt_text == "composed stage" else "jeeves")
             profile = request["profile"]
             assert self.check_pin(profile)
             if prompt_text in ("next", "provider-next", "runner", "queued-a"):
@@ -3101,18 +3102,10 @@ def test_metamodule_chat_composition():
                 check(json.loads(request(mcp_route + "mcp-fs")[1]) == mcp, "Discovery modified selection")
                 check(request(mcp_route + "tool_save", {"name":"example","definition":tool})[0] != 204,
                       "MCP projector acquired tool mutation")
-                check(request(mcp_route + "mcp_selected")[1] == b"[]", "Discovery implicitly granted MCP")
-                check(request(mcp_route + "mcp_bind", "absent")[0] != 204, "Missing MCP definition bound")
+                check(request(mcp_route + "mcp_selected")[0] != 200, "Removed grant inventory still reachable")
+                check(request(mcp_route + "mcp_bind", "fs")[0] != 204, "Removed bind route still reachable")
                 check(request(mcp_route + "mcp_save", {"name":"fs","definition":dict(mcp, tools=["read_file"])})[0] == 204,
-                      "MCP selection save")
-                check(request(mcp_route + "mcp_bind", "fs")[0] == 204, "MCP bind")
-                check(json.loads(request(mcp_route + "mcp_selected")[1]) == ["fs"],
-                      "MCP selected definition not published")
-                check(request(mcp_route + "mcp_delete", "fs")[0] != 204, "Active MCP deleted")
-                check(request(mcp_route + "mcp_save", {"name":"fs","definition":dict(mcp, tools=[])})[0] != 204,
-                      "Active MCP selection emptied")
-                check(request(mcp_route + "mcp_unbind", "fs")[0] == 204 and
-                      request(mcp_route + "mcp_selected")[1] == b"[]", "MCP unbind")
+                      "MCP definition selection save")
                 check(request(mcp_route + "mcp_delete", "fs")[0] == 204, "Owned MCP delete")
                 check(request(prompts + "prompt_save", {"name":"fixture","text":"MODE = fixture"})[0] == 204,
                       "Owned prompt save")
@@ -3274,18 +3267,9 @@ def test_metamodule_chat_composition():
                 check(status == 200 and json.loads(payload)["3"]["response"] == "Hello provider-next",
                       "Provider switch reset history")
                 setup_route = mcp_route.rstrip("/") + ".setup_fixture/"
-                status, payload = request(setup_route + "mcp_stage")
-                check(status == 200 and "e4b" in json.loads(payload)["aliases"]
-                      and len(json.loads(payload)["connections"]) == 2, "MCP stage setup inventory")
-                check(request(setup_route + "mcp_stage", {"alias":"e4b","connections":["first","second"]})[0] == 204,
-                      "MCP composition through existing editor")
-                check(json.loads(request(setup_route + "mcp_stage")[1])["active"],
-                      "MCP stage not selected")
-                check(json.loads(request(setup_route + "mcp_selected")[1]) == [],
-                      "Composition left direct Q MCP binding")
-                stage_route = mcp_route.rstrip("/") + ".setup_fixture_mcp/"
-                check(json.loads(request(stage_route + "mcp_selected")[1]) == ["first","second"],
-                      "Stage editor did not own selected connections")
+                check(request(setup_route + "mcp_stage")[0] != 200, "Removed stage inventory still reachable")
+                check(request(setup_route + "mcp_stage", {"alias":"e4b","connections":["first","second"]})[0] != 204,
+                      "Removed stage generator still reachable")
             except BaseException as error:
                 errors.append(error)
             finally:
@@ -3376,6 +3360,14 @@ def test_metamodule_chat_composition():
                 call("mcp.save " + json.dumps({"symbol":"#MCP:setup_fixture:" + name,
                     "definition":{"endpoint":"http://127.0.0.1:" + str(mcp_port) + "/mcp",
                                   "tools":["list_files"]}})).require_success()
+            call('set &setup_fixture:chat ' + json.dumps([
+                "qc.e4b #BOT:setup_fixture:mcp_result #MCP:setup_fixture $setup_fixture:input",
+                "q #BOT:setup_fixture $setup_fixture:input"])).require_success()
+            declaration = call("get #BOT:setup_fixture").require_success().value
+            call("set #BOT:setup_fixture " + json.dumps(dict(declaration, routine="&setup_fixture:chat"))).require_success()
+            call("set #P:bot:systemp:setup_fixture " + json.dumps(
+                 "#P:system:bot:systemp:jeeves\nMCP stage result: #BOT:setup_fixture:mcp_result")).require_success()
+            call('set #BOT:setup_fixture:system "#P:bot:systemp:setup_fixture"').require_success()
             call("expose.start >jeeves_chat").require_success()
             from unittest.mock import patch
             from system.library.commands.mcp import discover as discovery
@@ -3420,10 +3412,34 @@ def test_metamodule_chat_composition():
                 check(setup_job.poll() is not None, "Configured MCP stage did not finish")
                 setup_job.poll().require_success()
             check(stage_calls == [9997,9999], "Configured MCP stage did not call selected endpoints")
+            check(call("get #BOT:setup_fixture_mcp").is_failure(), "QC created an auxiliary chat")
             check(call("get #BOT:setup_fixture:mcp_result").require_success().value == "MCP results received",
                   "Configured stage did not return data to parent")
             check(call("get #BOT:setup_fixture:chat").require_success().value["1"]["response"] == "Hello setup-stage",
                   "Configured parent Q did not complete")
+            call("set #BOT:direct_mcp " + json.dumps({"root":"#BOT:direct_mcp",
+                 "alias":"default","input":"$direct_mcp:input","role":"#ROLE:system:jeeves"})).require_success()
+            call('set #P:bot:systemp:direct_mcp "#MCP:setup_fixture"').require_success()
+            call('set #BOT:direct_mcp:system "#P:bot:systemp:direct_mcp"').require_success()
+            stage_calls.clear()
+            with patch.object(discovery.Session, "rpc", setup_rpc):
+                direct = call('q.send {"chat":"direct_mcp","prompt":"mcp stage"}').require_success()
+                deadline = time.monotonic() + 8
+                while direct.poll() is None and time.monotonic() < deadline:
+                    boot.step()
+                    time.sleep(.002)
+                check(direct.poll() is not None, "Direct Q MCP did not finish")
+                check(direct.poll().require_success().value["message"] == "MCP results received",
+                      "Q systemprompt did not select live MCP scope")
+            check(stage_calls == [9997,9999], "Q did not call actual selected MCP endpoints")
+            call('set #P:bot:systemp:direct_mcp "No capability selection."').require_success()
+            direct = call('q.send {"chat":"direct_mcp","prompt":"inference after removed scope"}').require_success()
+            deadline = time.monotonic() + 8
+            while direct.poll() is None and time.monotonic() < deadline:
+                boot.step()
+                time.sleep(.002)
+            check(direct.poll() is not None and direct.poll().require_success().value["message"] ==
+                  "Hello inference after removed scope", "Q did not honor next-turn systemprompt edit")
             check(call("get #BOT:jeeves_chat:chat").require_success().value["1"]["response"] ==
                   "Hello world", "Chat not written to normal STATE")
         finally:
@@ -3635,7 +3651,8 @@ def test_metamodule_chat_composition():
             role = dict(role, role_id="coder_tools", tool_grants=[tool_ref])
             call("set #ROLE:coder_tools " + json.dumps(role)).require_success()
             call("set #BOT:coder " + json.dumps(dict(coder, role="#ROLE:coder_tools"))).require_success()
-            call('set #P:bot:systemp:coder_tools "Use #T:coder:shared_list"').require_success()
+            call('set #P:bot:systemp:coder_tools "Read #BOT:SM:inert"').require_success()
+            call('set #BOT:SM:inert "#T:coder:shared_list"').require_success()
             call('set #BOT:coder:system "#P:bot:systemp:coder_tools"').require_success()
             def finish(job):
                 deadline = time.monotonic() + 8
@@ -3645,9 +3662,10 @@ def test_metamodule_chat_composition():
                 check(job.poll() is not None, "Selected BOT job did not complete")
                 return job.poll().require_success()
             inert = finish(call('q.send {"chat":"coder","prompt":"inert capability text"}').require_success())
-            check(inert.value["message"] == "Hello inert capability text", "Prompt text granted tools")
+            check(inert.value["message"] == "Hello inert capability text", "Interpolated data granted tools")
+            call("delete #BOT:SM:inert").require_success()
             check(call("set #BOT:coder " + json.dumps(dict(coder, role="#ROLE:coder_tools", tools=["#T:other:shared_list"]))).is_failure(), "Sibling tool accepted")
-            call("set #BOT:coder " + json.dumps(dict(coder, role="#ROLE:coder_tools", tools=[tool_ref]))).require_success()
+            call('set #P:bot:systemp:coder_tools "Use #T:coder:shared_list"').require_success()
             job = call('q.send {"chat":"coder","prompt":"list shared memory"}').require_success()
             deadline = time.monotonic() + 8
             while job.poll() is None and time.monotonic() < deadline:
@@ -3663,7 +3681,7 @@ def test_metamodule_chat_composition():
             # Import must expose both stages and prompts from the declared file selection.
             for stage in ("toolstage", "mcpstage"):
                 routine = call("get #R:system:bot:" + stage).require_success().value
-                check(routine == ["qc.e4b #BOT:" + stage + ":result $" + stage + ":input"],
+                check(routine == ["qc.e4b #BOT:" + stage + ":result #" + ("T" if stage == "toolstage" else "MCP") + ":" + stage + " $" + stage + ":input"],
                       "Imported stage routine mismatch: " + stage)
                 prompt = call("get #P:system:bot:systemp:" + stage).require_success().value
                 check(type(prompt) is str and bool(prompt.strip()),
@@ -3672,26 +3690,23 @@ def test_metamodule_chat_composition():
             call("tool.save " + json.dumps({"symbol": stage_ref, "definition": dict(tool, id=stage_ref[3:])})).require_success()
             stage_role = dict(role, role_id="toolstage", tool_grants=[stage_ref])
             call("set #ROLE:toolstage " + json.dumps(stage_role)).require_success()
-            call('set #BOT:toolstage ' + json.dumps({"root": "#BOT:toolstage",
-                "alias": "e4b", "input": "$toolstage:input", "role": "#ROLE:toolstage",
-                "tool_scope": "#T:toolstage", "tools": [stage_ref]})).require_success()
             call('set $toolstage:input "native stage"').require_success()
-            stage_job = call("run #R:system:bot:toolstage").require_success()
-            finish(stage_job)
-            check(stage_job.routine_trace == ["qc.e4b #BOT:toolstage:result $toolstage:input"],
-                  "TER trace did not retain the actual unresolved CS command")
-            check(call("get #BOT:toolstage:result").require_success().value == "Listed shared memory",
-                  "Native routine did not return tool result")
-            check(call("get #BOT:toolstage:chat").require_success().value == {}, "Native stage wrote history")
+            denied = call("run #R:system:bot:toolstage").require_success()
+            deadline = time.monotonic() + 8
+            while denied.poll() is None and time.monotonic() < deadline:
+                boot.step()
+                time.sleep(.002)
+            check(denied.poll() is not None and denied.poll().is_failure(),
+                  "Unbound standalone QC acquired native role grants")
+            check(call("get #BOT:toolstage").is_failure(), "QC created a BOT")
             connections = ["#MCP:mcpstage:fs", "#MCP:mcpstage:other"]
             for ref, port in zip(connections, (9997, 9999)):
                 call("mcp.save " + json.dumps({"symbol": ref, "definition": {
                     "endpoint": "http://127.0.0.1:" + str(port) + "/mcp",
                     "tools": ["list_files"]}})).require_success()
-            call("set #BOT:mcpstage " + json.dumps({"root": "#BOT:mcpstage",
-                "alias": "e4b", "input": "$mcpstage:input", "role": "#ROLE:system:coder",
-                "mcp_scope": "#MCP:mcpstage", "mcp": connections})).require_success()
             call('set $mcpstage:input "mcp stage"').require_success()
+            call("mcp.save " + json.dumps({"symbol":"#MCP:mcpstage_other:fs",
+                "definition":{"endpoint":"http://127.0.0.1:9998/mcp","tools":["list_files"]}})).require_success()
             from unittest.mock import patch
             from system.library.commands.mcp.discover import Session
             calls = []
@@ -3714,21 +3729,41 @@ def test_metamodule_chat_composition():
                   "MCP routine did not invoke both selected endpoints")
             check(call("get #BOT:mcpstage:result").require_success().value == "MCP results received",
                   "MCP routine did not return its loop result")
-            check(call("get #BOT:mcpstage:chat").require_success().value == {}, "MCP stage wrote history")
+            call('set $mcp_choice "MCP"').require_success()
+            call("set #BOT:SM:dispatch " + json.dumps({"MCP":
+                 "qc.e4b $mcp_output #MCP:mcpstage $mcpstage:input"})).require_success()
+            with patch.object(Session, "rpc", rpc):
+                dispatched = call("dispatch $mcp_choice #BOT:SM:dispatch").require_success()
+                finish(dispatched)
+                check(dispatched.routine_trace == ["qc.e4b $mcp_output #MCP:mcpstage $mcpstage:input"],
+                      "Dispatch lost deferred raw command")
+            check(call("get $mcp_output").require_success().value == "MCP results received", "Arbitrary QC target")
+            call("delete #BOT:SM:dispatch").require_success()
+            missing = call("qc.e4b $mcp_output #MCP:mcpstage:missing $mcpstage:input").require_success()
+            deadline = time.monotonic() + 8
+            while missing.poll() is None and time.monotonic() < deadline:
+                boot.step()
+                time.sleep(.002)
+            check(missing.poll() is not None and missing.poll().is_failure(), "Missing selected MCP admitted")
+            check(call("get $mcp_output").require_success().value == "MCP results received", "Failed QC overwrote output")
+            check(call("get #BOT:mcpstage").is_failure() and call("get #BOT:mcpstage:chat").is_failure(),
+                  "MCP stage created chat")
+            check(call("get #BOT:mcpstage:result").require_success().value == "MCP results received",
+                  "Stateless QC output missing")
             parent_commands = ["run #R:system:bot:toolstage", "run #R:system:bot:mcpstage",
                                "q #BOT:parent_fixture $parent_fixture:input"]
             call("set &fixture.parent " + json.dumps(parent_commands)).require_success()
             call("set #BOT:parent_fixture " + json.dumps({"root":"#BOT:parent_fixture",
-                "alias":"default","input":"$parent_fixture:input","role":"#ROLE:system:jeeves",
-                "routine":"&fixture.parent"})).require_success()
+                "alias":"default","input":"$parent_fixture:input","role":"#ROLE:toolstage",
+                "tool_scope":"#T:parent_fixture","routine":"&fixture.parent"})).require_success()
             calls.clear()
             with patch.object(Session, "rpc", rpc):
                 parent = call('q.send {"chat":"parent_fixture","prompt":"composed stage"}').require_success()
                 check(call('q.send {"chat":"parent_fixture","prompt":"overlap"}').is_failure(), "Overlapping parent admitted")
                 finish(parent)
             check(parent.routine_trace == [parent_commands[0],
-                  "qc.e4b #BOT:toolstage:result $toolstage:input", parent_commands[1],
-                  "qc.e4b #BOT:mcpstage:result $mcpstage:input", parent_commands[2]],
+                  "qc.e4b #BOT:toolstage:result #T:toolstage $toolstage:input", parent_commands[1],
+                  "qc.e4b #BOT:mcpstage:result #MCP:mcpstage $mcpstage:input", parent_commands[2]],
                   "Parent trace lost actual nested CS dispatch")
             completed = call("get #BOT:parent_fixture:chat").require_success().value["1"]
             check(completed["response"] == "Hello composed stage" and type(completed["timestamp"]) is int,

@@ -15,6 +15,7 @@ from system.hc.cs.parser import parse_line, parse_arguments
 from system.hc.cs.outcome import Outcome, failure, success
 from system.lib.contracts.errors import Error
 from system.lib.structured import check_schema, decode, encode, validate, _json_value
+from system.cm.q.tool_task import ToolFlowError
 
 
 def address(value):
@@ -23,11 +24,24 @@ def address(value):
             and all(value[1:].split(":")))
 
 
+def capability_reference(ref):
+    return ref.startswith(("#MCP:", "#T:"))
+
+
 def ordered_references(raw, minimum=1):
     refs = parse_arguments(raw, min_args=minimum, max_args=65)
     if not all(address(ref) for ref in refs):
         raise ValueError("QC requires exact prompt references")
     return refs
+
+
+def ordered_arguments(raw):
+    target, *refs = ordered_references(raw, minimum=2)
+    capabilities = tuple(dict.fromkeys(ref for ref in refs if capability_reference(ref)))
+    prompts = tuple(ref for ref in refs if not capability_reference(ref))
+    if not prompts or capability_reference(target):
+        raise ValueError("QC requires an output and prompt references")
+    return target, prompts, capabilities
 
 
 def compose_prompts(refs, read):
@@ -60,7 +74,7 @@ def plain_response(job, profile, response):
 
 class Worker:
     def __init__(self, queue, profiles, roles, providers, prepare, authorize,
-                 resolve_symbol, validate_result, publish, errors, clock=None, tasks=None, chats=None, tool_tasks=None, tool_dispatch=None,
+                 resolve_symbol, validate_result, publish, errors, clock=None, tasks=None, chats=None, tool_dispatch=None,
                  chat_tools=None, qc_tools=None, live_open=None, ordered_qc_aliases=(), chat_start=None, ordered_start=None):
         if (type(providers) is not dict
                 or any(not callable(getattr(p, "check_pin", None))
@@ -81,7 +95,6 @@ class Worker:
         self._publish = publish
         self._errors = errors
         self._clock = time.monotonic if clock is None else clock
-        self._tool_tasks = {} if tool_tasks is None else dict(tool_tasks)
         self._tool_dispatch = tool_dispatch
         self._live_open = live_open
         self._chat_tools = {} if chat_tools is None else dict(chat_tools)
@@ -126,10 +139,6 @@ class Worker:
         try:
             if job.family == "q":
                 outcome = yield from self._chat(job)
-                status = "ok"
-                return number, outcome
-            if job.family == "qt":
-                outcome = yield from self._tool(job)
                 status = "ok"
                 return number, outcome
             if job.family != "qc":
@@ -243,6 +252,11 @@ class Worker:
         except Error as error:
             status = "rejected" if error.record.get("code") == "AC_DENIED" else "error"
             return number, failure(error)
+        except ToolFlowError as exc:
+            try:
+                self._errors.fail("Q_EXECUTION", str(exc), "Q")
+            except Error as error:
+                return number, failure(error)
         except Exception as exc:
             status = "timeout" if isinstance(exc, TimeoutError) else "error"
             try:
@@ -259,27 +273,25 @@ class Worker:
         provider = self._providers.get(profile["provider"])
         deadline = self._clock() + profile["timeout_seconds"]
         _, raw = parse_line(job.line)
-        target, *refs = ordered_references(raw, minimum=2)
+        target, refs, capabilities = ordered_arguments(raw)
         plan = {"target": target}
         self._allowed(job, "start", profile, plan)
         prompt = compose_prompts(refs, lambda ref: job.literal if ref == job.literal_ref else self._resolve(job, ref))
-        system, tool_binding, local_dispatch = "", None, None
-        if callable(self._ordered_start):
-            selected = self._ordered_start(job, target)
-            if selected is not None:
-                binding, profile, roles, system = selected
-                provider = self._providers.get(profile["provider"])
-                tool_binding, local_dispatch = job.context.chat_tools()
-                grants = roles.resolve(binding.role, binding.digest).get("tool_grants", [])
+        role, tool_binding, local_dispatch = {"system": ""}, None, None
+        if capabilities:
+            if not callable(self._ordered_start):
+                self._fail("AC_DENIED")
+            role = self._ordered_start(job, capabilities)
+            if type(role) is not dict:
+                self._fail("Q_CONFIG")
+            tool_binding, local_dispatch = job.context.chat_tools()
         if (yield (provider.check_pin, (dict(profile),))) is not True:
             self._fail("Q_MODEL_PIN")
         self._allowed(job, "submit", profile, plan)
         self._check_deadline(deadline)
         request = {"request_id": job.number, "profile": dict(profile),
-                   "role": {"system": system or ""},
+                   "role": role,
                    "messages": [{"role": "user", "content": prompt}]}
-        role = (dict(request["role"], digest=binding.digest, tool_grants=grants)
-                if tool_binding is not None else request["role"])
         response, _ = yield from self._chat_flow(job, profile, plan, role, prompt, request["messages"],
                                               provider, tool_binding, local_dispatch, deadline)
         self._check_deadline(deadline)
@@ -305,10 +317,13 @@ class Worker:
         streaming = profile["stream"]
         method = ("tool_turn" if tool_binding is not None else
                   "stream_chat" if streaming else "chat")
+        if streaming and tool_binding is not None and getattr(provider, "tool_streaming", False) is not True:
+            self._fail("Q_PROVIDER")
         if (not callable(getattr(provider, method, None))
                 or (streaming and not callable(self._live_open))):
             self._fail("Q_PROVIDER")
-        capture = streaming or (job.chat_id is not None and callable(self._live_open))
+        capture = streaming or ((job.chat_id is not None or job.routine_streams is not None)
+                                and callable(self._live_open))
         live = self._live_open(job, profile, plan) if capture else None
         # Tool diagnostics belong to a selected BOT chat or its ordered QC
         # stage, not to the ordinary Q live-overlay contract.
@@ -337,6 +352,9 @@ class Worker:
                         "digest": profile["digest"], "text": value}
             if usage:
                 response["usage"] = usage
+        if (not streaming and live is not None and job.routine_streams is not None
+                and job.family == "qc" and type(response) is dict and type(response.get("text")) is str):
+            live.append("response", response["text"])
         if streaming and (type(response) is not dict or response.get("text") != live.snapshot()["response"]):
             self._fail("Q_CORRELATION")
         return response, live
@@ -482,36 +500,3 @@ class Worker:
         if context is not None:
             result["context"] = context
         return success(result)
-
-
-    def _tool(self, job):
-        binding = self._tool_tasks.get(job.alias)
-        if binding is None or self._tool_dispatch is None:
-            self._fail("Q_FAMILY")
-        profile = self._profiles.resolve(job.alias)
-        provider = self._providers.get(profile["provider"])
-        deadline = self._clock() + profile["timeout_seconds"]
-        _, raw = parse_line(job.line)
-        parts = raw.split(None, 1)
-        if len(parts) != 2 or not parts[0].startswith(("$", "#")):
-            self._fail("Q_ARGUMENT")
-        target, prompt = parts
-        plan = {"target": target, "role": binding.role}
-        self._allowed(job, "start", profile, plan)
-        self._allowed(job, "submit", profile, plan)
-        role = self._roles.tool(binding.role, binding.digest,
-                                lambda address: self._resolve(job, address))
-        if prompt.startswith(("$", "#")) and not any(c.isspace() for c in prompt):
-            prompt = self._resolve(job, prompt)
-
-        def allowed():
-            self._allowed(job, "submit", profile, plan)
-            self._check_deadline(deadline)
-            return True
-
-        value = yield from binding.flow(job.number, profile, role, prompt, provider,
-                            self._tool_dispatch, job.context, allowed, deadline)
-        self._allowed(job, "complete", profile, plan)
-        self._check_deadline(deadline)
-        return self._publish(job, target, value).require_success()
-

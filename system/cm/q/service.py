@@ -9,7 +9,7 @@ bounded and scoped to the originating local identity.
 """
 from system.cm.q.queue import AliasQueue, alias_name
 from system.cm.q.profiles import Profiles, owner_validator
-from system.cm.q.worker import Worker, address, ordered_references
+from system.cm.q.worker import Worker, address, ordered_arguments
 from system.lib.structured import encode, decode
 from system.hc.cs.outcome import PendingOutcome, success, failure
 from system.lib.contracts.errors import Error
@@ -18,7 +18,7 @@ from system.lib.contracts.errors import Error
 
 class QCService:
     def __init__(self, providers, locality, roles, prepare, resource,
-                 validate_result, capacity=16, history_limit=128, catalog=None, tasks=None, chats=None, tool_tasks=None, tool_setup=None,
+                 validate_result, capacity=16, history_limit=128, catalog=None, tasks=None, chats=None, tool_setup=None,
                  chat_tools=None, qc_tools=None, parallelism=0,
                  backend_groups=None, backend_limits=None, qc_aliases=None, ordered_qc_aliases=()):
         if (type(providers) is not dict or type(locality) is not dict
@@ -67,7 +67,6 @@ class QCService:
         self.catalog = catalog
         self.tasks = {} if tasks is None else dict(tasks)
         self.chats = {} if chats is None else dict(chats)
-        self.tool_tasks = {} if tool_tasks is None else dict(tool_tasks)
         self.tool_setup = tool_setup
         self.chat_tools = {} if chat_tools is None else dict(chat_tools)
         self.qc_tools = {} if qc_tools is None else dict(qc_tools)
@@ -80,7 +79,7 @@ class QCService:
         self.local_parent_run = None
         self.local_routine_context = None
         self._parent = None
-        self.ordered_start = None  # optional owner-selected BOT QC composition
+        self.ordered_start = None  # optional owner-selected ordered QC capability composition
         self.alias_profile = None
         self.alias_selection = None
         self.chat_profile = None  # optional, trusted AC-free local composition only
@@ -114,9 +113,8 @@ class QCService:
                 or len({binding.target for binding in self.chats.values()}) != len(self.chats)
                 or any(not address(binding.target) for binding in self.chats.values())):
             self._fail('Q_CONFIG')
-        selected_tools = bool(self.tool_tasks or self.chat_tools or self.qc_tools)
-        if (not set(self.tool_tasks).issubset(self.aliases)
-                or not set(self.qc_tools).issubset(self.aliases)
+        selected_tools = bool(self.chat_tools or self.qc_tools)
+        if (not set(self.qc_tools).issubset(self.aliases)
                 or not set(self.chat_tools).issubset(self.chats)
                 or (selected_tools and not callable(self.tool_setup))):
             self._fail("Q_CONFIG")
@@ -128,7 +126,7 @@ class QCService:
         self.worker = Worker(self.queue, self.profiles, self.roles, self.providers,
                              self._prepare, self._authorize, self._resolve,
                              self.validate_result, self._publish, errors, tasks=self.tasks, chats=self.chats,
-                             tool_tasks=self.tool_tasks, tool_dispatch=tool_dispatch,
+                             tool_dispatch=tool_dispatch,
                              chat_tools=self.chat_tools, qc_tools=self.qc_tools,
                              live_open=self._open_live if self.parallelism else None,
                              ordered_qc_aliases=self.ordered_qc_aliases, chat_start=self.chat_start,
@@ -161,11 +159,6 @@ class QCService:
                 registry.register("q.default", self._handler("q.default", alias, binding), effect="control")
         if self.local_chat_roles is not None:
             registry.register("q", self._role_chat, effect="control")
-        for alias in self.tool_tasks:
-            name = "qt" if alias == "default" else "qt." + alias
-            registry.register(name, self._handler(name, alias), effect="control")
-            if alias == "default":
-                registry.register("qt.default", self._handler("qt.default", alias), effect="control")
         registry.register("qc.status", self._status, effect="read")
         registry.register("qc.cancel", self._cancel_command, effect="control")
         if self.parallelism and (self.chats or self.chat_inventory is not None):
@@ -298,7 +291,7 @@ class QCService:
                 self._fail("Q_ARGUMENT")
             if self._parent_active() is not None or any(waiting or active is not None for _, waiting, active in self.queue.inventory()):
                 self._fail("Q_CAPACITY")
-            streams = {"items": [], "omitted": 0}
+            streams = {"items": [], "omitted": 0, "owner": identity}
             pending = self.local_parent_run(selected, prompt, streams).require_success()
             if not isinstance(pending, PendingOutcome):
                 self._fail("Q_ARGUMENT")
@@ -371,17 +364,17 @@ class QCService:
             ordered = chat is None and name in ("qc", "qc." + alias) and alias in self.ordered_qc_aliases
             if ordered:
                 try:
-                    target, *refs = ordered_references(raw, minimum=2)
+                    target, refs, capabilities = ordered_arguments(raw)
                     parts = target.split(":")
                     if parts[0] == "#BOT" and (len(parts) < 2 or
                             (parts[1] != "SM" and (len(parts) < 3 or parts[2] in ("system", "chat")))):
                         raise ValueError("QC cannot publish a BOT declaration, selector or history")
-                    if invocation is not None and parts[0] == "#BOT" and parts[1] != "SM":
-                        stage = self.chat_inventory().get(parts[1])
-                        if stage is None or stage["alias"] != alias or stage.get("tools") and stage.get("mcp"):
-                            raise ValueError("Unselected independent tool stage")
-                        if stage["input"] in refs:
-                            literal_ref, literal = stage["input"], invocation[0][2]
+                    if invocation is not None:
+                        owner = self.chat_inventory().get(invocation[0][0])
+                        if owner is None:
+                            raise ValueError("Unselected parent chat")
+                        if owner["input"] in refs:
+                            literal_ref, literal = owner["input"], invocation[0][2]
                 except ValueError:
                     self._fail("Q_ARGUMENT")
             else:
@@ -398,13 +391,12 @@ class QCService:
                            self.profiles.resolve(alias))
             except (ValueError, TypeError, KeyError):
                 self._fail("Q_CONFIG")
-            if ordered and invocation is not None:
-                # A chat-owned QC stage always captures native debug; its
-                # display policy may hide it but never changes inference.
-                profile = dict(profile, stream=True)
             if ordered:
                 identity = {key: profile[key] for key in ("provider", "model", "digest")}
-                actor = self.boundary.capture_ordered_qc(name, self.resource("model", identity), target, refs)
+                capture = getattr(self.boundary, "capture_ordered_qc", None)
+                if not callable(capture):
+                    self._fail("AC_DENIED")
+                actor = capture(name, self.resource("model", identity), target, refs + capabilities)
             elif dynamic:
                 identity = {key: profile[key] for key in ("provider", "model", "digest")}
                 actor = self.boundary.capture_chat(name, self.resource("model", identity))

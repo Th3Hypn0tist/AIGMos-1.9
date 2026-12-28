@@ -16,7 +16,7 @@ from system.lib.contracts.errors import Error
 REF = "#ROLES:review.role"
 
 
-def fixture(routine=False, enabled=True, catalog=None, role_resource=REF, chats=None, chat_roles=None, tool_tasks=None, tool_setup=None, chat_tools=None, qc_tools=None, parallelism=0, extra_aliases=(),
+def fixture(routine=False, enabled=True, catalog=None, role_resource=REF, chats=None, chat_roles=None, tool_setup=None, chat_tools=None, qc_tools=None, parallelism=0, extra_aliases=(),
             backend_limits=None, stream=False, think=False, view_thinking=False):
     roles = Roles({REF: {"kind": "role", "protocol": "fixture",
                         "version": 1, "role_id": "review",
@@ -61,7 +61,7 @@ def fixture(routine=False, enabled=True, catalog=None, role_resource=REF, chats=
 
     service = QCService({"ollama": Provider()}, {"ollama": "local"},
                         roles, prepare, resource, lambda *args: True, catalog=catalog, chats=chats,
-                        tool_tasks=tool_tasks, tool_setup=tool_setup,
+                        tool_setup=tool_setup,
                         chat_tools=chat_tools, qc_tools=qc_tools, parallelism=parallelism,
                         backend_limits=backend_limits)
 
@@ -86,10 +86,7 @@ def fixture(routine=False, enabled=True, catalog=None, role_resource=REF, chats=
                 commands[name] = {"execute": {"all": True}}
             for binding in chats.values():
                 resources[binding.target] = {"read": {"user": ["a"]}, "write": {"user": ["a"]}}
-        if tool_tasks is not None:
-            for name in ("qt", "qt.default"):
-                commands[name] = {"execute": {"all": True}}
-        if tool_tasks is not None or chat_tools is not None or qc_tools is not None:
+        if chat_tools is not None or qc_tools is not None:
             resources["#T:analysis:source"] = {"execute": {"user": ["a"]}}
         if catalog is not None:
             commands["q.models"] = {"execute": {"all": True}}
@@ -268,6 +265,11 @@ def test_local_ordered_qc():
                 local_deferred_setup=local_setup)
     try:
         boot.start()
+        for removed in ("qt", "qt.default", "qt.coder"):
+            assert boot.execute(removed + " $out $first").is_failure()
+        assert boot.execute("qc.coder $out #MCP:fixture $first").require_success().poll() is None
+        advance(boot)
+        assert not trace and boot.execute("get $out").value == "original"
         assert boot.execute("qc.coder $out literal").is_failure()
         missing = boot.execute("qc.coder $out $missing").require_success()
         advance(boot)

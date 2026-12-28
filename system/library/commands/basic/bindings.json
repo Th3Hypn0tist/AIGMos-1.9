@@ -254,6 +254,24 @@
       ],
       "result_contract": "CS internal Outcome / CSo; no new result envelope",
       "effect": "read"
+    },
+    "dispatch": {
+      "module_id": "BASIC",
+      "type": "command",
+      "operation_id": "dispatch",
+      "inputs": [
+        {
+          "name": "selection",
+          "type_ref": "CS $ symbol reference"
+        },
+        {
+          "name": "actions",
+          "type_ref": "CS # symbol reference"
+        }
+      ],
+      "outputs": [],
+      "result_contract": "CS internal Outcome / CSo; no new result envelope",
+      "effect": "control"
     }
   },
   "cleanup": {

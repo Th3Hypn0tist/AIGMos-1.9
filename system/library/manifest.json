@@ -206,6 +206,7 @@
     "commands/ac/revoke.py",
     "commands/add.py",
     "commands/basic.py",
+    "commands/dispatch.py",
     "commands/basic/bindings.json",
     "commands/basic/module.json",
     "commands/cw/__init__.py",

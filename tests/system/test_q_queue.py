@@ -25,25 +25,25 @@ def test_priority():
     first = queue.enqueue("qc $out first")
     active = queue.take("default")
     assert active.number == first
-    qt = queue.enqueue("qt.default $out second")
+    qc_first = queue.enqueue("qc.default $out second")
     q1 = queue.enqueue("q $chat third")
     qc = queue.enqueue("qc.default $out fourth")
     q2 = queue.enqueue("q.default $chat fifth")
     assert queue.take("default") is None
     queue.finish(active, "ok")
-    for number in (q1, q2, qt, qc):
+    for number in (q1, q2, qc_first, qc):
         job = queue.take("default")
         assert job.number == number
         queue.finish(job, "ok")
     assert queue.take("default") is None
-    assert [row[0] for row in queue.history()] == [first, q1, q2, qt, qc]
+    assert [row[0] for row in queue.history()] == [first, q1, q2, qc_first, qc]
     queue.close()
 
 
 def test_independent_aliases():
     queue = fixture(2)
     a = queue.enqueue("qc.local $out one")
-    b = queue.enqueue("qt.remote $out two")
+    b = queue.enqueue("qc.remote $out two")
     c = queue.enqueue("q.local $chat three")
     fails(lambda: queue.enqueue("qc.local $out overflow"), "Q_CAPACITY")
     local = queue.take("local")
@@ -99,10 +99,11 @@ def test_cancel_close_and_validation():
                        ("qc. $out input", "Q_COMMAND"),
                        ("q.local.more $out input", "Q_COMMAND"),
                        ("get $out", "Q_COMMAND"),
+                       ("qt $out input", "Q_COMMAND"),
                        ("qc $out x\nget $out", "Q_COMMAND")):
         fails(lambda: queue.enqueue(line), code)
     first = queue.enqueue("qc $out one")
-    second = queue.enqueue("qt $out two")
+    second = queue.enqueue("qc $out two")
     active = queue.take("default")
     assert active.number == first
     assert queue.cancel_waiting(first) is False

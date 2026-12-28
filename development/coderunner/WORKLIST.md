@@ -1,3 +1,5 @@
+> **2026-12-28 JIT implementation:** [JIT_LOCAL_ACCEPTANCE.md](JIT_LOCAL_ACCEPTANCE.md) records source changes, explicit local migration and manual acceptance. No runtime tests executed. Native standalone role authority and AC ordered scope remain fail-closed; formal CW review pending.
+
 ## ACTIVE IMPLEMENTATION — 2026-12-28
 
 Execute JIT_IMPLEMENTATION_WORKLIST.md in order. It consolidates D-01–14 and supersedes conflicting older tasks. Local implementation approved to begin; no runtime changes yet.

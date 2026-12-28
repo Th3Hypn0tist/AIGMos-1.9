@@ -62,7 +62,7 @@ class SelectedQ(QCService):
         super().__init__(providers, locality, roles, inputs, resource,
                          validate_result, qc_aliases=inputs.aliases(), **options)
         self._inputs = inputs
-        if not (self.qc_aliases or self.ordered_qc_aliases or self.chats or self.tool_tasks):
+        if not (self.qc_aliases or self.ordered_qc_aliases or self.chats):
             raise ValueError("No Q command family selected")
 
     def _role(self, ref, digest, structured):
@@ -84,14 +84,14 @@ class SelectedQ(QCService):
     def _preflight(self, config):
         profiles = Profiles(config, self.locality)
         aliases = set(profiles.aliases())
-        selected = set(self.qc_aliases) | set(self.ordered_qc_aliases) | set(self.chats) | set(self.tool_tasks)
+        selected = set(self.qc_aliases) | set(self.ordered_qc_aliases) | set(self.chats)
         if (not selected.issubset(aliases)
                 or not set(self.tasks).issubset(self.qc_aliases)
                 or not set(self.qc_tools).issubset(self.qc_aliases)
                 or not set(self.chat_tools).issubset(self.chats)
                 or (set(self.qc_aliases) | set(self.ordered_qc_aliases)).intersection(("status", "cancel"))
                 or set(self.chats).intersection(("models", "live"))
-                or ((self.tool_tasks or self.chat_tools or self.qc_tools)
+                or ((self.chat_tools or self.qc_tools)
                     and not callable(self.tool_setup))):
             raise ValueError("Invalid selected Q families")
         if (any(not isinstance(chat, Chat) for chat in self.chats.values())
@@ -143,13 +143,6 @@ class SelectedQ(QCService):
                         raise ValueError("Missing selected stream capability")
                 elif not callable(getattr(provider, "chat", None)):
                     raise ValueError("Missing selected chat capability")
-            if alias in self.tool_tasks:
-                binding = self.tool_tasks[alias]
-                if not isinstance(binding, ToolTask) or profile["stream"]:
-                    raise ValueError("Invalid QT capability")
-                row = self._role(binding.role, binding.digest, False)
-                self._tools(binding, binding.role, binding.digest, row, provider)
-
     def validator(self):
         def validate(config):
             try:

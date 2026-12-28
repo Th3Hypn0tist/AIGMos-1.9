@@ -263,7 +263,7 @@ def test_basic_source_bindings():
     registry = CommandRegistry()
     names = register(registry, ErrorSystem(), object(), object(), None)
     registry.seal()
-    expected = ("add", "cat", "cp", "delete", "event.emit", "get", "ls", "run", "run.flush",
+    expected = ("add", "cat", "cp", "delete", "dispatch", "event.emit", "get", "ls", "run", "run.flush",
                 "run.start", "run.stop", "run.validate", "set", "state.copy", "state.eq")
     check(registry.names() == expected, "Basic command surface changed")
     for name in expected:
@@ -329,6 +329,37 @@ def test_run_once():
             boot.execute('set &stop ["get $missing", "set $value 4"]').require_success()
             check(boot.execute("run &stop").is_failure(), "Routine error swallowed")
             check(boot.execute("get $value").cso() == 3, "Routine advanced on error")
+        finally:
+            boot.close()
+
+
+def test_symbol_dispatch():
+    # Selected structured mount, same BASIC and TER execution path.
+    with tempfile.TemporaryDirectory() as root:
+        config = {"state":{"backend":"mem","structured":True,"bindings":{
+                     "$MEM":{"adapter":"mem","config":{}},
+                     "#MAP":{"adapter":"mem","config":{}}}},
+                  "event":{"capacity":4},"runner":{"capacity":4}}
+        boot = Boot("CP", root, ("$MEM", "#MAP"), (), "$MEM",
+                    {"mem": (mem, ("storage","navigation"))},
+                    lambda registry,state,ter,expose: register(registry, ErrorSystem(), state, ter, expose),
+                    lambda *args: ({},{},{}), lambda *args: True,
+                    reader=lambda path: json.dumps(config), script_reader=lambda root: None)
+        try:
+            boot.start()
+            boot.execute('set $selection "DIRECT"').require_success()
+            boot.execute('set #MAP:actions {"DIRECT":"set $value 7","ROUTINE":"run &selected"}').require_success()
+            boot.execute('set &selected ["set $value 9", "get $value"]').require_success()
+            boot.execute("dispatch $selection #MAP:actions").require_success()
+            check(boot.execute("get $value").value == 7, "Direct dispatch not executed")
+            boot.execute('set $selection "ROUTINE"').require_success()
+            check(boot.execute("dispatch $selection #MAP:actions").require_success().value == 9,
+                  "Routine dispatch not executed")
+            boot.execute('set $selection "UNMATCHED"').require_success()
+            check(boot.execute("dispatch $selection #MAP:actions").is_failure(), "Unmatched selection admitted")
+            check(boot.execute("get $value").value == 9, "Unmatched selection changed state")
+            check(boot._cs.execute_restricted("dispatch $selection #MAP:actions").is_failure(),
+                  "Restricted CS admitted dispatch")
         finally:
             boot.close()
 
@@ -492,6 +523,7 @@ BOOT_CASES = (
     ("BOOT.basic_quoted_arguments", test_basic_quoted_arguments),
     ("BOOT.basic_assignment", test_basic_assignment),
     ("BOOT.basic_source_bindings", test_basic_source_bindings),
+    ("BOOT.symbol_dispatch", test_symbol_dispatch),
     ("BOOT.ter", test_boot_ter),
     ("BOOT.routine_validate", test_routine_validate),
     ("BOOT.state_copy", test_state_copy),

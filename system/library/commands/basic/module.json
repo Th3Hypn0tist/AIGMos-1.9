@@ -111,6 +111,13 @@
           "export": "bind"
         },
         "interface_ref": "bindings.json#/interfaces/cat"
+      },
+      "dispatch": {
+        "implementation": {
+          "artifact_ref": "system/library/commands/dispatch.py",
+          "export": "bind"
+        },
+        "interface_ref": "bindings.json#/interfaces/dispatch"
       }
     }
   },
@@ -174,20 +181,25 @@
     {
       "command": "cat",
       "effect": "read"
+    },
+    {
+      "command": "dispatch",
+      "effect": "control"
     }
   ],
   "roots": [],
   "policies": {
     "authority": "existing CS and selected STATE/TER/EXPOSE facades; no independent resource grant",
     "owned_state": "none",
-    "conditional_registration": "run/run.start/run.stop/run.flush/run.validate/event.emit require selected TER"
+    "conditional_registration": "run/run.start/run.stop/run.flush/run.validate/event.emit require selected TER; dispatch requires selected TER"
   },
   "tests": [
     "BOOT.basic_commands",
     "BOOT.basic_source_bindings",
     "BOOT.routine_validate",
     "BOOT.state_copy",
-    "BUILD.manifest_real_minimal"
+    "BUILD.manifest_real_minimal",
+    "BOOT.symbol_dispatch"
   ],
   "dependency_class": "system",
   "external_communication": [],
@@ -219,7 +231,8 @@
     "state.eq",
     "run",
     "cp",
-    "cat"
+    "cat",
+    "dispatch"
   ],
   "target_requirements": [],
   "resources": [

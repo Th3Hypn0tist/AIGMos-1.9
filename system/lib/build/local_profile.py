@@ -29,6 +29,7 @@ GROUPS = (
                       "system/library/commands/ls.py",
                       "system/library/commands/state/copy.py",
                       "system/library/commands/cp.py",
+                      "system/library/commands/dispatch.py",
                       "system/library/commands/state/eq.py",
                       "system/library/commands/run/__init__.py",
                       "system/library/commands/run/start.py",

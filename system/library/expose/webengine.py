@@ -158,22 +158,12 @@ try {
 _SITE_PROJECTORS = br"""import { mountDefinitionEditor, commandArguments } from './definition-editor.js';
 import { createWebGUI } from '/lib/webgui/webgui.js';
 
-function mountScopedEditor(slot,request,mode,commandChoices=false,capabilitySelection=false){
+function mountScopedEditor(slot,request,mode,commandChoices=false){
   const title=mode==='tool'?'Tool Editor':'MCP Editor';
   const options={title,list:()=>request(mode+'s'),
     read:name=>request(mode+'-'+(mode==='tool'?name.replaceAll(':','.'):name)),
     save:(name,definition)=>request(mode+'_save',{name,definition}),
     remove:name=>request(mode+'_delete',name)};
-  if(capabilitySelection){
-    options.list=async()=>{
-      const [names,selected]=await Promise.all([request(mode+'s'),request(mode+'_selected')]);
-      return names.map(name=>({name,selected:selected.includes(name)}));
-    };
-    options.actions=[
-      {label:'Bind to BOT',enabled:row=>!row.selected,run:name=>request(mode+'_bind',name),done:'Bound to selected BOT'},
-      {label:'Unbind from BOT',enabled:row=>row.selected,run:name=>request(mode+'_unbind',name),done:'Unbound from selected BOT'}
-    ];
-  }
   if(mode==='mcp')options.discover=name=>request('mcp_discover',name);
   else {
     options.mapping=commandChoices?{...commandArguments,choices:()=>request('tool_commands')}:commandArguments;
@@ -181,46 +171,6 @@ function mountScopedEditor(slot,request,mode,commandChoices=false,capabilitySele
     options.validateName=name=>name.length<=256&&name.split(':').every(part=>/^[A-Za-z0-9_-]{1,64}$/.test(part));
   }
   mountDefinitionEditor(slot,options);
-}
-
-function mountMCPStage(slot,request,stageRequest){
-  const box=document.createElement('details'),title=document.createElement('summary'),model=document.createElement('select'),
-    list=document.createElement('div'),refresh=document.createElement('button'),apply=document.createElement('button'),
-    note=document.createElement('p'),editor=document.createElement('div');
-  box.open=true;title.textContent='MCP routine stage';model.className='wg-select';model.setAttribute('aria-label','MCP stage model alias');
-  refresh.textContent='Refresh saved connections';apply.textContent='Enable MCP stage';
-  for(const button of [refresh,apply])button.className='wg-button';
-  note.setAttribute('role','status');box.append(title,model,list,refresh,apply,note);slot.append(box,editor);
-  let data=null,mounted=null;
-  async function load(){
-    apply.disabled=true;
-    try{
-      data=await request('mcp_stage');
-      model.replaceChildren(new Option('Select model alias',''),...data.aliases.map(alias=>new Option(alias,alias)));
-      model.value=data.model_alias||(data.aliases.includes('e4b')?'e4b':'');
-      list.replaceChildren();
-      for(const row of data.connections){
-        const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.value=row.name;check.checked=row.bound;
-        label.className='wg-field';label.append(check,document.createTextNode(row.name+' ('+row.endpoint+'): '+row.tools.join(', ')));list.append(label);
-      }
-      apply.disabled=data.active||!data.connections.length;
-      for(const field of [model,list,refresh,apply])field.hidden=data.active;
-      const target=data.active?data.stage:'';
-      if(target!==mounted){editor.replaceChildren();mountScopedEditor(editor,target?(op,value)=>stageRequest(target,op,value):request,'mcp',false,Boolean(target));mounted=target;}
-      note.textContent=data.active?'MCP stage selected for the next chat turn.':
-        data.connections.length?'Select saved connections and a QC model alias. Existing direct MCP bindings will be moved to the selected stage.':
-        'Save an MCP definition and select discovered tools below, then refresh.';
-    }catch(error){note.textContent=error.message;}
-  }
-  refresh.onclick=load;
-  apply.onclick=async()=>{
-    const connections=[...list.querySelectorAll('input:checked')].map(control=>control.value);
-    if(!model.value||!connections.length){note.textContent='Select a model alias and at least one connection.';return;}
-    apply.disabled=true;
-    try{await request('mcp_stage',{alias:model.value,connections});await load();}
-    catch(error){note.textContent=error.message+' - Existing custom definitions are not overwritten.';apply.disabled=false;}
-  };
-  load();
 }
 
 function mountProviderEditor(slot,request,before=null){
@@ -498,8 +448,7 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
     refresh();setInterval(refresh,1000);return true;
   }
   if(spec.kind==='tool_editor'||spec.kind==='mcp_editor'){
-    if(spec.mcp_stage)mountMCPStage(slot,request,(stage,op,value)=>siteRequest(spec.route+'.'+stage,op,value));
-    else mountScopedEditor(slot,request,spec.kind.split('_')[0],spec.command_choices,spec.capability_selection);return true;
+    mountScopedEditor(slot,request,spec.kind.split('_')[0],spec.command_choices);return true;
   }
   if((spec.kind==='symbolviewer'&&!spec.chat)||spec.kind==='symboleditor'){
     const viewer=spec.kind==='symbolviewer',root=spec.scope,array=spec.array;

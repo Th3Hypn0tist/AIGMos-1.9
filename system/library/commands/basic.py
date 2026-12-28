@@ -17,6 +17,7 @@ from system.library.commands.cat import bind as bind_cat
 from system.library.commands.state.eq import bind as bind_state_eq
 from system.library.commands.state.copy import bind as bind_state_copy
 from system.library.commands.cp import bind as bind_cp
+from system.library.commands.dispatch import bind as bind_dispatch
 from system.library.commands.run import bind as bind_run
 from system.library.commands.run.start import bind as bind_run_start
 from system.library.commands.run.stop import bind as bind_run_stop
@@ -68,6 +69,8 @@ def register(registry, errors, state, ter, expose, expressions=None, *, writers=
     registry.register_source("/system/library/commands/state/eq.py",
                              bind_state_eq(state, fail), effect="compute")
     if ter is not None:
+        registry.register_source("/system/library/commands/dispatch.py",
+                                 bind_dispatch(errors, state, ter), effect="control")
         registry.register_source("/system/library/commands/run/__init__.py",
                                  bind_run(errors, state, ter), effect="control")
         registry.register_source("/system/library/commands/run/start.py",

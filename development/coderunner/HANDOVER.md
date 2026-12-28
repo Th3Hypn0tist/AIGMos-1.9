@@ -1,3 +1,5 @@
+> **2026-12-28 JIT implementation:** [JIT_LOCAL_ACCEPTANCE.md](JIT_LOCAL_ACCEPTANCE.md) records source changes, explicit local migration and manual acceptance. No runtime tests executed. Native standalone role authority and AC ordered scope remain fail-closed; formal CW review pending.
+
 ## ACTIVE IMPLEMENTATION — 2026-12-28
 
 Start with JIT_IMPLEMENTATION_WORKLIST.md, then referenced decisions/audits. Proceed to source implementation rather than another general planning round. Preserve explicit gates and owner-run tests.
