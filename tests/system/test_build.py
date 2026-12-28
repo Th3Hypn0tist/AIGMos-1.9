@@ -3372,9 +3372,9 @@ def test_metamodule_chat_composition():
             call("set #BOT:setup_fixture " + json.dumps({"root":"#BOT:setup_fixture",
                 "alias":"default","input":"$setup_fixture:input","role":"#ROLE:system:jeeves",
                 "mcp_scope":"#MCP:setup_fixture"})).require_success()
-            for name, port in (("first", 9997), ("second", 9999)):
+            for name, mcp_port in (("first", 9997), ("second", 9999)):
                 call("mcp.save " + json.dumps({"symbol":"#MCP:setup_fixture:" + name,
-                    "definition":{"endpoint":"http://127.0.0.1:" + str(port) + "/mcp",
+                    "definition":{"endpoint":"http://127.0.0.1:" + str(mcp_port) + "/mcp",
                                   "tools":["list_files"]}})).require_success()
             call("expose.start >jeeves_chat").require_success()
             from unittest.mock import patch
