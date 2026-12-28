@@ -1,3 +1,7 @@
+## ACTIVE IMPLEMENTATION — 2026-12-28
+
+Start with JIT_IMPLEMENTATION_WORKLIST.md, then referenced decisions/audits. Proceed to source implementation rather than another general planning round. Preserve explicit gates and owner-run tests.
+
 ## 2026-12-28 — remaining dependency audit
 
 Read JIT_REMAINING_DEPENDENCY_AUDIT.md after JIT_DEPENDENCY_AUDIT.md. Local implementation may begin; no runtime changes/tests yet. Provider streaming incompatibility and AC/local distinction documented; remaining gates explicit.
