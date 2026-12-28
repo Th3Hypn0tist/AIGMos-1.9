@@ -347,7 +347,7 @@ function mountRoutineEditor(slot,request){
   mountDefinitionEditor(slot,{
     title:'Routine Editor',maxName:512,newName:'&',hierarchy:true,
     validateName:name=>/^&[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/.test(name),
-    format:value=>value.join('\n'),parse:text=>text,
+    array:true,
     list:()=>request('routines'),
     read:(name,row)=>row?request('routine-'+row.key):[],
     save:(name,text)=>request('routine_save',{name,text}),
@@ -482,27 +482,33 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
     const gui=createWebGUI({document,theme:null});
     let selected=null,last='',busy=false;
     const value=document.createElement('pre'),status=document.createElement('p');
+    const array=gui.arrayEditor({format:item=>typeof item==='string'?item:JSON.stringify(item)});
+    array.setState(false,true);array.root.hidden=true;
+    function clear(){value.textContent='';value.hidden=false;array.root.hidden=true;}
     status.setAttribute('role','status');
     const nav=gui.collectionNavigator({title:'Symbols',onSelect:id=>{
-      selected=id;nav.select(id);value.textContent='';refresh();
-    },onFolder:()=>{selected=null;value.textContent='';status.textContent='';return true;}});
-    slot.classList.add('wg-symbolviewer');slot.append(nav.root);nav.content.append(value,status);
+      selected=id;nav.select(id);clear();refresh();
+    },onFolder:()=>{selected=null;clear();status.textContent='';return true;}});
+    slot.classList.add('wg-symbolviewer');slot.append(nav.root);nav.content.append(value,array.root,status);
     async function refresh(){
       if(busy)return;busy=true;
       try{
         const items=await request('symbol_items'),serial=JSON.stringify(items);
         if(serial!==last){
           last=serial;nav.setItems(items.map(id=>({id,path:spec.hierarchy?id.split(':'):[id]})));
-          if(selected&&!items.includes(selected)){selected=null;nav.select(null);value.textContent='';}
+          if(selected&&!items.includes(selected)){selected=null;nav.select(null);clear();}
         }
         const id=selected;
         if(id){
           const key=Array.from(id,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
           const data=await request('symbol_read-'+key);
-          if(selected===id)value.textContent=typeof data==='string'?data:JSON.stringify(data,null,2);
+          if(selected===id){
+            if(id.startsWith('&')&&Array.isArray(data)){array.set(data);array.root.hidden=false;value.hidden=true;}
+            else{array.root.hidden=true;value.hidden=false;value.textContent=typeof data==='string'?data:JSON.stringify(data,null,2);}
+          }
         }
         status.textContent=items.length?'':'No symbols';
-      }catch(error){value.textContent='';status.textContent=error.message;}finally{busy=false;}
+      }catch(error){clear();status.textContent=error.message;}finally{busy=false;}
     }
     refresh();setInterval(refresh,1000);return true;
   }

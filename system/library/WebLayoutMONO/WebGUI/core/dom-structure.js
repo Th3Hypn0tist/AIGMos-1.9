@@ -67,6 +67,31 @@ class DOMStructure {
     return node;
   }
   // Generic navigation of a detached inventory; IDs remain opaque to WebGUI.
+  arrayEditor({ onChange, format = value => String(value), parse = value => value, empty = () => '' } = {}) {
+    const root = this.h('div', { className: 'wg-array-editor' });
+    const rows = this.h('div', { className: 'wg-array-rows' });
+    const add = this.button('Add item', { className: 'wg-button' });
+    root.append(rows, add);
+    let values = [], disabled = true, readOnly = false;
+    const change = () => onChange?.();
+    const render = () => {
+      rows.replaceChildren();
+      values.forEach((value, index) => {
+        const input = this.h('input', { className: 'wg-input', value: format(value), disabled, readOnly, attrs: { 'aria-label': 'Item ' + index } });
+        const remove = this.button('Delete', { className: 'wg-button', disabled: disabled || readOnly, hidden: readOnly });
+        input.oninput = () => { values[index] = parse(input.value); change(); };
+        remove.onclick = () => { if (!disabled && !readOnly) { values.splice(index, 1); render(); change(); } };
+        rows.append(this.h('div', { className: 'wg-array-row' }, [this.h('span', { text: String(index) }), input, remove]));
+      });
+      add.disabled = disabled || readOnly;
+      add.hidden = readOnly;
+    };
+    add.onclick = () => { if (!disabled && !readOnly) { values.push(empty()); render(); change(); } };
+    render();
+    return { root, set(value) { if (!Array.isArray(value)) throw Error('Ordered array required'); values = value.slice(); render(); },
+      value() { return values.slice(); },
+      setState(nextDisabled, nextReadOnly) { if (nextDisabled === disabled && nextReadOnly === readOnly) return; disabled = nextDisabled; readOnly = nextReadOnly; render(); } };
+  }
   collectionNavigator({ title, onSelect, onNew, onFolder } = {}) {
     const d = this.document;
     const root = this.h('div', { className: 'wg-collection' });

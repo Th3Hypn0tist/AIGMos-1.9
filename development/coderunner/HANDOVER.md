@@ -1,3 +1,7 @@
+## 2026-12-28 — shared ordered-array projection
+
+Studio/Jeeves routine editor uses shared WebGUI indexed array draft control; selected RO & viewer shares it. Existing routine validation and write path unchanged. See current HEAD. No autonomous runtime tests, no package changes. Generic RW symbol publication and automatic parent routine binding remain open.
+
 ## 2026-12-28 — prompt collection and resolver implementation
 
 See current HEAD and SYMBOL_PROJECTION_CONSOLIDATION.md. BOT prompt_collection is a named explicitly selected #/$ text collection. Built-in prompt choices remain available. Custom selector binds exact source references; switching collection requires unbinding any excluded active reference. Q/QC use common bounded whole-symbol resolver and fail closed on missing selected sources. Remaining: automatic parent chat routine composition, native array mutation, generic SITE popup bindings and legacy removal. No tests run; no changed MetaModule packages.

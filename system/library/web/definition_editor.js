@@ -97,7 +97,9 @@ export function mountDefinitionEditor(host, options) {
   const readOnly=()=>entries.get(current)?.read_only===true||options.readOnly===true;
   const exists=()=>entries.has(current);
   const format=options.format??(value=>JSON.stringify(value,null,2));
+  let array=null;
   function parse(){
+    if(array)return array.value().join('\n');
     if(options.parse)return options.parse(editor.value);
     const value=JSON.parse(editor.value);
     if(!object(value))throw Error('JSON object required');
@@ -117,7 +119,10 @@ export function mountDefinitionEditor(host, options) {
     editor.value=format(value);dirty=true;status.textContent='Unsaved';state();
   }):null;
   const details=bindings?make('details'):null;
-  if(details){details.append(make('summary','Definition JSON'),editor);body.append(details);}
+  if(options.array){
+    array=createWebGUI({document,theme:null}).arrayEditor({onChange:()=>{dirty=true;status.textContent='Unsaved';state();}});
+    body.append(array.root);
+  }else if(details){details.append(make('summary','Definition JSON'),editor);body.append(details);}
   else body.append(editor);
   controls.append(load);if(!options.readOnly)controls.append(save);
   if(options.remove)controls.append(remove);
@@ -132,6 +137,7 @@ export function mountDefinitionEditor(host, options) {
     remove.disabled=busy||!mutable||!exists();
     discover.disabled=busy||!loaded||dirty||!same||(dynamic&&!exists());
     chooseModel.disabled=busy||!mutable||!exists();
+    array?.setState(busy||!loaded,readOnly());
     editor.disabled=busy||!loaded;editor.readOnly=readOnly();navigation?.setDisabled(busy);name.disabled=busy;
     bindings?.disable(busy||!mutable);
     for(const [action,button] of actions)button.disabled=busy||
@@ -161,12 +167,16 @@ export function mountDefinitionEditor(host, options) {
   async function open(){
     const id=checkedName(),value=await options.read(id,entries.get(id));
     current=id;if(dynamic){name.value=id;navigation.select(exists()?id:null);}
-    editor.value=format(value);loaded=true;dirty=false;result.replaceChildren();
+    if(array){
+      if(!Array.isArray(value)&&typeof value!=='string')throw Error('Ordered array required');
+      array.set(Array.isArray(value)?value:value?value.replace(/\r\n/g,'\n').replace(/\n$/,'').split('\n'):[]);
+    }
+    else editor.value=format(value);loaded=true;dirty=false;result.replaceChildren();
     bindings?.load();if(details)details.open=bindingHost.hidden;
     status.textContent=readOnly()?'Read only':dynamic&&!exists()?'New draft':'Loaded';
   }
   function reset(){
-    current=null;loaded=false;dirty=false;editor.value='';name.value=typeof options.newName==='function'?options.newName():options.newName??'';
+    current=null;loaded=false;dirty=false;editor.value='';array?.set([]);name.value=typeof options.newName==='function'?options.newName():options.newName??'';
     navigation?.select(null);result.replaceChildren();bindings?.load();status.textContent='Name a definition, then Load';state();
   }
   editor.oninput=()=>{dirty=true;status.textContent='Unsaved';bindings?.load();state();};

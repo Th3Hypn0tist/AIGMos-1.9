@@ -70,6 +70,7 @@ function open(page) {
     }else if(page.mode==='tool'){
       options.mapping=commandArguments;
     }
+    if(page.mode==='routine')options.array=true;
     if(page.mode==='chat'&&page.target==='#BOT'){
       const panel=caption, label=make('label','System prompt');
       const bot=make('select','','wg-select'), picker=make('select','','wg-select');

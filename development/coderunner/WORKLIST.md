@@ -1,3 +1,8 @@
+## 2026-12-28 — shared ordered-array projection
+
+- [x] Shared indexed array draft editor for Studio/Jeeves routines and read-only array view. Native push/splice; existing CS publication and TER validation remain unchanged.
+- [ ] Generic arbitrary RW symbol projection, automatic parent routine binding, universal declarative SITE popup wiring and remaining legacy removal.
+
 ## 2026-12-28 — prompt collection and resolver implementation
 
 - [x] Explicit selected #/$ text collection in System prompts and shared Studio BOT inventory. Existing owner validation and CS writes; no new dependencies. Bounded shared role-prompt resolution used for local BOT selected system source in Q/QC; missing references fail closed. Explicit empty selection remains valid.
