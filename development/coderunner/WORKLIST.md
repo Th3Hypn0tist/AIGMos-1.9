@@ -1,3 +1,7 @@
+## 2026-12-28 — dependency audit findings
+
+Read JIT_DEPENDENCY_AUDIT.md (D-01–09). Dispatch path confirmed: basic registration + existing TER.run_once, preserve PendingOutcome. Q/QC core blockers and legacy stage consumers identified. Remaining exhaustive consumer/AC/provider/test mapping and migration gates are listed in audit; do not claim full OneShot readiness yet.
+
 ## 2026-12-28 — CS dispatch (owner decision)
 
 - [ ] Add one universal CS command, working name `dispatch $selection #actions`; see CS_DISPATCH.md. Resolve both symbols JIT, select JSON value, delegate one CS command to existing Runner. Routine values use `run &routine`; direct commands remain direct. No Runner changes or new architecture. Check name/registration and existing error conventions; preserve authority. Local manual acceptance: direct command, routine, changed mapping, unmatched value and denied command. No autonomous tests.

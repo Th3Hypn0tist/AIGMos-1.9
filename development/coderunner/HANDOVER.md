@@ -1,3 +1,7 @@
+## 2026-12-28 — dependency audit
+
+Read JIT_DEPENDENCY_AUDIT.md. Actual source and two locked queue blobs compared; dispatch ready for implementation, Q/QC core dependency path identified, remaining exhaustive checks explicitly listed. No runtime changes/tests.
+
 ## 2026-12-28 — CS dispatch
 
 Read CS_DISPATCH.md. Owner confirmed one CS command for symbolic value/action binding: ordinary # JSON mapping of selection values to CS command strings, including `run &routine`. Existing Runner executes selected command unchanged. No new port, adapter or execution mechanism. Documentation only; implementation pending. JIT Q/QC work remains open.
