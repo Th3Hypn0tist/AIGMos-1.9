@@ -18,7 +18,7 @@
     },
     {
       "id": "ROUTINE-LIB-004",
-      "requirement": "System Library routines remain reusable references. No parallel persistent routine registry, JSON copy or SQLite copy of native routine bodies. Preserve existing user data and migrate explicitly."
+      "requirement": "System Library routines remain reusable references. No parallel persistent routine registry, JSON copy or SQLite copy of native routine bodies. Owner permits a clean development-instance cutover: existing runtime user data and installed definition records need not be preserved or migrated. Update all tracked source definitions and references together; no legacy reader, converter, fallback or automatic destructive startup operation."
     },
     {
       "id": "ROUTINE-LIB-005",
@@ -26,8 +26,8 @@
     }
   ],
   "open_reconciliation": [
-    "Exact mapping of dotted MetaModule prefix and hierarchical address segments to LIB paths; verify existing grammar rather than introducing a second resolver.",
-    "Audit current LIB native .cs support, TER routine resolution, INSTALL ownership, existing persisted references and migration. Preserve locked contracts and authorization.",
-    "No runtime implementation or test execution claimed."
+    "Exact mapping of dotted MetaModule prefix and hierarchical address segments to LIB paths; use the existing grammar rather than introducing a second resolver.",
+    "Native .cs LIB format and INSTALL source-side support implemented. Remaining ordinary & mount, TER, INSTALL ownership, tracked reference and editor cutover; fresh development instance acceptance only. Preserve locked contracts and authorization.",
+    "No autonomous test execution."
   ]
 }
