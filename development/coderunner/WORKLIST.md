@@ -1,3 +1,7 @@
+## 2026-12-28 — remaining dependency audit
+
+Read JIT_REMAINING_DEPENDENCY_AUDIT.md D-10–14. Local Ollama implementation path mapped. Provider stream mismatch confirmed; preserve selected profile and fail closed for unsupported combinations. AC ordered scope integration, actual migration inventory and canonical correspondence remain explicit gates. Implement dispatch and coherent local JIT path; preserve mapped regression coverage before QT removal.
+
 ## 2026-12-28 — dependency audit findings
 
 Read JIT_DEPENDENCY_AUDIT.md (D-01–09). Dispatch path confirmed: basic registration + existing TER.run_once, preserve PendingOutcome. Q/QC core blockers and legacy stage consumers identified. Remaining exhaustive consumer/AC/provider/test mapping and migration gates are listed in audit; do not claim full OneShot readiness yet.

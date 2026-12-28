@@ -1,3 +1,7 @@
+## 2026-12-28 — remaining dependency audit
+
+Read JIT_REMAINING_DEPENDENCY_AUDIT.md after JIT_DEPENDENCY_AUDIT.md. Local implementation may begin; no runtime changes/tests yet. Provider streaming incompatibility and AC/local distinction documented; remaining gates explicit.
+
 ## 2026-12-28 — dependency audit
 
 Read JIT_DEPENDENCY_AUDIT.md. Actual source and two locked queue blobs compared; dispatch ready for implementation, Q/QC core dependency path identified, remaining exhaustive checks explicitly listed. No runtime changes/tests.
