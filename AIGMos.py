@@ -1064,6 +1064,17 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                 prompt_entries[ref] = (present, value)
                 return value
             system = resolve_prompt(selected_prompt(selector), selected_prompt) if selector else ""
+            # A composed prompt may contain exact selected prompt references
+            # on their own lines. Use the same bounded symbol resolver, never
+            # interpret arbitrary prose or values returned by ordinary refs.
+            lines = []
+            for line in system.split("\n"):
+                try:
+                    ref = binding.prompt_reference(line)
+                except ValueError:
+                    ref = ""
+                lines.append(resolve_prompt(selected_prompt(ref), selected_prompt) if ref else line)
+            system = "\n".join(lines)
             if len(system.encode("utf-8")) > 32768:
                 raise ValueError("Expanded system prompt exceeds bound")
             # Only the owner-admitted BOT declaration selects capabilities.

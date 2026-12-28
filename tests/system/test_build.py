@@ -2890,6 +2890,9 @@ def test_metamodule_chat_composition():
                 assert world_release.wait(8), "Pending-prompt inspection timed out"
             if prompt_text == "after-migration":
                 assert expected_system and expected_system in request["role"]["system"]
+            if prompt_text == "setup-stage":
+                assert "MCP results received" in request["role"]["system"]
+                assert "You are Jeeves" in request["role"]["system"]
             return {"request_id": request["request_id"], "model": profile["model"],
                     "digest": profile["digest"], "text": "Hello " + prompt_text,
                     "usage": {"prompt_eval_count": 40, "eval_count": 5, "eval_duration": 1000000000}}
@@ -2908,7 +2911,7 @@ def test_metamodule_chat_composition():
             result = {"request_id": request["request_id"], "model": profile["model"],
                       "digest": profile["digest"], "completion_tokens": 5,
                       "usage": {"prompt_eval_count": 40, "eval_count": 5}}
-            if request["messages"][0]["content"] == "mcp stage" or (request["messages"][0]["content"] == "composed stage" and len(request["tools"]) == 2):
+            if request["messages"][0]["content"] == "mcp stage" or (request["messages"][0]["content"] in ("composed stage", "setup-stage") and len(request["tools"]) == 2):
                 assert len(request["tools"]) == 2
                 count = sum(row["role"] == "tool" for row in request["messages"])
                 if count:
@@ -3270,6 +3273,19 @@ def test_metamodule_chat_composition():
                 status, payload = request(viewer + "symbol")
                 check(status == 200 and json.loads(payload)["3"]["response"] == "Hello provider-next",
                       "Provider switch reset history")
+                setup_route = mcp_route.rstrip("/") + ".setup_fixture/"
+                status, payload = request(setup_route + "mcp_stage")
+                check(status == 200 and "e4b" in json.loads(payload)["aliases"]
+                      and len(json.loads(payload)["connections"]) == 2, "MCP stage setup inventory")
+                check(request(setup_route + "mcp_stage", {"alias":"e4b","connections":["first","second"]})[0] == 204,
+                      "MCP composition through existing editor")
+                check(json.loads(request(setup_route + "mcp_stage")[1])["active"],
+                      "MCP stage not selected")
+                check(json.loads(request(setup_route + "mcp_selected")[1]) == [],
+                      "Composition left direct Q MCP binding")
+                stage_route = mcp_route.rstrip("/") + ".setup_fixture_mcp/"
+                check(json.loads(request(stage_route + "mcp_selected")[1]) == ["first","second"],
+                      "Stage editor did not own selected connections")
             except BaseException as error:
                 errors.append(error)
             finally:
@@ -3353,6 +3369,13 @@ def test_metamodule_chat_composition():
             call("install jeeves_chat site").require_success()
             call('set #BOT:SM:note "shared"').require_success()
             call('set #BOT:SMother:note "private sibling"').require_success()
+            call("set #BOT:setup_fixture " + json.dumps({"root":"#BOT:setup_fixture",
+                "alias":"default","input":"$setup_fixture:input","role":"#ROLE:system:jeeves",
+                "mcp_scope":"#MCP:setup_fixture"})).require_success()
+            for name, port in (("first", 9997), ("second", 9999)):
+                call("mcp.save " + json.dumps({"symbol":"#MCP:setup_fixture:" + name,
+                    "definition":{"endpoint":"http://127.0.0.1:" + str(port) + "/mcp",
+                                  "tools":["list_files"]}})).require_success()
             call("expose.start >jeeves_chat").require_success()
             from unittest.mock import patch
             from system.library.commands.mcp import discover as discovery
@@ -3376,6 +3399,31 @@ def test_metamodule_chat_composition():
             if errors:
                 raise errors[0]
             check(methods == ["initialize","notifications/initialized","tools/list"], "Unselected discovery operation")
+            stage_calls = []
+            def setup_rpc(session, method, params, notification=False):
+                if method == "initialize":
+                    return {"protocolVersion":"2025-06-18"}
+                if method == "notifications/initialized":
+                    return None
+                if method == "tools/list":
+                    return {"tools":[{"name":"list_files","inputSchema":{"type":"object","properties":{},
+                               "required":[],"additionalProperties":False}}]}
+                assert method == "tools/call" and params == {"name":"list_files","arguments":{}}
+                stage_calls.append(session.port)
+                return {"content":[{"type":"text","text":"port " + str(session.port)}]}
+            with patch.object(discovery.Session, "rpc", setup_rpc):
+                setup_job = call('q.send {"chat":"setup_fixture","prompt":"setup-stage"}').require_success()
+                deadline = time.monotonic() + 8
+                while setup_job.poll() is None and time.monotonic() < deadline:
+                    boot.step()
+                    time.sleep(.002)
+                check(setup_job.poll() is not None, "Configured MCP stage did not finish")
+                setup_job.poll().require_success()
+            check(stage_calls == [9997,9999], "Configured MCP stage did not call selected endpoints")
+            check(call("get #BOT:setup_fixture:mcp_result").require_success().value == "MCP results received",
+                  "Configured stage did not return data to parent")
+            check(call("get #BOT:setup_fixture:chat").require_success().value["1"]["response"] == "Hello setup-stage",
+                  "Configured parent Q did not complete")
             check(call("get #BOT:jeeves_chat:chat").require_success().value["1"]["response"] ==
                   "Hello world", "Chat not written to normal STATE")
         finally:
