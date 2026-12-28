@@ -1,3 +1,7 @@
+## 2026-12-28 — CS dispatch
+
+Read CS_DISPATCH.md. Owner confirmed one CS command for symbolic value/action binding: ordinary # JSON mapping of selection values to CS command strings, including `run &routine`. Existing Runner executes selected command unchanged. No new port, adapter or execution mechanism. Documentation only; implementation pending. JIT Q/QC work remains open.
+
 ## 2026-12-28 — latest owner decision: JIT Symbolic Memory
 
 Read JIT_SYMBOLIC_MEMORY.md and the first P0 section of WORKLIST.md. QC takes explicit output and #MCP/#T scopes plus prompt; Q resolves scopes in its dynamic systemprompt every invocation. Shared typed payload composition; no auxiliary BOT/chat or copied definitions. Source findings S-013–015 confirmed; implementation and contract audit pending. Older scope/list and automatic stage plans are superseded. No tests run.

@@ -1,3 +1,7 @@
+## 2026-12-28 — CS dispatch (owner decision)
+
+- [ ] Add one universal CS command, working name `dispatch $selection #actions`; see CS_DISPATCH.md. Resolve both symbols JIT, select JSON value, delegate one CS command to existing Runner. Routine values use `run &routine`; direct commands remain direct. No Runner changes or new architecture. Check name/registration and existing error conventions; preserve authority. Local manual acceptance: direct command, routine, changed mapping, unmatched value and denied command. No autonomous tests.
+
 ## 2026-12-28 — P0: JIT Symbolic Memory / Q-QC consolidation (latest owner decision)
 
 Read JIT_SYMBOLIC_MEMORY.md first. This supersedes the older BOT scope/list implementation plan below and conflicting TOOL_ROUTINE_COMPOSITION.md sections.
