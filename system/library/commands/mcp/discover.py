@@ -85,6 +85,8 @@ class Session:
                     or "error" in value or type(value.get("result")) is not dict):
                 raise ValueError("Invalid MCP result")
             return value["result"]
+        except HTTPException as error:
+            raise ValueError("MCP HTTP protocol rejected") from error
         finally:
             client.close()
 

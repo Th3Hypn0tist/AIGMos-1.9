@@ -563,6 +563,18 @@ def local_chat_row(identity, row, roles):
                         role_name=role["role_id"], model_selection="$" + identity + ":model")
 
 
+def local_parent_routine(state, row):
+    """One owner admission for the selected parent, reused at publication/run."""
+    from system.hc.cs.parser import parse_line
+    present, routine = state.get_entry(row["routine"])
+    if not present or type(routine) is not list or not routine:
+        raise ValueError("Selected chat routine missing")
+    head, raw = parse_line(routine[-1])
+    if head not in ("q", "q." + row["alias"]) or raw.split(None, 1) != [row["root"], row["input"]]:
+        raise ValueError("Selected chat routine must end with its selected Q input")
+    return routine
+
+
 def local_chat_seed(root, module):
     """Read one explicitly selected package template, never discover packages."""
     directory = root / "library/metamodules" / module
@@ -754,6 +766,8 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, 
         previous = rows.get(identity)
         rows[identity] = raw
         binding, row, _, _ = inspect(identity, raw, rows if admitted is None else admitted)
+        if row.get("routine") is not None and (previous is None or previous.get("routine") != row["routine"]):
+            local_parent_routine(state, row)
         # A collection change cannot silently invalidate an active prompt.
         selected_prompt, active = state.get_entry(binding.prompt_selection)
         if selected_prompt and active:
@@ -1080,10 +1094,16 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                 mcp_defs[ref] = definition
                 session = Session(port, operation_deadline)
                 job.context.add_cleanup(session.close)
-                session.initialize()
-                offered = {item["name"]: item for item in session.tools()}
+                try:
+                    session.initialize()
+                except (OSError, ValueError):
+                    errors.fail("MCP_DISCOVERY", "MCP initialization rejected: " + ref, "MCP")
+                try:
+                    offered = {item["name"]: item for item in session.tools()}
+                except (OSError, ValueError):
+                    errors.fail("MCP_DISCOVERY", "MCP tools/list rejected: " + ref, "MCP")
                 if not set(definition["tools"]).issubset(offered):
-                    raise ValueError("Selected MCP tool unavailable")
+                    errors.fail("MCP_DISCOVERY", "Selected MCP tool missing: " + ref, "MCP")
                 selected = [offered[name] for name in definition["tools"]]
                 for item in selected:
                     def provider_schema(schema):
@@ -1097,10 +1117,13 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                         if "items" in result:
                             result["items"] = provider_schema(result["items"])
                         return result
-                    item["inputSchema"] = provider_schema(item["inputSchema"])
-                    check_schema(item["inputSchema"])
-                    if type(item.get("description", "")) is not str:
-                        raise ValueError("Invalid MCP description")
+                    try:
+                        item["inputSchema"] = provider_schema(item["inputSchema"])
+                        check_schema(item["inputSchema"])
+                        if type(item.get("description", "")) is not str:
+                            raise ValueError("Invalid MCP description")
+                    except (ValueError, KeyError, TypeError):
+                        errors.fail("MCP_DISCOVERY", "Unsupported selected MCP tool schema: " + ref + ":" + item["name"], "MCP")
                 sessions[ref] = (session, selected)
             # Same selected system text for Q and QC; actual tools are
             # transmitted as JSON schemas by the existing provider adapter.
@@ -1379,15 +1402,12 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
             q.local_bot_scope = scope
             if ter is not None:
                 def parent_run(row, prompt, streams):
-                    from system.hc.cs.parser import parse_line
                     ref = row["routine"]
-                    present, routine = state.get_entry(ref)
-                    if not present or type(routine) is not list or not routine:
-                        errors.fail("Q_CONFIG", "Selected chat routine missing", "Q")
-                    head, raw = parse_line(routine[-1])
-                    if head not in ("q", "q." + row["alias"]) or raw.split(None, 1) != [row["root"], row["input"]]:
-                        errors.fail("Q_CONFIG", "Chat routine must end with its selected Q input", "Q")
-                    return ter.run_once(ref, lambda address: (present, routine) if address == ref else state.get_entry(address),
+                    try:
+                        routine = local_parent_routine(state, row)
+                    except (ValueError, KeyError, TypeError):
+                        errors.fail("Q_CONFIG", "Selected chat routine missing or final Q input differs", "Q")
+                    return ter.run_once(ref, lambda address: (True, routine) if address == ref else state.get_entry(address),
                                         invocation=(row["identity"], row["history"], prompt, streams))
                 q.local_parent_run = parent_run
                 q.local_routine_context = ter.routine_context

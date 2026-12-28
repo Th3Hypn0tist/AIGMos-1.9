@@ -490,26 +490,30 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
       title.textContent=name;renderMessage(body,value);entry.append(title,body);return entry;
     }
     function streamPanel(host,row,policy){
-      const box=document.createElement('details'),title=document.createElement('summary'),thoughts=document.createElement('pre'),result=document.createElement('pre');
-      box.className='wg-thinking';title.textContent=row.kind==='qc'?row.command:'Thinking';
-      box.append(title,thoughts,result);host.append(box);
+      const box=document.createElement('details'),title=document.createElement('summary'),thoughts=document.createElement('pre'),result=document.createElement('pre'),tools=document.createElement('pre');
+      box.className='wg-thinking';title.textContent=row.kind==='qc'?row.command:'Thinking / runtime tools';
+      box.append(title,tools,thoughts,result);host.append(box);
       const autoClose=row.kind==='qc'?policy.qc_auto_close:policy.thinking_auto_close;
       const finished=row.done||(row.kind==='q'&&Boolean(row.response));
       box.open=!finished||!autoClose;
-      return {box,thoughts,result,finished};
+      return {box,thoughts,result,tools,finished};
     }
     function fillPanel(panel,row){
       panel.thoughts.hidden=!row.thinking;
       if(panel.thoughts.textContent!==row.thinking)panel.thoughts.textContent=row.thinking;
       const output=row.kind==='qc'?row.response:'';
       panel.result.hidden=!output;if(panel.result.textContent!==output)panel.result.textContent=output;
+      const trace=(row.tools??[]).map(event=>event.event==='request'?
+        'Round '+(event.round+1)+' · request tools: '+(event.tools.map(tool=>tool.wire+' → '+tool.symbol).join(', ')||'none'):
+        'Round '+(event.round+1)+' · '+event.symbol+' · '+event.status).join('\n');
+      panel.tools.hidden=!trace;if(panel.tools.textContent!==trace)panel.tools.textContent=trace;
     }
     function storedDebug(host,row,policy){
       if(!row.debug||!policy)return;
       for(const stage of row.debug.streams){
-        if(stage.kind==='q'&&(policy.thinking==='hidden'||!stage.thinking))continue;
+        if(stage.kind==='q'&&(policy.thinking==='hidden'||!stage.thinking)&&!stage.tools?.length)continue;
         if(stage.kind==='qc'&&policy.qc==='hidden')continue;
-        const item={...stage,done:true};fillPanel(streamPanel(host,item,policy),item);
+        const item={...stage,thinking:stage.kind==='q'&&policy.thinking==='hidden'?'':stage.thinking,done:true};fillPanel(streamPanel(host,item,policy),item);
       }
       if(row.debug.omitted&&policy.qc!=='hidden'){
         const note=document.createElement('small');note.textContent=row.debug.omitted+' stream(s) omitted by the history limit';host.append(note);
@@ -520,7 +524,7 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
       notice.textContent=frame.omitted?frame.omitted+' earlier stream(s) omitted by the debug limit':'';
       for(const row of frame.streams){
         if(row.kind==='q')response=row.response;
-        if(!row.thinking&&row.kind==='q')continue;
+        if(!row.thinking&&!row.tools?.length&&row.kind==='q')continue;
         const id=row.request_id;seen.add(id);
         let panel=panels.get(id);
         const autoClose=row.kind==='qc'?policy.qc_auto_close:policy.thinking_auto_close;
@@ -664,6 +668,24 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
     box.ontoggle=()=>{if(box.open){box.ontoggle=null;mountScopedEditor(box,request,mode);}};
   }
   if(spec.stream_settings){
+    const routineSection=document.createElement('details'),routineTitle=document.createElement('summary'),routine=document.createElement('select'),
+      routineSave=document.createElement('button'),routineNote=document.createElement('p');
+    routineSection.className='wg-settings-section';routineSection.open=true;routineTitle.textContent='Chat routine';
+    routine.className='wg-select';routine.setAttribute('aria-label','Parent chat routine');
+    routineSave.className='wg-button';routineSave.textContent='Apply routine';routineSave.disabled=true;
+    routineNote.setAttribute('role','status');
+    routineSection.append(routineTitle,routine,routineSave,routineNote);settings.append(routineSection);
+    async function readRoutine(){try{
+      const data=await request('routine_selection');
+      routine.replaceChildren(new Option('Direct Q (no parent routine)',''),...data.routines.map(ref=>new Option(ref,ref)));
+      if(data.active&&!data.routines.includes(data.active))routine.append(new Option(data.active+' (missing)',data.active));
+      routine.value=data.active;routineSave.disabled=false;
+      routineNote.textContent='The parent routine must end with the selected chat Q command.';
+    }catch(error){routineNote.textContent=error.message;}}
+    routineSave.onclick=async()=>{routineSave.disabled=true;try{
+      await request('routine_selection',routine.value);routineNote.textContent='Selected for the next message.';
+    }catch(error){routineNote.textContent=error.message;}finally{routineSave.disabled=false;}};
+    readRoutine();
     const box=document.createElement('details'),title=document.createElement('summary'),note=document.createElement('p'),save=document.createElement('button');
     box.className='wg-settings-section';box.open=true;title.textContent='Chat streams';box.append(title);
     const fields={};

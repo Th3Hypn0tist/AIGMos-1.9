@@ -88,13 +88,33 @@ class Chat:
                 or type(debug["streams"]) is not list or len(debug["streams"]) > 32):
             raise ValueError("Invalid chat debug metadata")
         for stage in debug["streams"]:
-            if (type(stage) is not dict or set(stage) != {"kind", "command", "status", "thinking", "response"}
+            if (type(stage) is not dict or set(stage) not in (
+                    {"kind", "command", "status", "thinking", "response"},
+                    {"kind", "command", "status", "thinking", "response", "tools"})
                     or stage["kind"] not in ("q", "qc")
                     or stage["status"] not in ("ok", "error", "cancelled", "timeout", "rejected")
                     or any(type(stage[key]) is not str or len(stage[key].encode("utf-8")) > 262144
                            for key in ("command", "thinking", "response"))
                     or (stage["kind"] == "q" and stage["response"])):
                 raise ValueError("Invalid chat debug stream")
+            tools = stage.get("tools", [])
+            if type(tools) is not list or len(tools) > 16:
+                raise ValueError("Invalid tool trace")
+            for event in tools:
+                if type(event) is not dict or type(event.get("round")) is not int or not 0 <= event["round"] <= 3:
+                    raise ValueError("Invalid tool trace event")
+                if event.get("event") == "request":
+                    if (set(event) != {"event", "round", "tools"} or type(event["tools"]) is not list
+                            or len(event["tools"]) > 32 or any(type(tool) is not dict
+                                or set(tool) != {"wire", "symbol"}
+                                or any(type(v) is not str or len(v) > 512 for v in tool.values())
+                                for tool in event["tools"])):
+                        raise ValueError("Invalid tool trace request")
+                elif (event.get("event") != "call"
+                      or set(event) != {"event", "round", "wire", "symbol", "status"}
+                      or event["status"] not in ("start", "ok", "error")
+                      or any(type(event[key]) is not str or len(event[key]) > 512 for key in ("wire", "symbol"))):
+                    raise ValueError("Invalid tool trace call")
         return debug
 
     def messages(self, history, prompt):

@@ -12,6 +12,7 @@ class Live:
         self._response = ""
         self._thinking = ""
         self._closed = False
+        self._tools = []
 
     def append(self, kind, text):
         if kind not in ("response", "thinking") or type(text) is not str:
@@ -32,13 +33,27 @@ class Live:
                 raise ValueError("Mixed reasoning and response")
             setattr(self, field, value)
 
+    def trace_tools(self, event):
+        # Trusted ToolTask supplies only wire-name/ref/status metadata, never
+        # model arguments, tool results, credentials or inferred capability.
+        with self._lock:
+            if self._closed:
+                raise ValueError("Live stream closed")
+            if len(self._tools) >= 16:
+                raise ValueError("Tool trace exceeds bound")
+            self._tools.append(dict(event))
+
     def snapshot(self):
         with self._lock:
             if self._closed:
                 raise ValueError("Live stream closed")
-            return {"response": self._response, "thinking": self._thinking}
+            result = {"response": self._response, "thinking": self._thinking}
+            if self._tools:
+                result["tools"] = list(self._tools)
+            return result
 
     def close(self):
         with self._lock:
             self._closed = True
             self._response = self._thinking = ""
+            self._tools.clear()

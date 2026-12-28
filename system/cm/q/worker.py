@@ -308,11 +308,14 @@ class Worker:
         if (not callable(getattr(provider, method, None))
                 or (streaming and not callable(self._live_open))):
             self._fail("Q_PROVIDER")
-        live = self._live_open(job, profile, plan) if streaming else None
+        capture = streaming or (job.chat_id is not None and callable(self._live_open))
+        live = self._live_open(job, profile, plan) if capture else None
         request = {"request_id": job.number, "profile": dict(profile), "role": role, "messages": messages}
         if tool_binding is None:
             args = (decode(encode(request)), deadline)
             if live is not None:
+                live.trace_tools({"event": "request", "round": 0, "tools": []})
+            if streaming:
                 args += (live.append,)
             response = yield (getattr(provider, method), args)
         else:
@@ -324,12 +327,13 @@ class Worker:
             value = yield from tool_binding.flow(job.number, profile, role, prompt, provider,
                 local_dispatch if local_dispatch is not None else self._tool_dispatch,
                 job.context, allowed, deadline, history=messages, usage=usage.update,
-                append=live.append if live is not None else None)
+                append=live.append if streaming else None,
+                trace=live.trace_tools if live is not None else None)
             response = {"request_id": job.number, "model": profile["model"],
                         "digest": profile["digest"], "text": value}
             if usage:
                 response["usage"] = usage
-        if live is not None and (type(response) is not dict or response.get("text") != live.snapshot()["response"]):
+        if streaming and (type(response) is not dict or response.get("text") != live.snapshot()["response"]):
             self._fail("Q_CORRELATION")
         return response, live
 
@@ -450,10 +454,14 @@ class Worker:
                     stages.append(dict(frame, kind="qc", command=receipt.stream_command,
                                        status=receipt.stream_status))
             if live is not None:
-                thinking = live.snapshot()["thinking"]
-                if thinking:
-                    stages.append({"kind": "q", "command": job.line.split(None, 1)[0],
-                                   "status": "ok", "thinking": thinking, "response": ""})
+                snapshot = live.snapshot()
+                thinking, tools = snapshot["thinking"], snapshot.get("tools", [])
+                if thinking or tools:
+                    stage = {"kind": "q", "command": job.line.split(None, 1)[0],
+                             "status": "ok", "thinking": thinking, "response": ""}
+                    if tools:
+                        stage["tools"] = tools
+                    stages.append(stage)
             if len(stages) > 32:
                 omitted += len(stages) - 32
                 stages = stages[-32:]

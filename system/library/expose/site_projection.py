@@ -243,7 +243,7 @@ class SiteProjection:
                     return alias, operation
                 if local and kind == "chat_settings" and operation == "model_select":
                     return alias, operation
-                if local and self.runtime_chats and kind == "chat_settings" and operation == "stream_settings":
+                if local and self.runtime_chats and kind == "chat_settings" and operation in ("stream_settings", "routine_selection"):
                     return alias, operation
                 if local and kind == "chat_settings" and operation.startswith(("models-", "catalog-")):
                     return alias, operation
@@ -281,7 +281,8 @@ class SiteProjection:
         if result is None:
             return "pending"
         if result.is_failure():
-            return "error: " + result.error.record["code"]
+            record = result.error.record
+            return "error: " + record["code"] + (": " + record["message"] if self.runtime_chats else "")
         self.metrics[alias] = result.value.get("context")
         return "complete"
 
@@ -612,6 +613,10 @@ class SiteProjection:
         if operation == "routines" or operation.startswith("routine-"):
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             return self._routine_read(operation)
+        if operation == "routine_selection":
+            alias, _ = self._select(address, "?REST:panel:", (operation,))
+            return success({"active": self.chats[alias].get("routine", ""),
+                            "routines": sorted(self._routine_inventory())})
         if operation == "stream_settings":
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             return success(self.chats[alias]["stream_view"])
@@ -652,15 +657,17 @@ class SiteProjection:
                 if live is None:
                     continue
                 thinking, response = live["thinking"], live["response"]
+                tools = live.get("tools", [])
                 if kind == "q":
                     if policy["thinking"] == "hidden" or (policy["thinking"] == "after" and not done):
                         thinking = ""
                     # Completed Q response belongs exclusively to canonical history.
                     if done or policy["response"] == "after":
                         response = ""
-                if thinking or response:
+                if thinking or response or tools:
                     frame["streams"].append({"request_id": number, "kind": kind, "command": pending.stream_command,
-                                             "status": status, "done": done, "thinking": thinking, "response": response})
+                                             "status": status, "done": done, "thinking": thinking, "response": response,
+                                             "tools": tools})
             return success(frame)
         if operation == "symbol":
             alias, _ = self._select(address, "?REST:panel:", (operation,))
@@ -819,7 +826,7 @@ class SiteProjection:
 
     def write(self, address, value):
         alias, operation = self._select(address, "#REST:panel:", (
-            "execute", "send", "routine_save", "routine_delete", "prompt_save", "prompt_delete", "prompt_bind", "prompt_collection", "model_select", "stream_settings",
+            "execute", "send", "routine_save", "routine_delete", "prompt_save", "prompt_delete", "prompt_bind", "prompt_collection", "model_select", "stream_settings", "routine_selection",
             "tool_save", "tool_delete", "tool_bind", "tool_unbind",
             "mcp_save", "mcp_delete", "mcp_discover", "mcp_bind", "mcp_unbind", "symbol_save", "symbol_delete"))
         if operation in ("symbol_save", "symbol_delete"):
@@ -851,6 +858,16 @@ class SiteProjection:
         if operation.startswith(("tool_", "mcp_")):
             mode, verb = operation.split("_", 1)
             return self._definition_write(alias, mode, verb, value)
+        if operation == "routine_selection":
+            if type(value) is not str or (value and value not in self._routine_inventory()):
+                raise ValueError("Unselected parent routine")
+            root = self.chats[alias]["root"]
+            declaration = dict(self.restricted("get " + root).require_success().value)
+            if value:
+                declaration["routine"] = value
+            else:
+                declaration.pop("routine", None)
+            return self.execute("set " + root + " " + json.dumps(declaration, ensure_ascii=True))
         if operation == "stream_settings":
             root = self.chats[alias]["root"]
             declaration = self.restricted("get " + root).require_success().value

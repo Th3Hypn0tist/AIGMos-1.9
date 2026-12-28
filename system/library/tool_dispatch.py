@@ -95,7 +95,10 @@ class ToolDispatch:
             self._audit(dict(event, status="start"))
             status = "error"
             try:
-                value = decode(encode(session.call(descriptor["name"], arguments)), 1048576)
+                try:
+                    value = decode(encode(session.call(descriptor["name"], arguments)), 1048576)
+                except (ValueError, OSError):
+                    self._errors.fail("MCP_CALL", "Selected MCP tool call rejected: " + ref, "MCP")
                 if self._live is not None:
                     self._live()
                 if not actor.valid() or not actor.authorize("execute", connection):

@@ -3147,6 +3147,13 @@ def test_metamodule_chat_composition():
                       "Explicit human Run not admitted")
                 status, payload = request(cs + "execute", {"command":"get $fixture:human"})
                 check(status == 200 and json.loads(payload) is True, "Human Run did not use ordinary CS")
+                status, payload = request(settings + "routine_selection")
+                check(status == 200 and "&jeeves_chat:chat" in json.loads(payload)["routines"],
+                      "Chat routine selector missing installed parent")
+                check(request(settings + "routine_selection", "&jeeves_chat:chat")[0] == 204,
+                      "Explicit parent routine selection rejected")
+                check(request(settings + "routine_selection", "#R:system:bot:mcpstage")[0] != 204,
+                      "QC-only routine admitted as parent")
                 check(request(cs + "send", "world")[0] == 204, "Literal Q turn not admitted")
                 try:
                     pending_status, pending_data = request(viewer + "live")
@@ -3678,9 +3685,17 @@ def test_metamodule_chat_composition():
             completed = call("get #BOT:parent_fixture:chat").require_success().value["1"]
             check(completed["response"] == "Hello composed stage" and type(completed["timestamp"]) is int,
                   "Parent Q did not complete original turn")
-            check([row["response"] for row in completed["debug"]["streams"]] ==
+            debug = completed["debug"]["streams"]
+            check([row["response"] for row in debug if row["kind"] == "qc"] ==
                   ["Listed shared memory", "MCP results received"],
                   "Actual QC stream missing from parent chat debug metadata")
+            mcp_debug = next(row for row in debug if row["kind"] == "qc" and "mcpstage" in row["command"])
+            calls_ok = [event["symbol"] for event in mcp_debug["tools"]
+                        if event["event"] == "call" and event["status"] == "ok"]
+            check(len(calls_ok) == 2 and all(ref.startswith("#MCP:mcpstage:") for ref in calls_ok),
+                  "MCP execution evidence missing from admitted parent")
+            check(any(event["event"] == "request" and len(event["tools"]) == 2 for event in mcp_debug["tools"]),
+                  "MCP model request inventory missing")
             check(call("get $toolstage:input").require_success().value == "native stage" and
                   call("get $mcpstage:input").require_success().value == "mcp stage",
                   "Composed turn overwrote stage input symbols")

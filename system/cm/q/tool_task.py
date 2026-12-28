@@ -30,7 +30,7 @@ class ToolTask:
     def run(self, *args, **kwargs):
         return drive(self.flow(*args, **kwargs))
 
-    def flow(self, number, profile, role, prompt, provider, dispatch, actor, allowed, deadline, history=None, usage=None, append=None):
+    def flow(self, number, profile, role, prompt, provider, dispatch, actor, allowed, deadline, history=None, usage=None, append=None, trace=None):
         if (role["digest"] != self.digest or profile["stream"] != callable(append)
                 or not callable(getattr(provider, "tool_turn", None))
                 or type(prompt) is not str or not prompt.strip()
@@ -83,6 +83,9 @@ class ToolTask:
             args = (decode(encode(request)), deadline)
             if profile["stream"]:
                 args += (append,)
+            if trace is not None:
+                trace({"event": "request", "round": turn, "tools": [
+                    {"wire": name, "symbol": row["symbol"]} for name, row in exposed.items()]})
             reply = yield (provider.tool_turn, args)
             allowed()
             fields = {"request_id", "model", "digest", "text", "call", "completion_tokens"}
@@ -132,9 +135,17 @@ class ToolTask:
             validate(row["input_schema"], call["arguments"])
             seen.add(ident)
             allowed()
-            result = dispatch.invoke(list(self.selection) if self.system_selected else [row["symbol"]], row["symbol"],
-                                     call["arguments"], actor).require_success()
-            allowed()
+            if trace is not None:
+                trace({"event": "call", "round": turn, "wire": name, "symbol": row["symbol"], "status": "start"})
+            status = "error"
+            try:
+                result = dispatch.invoke(list(self.selection) if self.system_selected else [row["symbol"]], row["symbol"],
+                                         call["arguments"], actor).require_success()
+                allowed()
+                status = "ok"
+            finally:
+                if trace is not None:
+                    trace({"event": "call", "round": turn, "wire": name, "symbol": row["symbol"], "status": status})
             # Tool results are data, never CS or system instructions.
             messages.extend([{"role": "assistant", "call": call},
                              {"role": "tool", "id": ident, "content": encode(result.value)}])
