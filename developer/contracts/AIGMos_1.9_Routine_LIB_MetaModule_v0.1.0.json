@@ -1,0 +1,33 @@
+{
+  "id": "AIGMOS19_ROUTINE_LIB_METAMODULE",
+  "version": "0.1.0",
+  "status": "unlocked",
+  "authority": "owner development decision 2026-12-28; not a locked CW contract",
+  "requirements": [
+    {
+      "id": "ROUTINE-LIB-001",
+      "requirement": "Use the existing LIB mechanism for & routines. Native persistence is hierarchical directories and terminal .cs files, one CS command per line in execution order. The symbolic address omits .cs."
+    },
+    {
+      "id": "ROUTINE-LIB-002",
+      "requirement": "A routine projects its ordered commands as a zero-based array. Directory hierarchy addresses routines, not array elements. Editing and deletion/reindexing use the existing array and LIB mechanisms; respect selected RO/RW authority."
+    },
+    {
+      "id": "ROUTINE-LIB-003",
+      "requirement": "MetaModule-owned routine identities use the exact prefix &MM.<module>. (for example &MM.chat.main). Studio generates the prefix from the selected module and scopes the routine inventory to that entity. Runner references use the full identity."
+    },
+    {
+      "id": "ROUTINE-LIB-004",
+      "requirement": "System Library routines remain reusable references. No parallel persistent routine registry, JSON copy or SQLite copy of native routine bodies. Preserve existing user data and migrate explicitly."
+    },
+    {
+      "id": "ROUTINE-LIB-005",
+      "requirement": "install all prepares definitions only; it does not execute routines or start Exposes. Start REST before WebEngine explicitly using existing lifecycle mechanisms."
+    }
+  ],
+  "open_reconciliation": [
+    "Exact mapping of dotted MetaModule prefix and hierarchical address segments to LIB paths; verify existing grammar rather than introducing a second resolver.",
+    "Audit current LIB native .cs support, TER routine resolution, INSTALL ownership, existing persisted references and migration. Preserve locked contracts and authorization.",
+    "No runtime implementation or test execution claimed."
+  ]
+}

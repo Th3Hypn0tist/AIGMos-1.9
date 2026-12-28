@@ -1,3 +1,7 @@
+## Owner decision — native routine LIB and MetaModule namespace (2026-12-28)
+
+See `developer/contracts/AIGMos_1.9_Routine_LIB_MetaModule_v0.1.0.json` (UNLOCKED). `&` routines use existing LIB, hierarchical directories and terminal `.cs` files, one CS command per line; omit `.cs` from symbolic addresses. Routine body is a zero-based ordered array. MetaModule-owned routines use `&MM.<module>.` prefix, e.g. `&MM.chat.main`; Studio generates it and scopes the inventory. No parallel persistent routine store. `install all` prepares definitions only; explicitly start REST, then WebEngine. Exact path grammar and migration remain audit gates; no runtime changes or tests. This supersedes conflicting older development naming/storage examples, not locked contracts.
+
 ## Latest entity composition and persistence direction — 2026-12-28
 
 Read [ENTITY_COMPOSITION_PERSISTENCE_AUDIT.md](ENTITY_COMPOSITION_PERSISTENCE_AUDIT.md) before further Studio/KE work. Owner direction: entity-scoped routine composition, simple nested semantic node projection, Chat reference vertical, reusable System Library routines, declared REST feedback, optional schema-owned data store with relations. Existing PSQL/CW adapters and DWH CWAccess verified in source; upstream KE SQL, production wiring, schema lifecycle and canonical compatibility remain audit gates. No tests run.

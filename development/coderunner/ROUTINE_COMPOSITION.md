@@ -1,3 +1,7 @@
+## Owner decision — native routine LIB and MetaModule namespace (2026-12-28)
+
+See `developer/contracts/AIGMos_1.9_Routine_LIB_MetaModule_v0.1.0.json` (UNLOCKED). `&` routines use existing LIB, hierarchical directories and terminal `.cs` files, one CS command per line; omit `.cs` from symbolic addresses. Routine body is a zero-based ordered array. MetaModule-owned routines use `&MM.<module>.` prefix, e.g. `&MM.chat.main`; Studio generates it and scopes the inventory. No parallel persistent routine store. `install all` prepares definitions only; explicitly start REST, then WebEngine. Exact path grammar and migration remain audit gates; no runtime changes or tests. This supersedes conflicting older development naming/storage examples, not locked contracts.
+
 # Routine composition — Studio reference use case
 
 Date: 2026-12-25. Status: UNLOCKED development contract / owner clarification; not a new locked canonical contract. Existing pinned contracts remain authoritative. No runtime changes.
