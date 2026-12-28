@@ -1530,3 +1530,7 @@ Owner requests implementation after audit closure. The active implementation ord
 - [CLEAR_HISTORY_AUDIT.md](CLEAR_HISTORY_AUDIT.md), commit ba70e91173de0973c4cba182e2c7559071fe42d7: explicit selected history owner, existing job-cancellation fence, shared-history and queued rebind semantics, fail-closed write ordering and acceptance.
 - Remaining before runtime: complete source review of test_build middle, component/historical fixtures as applicable; canonical shard semantic scope and difference applicability; identify exact active registry for a new versioned Q/QC replacement of historical QT contracts; integrate clear design into canonical admission. No historical locked contract modifications, no new dependencies/fallbacks.
 - Audit remains open. No runtime edits and no tests executed. Report as partial until gates actually close.
+
+
+## Tool routine correction — 2026-12-28
+See [TOOL_ROUTINE_COMPOSITION.md](TOOL_ROUTINE_COMPOSITION.md). Explicit SQLite BOT tools/mcp selections replace prompt scanning; native and MCP QC stages use the existing bounded ToolTask and TER. Owner setup and local acceptance pending. Automatic q.send parent-routine binding remains open; no tests executed or locked contracts modified.

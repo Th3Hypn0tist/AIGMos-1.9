@@ -2822,6 +2822,9 @@ def test_metamodule_chat_composition():
             if request["messages"][-1]["content"] in ("qc parity", "qc empty"):
                 assert request["role"]["system"] == (expected_system if request["messages"][-1]["content"] == "qc parity" else "")
                 assert len(request["messages"]) == 1
+            elif request["messages"][-1]["content"] == "inert capability text":
+                assert request["role"]["role_id"] == "coder_tools"
+                assert "#T:coder:shared_list" in request["role"]["system"]
             elif request["messages"][-1]["content"] in ("coder-test", "discard"):
                 if request["messages"][-1]["content"] == "discard":
                     clear_started.set()
@@ -2854,6 +2857,14 @@ def test_metamodule_chat_composition():
             result = {"request_id": request["request_id"], "model": profile["model"],
                       "digest": profile["digest"], "completion_tokens": 5,
                       "usage": {"prompt_eval_count": 40, "eval_count": 5}}
+            if request["messages"][0]["content"] == "mcp stage":
+                assert len(request["tools"]) == 2
+                count = sum(row["role"] == "tool" for row in request["messages"])
+                if count:
+                    assert json.loads(request["messages"][-1]["content"]) == {"content": [{"type": "text", "text": "port " + str((9997, 9999)[count - 1])}]}
+                if count == 2:
+                    return dict(result, text="MCP results received", call=None)
+                return dict(result, text=None, call={"id": "mcp_" + str(count), "name": "t" + str(count), "arguments": {}})
             if request["messages"][-1]["role"] == "user":
                 assert len(request["tools"]) == 1
                 return dict(result, text=None, call={"id": "fixture_1", "name": "t0", "arguments": {}})
@@ -2905,6 +2916,7 @@ def test_metamodule_chat_composition():
         providers = {alias: Provider(alias) for alias in ("ollama", "second")}
         select_local_q_model(root, "coder", "fixture:second", context=8192, max_tokens=2048,
                              provider=providers["second"], provider_alias="second")
+        select_local_q_model(root, "e4b", "fixture", provider=providers["ollama"])
         alias_doc = json.loads((root / "config/q.json").read_text())
         check(alias_doc["profiles"]["default"] == legacy_q["default"]
               and alias_doc["profiles"]["coder"]["provider"] == "second"
@@ -3113,7 +3125,8 @@ def test_metamodule_chat_composition():
                 status, payload = request(provider + "queue_aliases")
                 check(status == 200 and json.loads(payload) == [
                     {"alias":"coder","provider":"second","model":"fixture:second","num_ctx":8192,"max_tokens":2048},
-                    {"alias":"default","provider":"ollama","model":"fixture","num_ctx":4096,"max_tokens":1024}],
+                    {"alias":"default","provider":"ollama","model":"fixture","num_ctx":4096,"max_tokens":1024},
+                    {"alias":"e4b","provider":"ollama","model":"fixture","num_ctx":4096,"max_tokens":1024}],
                       "Model alias inventory")
                 check(json.loads(request(provider + "alias-models-second")[1]) == ["fixture:second"],
                       "Model alias selected provider inventory")
@@ -3422,6 +3435,17 @@ def test_metamodule_chat_composition():
             call("set #BOT:coder " + json.dumps(dict(coder, role="#ROLE:coder_tools"))).require_success()
             call('set #P:bot:systemp:coder_tools "Use #T:coder:shared_list"').require_success()
             call('set #BOT:coder:system "#P:bot:systemp:coder_tools"').require_success()
+            def finish(job):
+                deadline = time.monotonic() + 8
+                while job.poll() is None and time.monotonic() < deadline:
+                    boot.step()
+                    time.sleep(.002)
+                check(job.poll() is not None, "Selected BOT job did not complete")
+                return job.poll().require_success()
+            inert = finish(call('q.send {"chat":"coder","prompt":"inert capability text"}').require_success())
+            check(inert.value["message"] == "Hello inert capability text", "Prompt text granted tools")
+            check(call("set #BOT:coder " + json.dumps(dict(coder, role="#ROLE:coder_tools", tools=["#T:other:shared_list"]))).is_failure(), "Sibling tool accepted")
+            call("set #BOT:coder " + json.dumps(dict(coder, role="#ROLE:coder_tools", tools=[tool_ref]))).require_success()
             job = call('q.send {"chat":"coder","prompt":"list shared memory"}').require_success()
             deadline = time.monotonic() + 8
             while job.poll() is None and time.monotonic() < deadline:
@@ -3433,6 +3457,51 @@ def test_metamodule_chat_composition():
                   "Local BOT tool result or context telemetry missing")
             check(call("get #BOT:jeeves_chat:chat").require_success().value == updated,
                   "Local BOT tool job changed sibling history")
+            # Separate stateless stages via actual system routines and TER.
+            stage_ref = "#T:toolstage:shared_list"
+            call("tool.save " + json.dumps({"symbol": stage_ref, "definition": dict(tool, id=stage_ref[3:])})).require_success()
+            stage_role = dict(role, role_id="toolstage", tool_grants=[stage_ref])
+            call("set #ROLE:toolstage " + json.dumps(stage_role)).require_success()
+            call('set #BOT:toolstage ' + json.dumps({"root": "#BOT:toolstage",
+                "alias": "e4b", "input": "$toolstage:input", "role": "#ROLE:toolstage",
+                "tool_scope": "#T:toolstage", "tools": [stage_ref]})).require_success()
+            call('set $toolstage:input "native stage"').require_success()
+            finish(call("run #R:system:bot:toolstage").require_success())
+            check(call("get #BOT:toolstage:result").require_success().value == "Listed shared memory",
+                  "Native routine did not return tool result")
+            check(call("get #BOT:toolstage:chat").require_success().value == {}, "Native stage wrote history")
+            connections = ["#MCP:mcpstage:fs", "#MCP:mcpstage:other"]
+            for ref, port in zip(connections, (9997, 9999)):
+                call("mcp.save " + json.dumps({"symbol": ref, "definition": {
+                    "endpoint": "http://127.0.0.1:" + str(port) + "/mcp",
+                    "tools": ["list_files"]}})).require_success()
+            call("set #BOT:mcpstage " + json.dumps({"root": "#BOT:mcpstage",
+                "alias": "e4b", "input": "$mcpstage:input", "role": "#ROLE:system:coder",
+                "mcp_scope": "#MCP:mcpstage", "mcp": connections})).require_success()
+            call('set $mcpstage:input "mcp stage"').require_success()
+            from unittest.mock import patch
+            from system.library.commands.mcp.discover import Session
+            calls = []
+            def rpc(session, method, params, notification=False):
+                calls.append((session.port, method))
+                if method == "initialize":
+                    return {"protocolVersion": "2025-06-18"}
+                if method == "notifications/initialized":
+                    assert notification
+                    return None
+                if method == "tools/list":
+                    return {"tools": [{"name": "list_files", "description": "Fixture",
+                        "inputSchema": {"type": "object", "properties": {}, "required": [],
+                                        "additionalProperties": False}}]}
+                assert method == "tools/call" and params == {"name": "list_files", "arguments": {}}
+                return {"content": [{"type": "text", "text": "port " + str(session.port)}]}
+            with patch.object(Session, "rpc", rpc):
+                finish(call("run #R:system:bot:mcpstage").require_success())
+            check([port for port, method in calls if method == "tools/call"] == [9997, 9999],
+                  "MCP routine did not invoke both selected endpoints")
+            check(call("get #BOT:mcpstage:result").require_success().value == "MCP results received",
+                  "MCP routine did not return its loop result")
+            check(call("get #BOT:mcpstage:chat").require_success().value == {}, "MCP stage wrote history")
         finally:
             boot.close()
         boot = build(root, q_provider=providers)

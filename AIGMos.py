@@ -507,7 +507,8 @@ def local_chat_row(identity, row, roles):
     if (not alias_name(identity) or len(identity) > 64 or identity.casefold() in ("system", "q")
             or type(row) is not dict or not {"alias", "root", "input", "role"}.issubset(row)
             or set(row) - {"alias", "root", "input", "role", "prompt_scope",
-                          "model_selection", "tool_scope", "mcp_scope", "history", "system_prompts"}
+                          "model_selection", "tool_scope", "mcp_scope", "history", "system_prompts",
+                          "tools", "mcp"}
             or not alias_name(row["alias"])
             or not bot_identity(identity) or row["root"] != "#BOT:" + identity
             or type(row["role"]) is not str or not row["role"].startswith("#ROLE:")
@@ -527,6 +528,19 @@ def local_chat_row(identity, row, roles):
                    or len(grants) > 32
                    or any(not ref.startswith("#T:") for ref in grants)):
         raise ValueError("Local BOT tools require exact instance-owned grants")
+    # Definition scopes are editor ownership, not execution grants. Each
+    # BOT (including a QC stage) selects exact leaves independently of text.
+    for field, prefix, tail in (("tools", "#T:", r"[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*"),
+                                ("mcp", "#MCP:", r"[A-Za-z0-9_-]+")):
+        refs = row.get(field, [])
+        pattern = re.escape(prefix + identity + ":") + tail
+        if (type(refs) is not list or len(refs) > 32
+                or any(type(ref) is not str or len(ref) > 256 or not re.fullmatch(pattern, ref)
+                       for ref in refs) or len(set(refs)) != len(refs)
+                or (refs and row.get("tool_scope" if field == "tools" else "mcp_scope") != prefix + identity)):
+            raise ValueError("Invalid selected BOT capabilities")
+    if len(row.get("tools", [])) + len(row.get("mcp", [])) > 32 or not set(row.get("tools", [])).issubset(grants):
+        raise ValueError("Unadmitted BOT capabilities")
     scope = row.get("prompt_scope")
     selection = row["root"] + ":system"
     binding = Chat(row["root"], role_ref, pin, prompt_selection=selection,
@@ -1008,20 +1022,17 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
             tool_binding = tool_dispatch = tool_read = None
             system = None
             read = q.local_system_entry
-            found, selector = read(binding.prompt_selection)
-            selector = system_prompt_reference(selector) if found else ""
-            found, raw = read(selector) if selector else (False, None)
-            system = raw if found else ""
+            selector_entry = read(binding.prompt_selection)
+            selector = system_prompt_reference(selector_entry[1]) if selector_entry[0] else ""
+            prompt_entry = read(selector) if selector else (False, None)
+            system = prompt_entry[1] if prompt_entry[0] else ""
             if type(system) is not str or len(system.encode("utf-8")) > 32768:
                 raise ValueError("Invalid system prompt text")
-            # Only operator-selected instructions activate tools. User
-            # messages, history and tool output never select capabilities.
-            refs = tuple(dict.fromkeys(re.findall(
-                r"(?<![A-Za-z0-9_#$:])#(?:T|MCP):[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*", system)))
-            if len(refs) > 32:
-                raise ValueError("Selected tool reference limit")
-            native = tuple(ref for ref in refs if ref.startswith("#T:"))
-            connections = tuple(ref for ref in refs if ref.startswith("#MCP:"))
+            # Only the owner-admitted BOT declaration selects capabilities.
+            # System prompts, user data and tool output cannot grant tools.
+            native = tuple(row.get("tools", ()))
+            connections = tuple(row.get("mcp", ()))
+            refs = native + connections
             if not set(native).issubset(grants):
                 raise ValueError("Unadmitted native tool reference")
             rows = q.local_tool_rows(identity, native)
@@ -1035,6 +1046,8 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                 if not present:
                     raise ValueError("Missing selected MCP connection")
                 port = instance(ref, definition)
+                if not definition["tools"]:
+                    raise ValueError("Selected MCP connection has no admitted tools")
                 mcp_defs[ref] = definition
                 session = Session(port, operation_deadline)
                 job.context.add_cleanup(session.close)
@@ -1082,7 +1095,8 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                     if (encode(list(q.local_bot_definition(identity))) != root_definition
                             or q.local_chat_resolve(identity)[0].digest != binding.digest):
                         raise ValueError("BOT definition or role changed")
-                    if read(binding.prompt_selection) != (True, selector) or read(selector) != (True, raw):
+                    if (read(binding.prompt_selection) != selector_entry
+                            or (selector and read(selector) != prompt_entry)):
                         raise ValueError("System prompt selection changed")
                     current = q.local_tool_rows(identity, native)
                     if encode(current) != encode(rows) or any(

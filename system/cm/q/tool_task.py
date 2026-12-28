@@ -43,7 +43,9 @@ class ToolTask:
         rows = dispatch.select(list(self.selection), actor)
         if (len(rows) > 32 or (not self.system_selected and any(row["symbol"] not in self.selection for row in rows))
                 or (self.system_selected and not {ref for ref in self.selection if ref.startswith("#T:")}
-                    .issubset({row["symbol"] for row in rows}))):
+                    .issubset({row["symbol"] for row in rows}))
+                or (self.system_selected and any(not any(row["symbol"].startswith(ref + ":") for row in rows)
+                    for ref in self.selection if ref.startswith("#MCP:")))):
             raise ValueError("QT requires exact tool leaves")
         mapped = {"t" + str(i): row for i, row in enumerate(rows)}
         messages = ([{"role": "user", "content": prompt}] if history is None
