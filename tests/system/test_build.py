@@ -3458,6 +3458,14 @@ def test_metamodule_chat_composition():
             check(call("get #BOT:jeeves_chat:chat").require_success().value == updated,
                   "Local BOT tool job changed sibling history")
             # Separate stateless stages via actual system routines and TER.
+            # Import must expose both stages and prompts from the declared file selection.
+            for stage in ("toolstage", "mcpstage"):
+                routine = call("get #R:system:bot:" + stage).require_success().value
+                check(routine == ["qc.e4b #BOT:" + stage + ":result $" + stage + ":input"],
+                      "Imported stage routine mismatch: " + stage)
+                prompt = call("get #P:system:bot:systemp:" + stage).require_success().value
+                check(type(prompt) is str and bool(prompt.strip()),
+                      "Imported stage prompt missing: " + stage)
             stage_ref = "#T:toolstage:shared_list"
             call("tool.save " + json.dumps({"symbol": stage_ref, "definition": dict(tool, id=stage_ref[3:])})).require_success()
             stage_role = dict(role, role_id="toolstage", tool_grants=[stage_ref])
