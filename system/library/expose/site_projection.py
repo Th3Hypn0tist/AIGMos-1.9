@@ -13,7 +13,7 @@ import json
 import hashlib
 from system.hc.cs.outcome import PendingOutcome, success
 from system.hc.cs.parser import is_hierarchical_name
-from system.library.expose.definition_projection import routine_inventory, routine_name, routine_value, tool_template
+from system.library.expose.definition_projection import routine_inventory, routine_name, routine_value, tool_template, prompt_inventory
 from system.library.expose.rest import Rest
 from system.library.expose.rest_http_cp import ShareableRESTBinding
 
@@ -275,6 +275,17 @@ class SiteProjection:
 
     def _prompt_ref(self, alias, name, mutable=False):
         if self._bot_prompt(alias):
+            from system.cm.q.chat import system_prompt_reference
+            if type(name) is not str:
+                raise ValueError("Invalid system prompt name")
+            if name.startswith(("#", "$")):
+                collection = self.chats[alias].get("prompt_collection")
+                ref = system_prompt_reference(name, collection)
+                if mutable and (ref.startswith("#P:system:") or not (
+                        ref.startswith("#P:bot:systemp:") or collection and ref.startswith(collection + ":")
+                        and (collection.startswith("#P:") or collection.startswith("$") and collection.split(":")[0] != "$Q"))):
+                    raise ValueError("Read-only prompt collection")
+                return ref
             if name.startswith("system:"):
                 if mutable:
                     raise ValueError("Read-only system prompt")
@@ -295,9 +306,20 @@ class SiteProjection:
             raise ValueError("Invalid owned prompt name")
         return scope + ":" + name
 
+    def _prompt_readonly(self, alias, name):
+        try:
+            self._prompt_ref(alias, name, mutable=True)
+            return False
+        except ValueError:
+            return True
+
     def _prompt_names(self, alias):
         if self._bot_prompt(alias):
-            scopes = (("#P:system:bot:systemp", "system:"), ("#P:bot:systemp", "user:"))
+            collection = self.chats[alias].get("prompt_collection")
+            refs = prompt_inventory(self.restricted, collection)
+            return [("system:" + ref[len("#P:system:bot:systemp:"):] if ref.startswith("#P:system:bot:systemp:")
+                     else "user:" + ref[len("#P:bot:systemp:"):] if ref.startswith("#P:bot:systemp:")
+                     else ref) for ref in refs]
         else:
             scopes = ((self.chats[alias]["prompt_scope"], ""),)
         names = []
@@ -642,7 +664,9 @@ class SiteProjection:
             if not self._bot_prompt(alias) and not system.is_failure():
                 names.insert(0, "system.development")
             return success({"names": names, "active": next((name for name in names
-                            if self._prompt_ref(alias, name) == active), "")})
+                            if self._prompt_ref(alias, name) == active), ""),
+                            "collection": chat.get("prompt_collection"),
+                            "read_only": [name for name in names if self._prompt_readonly(alias, name)]})
         if operation == "status":
             return success(self._status(alias))
         if operation == "context":
@@ -679,7 +703,7 @@ class SiteProjection:
 
     def write(self, address, value):
         alias, operation = self._select(address, "#REST:panel:", (
-            "execute", "send", "routine_save", "routine_delete", "prompt_save", "prompt_delete", "prompt_bind", "model_select",
+            "execute", "send", "routine_save", "routine_delete", "prompt_save", "prompt_delete", "prompt_bind", "prompt_collection", "model_select",
             "tool_save", "tool_delete", "tool_bind", "tool_unbind",
             "mcp_save", "mcp_delete", "mcp_discover", "mcp_bind", "mcp_unbind"))
         if operation == "execute":
@@ -722,6 +746,20 @@ class SiteProjection:
             chat = self.chats[alias]
             if not chat.get("prompt_scope") and not self._bot_prompt(alias):
                 raise ValueError("Unselected prompt editor")
+            if operation == "prompt_collection":
+                if not self._bot_prompt(alias):
+                    raise ValueError("Unselected BOT prompt collection")
+                from system.cm.q.chat import prompt_collection
+                root = chat["root"]
+                declaration = self.restricted("get " + root).require_success().value
+                updated = dict(declaration)
+                if value == "":
+                    updated.pop("prompt_collection", None)
+                else:
+                    collection = prompt_collection(value)
+                    self.restricted("ls " + collection + "*").require_success()
+                    updated["prompt_collection"] = collection
+                return self.execute("set " + root + " " + json.dumps(updated, ensure_ascii=True))
             if operation == "prompt_bind":
                 ref = "" if value == "" else self._prompt_ref(alias, value)
                 if ref and not self._bot_prompt(alias):
@@ -733,9 +771,17 @@ class SiteProjection:
                         or len(value["text"].encode("utf-8")) > 32768):
                     raise ValueError("Invalid prompt text")
                 ref = self._prompt_ref(alias, value["name"], mutable=True)
+                previous = self.restricted("get " + ref)
+                if previous.is_failure():
+                    if previous.error.record["code"] != "STATE_MISSING":
+                        previous.require_success()
+                elif type(previous.value) is not str:
+                    raise ValueError("Selected prompt is not text")
                 return self.execute("set " + ref + " " + json.dumps(value["text"], ensure_ascii=True))
             ref = self._prompt_ref(alias, value, mutable=True)
-            if not self._bot_prompt(alias) and self.restricted("get " + chat["prompt_selection"]).require_success().value == ref:
+            if type(self.restricted("get " + ref).require_success().value) is not str:
+                raise ValueError("Selected prompt is not text")
+            if self.restricted("get " + chat["prompt_selection"]).require_success().value == ref:
                 raise ValueError("Unbind active prompt before deleting")
             return self.execute("delete " + ref)
         pending = self._submit_cs(alias, value, chat_only=True)

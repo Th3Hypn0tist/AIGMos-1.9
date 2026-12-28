@@ -20,18 +20,35 @@ def bot_identity(value):
 SYSTEM_PROMPT_ROOTS = ("#P:system:bot:systemp", "#P:bot:systemp")
 
 
-def system_prompt_reference(value):
-    """A selector, never free-form instructions or a recursive pointer."""
+def prompt_collection(value):
+    """A named logical collection; never a wildcard or a physical path."""
+    if (type(value) is not str or value[:1] not in ("#", "$")
+            or not is_hierarchical_name(value[1:])):
+        raise ValueError("Invalid system prompt collection")
+    return value
+
+
+def system_prompt_roots(collection=None):
+    if collection is None:
+        return SYSTEM_PROMPT_ROOTS
+    return tuple(dict.fromkeys((*SYSTEM_PROMPT_ROOTS, prompt_collection(collection))))
+
+
+def system_prompt_reference(value, collection=None):
+    """Only exact leaves of the built-in or explicitly selected collection."""
     if value == "":
         return value
-    if type(value) is str and any(value.startswith(root + ":")
-            and is_hierarchical_name(value[len(root) + 1:]) for root in SYSTEM_PROMPT_ROOTS):
-        return value
+    if type(value) is str:
+        for root in system_prompt_roots(collection):
+            if value.startswith(root + ":"):
+                name = value[len(root) + 1:]
+                if is_hierarchical_name(name) and (root[0] != "$" or ":" not in name):
+                    return value
     raise ValueError("Unselected system prompt")
 
 
 class Chat:
-    def __init__(self, root, role, digest, *, prompt_selection=None, prompt_scope=None, history=None, system_prompts=()):
+    def __init__(self, root, role, digest, *, prompt_selection=None, prompt_scope=None, history=None, system_prompts=(), collection=None):
         bot = type(root) is str and root.startswith("#BOT:")
         legacy = (type(root) is str and root.startswith("$Q")
                   and all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$-:." for c in root)
@@ -51,6 +68,7 @@ class Chat:
         if history is not None and not valid_history:
             raise ValueError("Invalid chat history symbol")
         self.prompt_selection, self.prompt_scope = prompt_selection, prompt_scope
+        self.prompt_collection = None if collection is None else prompt_collection(collection)
         if (type(system_prompts) not in (tuple, list) or len(system_prompts) > 16
                 or any(type(ref) is not str or not ref.startswith("#P:system:")
                        or not is_hierarchical_name(ref[len("#P:system:"):]) for ref in system_prompts)
@@ -60,7 +78,7 @@ class Chat:
 
     def prompt_reference(self, value):
         if self.root.startswith("#BOT:"):
-            return system_prompt_reference(value)
+            return system_prompt_reference(value, self.prompt_collection)
         if value == "":
             return value
         if type(value) is str and value == "#P:system:development":

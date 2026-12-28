@@ -272,20 +272,25 @@ function mountQueueAliases(slot,request){
 }
 
 function mountPromptEditor(slot,request){
-  let active='';
-  const activeLabel=document.createElement('p');slot.append(activeLabel);
-  mountDefinitionEditor(slot,{
-    title:'Prompt Editor',format:value=>value,parse:text=>text,hierarchy:true,maxName:256,
-    validateName:name=>name.length<=256&&name.split(':').every(part=>/^[A-Za-z0-9_-]{1,64}$/.test(part)),
-    list:async()=>{const data=await request('prompts');active=data.active;
+  let active='',collection='';
+  const gui=createWebGUI({document,theme:null}),scope=gui.h('input'),apply=gui.button('Use collection',{className:'wg-button'});
+  scope.className='wg-input';scope.placeholder='#P:custom or $custom';scope.setAttribute('aria-label','Prompt collection');
+  const row=gui.h('div');row.className='wg-definition-heading';row.append(scope,apply);
+  const activeLabel=document.createElement('p');slot.append(row,activeLabel);
+  const editor=mountDefinitionEditor(slot,{
+    title:'System prompts',format:value=>value,parse:text=>text,hierarchy:true,maxName:256,
+    newName:()=>collection?collection+':':'',
+    validateName:name=>name.length<=256&&name.replace(/^[#$]/,'').split(':').every(part=>/^[A-Za-z0-9_-]{1,64}$/.test(part)),
+    list:async()=>{const data=await request('prompts');active=data.active;collection=data.collection??'';scope.value=collection;
       activeLabel.textContent='Active: '+(active||'none');
-      return data.names.map(name=>({name,read_only:name==='system.development'||name.startsWith('system:')}));},
+      return data.names.map(name=>({name,read_only:data.read_only.includes(name)}));},
     initial:()=>active,read:(name,row)=>row?request('prompt_read-'+Array.from(name,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('')):'',
     save:(name,text)=>request('prompt_save',{name,text}),
     remove:name=>request('prompt_delete',name),
     actions:[{label:'Bind to chat',run:name=>request('prompt_bind',name)},
              {label:'Unbind',global:true,run:()=>request('prompt_bind','')}]
   });
+  apply.onclick=()=>editor.changeCollection(()=>request('prompt_collection',scope.value.trim()));
 }
 
 function appendInline(host,content){

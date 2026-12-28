@@ -147,7 +147,7 @@ export function mountDefinitionEditor(host, options) {
     const rows=await options.list();
     entries=new Map(rows.map(row=>typeof row==='string'?[row,{name:row}]:[row.name,row]));
     navigation.setItems([...entries].map(([id,row])=>{
-      const path=options.hierarchy&&!id.startsWith('&')?id.split(':'):[id];
+      const path=options.hierarchy&&!id.startsWith('&')&&!id.startsWith('$')?id.split(':'):[id];
       return {id,path,label:path[path.length-1]+(row.read_only?' (read only)':'')+(row.selected?' (bound)':'')};
     }));
     navigation.select(entries.has(current)?current:null);
@@ -166,7 +166,7 @@ export function mountDefinitionEditor(host, options) {
     status.textContent=readOnly()?'Read only':dynamic&&!exists()?'New draft':'Loaded';
   }
   function reset(){
-    current=null;loaded=false;dirty=false;editor.value='';name.value=options.newName??'';
+    current=null;loaded=false;dirty=false;editor.value='';name.value=typeof options.newName==='function'?options.newName():options.newName??'';
     navigation?.select(null);result.replaceChildren();bindings?.load();status.textContent='Name a definition, then Load';state();
   }
   editor.oninput=()=>{dirty=true;status.textContent='Unsaved';bindings?.load();state();};
@@ -224,4 +224,5 @@ export function mountDefinitionEditor(host, options) {
       if(initial&&entries.has(initial)){name.value=initial;await open();}else reset();}
     else await open();
   });
+  return {changeCollection(update){if(busy||!clean())return;return run(async()=>{await update();await inventory();reset();});}};
 }

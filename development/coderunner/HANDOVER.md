@@ -1,3 +1,7 @@
+## 2026-12-28 — prompt collection and resolver implementation
+
+See current HEAD and SYMBOL_PROJECTION_CONSOLIDATION.md. BOT prompt_collection is a named explicitly selected #/$ text collection. Built-in prompt choices remain available. Custom selector binds exact source references; switching collection requires unbinding any excluded active reference. Q/QC use common bounded whole-symbol resolver and fail closed on missing selected sources. Remaining: automatic parent chat routine composition, native array mutation, generic SITE popup bindings and legacy removal. No tests run; no changed MetaModule packages.
+
 ## 2026-12-28 — implementation status (partial; owner acceptance pending)
 
 - [x] Direct CS-composer actions, shared WebGUI dialog, no Context action: `a77e3f19203f62cbff4917b40d0f96cfdbc6e48d`.

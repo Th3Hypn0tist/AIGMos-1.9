@@ -508,7 +508,7 @@ def local_chat_row(identity, row, roles):
             or type(row) is not dict or not {"alias", "root", "input", "role"}.issubset(row)
             or set(row) - {"alias", "root", "input", "role", "prompt_scope",
                           "model_selection", "tool_scope", "mcp_scope", "history", "system_prompts",
-                          "tools", "mcp"}
+                          "tools", "mcp", "prompt_collection"}
             or not alias_name(row["alias"])
             or not bot_identity(identity) or row["root"] != "#BOT:" + identity
             or type(row["role"]) is not str or not row["role"].startswith("#ROLE:")
@@ -544,7 +544,8 @@ def local_chat_row(identity, row, roles):
     scope = row.get("prompt_scope")
     selection = row["root"] + ":system"
     binding = Chat(row["root"], role_ref, pin, prompt_selection=selection,
-                   prompt_scope=scope, history=row.get("history"), system_prompts=row.get("system_prompts", ()))
+                   prompt_scope=scope, history=row.get("history"), system_prompts=row.get("system_prompts", ()),
+                   collection=row.get("prompt_collection"))
     return binding, dict(row, role=role_ref, identity=identity, history=binding.target,
                         prompt_selection=selection, label=role["role_id"].title(),
                         role_name=role["role_id"], model_selection="$" + identity + ":model")
@@ -741,6 +742,10 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, 
         previous = rows.get(identity)
         rows[identity] = raw
         binding, row, _, _ = inspect(identity, raw, rows if admitted is None else admitted)
+        # A collection change cannot silently invalidate an active prompt.
+        selected_prompt, active = state.get_entry(binding.prompt_selection)
+        if selected_prompt and active:
+            binding.prompt_reference(active)
         # Stage initialization, rollback ordinary errors; never replace history.
         created = []
         try:
@@ -989,7 +994,7 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
 
     def start(job, qc_target=None):
         try:
-            from system.cm.q.chat import system_prompt_reference
+            from system.cm.q.roles import resolve_prompt
             from system.cm.q.tool_task import ToolTask
             from system.lib.tools import Tools
             from system.library.tool_dispatch import ToolDispatch
@@ -1023,11 +1028,18 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
             system = None
             read = q.local_system_entry
             selector_entry = read(binding.prompt_selection)
-            selector = system_prompt_reference(selector_entry[1]) if selector_entry[0] else ""
-            prompt_entry = read(selector) if selector else (False, None)
-            system = prompt_entry[1] if prompt_entry[0] else ""
-            if type(system) is not str or len(system.encode("utf-8")) > 32768:
-                raise ValueError("Invalid system prompt text")
+            selector = binding.prompt_reference(selector_entry[1]) if selector_entry[0] else ""
+            prompt_entries = {}
+            def selected_prompt(ref):
+                binding.prompt_reference(ref)
+                present, value = read(ref)
+                if not present or type(value) is not str or len(value.encode("utf-8")) > 32768:
+                    raise ValueError("Invalid system prompt text")
+                prompt_entries[ref] = (present, value)
+                return value
+            system = resolve_prompt(selected_prompt(selector), selected_prompt) if selector else ""
+            if len(system.encode("utf-8")) > 32768:
+                raise ValueError("Expanded system prompt exceeds bound")
             # Only the owner-admitted BOT declaration selects capabilities.
             # System prompts, user data and tool output cannot grant tools.
             native = tuple(row.get("tools", ()))
@@ -1096,7 +1108,7 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                             or q.local_chat_resolve(identity)[0].digest != binding.digest):
                         raise ValueError("BOT definition or role changed")
                     if (read(binding.prompt_selection) != selector_entry
-                            or (selector and read(selector) != prompt_entry)):
+                            or any(read(ref) != entry for ref, entry in prompt_entries.items())):
                         raise ValueError("System prompt selection changed")
                     current = q.local_tool_rows(identity, native)
                     if encode(current) != encode(rows) or any(
@@ -1313,9 +1325,12 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                         owner, leaf = identity.split(":", 1)
                         if leaf != "system" or not state.get_entry("#BOT:" + owner)[0]:
                             raise ValueError("Unselected BOT system selector")
-                        chosen = system_prompt_reference(value)
+                        declaration = state.get_entry("#BOT:" + owner)[1]
+                        chosen = system_prompt_reference(value, declaration.get("prompt_collection"))
                         if chosen:
-                            q.local_system_entry(chosen)
+                            present, prompt = q.local_system_entry(chosen)
+                            if not present or type(prompt) is not str or len(prompt.encode("utf-8")) > 32768:
+                                raise ValueError("Invalid selected prompt")
                         state.set(ref, chosen)
                     elif identity == "SM" or ":" in identity:
                         # Existing human STATE publication; model-origin CS

@@ -139,6 +139,26 @@ def tool_template(ref, target):
             "audit_contract":{"required":True,"persistent":False}}
 
 
+def prompt_inventory(restricted, collection=None):
+    """Project exact text leaves of the explicitly admitted prompt collections."""
+    from system.cm.q.chat import system_prompt_roots, system_prompt_reference
+    result = set()
+    for root in system_prompt_roots(collection):
+        for ref in restricted("ls " + root + "*").require_success().value:
+            if not ref.startswith(root + ":"):
+                continue
+            try:
+                system_prompt_reference(ref, collection)
+            except ValueError:
+                continue
+            if root == collection:
+                outcome = restricted("get " + ref)
+                if outcome.is_failure() or type(outcome.value) is not str:
+                    continue
+            result.add(ref)
+    return sorted(result)
+
+
 class DefinitionProjection:
     """One selected document per installed component. Only fixed CS heads;
     request suffixes select existing declarations, never symbolic addresses.
@@ -311,10 +331,8 @@ class DefinitionProjection:
             spec, name = self._collection(address[:-15], "?REST:document:")
             if spec["mode"] != "chat" or self.chat_target != "#BOT" or name is None:
                 raise ValueError("Unselected system prompt selector")
-            refs = []
-            for root in ("#P:system:bot:systemp", "#P:bot:systemp"):
-                refs.extend(ref for ref in self.restricted("ls " + root + "*").require_success().value
-                            if ref.startswith(root + ":"))
+            declaration = self.restricted("get #BOT:" + name).require_success().value
+            refs = prompt_inventory(self.restricted, declaration.get("prompt_collection"))
             selected = self.restricted("get #BOT:" + name + ":system")
             active = ("" if selected.is_failure() and selected.error.record["code"] == "STATE_MISSING"
                       else selected.require_success().value)

@@ -80,6 +80,23 @@ def _validate(row):
     return _json(row)
 
 
+def resolve_prompt(value, resolve_symbol):
+    """Existing bounded whole-symbol prompt resolution, shared by Q and QC."""
+    seen = set()
+    for _ in range(16):
+        if not value.startswith(("$", "#", "&", "?")) or any(c.isspace() for c in value):
+            return value
+        if value in seen:
+            raise ValueError("Recursive role prompt")
+        seen.add(value)
+        value = resolve_symbol(value)
+        if type(value) is not str or not value.strip():
+            raise ValueError("Missing role prompt")
+    if value.startswith(("$", "#", "&", "?")) and not any(c.isspace() for c in value):
+        raise ValueError("Role prompt depth")
+    return value
+
+
 class Roles:
     """Definition snapshot, separate from runtime roles and policy grants."""
 
@@ -161,24 +178,9 @@ class Roles:
         if not callable(resolve_symbol):
             raise ValueError("Role resolver required")
 
-        def prompt(value):
-            seen = set()
-            for _ in range(16):
-                if not value.startswith(("$", "#", "&", "?")) or any(c.isspace() for c in value):
-                    return value
-                if value in seen:
-                    raise ValueError("Recursive role prompt")
-                seen.add(value)
-                value = resolve_symbol(value)
-                if type(value) is not str or not value.strip():
-                    raise ValueError("Missing role prompt")
-            if value.startswith(("$", "#", "&", "?")) and not any(c.isspace() for c in value):
-                raise ValueError("Role prompt depth")
-            return value
-
-        system = prompt(row["system_prompt"])
+        system = resolve_prompt(row["system_prompt"], resolve_symbol)
         if "developer_prompt" in row:
-            system += "\n\n" + prompt(row["developer_prompt"])
+            system += "\n\n" + resolve_prompt(row["developer_prompt"], resolve_symbol)
         return system
 
     def chat(self, ref, digest, resolve_symbol):

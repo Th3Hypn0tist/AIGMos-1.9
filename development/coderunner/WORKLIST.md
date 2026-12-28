@@ -1,3 +1,8 @@
+## 2026-12-28 — prompt collection and resolver implementation
+
+- [x] Explicit selected #/$ text collection in System prompts and shared Studio BOT inventory. Existing owner validation and CS writes; no new dependencies. Bounded shared role-prompt resolution used for local BOT selected system source in Q/QC; missing references fail closed. Explicit empty selection remains valid.
+- [ ] Native indexed array projection, fully declarative SITE popup wiring, automatic parent routine ingress and complete remaining legacy removal. Operator acceptance pending; no tests executed.
+
 ## 2026-12-28 — implementation status (partial; owner acceptance pending)
 
 - [x] Direct CS-composer actions, shared WebGUI dialog, no Context action: `a77e3f19203f62cbff4917b40d0f96cfdbc6e48d`.

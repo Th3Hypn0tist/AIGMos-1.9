@@ -3071,7 +3071,17 @@ def test_metamodule_chat_composition():
                 check(json.loads(request(prompts + "prompt_read-" + "group:nested".encode("ascii").hex())[1]) == "NESTED",
                       "Nested prompt read")
                 check(request(prompts + "prompt_bind", "group:nested")[0] == 204, "Nested prompt binding")
-                # BOT selector may remain bound to a deleted prompt; the selected system is empty.
+                check(request(prompts + "prompt_delete", "group:nested")[0] != 204, "Active prompt deleted")
+                check(request(prompts + "prompt_collection", "$custom_prompts")[0] == 204, "Custom flat prompt collection")
+                check(request(prompts + "prompt_save", {"name":"$custom_prompts:custom","text":"CUSTOM"})[0] == 204,
+                      "Custom prompt save")
+                check(request(prompts + "prompt_save", {"name":"$custom_prompts:nested:name","text":"bad"})[0] != 204,
+                      "Flat prompt collection accepted nested name")
+                check(request(prompts + "prompt_bind", "$custom_prompts:custom")[0] == 204, "Custom prompt binding")
+                check(request(prompts + "prompt_collection", "")[0] != 204, "Active custom collection silently discarded")
+                check(request(prompts + "prompt_bind", "")[0] == 204, "Custom prompt unbind")
+                check(request(prompts + "prompt_delete", "$custom_prompts:custom")[0] == 204, "Custom prompt delete")
+                check(request(prompts + "prompt_collection", "")[0] == 204, "Restore default prompt list")
                 check(request(prompts + "prompt_bind", "fixture")[0] == 204, "Prompt binding")
                 check(request(prompts + "prompt_delete", "group:nested")[0] == 204, "Nested prompt delete")
                 status, payload = request(prompts + "prompts")
@@ -3369,7 +3379,8 @@ def test_metamodule_chat_composition():
             declaration = call("get #BOT:jeeves_chat").require_success().value
             refs = ["#P:system:coder_routine", "#P:system:development"]
             expected_system = "Selected fixture system"
-            call('set #P:bot:systemp:fixture "Selected fixture system"').require_success()
+            call('set #P:bot:systemp:fixture "#P:bot:systemp:linked"').require_success()
+            call('set #P:bot:systemp:linked "Selected fixture system"').require_success()
             call('set #BOT:jeeves_chat:system "#P:bot:systemp:fixture"').require_success()
             check(call('set #BOT:jeeves_chat:system "arbitrary text"').is_failure(), "Free-form selector accepted")
             check(call('delete #BOT:jeeves_chat:system').is_failure(), "Selector deletion bypass")
@@ -3400,14 +3411,16 @@ def test_metamodule_chat_composition():
             pending.poll().require_success()
             check(call("get #BOT:jeeves_chat:result").require_success().value == "Hello qc parity",
                   "QC output not published")
+            call('set #BOT:jeeves_chat:system ""').require_success()
             call("delete #P:bot:systemp:fixture").require_success()
+            call("delete #P:bot:systemp:linked").require_success()
             call('set $qc_fixture "qc empty"').require_success()
             pending = call("qc #BOT:jeeves_chat:result $qc_fixture").require_success()
             deadline = time.monotonic() + 8
             while pending.poll() is None and time.monotonic() < deadline:
                 boot.step()
                 time.sleep(.002)
-            check(pending.poll() is not None, "Deleted selector target did not complete")
+            check(pending.poll() is not None, "Explicit empty selector did not complete")
             pending.poll().require_success()
             check(call("get #BOT:jeeves_chat:chat").require_success().value == updated,
                   "QC modified chat history")
