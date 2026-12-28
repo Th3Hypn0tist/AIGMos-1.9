@@ -504,8 +504,8 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
       const output=row.kind==='qc'?row.response:'';
       panel.result.hidden=!output;if(panel.result.textContent!==output)panel.result.textContent=output;
       const trace=(row.tools??[]).map(event=>event.event==='request'?
-        'Round '+(event.round+1)+' · request tools: '+(event.tools.map(tool=>tool.wire+' → '+tool.symbol).join(', ')||'none'):
-        'Round '+(event.round+1)+' · '+event.symbol+' · '+event.status).join('\n');
+        'Round '+(event.round+1)+' - request tools: '+(event.tools.map(tool=>tool.wire+' -> '+tool.symbol).join(', ')||'none'):
+        'Round '+(event.round+1)+' - '+event.symbol+' - '+event.status).join('\n');
       panel.tools.hidden=!trace;if(panel.tools.textContent!==trace)panel.tools.textContent=trace;
     }
     function storedDebug(host,row,policy){
