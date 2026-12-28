@@ -1171,6 +1171,106 @@ def test_local_rest_and_boot_script():
                 "boot_order": []}), "Local REST requires loopback")
 
 
+def test_metamodule_rest_bindings():
+    import json
+    import socket
+    from AIGMos import build, SOURCE_ROOT, expose_options
+    from system.lib.onboarding import (configuration, import_system_library,
+        provision_user_libraries, base_library_bindings)
+    from system.lib.contracts.errors import Error
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        import_system_library(root, SOURCE_ROOT)
+        provision_user_libraries(root)
+        cfg = configuration(32, 32)
+        cfg["state"]["bindings"].update(base_library_bindings())
+        cfg["state"]["bindings"]["#REST"] = {"adapter": "sqlite", "config": {"path": "rest.sqlite"}}
+        cfg["exp"] = {"source": "lib", "path": "library/expressions"}
+        exp_root = root / "library/expressions"
+        exp_root.mkdir()
+        (root / "config").mkdir()
+        (root / "config/config.json").write_text(json.dumps(cfg), encoding="utf-8")
+        with socket.socket() as reserve:
+            reserve.bind(("127.0.0.1", 0))
+            port = reserve.getsockname()[1]
+        row = {"type": "rest", "mode": "#", "port": port, "rest_modules": ["rest_demo"]}
+        owner = {"instances": {">rest": row}, "boot_order": []}
+        (root / "config/exposes.json").write_text(json.dumps(owner), encoding="utf-8")
+        rejects(lambda: expose_options({"instances": {">rest": dict(row, post_events={})},
+                                         "boot_order": []}), "Select package REST events")
+        package = root / "library/metamodules/rest_demo"
+        for folder in ("views", "routines", "expressions"):
+            (package / folder).mkdir(parents=True)
+        (package / "views/view.tmpl").write_text(
+            (SOURCE_ROOT / "library/metamodules/routine_editor/views/view.tmpl").read_text(),
+            encoding="utf-8")
+        plan = {"module": "rest_demo", "version": 2, "routines": {}, "prompts": [],
+                "events": {}, "runners": {}, "views": ["view.tmpl"], "components": []}
+        manifest = package / "install.json"
+        manifest.write_text(json.dumps(plan), encoding="utf-8")
+        (package / "routines/apply.cs").write_text(
+            "cp #REST:rest_demo:apply $rest_demo:result\n", encoding="utf-8")
+        result_source = package / "expressions/result.cs"
+        result_source.write_text("get $rest_demo:result\n", encoding="utf-8")
+        echo_source = package / "expressions/echo.cs"
+        echo_source.write_text("get #REST:rest_demo:apply\n", encoding="utf-8")
+        full = dict(plan, routines={"&rest_demo:apply": "routines/apply.cs"},
+            events={"rest_demo:apply": "rest_demo:apply"},
+            runners={"rest_demo:apply": "&rest_demo:apply"},
+            expressions={"?REST:rest_demo:result": "expressions/result.cs",
+                         "?REST:rest_demo:apply": "expressions/echo.cs"},
+            rest_events={"/rest/rest_demo/apply": "rest_demo:apply"})
+        boot = build(root, test_enabled=False)
+        try:
+            boot.start()
+            call = boot.execute
+            check(call("expose.start >rest").is_failure(), "Uninstalled REST package admitted")
+            call("install rest_demo").require_success()
+            manifest.write_text(json.dumps(full), encoding="utf-8")
+            check(call("install rest_demo").is_failure(), "Implicit binding migration admitted")
+            # Verify restrictions before any files or routines are published.
+            result_source.write_text("set $rest_demo:result 0\n", encoding="utf-8")
+            check(call("install rest_demo composition").is_failure(), "Write expression admitted")
+            check(not (exp_root / "REST/rest_demo/apply.json").exists(), "Partial expression publication")
+            check(call("get &rest_demo:apply").is_failure(), "Partial routine publication")
+            result_source.write_text("get $rest_demo:result\n", encoding="utf-8")
+            manifest.write_text(json.dumps(dict(full, rest_events={"/rest/other/apply": "rest_demo:apply"})),
+                                encoding="utf-8")
+            check(call("install rest_demo composition").is_failure(), "Foreign REST namespace admitted")
+            manifest.write_text(json.dumps(full), encoding="utf-8")
+            call("install rest_demo composition").require_success()
+            call("install rest_demo").require_success()
+            call("run.start rest_demo:apply").require_success()
+            call("expose.start >rest").require_success()
+            mapping = boot._expose.bindings[">rest"]._mapping
+            payload = b'{"value":"set $unrelated 9"}'
+            check(mapping.handle("POST", "/rest/rest_demo/apply", payload, "application/json") ==
+                  (200, payload), "Canonical REST input/expression mapping")
+            for _ in range(12):
+                check(not isinstance(boot.step(), Error), "REST event runner failed")
+            check(mapping.handle("GET", "/rest/rest_demo/result") == (200, payload),
+                  "REST event did not reach installed CS routine")
+            check(call("get $unrelated").is_failure(), "HTTP payload executed as command")
+            result_source.write_text("get $different\n", encoding="utf-8")
+            check(call("install rest_demo").is_failure(), "Existing expression overwritten")
+            check(mapping.handle("GET", "/rest/rest_demo/result") == (200, payload),
+                  "Rejected source modification changed live EXP")
+        finally:
+            boot.close()
+        # Restore from admitted state and the selected EXP library, not from
+        # changed or missing package source files.
+        result_source.unlink()
+        boot = build(root, test_enabled=False)
+        try:
+            boot.start()
+            boot.execute("expose.start >rest").require_success()
+            mapping = boot._expose.bindings[">rest"]._mapping
+            check(mapping.handle("GET", "/rest/rest_demo/result") ==
+                  (200, b'{"value":"set $unrelated 9"}'), "Installed EXP restore")
+        finally:
+            boot.close()
+
+
 def test_protected_configuration_layout():
     import os
     import json
@@ -4084,6 +4184,7 @@ BUILD_CASES = (
     ("EXPOSE.static_html", test_static_html),
     ("EXPOSE.local_expose", test_local_expose),
     ("EXPOSE.local_rest_boot_script", test_local_rest_and_boot_script),
+    ("METAMODULE.rest_bindings", test_metamodule_rest_bindings),
     ("BUILD.protected_configuration_layout", test_protected_configuration_layout),
     ("BUILD.onboarding_missing_root", test_onboarding_missing_root),
     ("BUILD.manifest_schema_fixtures", test_manifest_schema_fixtures),

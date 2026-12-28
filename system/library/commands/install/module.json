@@ -4,7 +4,7 @@
   "version": 1,
   "type": "command",
   "module_id": "INSTALL",
-  "summary": "Explicit local CP module definition and view snapshot installation; no module code loading or automatic activation.",
+  "summary": "Explicit local CP module definition, EXP and view snapshot installation; no module code loading or automatic activation.",
   "entrypoints": {
     "commands": {
       "install": {
@@ -26,11 +26,12 @@
   "policies": {
     "authority": "Selected ordinary local CP operator; no AC or remote registration; no permission inferred from module data.",
     "registration": "AIGMos.py#build registers only with selected definition-library mounts.",
-    "owned_state": "Uses existing STATE for installed & arrays and persistent module install record, including selected .tmpl snapshots; existing TER for definition publication; no separate store."
+    "owned_state": "Existing STATE for installed & arrays and module records with .tmpl snapshots; existing selected EXP LIB adapter for owned expression definitions; existing TER for routine and event publication. No separate runtime registry."
   },
   "tests": [
     "METAMODULE.install",
-    "METAMODULE.views"
+    "METAMODULE.views",
+    "METAMODULE.rest_bindings"
   ],
   "dependency_class": "system",
   "external_communication": [
@@ -61,14 +62,33 @@
       "method": "bounded regular file open/read",
       "destination": {
         "binding_ref": "trusted install binder root",
-        "scope": "system/library/views/<selected module>/<declared view>.tmpl"
+        "scope": "library/metamodules/<selected module>/views/<declared view>.tmpl"
       },
-      "purpose": "Read exact protected view originals for explicit installation",
+      "purpose": "Read exact module-owned view originals for explicit installation",
       "data_out": [
         "selected module identity and view filename"
       ],
       "data_in": [
         "bounded template source or error"
+      ],
+      "managed_by": "install invocation"
+    },
+    {
+      "id": "module_native_cs_read",
+      "direction": "outbound",
+      "transport": "local_filesystem",
+      "protocol": "POSIX UTF-8 .cs",
+      "method": "bounded regular file open/read",
+      "destination": {
+        "binding_ref": "trusted install binder root",
+        "scope": "library/metamodules/<selected module>/{routines,expressions}/<declared source>.cs"
+      },
+      "purpose": "Read explicit native routine or single-line expression source; publish only through selected existing owners",
+      "data_out": [
+        "selected module identity and declared file"
+      ],
+      "data_in": [
+        "bounded CS source or error"
       ],
       "managed_by": "install invocation"
     }

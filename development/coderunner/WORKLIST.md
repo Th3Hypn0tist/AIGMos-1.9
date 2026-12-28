@@ -1,3 +1,28 @@
+## INSTALL-owned EXP and REST event selection — 2026-12-28
+
+Source implemented; owner-run acceptance pending. Existing version-2 install plans optionally declare `expressions` and `rest_events`. No new installer, CS command, endpoint registry, or runtime dependency.
+
+Example for an explicitly selected package named `example` (merge these fields into its actual install.json):
+
+```json
+{
+  "expressions": {
+    "?REST:example:result": "expressions/result.cs"
+  },
+  "rest_events": {
+    "/rest/example/apply": "example:apply"
+  }
+}
+```
+
+- The package's existing `events` must declare `example:apply`, with its existing runner/routine target. Native expression source is exactly one nonempty CS line in the package's expressions directory, e.g. `get $example:result`. Targets must be owned `?example:...` or `?REST:example:...`; route must be `/rest/example/...`. Package addresses use unambiguous ASCII segment names (no dotted document-member aliases). Explicit installed definition ownership and read/compute/result effect are checked against the selected sealed CS registry without executing the expression. Runtime still enforces the existing EXP restricted effect ceiling.
+- Configure the existing EXP LIB source as documented previously; INSTALL writes missing definitions via that same selected adapter, not an independent store. Differing existing content is rejected, not overwritten. The existing `$system.install:modules` record stores the plan, and boot validates admitted definitions from the selected library rather than re-reading package source. No implicit package discovery.
+- Existing view-only v2 packages can opt in using `install <module> composition` (or existing `site` migration for a published SITE): additive expression/event binding and previously absent routine activation only, no removal or silent replacement. Version-1 and other unchanged plans use their same install contract. Ordinary install remains exact/idempotent.
+- For ordinary loopback # REST, explicitly configure the instance field `"rest_modules": ["example"]` instead of `post_events`. The two ownership selections are mutually exclusive. The existing REST binding reads the selected installed package maps once at listener start; no request-time route registration or package auto-discovery. Uninstalled or undeclared packages fail closed. Restart the listener explicitly to select newly installed additive bindings. Existing config-specified post_events uses the same canonical Rest mapping.
+- Use `install example`, `run.start example:apply`, `expose.start >rest` through local CS/boot.cs as appropriate. POST writes #REST:example:apply and emits only the declared event; GET evaluates ?REST:example:result. HTTP success indicates admission, not asynchronous routine completion. No arbitrary request-body CS execution.
+- New owner-run fixture METAMODULE.rest_bindings covers additive migration, invalid expression effects, foreign path rejection, preserved existing definitions, event -> actual TER routine, and restart without package source. No autonomous test execution.
+- Still open: migrate actual existing panel actions to these bindings in complete package closures; Expose manager package, FlowChart and Jeeves graph, and Q/QC/MCP/#T work. Existing SITE/Definition callback actions have not yet been removed. No actual MetaModule package modified by this infrastructure commit, so no backup-package update required.
+
 # OneShot execution worklist — original architecture (2026-12-28)
 
 Authority: [ORIGINAL_WEBENGINE_ARCHITECTURE.md](ORIGINAL_WEBENGINE_ARCHITECTURE.md). Baseline a9ac80475c2b3e72573e0cdd894f8a2ddd5467c9. Checked items denote source implementation only; runtime acceptance exclusively by owner.
@@ -6,7 +31,8 @@ Authority: [ORIGINAL_WEBENGINE_ARCHITECTURE.md](ORIGINAL_WEBENGINE_ARCHITECTURE.
 - [x] Select existing EXP and REST in ordinary local CP configuration; explicit definition source, loopback-only REST, explicit $/# selection, #REST storage required for POST, exact trusted event bindings. No new command or raw CS HTTP ingress.
 - [x] Correct BOOT/Expose lifecycle so boot.cs can explicitly start services, configured boot_order still starts after script provisioning, no duplicate start; preserve hard-fail, cleanup, and AC script restrictions. Project successful CS outcomes into existing local console buffer without recording secrets.
 - [ ] Migrate SITE/Panel application actions to canonical REST symbolic bindings, expressions and package-owned event/routine definitions; remove superseded request handlers and arbitrary CS ingress in same change. Preserve guards and all user data.
-- [ ] Compose Expose management as actual MetaModule, with routines, expressions, events/runner ownership; implement INSTALL expression handling through existing selected source and validation.
+- [x] Implement INSTALL expression handling and package-owned REST event binding admission through existing LIB / EXP / CS / TER, explicit listener selection and additive migration. Owner acceptance pending.
+- [ ] Compose Expose management as actual MetaModule, with routines, expressions, events/runner ownership; remove replaced management projections only after complete composition.
 - [ ] Implement shared FlowChart Routine Editor based on existing WebGUI nodes/links; Jeeves active routine closure, TER trace, RO/RW and exact CS round-trip.
 - [ ] Finish Q/QC/MCP/#T and prompt resolution vertical against actual traces; delete replaced legacy mechanisms, do not infer cause from model response.
 - [ ] Update owner-run regression fixtures, verify changed package source provenance and one-way backups. No autonomous test execution.

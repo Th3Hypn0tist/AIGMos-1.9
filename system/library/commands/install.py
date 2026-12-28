@@ -13,7 +13,7 @@ import os
 import re
 import stat
 from pathlib import Path
-from system.hc.cs.parser import parse_arguments
+from system.hc.cs.parser import parse_arguments, parse_line
 from system.hc.cs.outcome import success
 
 _RECORD = "$system.install:modules"
@@ -22,6 +22,8 @@ _SEGMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_.]*\Z")
 _LIMIT = 65536
 _VIEW_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*\.tmpl\Z")
 _NATIVE_ROUTINE = re.compile(r"routines/[A-Za-z0-9][A-Za-z0-9_.-]*\.cs\Z")
+_NATIVE_EXPRESSION = re.compile(r"expressions/[A-Za-z0-9][A-Za-z0-9_.-]*\.cs\Z")
+_BIND_SEGMENT = re.compile(r"[A-Za-z0-9_-]+\Z")
 _MAX_VIEWS = 128
 _MAX_VIEW_BYTES = 4 * 1024 * 1024
 
@@ -51,6 +53,21 @@ def _routine_source(source, module, version):
             (version == 2 and type(source) is str and _NATIVE_ROUTINE.fullmatch(source) is not None))
 
 
+def _expression_target(module, target):
+    if type(target) is not str:
+        return False
+    prefix = "?REST:" + module + ":" if target.startswith("?REST:") else "?" + module + ":"
+    return (target.startswith(prefix) and len(target) <= 256
+            and all(_BIND_SEGMENT.fullmatch(part) for part in target[len(prefix):].split(":")))
+
+
+def _rest_binding(module, path, event, events):
+    prefix = "/rest/" + module + "/"
+    return (type(path) is str and path.startswith(prefix) and len(path) <= 256
+            and all(_BIND_SEGMENT.fullmatch(part) for part in path[len(prefix):].split("/"))
+            and type(event) is str and event in events)
+
+
 def _plan(module, value):
     fields = {"module", "version", "routines", "prompts", "events", "runners"}
     if (not _module(module) or type(value) is not dict or
@@ -59,8 +76,7 @@ def _plan(module, value):
     version = value["version"]
     if version == 2:
         fields |= {"views", "components"}
-        if "site" in value:
-            fields.add("site")
+        fields.update(key for key in ("site", "expressions", "rest_events") if key in value)
     if version not in (1, 2) or set(value) != fields:
         raise InstallDefinitionError("Invalid module installation definition")
     if version == 2:
@@ -90,6 +106,15 @@ def _plan(module, value):
             any(not _owned(name, prefix) or type(target) is not str or target not in runners
                 for name, target in events.items())):
         raise InstallDefinitionError("Invalid module ownership or reference")
+    expressions, rest_events = value.get("expressions", {}), value.get("rest_events", {})
+    if (type(expressions) is not dict or len(expressions) > 256
+            or any(not _expression_target(module, target) or type(source) is not str
+                   or not _NATIVE_EXPRESSION.fullmatch(source)
+                   for target, source in expressions.items())
+            or type(rest_events) is not dict or len(rest_events) > 256
+            or any(not _rest_binding(module, path, event, events)
+                   for path, event in rest_events.items())):
+        raise InstallDefinitionError("Invalid owned EXP or REST event binding")
     return value
 
 
@@ -208,21 +233,95 @@ def _read_views(root, module, names):
     return result
 
 
-def _read_native_routine(root, module, source):
+def _read_native_cs(root, module, source):
+    # Source placement has already passed the exact kind-specific plan grammar.
+    folder, filename = source.split("/")
     directory = Path(root).resolve()
-    for part in ("library", "metamodules", module, "routines"):
+    for part in ("library", "metamodules", module, folder):
         directory = directory / part
         if directory.is_symlink() or not directory.is_dir():
-            raise InstallDefinitionError("Missing selected MetaModule routines directory")
-    fd = os.open(directory / source.split("/")[1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            raise InstallDefinitionError("Missing selected MetaModule " + folder + " directory")
+    fd = os.open(directory / filename, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, "rb") as stream:
         info = os.fstat(stream.fileno())
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > _LIMIT:
-            raise InstallDefinitionError("Unsafe MetaModule routine source")
+            raise InstallDefinitionError("Unsafe MetaModule CS source")
         raw = stream.read(_LIMIT + 1)
     if not raw or len(raw) > _LIMIT:
-        raise InstallDefinitionError("Invalid MetaModule routine source size")
+        raise InstallDefinitionError("Invalid MetaModule CS source size")
     return [line.strip() for line in raw.decode("utf-8").splitlines() if line.strip()]
+
+
+def _validate_expression(line, effect):
+    if not callable(effect):
+        raise InstallDefinitionError("EXP validation capability not selected")
+    try:
+        name, _ = parse_line(line)
+    except ValueError:
+        raise InstallDefinitionError("Invalid single-line expression") from None
+    if effect(name) not in ("read", "compute", "result"):
+        raise InstallDefinitionError("Expression command effect not admitted")
+    return line
+
+
+def _expression_targets(records):
+    targets = set()
+    for module, record in records.items():
+        plan = _record_plan(module, record)
+        for target in plan.get("expressions", {}):
+            if target in targets:
+                raise InstallDefinitionError("Duplicate installed expression owner")
+            targets.add(target)
+    return targets
+
+
+def _check_expressions(records, store, effect, staged=None):
+    staged = {} if staged is None else staged
+    targets = _expression_targets(records)
+    if targets and store is None:
+        raise InstallDefinitionError("Selected EXP library required for installed definitions")
+    for target in sorted(targets):
+        if target in staged:
+            value = staged[target]
+        else:
+            found, value = store.get_entry(target[1:])
+            if not found:
+                raise InstallDefinitionError("Missing installed expression: " + target)
+        _validate_expression(value, effect)
+
+
+def rest_module_selection(modules):
+    if (type(modules) is not list or not modules or len(modules) > 256
+            or any(not _module(module) for module in modules)
+            or len(set(modules)) != len(modules)):
+        raise InstallDefinitionError("Invalid REST module selection")
+    return tuple(modules)
+
+
+def installed_rest_events(state, modules):
+    """Exact selected package closure for trusted REST transport startup."""
+    modules = rest_module_selection(modules)
+    records = _records(state)
+    bindings = {}
+    for module in modules:
+        if module not in records:
+            raise InstallDefinitionError("REST module not installed: " + module)
+        plan = _record_plan(module, records[module])
+        if not plan.get("rest_events"):
+            raise InstallDefinitionError("REST module event bindings not declared: " + module)
+        for path, event in plan["rest_events"].items():
+            if path in bindings:
+                raise InstallDefinitionError("Duplicate installed REST event binding")
+            bindings[path] = event
+    return bindings
+
+
+def _additive_bindings(old, new):
+    # Existing definitions never change ownership or disappear during upgrade.
+    return (old.get("version") == new.get("version") == 2
+            and all(new.get(field, {}).get(key) == value
+                    for field in ("expressions", "rest_events")
+                    for key, value in old.get(field, {}).items()))
 
 
 def _initial_routine_addition(old, new):
@@ -260,12 +359,20 @@ def _definitions(state, records, staged=None):
     return {}, events, runners
 
 
-def installed_definitions(state):
-    """Only explicit installed records; never read changed library routines at boot."""
-    return _definitions(state, _records(state))
+def installed_definitions(state, *, expression_store=None, expression_effect=None):
+    """Restore explicit definitions, never re-read package source at boot."""
+    records = _records(state)
+    store = expression_store("R") if callable(expression_store) and _expression_targets(records) else None
+    try:
+        _check_expressions(records, store, expression_effect)
+        return _definitions(state, records)
+    finally:
+        if store is not None:
+            store.close()
 
 
-def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *, prepare_chat=None):
+def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *,
+         prepare_chat=None, expression_store=None, expression_effect=None):
     def handle(raw, context):
         created = []
         replaced = {}
@@ -273,6 +380,8 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *, pre
         record_written = False
         previous = None
         undo_chat = None
+        exp_store = None
+        created_expressions = {}
         phase = "installation arguments"
         try:
             args = parse_arguments(raw, min_args=1, max_args=2)
@@ -303,13 +412,15 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *, pre
                 # native routines, the same narrow transition already admitted
                 # by _view_only_routine_upgrade when views are unchanged.
                 routine_fields = {"routines", "events", "runners"}
-                site_fields = view_fields | (routine_fields if _initial_routine_addition(old, record) else set())
+                addition_fields = routine_fields if _initial_routine_addition(old, record) else set()
+                binding_fields = {"expressions", "rest_events"} if _additive_bindings(old, record) else set()
+                site_fields = view_fields | addition_fields | binding_fields
                 site_change = (old.get("site") == record.get("site") == module
                     and set(old["views"]).issubset(record["views"])
                     and {k:v for k,v in old.items() if k not in site_fields} ==
                         {k:v for k,v in record.items() if k not in site_fields})
                 site_upgrade = upgrade and site_change
-                composition_fields = view_fields | {"components"}
+                composition_fields = view_fields | {"components"} | addition_fields | binding_fields
                 composition_upgrade = (compose and old.get("version") == record.get("version") == 2
                     and "site" not in old and "site" not in record
                     and set(old["components"]).issubset(record["components"])
@@ -345,7 +456,7 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *, pre
             for target, source in plan["routines"].items():
                 phase = "selected routine: " + target
                 if _NATIVE_ROUTINE.fullmatch(source):
-                    routine = _read_native_routine(root, module, source)
+                    routine = _read_native_cs(root, module, source)
                 else:
                     found, routine = state.get_entry(source)
                     if not found or type(routine) is not list:
@@ -364,6 +475,26 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *, pre
                 found, prompt = state.get_entry(source)
                 if not found or type(prompt) is not str:
                     raise InstallDefinitionError("Missing prompt library definition")
+            phase = "selected expression resources"
+            staged_expressions, missing_expressions = {}, {}
+            if _expression_targets(records):
+                if not callable(expression_store):
+                    raise InstallDefinitionError("Selected EXP library required")
+                exp_store = expression_store("RW" if plan.get("expressions") else "R")
+            for target, source in plan.get("expressions", {}).items():
+                phase = "selected expression: " + target
+                lines = _read_native_cs(root, module, source)
+                if len(lines) != 1:
+                    raise InstallDefinitionError("Expression must contain exactly one CS line")
+                line = _validate_expression(lines[0], expression_effect)
+                found, existing = exp_store.get_entry(target[1:])
+                if found and existing != line:
+                    raise InstallDefinitionError("Existing expression differs; explicit migration required: " + target)
+                if not found:
+                    missing_expressions[target] = line
+                staged_expressions[target] = line
+            phase = "installed expression admission"
+            _check_expressions(records, exp_store, expression_effect, staged_expressions)
             phase = "TER definition admission"
             definitions = _definitions(state, records, staged)
             # Check every runner before the first write, including earlier
@@ -391,7 +522,8 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *, pre
                         site_missing[target] = raw
             phase = "selected BOT declaration"
             chat_apply = prepare_chat(module) if callable(prepare_chat) else None
-            if module in previous and previous[module] == record and not missing and not site_missing:
+            if (module in previous and previous[module] == record
+                    and not missing and not site_missing and not missing_expressions):
                 if chat_apply is not None:
                     phase = "BOT publication"
                     undo_chat = chat_apply()
@@ -407,6 +539,14 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *, pre
             for target in missing:
                 state.set(target, staged[target])
                 created.append(target)
+            phase = "expression publication"
+            for target, line in missing_expressions.items():
+                key = target[1:]
+                found, existing = exp_store.get_entry(key)
+                if found:
+                    raise InstallDefinitionError("Expression appeared during installation: " + target)
+                created_expressions[key] = line
+                exp_store.set(key, line)
             if chat_apply is not None:
                 phase = "BOT publication"
                 undo_chat = chat_apply()
@@ -430,9 +570,16 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *, pre
                 state.delete(target)
             for target in reversed(updated):
                 state.set(target, replaced[target])
+            for key, line in reversed(tuple(created_expressions.items())):
+                found, current = exp_store.get_entry(key)
+                if found and current == line:
+                    exp_store.delete(key)
             if isinstance(error, (OSError, ValueError)):
                 reason = (str(error) if isinstance(error, InstallDefinitionError) else
                           "filesystem operation rejected" if isinstance(error, OSError) else "validation rejected")
                 errors.fail("INSTALL_DEFINITION", phase + ": " + reason, "INSTALL", cs=context)
             raise
+        finally:
+            if exp_store is not None:
+                exp_store.close()
     return handle

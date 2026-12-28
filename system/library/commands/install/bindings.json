@@ -11,7 +11,7 @@
         },
         {
           "name": "migration",
-          "type_ref": "optional site or composition; explicit unmodified SITE or additive component update"
+          "type_ref": "optional site or composition; explicit unmodified SITE or additive component, routine or owned binding update"
         }
       ],
       "outputs": [
@@ -26,11 +26,11 @@
   "cleanup": {
     "module_id": "INSTALL",
     "actions": [
-      "Close installation command admission. Installed definitions remain STATE/TER-owned; module-specific removal is a separate operation. No automatic deletion or active-runner removal."
+      "Close installation command admission. Installed definitions remain STATE/EXP/TER-owned; module-specific removal is a separate operation. No automatic deletion or active-runner removal."
     ]
   },
   "source_evidence": {
     "composition": "AIGMos.py#build",
-    "communication_scope": "Regular bounded local install.json and declared System Library view files; no network or dynamic Python loading."
+    "communication_scope": "Regular bounded local install.json, declared module-owned .tmpl and native .cs files. Expression publication delegates to the selected existing EXP LIB owner; no network or dynamic Python loading."
   }
 }

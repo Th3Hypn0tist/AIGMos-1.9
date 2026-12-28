@@ -125,6 +125,11 @@ def expose_options(expose, network_ip=None):
             mode = copy.pop("mode", None)
             if mode not in ("$", "#") or "port" not in copy:
                 raise ValueError("REST requires an explicit mode and port")
+            if "rest_modules" in copy:
+                from system.library.commands.install import rest_module_selection
+                if mode != "#" or "post_events" in copy:
+                    raise ValueError("Select package REST events or explicit owner events in structured mode")
+                rest_module_selection(copy.pop("rest_modules"))
             if "post_events" in copy:
                 if mode != "#" or type(copy["post_events"]) is not dict:
                     raise ValueError("REST events require structured mode")
@@ -239,7 +244,8 @@ def _local_config(config, components):
         return False
     for row in components["exposes"].get("instances", {}).values():
         if row.get("type") == "rest":
-            if exp is None or (row["mode"] == "#" and "#REST" not in bindings):
+            if (exp is None or (row["mode"] == "#" and "#REST" not in bindings)
+                    or ("rest_modules" in row and not set(base_library_bindings()).issubset(bindings))):
                 return False
     if "#SITE" not in bindings and any(
             row.get("site")
@@ -1415,7 +1421,12 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
     jobs = {}
     chat_restore = None
     definition_lookup = None
-    from system.library.commands.install import bind as bind_install, installed_definitions, installed_views
+    expression_store = None
+    expression_effect = None
+    rest_event_selection = None
+    from system.library.commands.install import (bind as bind_install, installed_definitions,
+                                                 installed_views, installed_rest_events,
+                                                 InstallDefinitionError)
 
     def dependencies(config, components):
         bindings = config["state"]["bindings"]
@@ -1435,7 +1446,9 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 initial_script.append("set $system.setup:initialized true")
         if chat_restore is not None:
             chat_restore()
-        return installed_definitions(state) if install_enabled else ({}, {}, {})
+        return (installed_definitions(state, expression_store=expression_store,
+                                      expression_effect=expression_effect)
+                if install_enabled else ({}, {}, {}))
 
     def scripts(path):
         original = _boot_script(path)
@@ -1444,6 +1457,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
     def commands(registry, state, ter, expose, config, components,
                  errors, execute, authorize):
         nonlocal setup_enabled, install_enabled, tool_commands, chat_restore, definition_lookup
+        nonlocal expression_store, expression_effect, rest_event_selection
         from system.library.commands.help import register as register_help
         editors_enabled = set(library_bindings()).issubset(config["state"]["bindings"])
         writers = {}
@@ -1577,17 +1591,22 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
         expressions = None
         if "exp" in config:
             from system.lib.expressions import Expressions
-            def source(path):
-                library_directory(root, path)
-                def lookup(key):
-                    adapter = lib(str(library_directory(root, path)), "R", "text")
-                    try:
-                        present, value = adapter.get_entry(key)
-                        return value if present else None
-                    finally:
-                        adapter.close()
-                return lookup
-            definition_lookup = source(config["exp"]["path"])
+            path = config["exp"]["path"]
+            library_directory(root, path)
+            # One selected LIB source for both installed admission and EXP.
+            # Only INSTALL receives the trusted RW factory, never REST or CS.
+            def open_expression_store(mode):
+                return lib(str(library_directory(root, path)), mode, "text")
+            expression_store = open_expression_store
+            expression_effect = registry.effect
+            def lookup(key):
+                adapter = expression_store("R")
+                try:
+                    present, value = adapter.get_entry(key)
+                    return value if present else None
+                finally:
+                    adapter.close()
+            definition_lookup = lookup
             expressions = Expressions(config["exp"], {"lib": lambda path: definition_lookup},
                                       execute, authorize, lambda address: address, errors)
         names = register(registry, errors, scope if scope is not None else state, ter, expose, expressions, writers=writers,
@@ -1602,6 +1621,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
         setup_enabled = "#SETUPS" in config["state"]["bindings"]
         install_enabled = set(base_library_bindings()).issubset(config["state"]["bindings"])
         if install_enabled:
+            rest_event_selection = lambda modules: installed_rest_events(state, modules)
             from system.view.engine import resolve_template
             def prepare_package_chat(module):
                 seed = local_chat_seed(root, module)
@@ -1612,7 +1632,9 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 return prepare_chat(module, seed)
             registry.register_source("/system/library/commands/install.py",
                                      bind_install(errors, state, ter, root, resolve_template, "#SITE" in config["state"]["bindings"],
-                                                  prepare_chat=prepare_package_chat), effect="control")
+                                                  prepare_chat=prepare_package_chat,
+                                                  expression_store=expression_store,
+                                                  expression_effect=expression_effect), effect="control")
         if editors_enabled:
             from system.library.commands.tool.save import bind as bind_tool_save
             from system.library.commands.mcp.save import bind as bind_mcp_save
@@ -1678,12 +1700,22 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 from system.library.expose.rest_http_cp import LocalRESTBinding
                 row = rows[name]
                 if row["mode"] == "$":
-                    mapping = from_cs("$", restricted, errors)
+                    result[name] = LocalRESTBinding(from_cs("$", restricted, errors), port)
                 else:
-                    mapping = from_cs("#", restricted, errors, execute,
-                                      lambda address: definition_lookup(address[1:]) is not None,
-                                      post_events=row.get("post_events"))
-                result[name] = LocalRESTBinding(mapping, port)
+                    def mapping_factory(row=row):
+                        if "rest_modules" in row:
+                            if rest_event_selection is None:
+                                errors.fail("REST_CONFIG", "REST package installation capability not selected", "REST")
+                            try:
+                                bindings = rest_event_selection(row["rest_modules"])
+                            except InstallDefinitionError as error:
+                                errors.fail("REST_CONFIG", str(error), "REST")
+                        else:
+                            bindings = row.get("post_events")
+                        return from_cs("#", restricted, errors, execute,
+                                       lambda address: definition_lookup(address[1:]) is not None,
+                                       post_events=bindings)
+                    result[name] = LocalRESTBinding(None, port, mapping_factory=mapping_factory, mode="#")
             elif rows[name].get("interactive") is True:
                 from system.cm.q.profiles import chat_model_profile
                 def inventory(provider_alias):

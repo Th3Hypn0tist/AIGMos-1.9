@@ -133,12 +133,22 @@ class _Server(HTTPServer):
 
 
 class LocalRESTBinding:
-    def __init__(self, mapping, port, public_assets=None, service=None):
+    def __init__(self, mapping, port, public_assets=None, service=None, *,
+                 mapping_factory=None, mode=None):
         if isinstance(mapping, AuthenticatedRest):
             raise ValueError("Authenticated REST requires TLS")
         if type(port) is not int or not 1 <= port <= 65535:
             raise ValueError("Invalid REST port")
+        # Selected package bindings are resolved once on each explicit start,
+        # not from HTTP data and not by a request-time route registry.
+        if mapping_factory is not None:
+            if mapping is not None or not callable(mapping_factory) or mode not in ("$", "#"):
+                raise ValueError("Invalid REST mapping factory")
+        elif mode is not None or getattr(mapping, "mode", None) not in ("$", "#"):
+            raise ValueError("Invalid REST mapping")
         self._mapping = mapping
+        self._mapping_factory = mapping_factory
+        self._mode = mode if mapping_factory is not None else mapping.mode
         self._port = port
         if public_assets is not None and not callable(public_assets):
             raise ValueError("Invalid local public asset provider")
@@ -149,10 +159,16 @@ class LocalRESTBinding:
     def start(self):
         if self._server is not None:
             raise ValueError("REST already active")
+        mapping = self._mapping
+        if self._mapping_factory is not None:
+            mapping = self._mapping_factory()
+            if isinstance(mapping, AuthenticatedRest) or getattr(mapping, "mode", None) != self._mode:
+                raise ValueError("Selected REST mapping rejected")
         assets = validate_public_assets(self._asset_provider() if self._asset_provider else {})
         server = _Server(("127.0.0.1", self._port), _Handler)
         server.public_assets = assets
-        server.mapping = self._mapping
+        server.mapping = mapping
+        self._mapping = mapping
         server.scheme = "http"
         server.allowed_hosts = ("127.0.0.1:" + str(self._port), "localhost:" + str(self._port))
         if self._port == 80:
@@ -165,7 +181,7 @@ class LocalRESTBinding:
             return {"bind_ip": "127.0.0.1", "port": self._port, "transport": "tcp",
                     "scheme": "http", "service": "webengine", "authenticated": False}
         return {"bind_ip": "127.0.0.1", "port": self._port, "transport": "tcp",
-                "scheme": "http", "service": "rest", "mode": self._mapping.mode,
+                "scheme": "http", "service": "rest", "mode": self._mode,
                 "authenticated": False}
 
     def endpoint(self):
