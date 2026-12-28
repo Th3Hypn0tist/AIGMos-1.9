@@ -1,5 +1,8 @@
 # JIT implementation and local acceptance — 2026-12-28
 
+## Native scope projection regression (reported local METAMODULE.chat_composition Q_CONFIG)
+LIB list_symbols intentionally includes dotted array member projections, including native descriptor .scope_contract.resources and MCP .tools. Earlier scope expansion filtered only MCP's specific .tools suffix, so a native directory scope fed derived refs into exact role grants and descriptor admission. Both families now exclude dotted projections and retain exact segment boundaries. Added explicit fixture checks for projection presence and exact provider tool inventory. Admission errors now identify the fixed phase and exception type without exposing descriptor/provider values. Python source AST checked; owner regression run still pending. No runtime tests executed.
+
 Source parent: 9dc50b945ce1f2dd87453dd39eaed845443e3d62 (coderunner).
 No runtime tests, no autonomous local MCP/model calls. Source Python AST and JSON syntax parsed only. Existing historical contracts unchanged.
 

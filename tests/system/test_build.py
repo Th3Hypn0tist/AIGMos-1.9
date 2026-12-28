@@ -3688,6 +3688,9 @@ def test_metamodule_chat_composition():
                       "Imported stage prompt missing: " + stage)
             stage_ref = "#T:toolstage:shared_list"
             call("tool.save " + json.dumps({"symbol": stage_ref, "definition": dict(tool, id=stage_ref[3:])})).require_success()
+            projected = call("ls #T:toolstage*").require_success().value
+            check(stage_ref in projected and stage_ref + ".scope_contract.resources" in projected,
+                  "Fixture must expose native JSON member projections")
             stage_role = dict(role, role_id="toolstage", tool_grants=[stage_ref])
             call("set #ROLE:toolstage " + json.dumps(stage_role)).require_success()
             call('set $toolstage:input "native stage"').require_success()
@@ -3772,6 +3775,10 @@ def test_metamodule_chat_composition():
             check([row["response"] for row in debug if row["kind"] == "qc"] ==
                   ["Listed shared memory", "MCP results received"],
                   "Actual QC stream missing from parent chat debug metadata")
+            native_debug = next(row for row in debug if row["kind"] == "qc" and "toolstage" in row["command"])
+            native_requests = [event for event in native_debug["tools"] if event["event"] == "request"]
+            check(native_requests and [tool["symbol"] for tool in native_requests[0]["tools"]] == [stage_ref],
+                  "Native scope admitted a projected JSON member as a tool")
             mcp_debug = next(row for row in debug if row["kind"] == "qc" and "mcpstage" in row["command"])
             calls_ok = [event["symbol"] for event in mcp_debug["tools"]
                         if event["event"] == "call" and event["status"] == "ok"]

@@ -1021,6 +1021,7 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
 
     def start(job, capabilities=None):
         """One local execution admission. QC takes explicit scopes, never a BOT target."""
+        phase = "execution admission"
         try:
             from system.cm.q.worker import capability_reference
             from system.cm.q.tool_task import ToolTask
@@ -1041,6 +1042,7 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
             selector_entry, prompt_entries = None, {}
             root_definition = None
             system = ""
+            phase = "chat identity, model and role"
             if identity is not None:
                 binding, row, selected_profile, roles = q.local_chat_resolve(identity)
                 if not ordered:
@@ -1064,6 +1066,7 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                 if row.get("tools") or row.get("mcp"):
                     errors.fail("Q_CONFIG", "Migrate explicit BOT capability lists to symbolic prompt/routine scopes", "Q")
 
+            phase = "selected system prompts"
             if not ordered:
                 capabilities = []
                 selector_entry = read(binding.prompt_selection)
@@ -1107,6 +1110,7 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                 if len(system.encode("utf-8")) > 32768:
                     raise ValueError("Expanded system prompt exceeds bound")
 
+            phase = "capability scope resolution"
             scopes = tuple(dict.fromkeys(capabilities))
             def expand_scopes():
                 native, connections = [], []
@@ -1118,10 +1122,12 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                     mcp = scope_ref.startswith("#MCP:")
                     if mcp and scope_ref.count(":") > 2:
                         raise ValueError("Invalid MCP scope")
+                    # LIB navigation exposes dotted JSON members (arrays) as
+                    # symbols too. They are projections, not capability
+                    # definitions, for both native tools and MCP connections.
                     refs = [ref for ref in q.local_symbol_refs(scope_ref)
-                            if ref == scope_ref or ref.startswith(scope_ref + ":")]
-                    if mcp:
-                        refs = [ref for ref in refs if not ref.endswith(".tools")]
+                            if (ref == scope_ref or ref.startswith(scope_ref + ":"))
+                            and "." not in ref]
                     if not refs and scope_ref.count(":") > 1:
                         raise ValueError("Missing selected capability")
                     for ref in refs:
@@ -1141,9 +1147,11 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
 
             native, connections = expand_scopes()
             refs = native + connections
+            phase = "native tool descriptor admission"
             rows = q.local_tool_rows(identity, native)
             tool_binding = tool_dispatch = tool_read = None
             model = q.resource("model", profile)
+            phase = "MCP definition and discovery"
             mcp_defs, sessions = {}, {}
             operation_deadline = time.monotonic() + profile["timeout_seconds"]
             for ref in connections:
@@ -1187,6 +1195,7 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                     except (ValueError, KeyError, TypeError):
                         errors.fail("MCP_DISCOVERY", "Unsupported selected MCP tool schema: " + ref + ":" + item["name"], "MCP")
                 sessions[ref] = (session, selected)
+            phase = "tool dispatch binding"
             if refs:
                 def current_rows():
                     if binding is not None and (execution_definition() != root_definition
@@ -1224,6 +1233,7 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                 def tool_read(line):
                     current_rows()
                     return line in lines
+            phase = "local job authority binding"
             detached = LocalQContext(execute, restricted, commands, resources, inputs,
                                      (binding.target,) if binding else (), (), providers=q.locality)
             scope = getattr(q, "local_bot_scope", None)
@@ -1238,8 +1248,9 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                     role.update(digest=binding.digest, tool_grants=grants)
                 return role
             return binding, profile, roles, system
-        except (ValueError, KeyError, TypeError, OSError):
-            errors.fail("Q_CONFIG", "Chat admission changed or invalid", "Q")
+        except (ValueError, KeyError, TypeError, OSError) as exc:
+            # Report a fixed phase, not arbitrary descriptor/provider text.
+            errors.fail("Q_CONFIG", "Chat admission rejected: " + phase + " (" + type(exc).__name__ + ")", "Q")
 
     if q.local_system_bot:
         def prepare_clear(identity, target):
