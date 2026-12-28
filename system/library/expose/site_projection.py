@@ -97,6 +97,8 @@ class SiteProjection:
                         "chat":alias is not None}
                     if kind == "symbolviewer" and alias is not None and self.runtime_chats:
                         projectors[page][panel]["live"] = True
+                    if kind == "symbolviewer" and alias is None:
+                        projectors[page][panel]["hierarchy"] = symbols[target].startswith("#")
                     if kind == "cs" and alias is not None:
                         projectors[page][panel]["prompt_selector"] = bool(self.chats[alias].get("prompt_selection") or self.chats[alias].get("prompt_scope"))
                     continue
@@ -209,6 +211,8 @@ class SiteProjection:
                             return alias, operation
                 if kind == "symbolviewer" and prefix == "?REST:panel:" and self.binding.declared_endpoint().get("visibility") in ("local", "lan"):
                     if parts[1] == "symbol" or parts[1] == "live" and self.runtime_chats and alias is not None:
+                        return alias, parts[1]
+                    if alias is None and (parts[1] == "symbol_items" or parts[1].startswith("symbol_read-")):
                         return alias, parts[1]
                 local = self.binding.declared_endpoint().get("visibility") in ("local", "lan")
                 operation = parts[1]
@@ -471,8 +475,36 @@ class SiteProjection:
             raise ValueError("Unselected or read-only routine")
         return self.execute("delete " + name)
 
+    def _symbol_items(self, root):
+        # The selected template fixes the scope. Enumerate only through the
+        # existing restricted CS ingress; never expose physical adapter keys.
+        refs = self.restricted("ls " + root + "*").require_success().value
+        if type(refs) is not list:
+            raise ValueError("Invalid selected symbol inventory")
+        result = []
+        for ref in refs:
+            if (type(ref) is str and ref.startswith(root[0]) and len(ref) <= 512
+                    and (ref == root or root in ("#", "$", "&") or ref.startswith(root + ":"))
+                    and all(part and all(c.isascii() and (c.isalnum() or c in "_.-") for c in part)
+                            for part in ref[1:].split(":"))):
+                result.append(ref)
+        return result
+
     def read(self, address):
         operation = address.rsplit(":", 1)[-1]
+        if operation == "symbol_items" or operation.startswith("symbol_read-"):
+            self._select(address, "?REST:panel:", (operation,))
+            root = self.symbols[address.split(":")[-2]]
+            items = self._symbol_items(root)
+            if operation == "symbol_items":
+                return success(items)
+            key = operation[len("symbol_read-"):]
+            if not key or len(key) > 1024:
+                raise ValueError("Invalid symbol selection")
+            ref = bytes.fromhex(key).decode("ascii")
+            if ref.encode("ascii").hex() != key or ref not in items:
+                raise ValueError("Unselected symbol")
+            return self.restricted("cat " + ref)
         if operation == "chats":
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             if self.runtime_chats:

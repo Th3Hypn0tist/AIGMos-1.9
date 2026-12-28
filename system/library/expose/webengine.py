@@ -340,7 +340,7 @@ function renderMessage(host,value){
 
 function mountRoutineEditor(slot,request){
   mountDefinitionEditor(slot,{
-    title:'Routine Editor',maxName:512,newName:'&',
+    title:'Routine Editor',maxName:512,newName:'&',hierarchy:true,
     validateName:name=>/^&[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/.test(name),
     format:value=>value.join('\n'),parse:text=>text,
     list:()=>request('routines'),
@@ -473,6 +473,34 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
   if(spec.kind==='tool_editor'||spec.kind==='mcp_editor'){
     mountScopedEditor(slot,request,spec.kind.split('_')[0],spec.command_choices,spec.capability_selection);return true;
   }
+  if(spec.kind==='symbolviewer'&&!spec.chat){
+    const gui=createWebGUI({document,theme:null});
+    let selected=null,last='',busy=false;
+    const value=document.createElement('pre'),status=document.createElement('p');
+    status.setAttribute('role','status');
+    const nav=gui.collectionNavigator({title:'Symbols',onSelect:id=>{
+      selected=id;nav.select(id);value.textContent='';refresh();
+    },onFolder:()=>{selected=null;value.textContent='';status.textContent='';return true;}});
+    slot.classList.add('wg-symbolviewer');slot.append(nav.root);nav.content.append(value,status);
+    async function refresh(){
+      if(busy)return;busy=true;
+      try{
+        const items=await request('symbol_items'),serial=JSON.stringify(items);
+        if(serial!==last){
+          last=serial;nav.setItems(items.map(id=>({id,path:spec.hierarchy?id.split(':'):[id]})));
+          if(selected&&!items.includes(selected)){selected=null;nav.select(null);value.textContent='';}
+        }
+        const id=selected;
+        if(id){
+          const key=Array.from(id,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
+          const data=await request('symbol_read-'+key);
+          if(selected===id)value.textContent=typeof data==='string'?data:JSON.stringify(data,null,2);
+        }
+        status.textContent=items.length?'':'No symbols';
+      }catch(error){value.textContent='';status.textContent=error.message;}finally{busy=false;}
+    }
+    refresh();setInterval(refresh,1000);return true;
+  }
   if(spec.kind==='symbolviewer'){
     const view=document.createElement('div');slot.classList.add('wg-symbolviewer');view.className='wg-conversation-log';view.setAttribute('role','log');slot.append(view);
     const history=document.createElement('div');view.append(history);
@@ -507,12 +535,12 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
         const atEnd=view.scrollHeight-view.scrollTop-view.clientHeight<48;
         const scrollTop=view.scrollTop;
         history.replaceChildren();
-        if(spec.chat){for(const key of Object.keys(data).sort((a,b)=>Number(a)-Number(b))){
+        for(const key of Object.keys(data).sort((a,b)=>Number(a)-Number(b))){
           for(const [name,value] of [['You',data[key].prompt],[spec.role,data[key].response]]){
             const entry=document.createElement('div'),title=document.createElement('strong'),body=document.createElement('div');
             entry.className='wg-message';entry.dataset.speaker=name==='You'?'user':'assistant';title.textContent=name;renderMessage(body,value);entry.append(title,body);history.append(entry);
           }
-        }}else{const body=document.createElement('pre');body.textContent=typeof data==='string'?data:JSON.stringify(data,null,2);history.append(body);}
+        }
         await refreshLive();
         view.scrollTop=atEnd?view.scrollHeight:scrollTop;
       }catch(error){history.replaceChildren(document.createTextNode(error.message));last='';finishThinking();answer.replaceChildren();}finally{busy=false;}

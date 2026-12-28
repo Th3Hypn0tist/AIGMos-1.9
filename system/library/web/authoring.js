@@ -44,7 +44,7 @@ function open(page) {
       options.list=()=>request(page,undefined,false,'/list');
       options.read=name=>request(page,undefined,false,item(name));
       options.save=(name,value)=>request(page,value,true,item(name));
-      options.hierarchy=!['chat','alias','memory'].includes(page.mode);
+      options.hierarchy=sharedMemory||!['chat','alias','memory'].includes(page.mode);
       options.maxName=256;
       options.validateName=name=>{
         if(sharedMemory)return name==='#'||(/^[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*$/.test(name)&&name.split(':').every(part=>part.length<=64));

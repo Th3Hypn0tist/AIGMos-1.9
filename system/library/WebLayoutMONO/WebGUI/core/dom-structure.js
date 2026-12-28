@@ -66,6 +66,105 @@ class DOMStructure {
     close.onclick = () => this.hide(node);
     return node;
   }
+  // Generic navigation of a detached inventory; IDs remain opaque to WebGUI.
+  collectionNavigator({ title, onSelect, onNew, onFolder } = {}) {
+    const d = this.document;
+    const root = this.h('div', { className: 'wg-collection' });
+    const tree = this.h('nav', { className: 'wg-collection-tree', attrs: { 'aria-label': title || 'Items' } });
+    const right = this.h('div', { className: 'wg-collection-right' });
+    const crumbs = this.h('nav', { className: 'wg-collection-crumbs', attrs: { 'aria-label': 'Location' } });
+    const contents = this.h('div', { className: 'wg-collection-contents' });
+    const content = this.h('div', { className: 'wg-collection-editor' });
+    root.append(tree, right); right.append(crumbs, contents, content);
+    let items = [], selected = null, folder = [], disabled = false;
+    const expanded = new Set();
+    const key = path => JSON.stringify(path);
+    const isPrefix = (path, full) => path.every((part, i) => full[i] === part);
+    function icon(kind) {
+      const svg = d.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+      svg.setAttribute('class', 'wg-collection-icon');
+      const paths = kind === 'folder'
+        ? ['M2.5 6h7l2 2H21v12H2.5z']
+        : ['M2 12C2 4 9 4 12 12S22 20 22 12 15 4 12 12 2 20 2 12',
+           'M4 12C4 7 9 7 12 12S20 17 20 12 15 7 12 12 4 17 4 12',
+           'M5 8l2 2m10 4 2 2M5 16l2-2m10-4 2-2'];
+      for (const data of paths) {
+        const path = d.createElementNS(svg.namespaceURI, 'path');
+        path.setAttribute('d', data); path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', 'currentColor'); path.setAttribute('stroke-width', kind === 'folder' ? '1.6' : '1.1');
+        path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round'); svg.append(path);
+      }
+      return svg;
+    }
+    const button = (label, handler, kind, current = false) => {
+      const node = this.button('', { className: 'wg-collection-item', disabled });
+      if (kind) node.append(icon(kind));
+      node.append(d.createTextNode(label)); node.onclick = handler;
+      if (current) node.setAttribute('aria-current', 'true');
+      return node;
+    };
+    function children(path) {
+      const folders = new Map(), leaves = [];
+      for (const item of items) {
+        if (!isPrefix(path, item.path) || item.path.length <= path.length) continue;
+        if (item.path.length === path.length + 1) leaves.push(item);
+        else folders.set(item.path[path.length], [...path, item.path[path.length]]);
+      }
+      return [folders, leaves];
+    }
+    function chooseFolder(path) {
+      if (onFolder?.() === false) return;
+      selected = null; folder = path;
+      for (let i = 1; i <= path.length; i++) expanded.add(key(path.slice(0, i)));
+      render();
+    }
+    function chooseItem(item) {
+      onSelect?.(item.id);
+    }
+    function itemLabel(item) { return item.label ?? item.path[item.path.length - 1]; }
+    function renderTree(host, path) {
+      const [folders, leaves] = children(path);
+      for (const [label, child] of folders) {
+        const node = d.createElement('div'); node.className = 'wg-collection-branch';
+        const open = expanded.has(key(child));
+        const control = button(label, () => {
+          if (onFolder?.() === false) return;
+          selected = null; folder = child;
+          if (open) expanded.delete(key(child)); else expanded.add(key(child));
+          render();
+        }, 'folder', key(folder) === key(child));
+        control.setAttribute('aria-expanded', String(open)); node.append(control);
+        if (open) { const nested = d.createElement('div'); nested.className = 'wg-collection-nested'; renderTree(nested, child); node.append(nested); }
+        host.append(node);
+      }
+      for (const item of leaves) host.append(button(itemLabel(item), () => chooseItem(item), 'item', item.id === selected));
+    }
+    function render() {
+      tree.replaceChildren(); crumbs.replaceChildren(); contents.replaceChildren();
+      if (onNew) tree.append(button('New definition', () => onNew(folder.slice())));
+      renderTree(tree, []);
+      crumbs.append(button(title || 'Items', () => chooseFolder([]), 'folder', !folder.length));
+      for (let i = 0; i < folder.length; i++) crumbs.append(button(folder[i], () => chooseFolder(folder.slice(0, i + 1)), 'folder', i === folder.length - 1));
+      const [folders, leaves] = children(folder);
+      // A flat inventory already fits in the left pane; do not duplicate it.
+      if (items.some(item => item.path.length > 1)) {
+        for (const [label, path] of folders) contents.append(button(label, () => chooseFolder(path), 'folder'));
+        for (const item of leaves) contents.append(button(itemLabel(item), () => chooseItem(item), 'item', item.id === selected));
+      }
+    }
+    return {
+      root, content,
+      setItems(next) { items = next.slice(); if (!children(folder).some(group => group.size || group.length)) folder = []; render(); },
+      select(id) {
+        selected = id;
+        const item = items.find(row => row.id === id);
+        if (item) { folder = item.path.slice(0, -1); for (let i = 1; i <= folder.length; i++) expanded.add(key(folder.slice(0, i))); }
+        render();
+      },
+      setDisabled(value) { if (disabled !== value) { disabled = value; render(); } }
+    };
+  }
   replace(parent, children = []) {
     parent.replaceChildren(...flat([children]).map(value => child(this.document, value)));
     return parent;

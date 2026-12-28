@@ -1,4 +1,5 @@
 // Shared definition editor. Transport selects a resource; CS owns validation and persistence.
+import { createWebGUI } from '/lib/webgui/webgui.js';
 const make = (tag, text='') => { const el=document.createElement(tag); el.textContent=text; return el; };
 const control = (tag, text='') => {
   const el=make(tag,text);
@@ -85,12 +86,11 @@ export function mountDefinitionEditor(host, options) {
   const fixed=options.fixed??null, dynamic=typeof options.list==='function';
   const controls=make('div'), status=make('p'), editor=control('textarea'), result=make('div');
   const load=control('button','Load'), save=control('button','Save'), remove=control('button','Delete');
-  const discover=control('button','Discover tools'), pick=control('select'), name=control('input');
+  const discover=control('button','Discover tools'), name=control('input');
   const chooseModel=control('button','Choose installed model');
   host.classList.add('wg-editor-panel');controls.className='wg-definition-controls';
   status.setAttribute('role','status');editor.rows=12;editor.spellcheck=false;
   editor.setAttribute('aria-label',options.title+' source');
-  pick.setAttribute('aria-label',options.title+' definitions');
   name.setAttribute('aria-label','Definition name');name.maxLength=options.maxName??64;
   name.placeholder=options.placeholder??'Definition name';
   let entries=new Map(), current=null, loaded=false, dirty=false, busy=false;
@@ -103,32 +103,36 @@ export function mountDefinitionEditor(host, options) {
     if(!object(value))throw Error('JSON object required');
     return value;
   }
-  if(dynamic){
-    const labels=make('div');labels.className='wg-definition-heading';
-    labels.append(field('Existing definitions',pick),field('Name',name));host.append(labels);
-  }
+  const navigation=dynamic?createWebGUI({document,theme:null}).collectionNavigator({
+    title:options.title,
+    onSelect:id=>{if(clean()){name.value=id;run(open);}},
+    onNew:options.readOnly?null:()=>{if(clean())reset();},
+    onFolder:()=>{if(!clean())return false;reset();return true;}
+  }):null;
+  const body=navigation?navigation.content:host;
+  if(navigation){host.append(navigation.root);body.append(field('Name',name));}
   const bindingHost=make('div');
-  if(options.mapping)host.append(bindingHost);
+  if(options.mapping)body.append(bindingHost);
   const bindings=options.mapping?mountBindings(bindingHost,options.mapping,parse,value=>{
     editor.value=format(value);dirty=true;status.textContent='Unsaved';state();
   }):null;
   const details=bindings?make('details'):null;
-  if(details){details.append(make('summary','Definition JSON'),editor);host.append(details);}
-  else host.append(editor);
-  controls.append(load,save);
+  if(details){details.append(make('summary','Definition JSON'),editor);body.append(details);}
+  else body.append(editor);
+  controls.append(load);if(!options.readOnly)controls.append(save);
   if(options.remove)controls.append(remove);
   if(options.discover)controls.append(discover);
   if(options.modelChoices)controls.append(chooseModel);
   const actions=(options.actions??[]).map(action=>[action,control('button',action.label)]);
   for(const [,button] of actions)controls.append(button);
-  host.append(controls,status,result);
+  body.append(controls,status,result);
   function state(){
     const same=!dynamic||name.value===current, mutable=loaded&&same&&!readOnly();
     load.disabled=busy;save.disabled=busy||!mutable;
     remove.disabled=busy||!mutable||!exists();
     discover.disabled=busy||!loaded||dirty||!same||(dynamic&&!exists());
     chooseModel.disabled=busy||!mutable||!exists();
-    editor.disabled=busy||!loaded;editor.readOnly=readOnly();pick.disabled=busy;name.disabled=busy;
+    editor.disabled=busy||!loaded;editor.readOnly=readOnly();navigation?.setDisabled(busy);name.disabled=busy;
     bindings?.disable(busy||!mutable);
     for(const [action,button] of actions)button.disabled=busy||
       (!action.global&&(!loaded||!same||dirty||!exists()||(action.enabled&&!action.enabled(entries.get(current)))));
@@ -142,19 +146,11 @@ export function mountDefinitionEditor(host, options) {
     if(!dynamic)return;
     const rows=await options.list();
     entries=new Map(rows.map(row=>typeof row==='string'?[row,{name:row}]:[row.name,row]));
-    pick.replaceChildren(new Option('New definition',''));
-    const groups=new Map();
-    for(const [id,row] of entries){
-      const parts=options.hierarchy?id.split(':'):[id], leaf=parts.pop();
-      const parent=parts.join(':');
-      const option=new Option(leaf+(row.read_only?' (read only)':'')+(row.selected?' (bound)':''),id);
-      if(!parent){pick.append(option);continue;}
-      if(!groups.has(parent)){
-        const group=make('optgroup');group.label=parent;groups.set(parent,group);pick.append(group);
-      }
-      groups.get(parent).append(option);
-    }
-    pick.value=entries.has(current)?current:'';
+    navigation.setItems([...entries].map(([id,row])=>{
+      const path=options.hierarchy&&!id.startsWith('&')?id.split(':'):[id];
+      return {id,path,label:path[path.length-1]+(row.read_only?' (read only)':'')+(row.selected?' (bound)':'')};
+    }));
+    navigation.select(entries.has(current)?current:null);
   }
   function checkedName(){
     const value=dynamic?name.value.trim():fixed;
@@ -164,22 +160,17 @@ export function mountDefinitionEditor(host, options) {
   }
   async function open(){
     const id=checkedName(),value=await options.read(id,entries.get(id));
-    current=id;if(dynamic){name.value=id;pick.value=exists()?id:'';}
+    current=id;if(dynamic){name.value=id;navigation.select(exists()?id:null);}
     editor.value=format(value);loaded=true;dirty=false;result.replaceChildren();
     bindings?.load();if(details)details.open=bindingHost.hidden;
     status.textContent=readOnly()?'Read only':dynamic&&!exists()?'New draft':'Loaded';
   }
   function reset(){
     current=null;loaded=false;dirty=false;editor.value='';name.value=options.newName??'';
-    pick.value='';result.replaceChildren();bindings?.load();status.textContent='Name a definition, then Load';state();
+    navigation?.select(null);result.replaceChildren();bindings?.load();status.textContent='Name a definition, then Load';state();
   }
   editor.oninput=()=>{dirty=true;status.textContent='Unsaved';bindings?.load();state();};
   name.oninput=state;
-  pick.onchange=()=>{
-    if(!clean()){pick.value=exists()?current:'';return;}
-    if(!pick.value){reset();return;}
-    name.value=pick.value;run(open);
-  };
   load.onclick=()=>{if(clean())run(open);};
   save.onclick=()=>run(async()=>{
     await options.save(current,parse());dirty=false;await inventory();

@@ -2947,6 +2947,14 @@ def test_metamodule_chat_composition():
                       "Declared Settings and Shared Memory pages not published")
                 check(snapshot["projectors"]["/settings"]["settings"]["kind"] == "chat_settings",
                       "Settings page lost its selected projector")
+                memory = "/rest/panel/" + snapshot["projectors"]["/memory"]["shared_memory"]["route"] + "/"
+                check(json.loads(request(memory + "symbol_items")[1]) == ["#BOT:SM:note"],
+                      "Viewer leaked sibling prefix or lost selected symbol")
+                item = "symbol_read-" + "#BOT:SM:note".encode("ascii").hex()
+                check(json.loads(request(memory + item)[1]) == "shared", "Selected viewer read")
+                sibling = "symbol_read-" + "#BOT:SMother:note".encode("ascii").hex()
+                check(request(memory + sibling)[0] != 200, "Viewer read sibling prefix")
+                check(request(memory + item, "bad")[0] != 204, "Viewer write admitted")
                 def route(kind):
                     selected = [row["route"] for row in panels if row["kind"] == kind
                                 and (kind != "symbolviewer" or row.get("chat") is True)]
@@ -3223,6 +3231,8 @@ def test_metamodule_chat_composition():
                   "SITE migration not published")
             (package / "views/index.tmpl").write_text(raw)
             call("install jeeves_chat site").require_success()
+            call('set #BOT:SM:note "shared"').require_success()
+            call('set #BOT:SMother:note "private sibling"').require_success()
             call("expose.start >jeeves_chat").require_success()
             from unittest.mock import patch
             from system.library.commands.mcp import discover as discovery
