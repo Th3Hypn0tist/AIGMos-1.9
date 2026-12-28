@@ -3505,7 +3505,10 @@ def test_metamodule_chat_composition():
                 "alias": "e4b", "input": "$toolstage:input", "role": "#ROLE:toolstage",
                 "tool_scope": "#T:toolstage", "tools": [stage_ref]})).require_success()
             call('set $toolstage:input "native stage"').require_success()
-            finish(call("run #R:system:bot:toolstage").require_success())
+            stage_job = call("run #R:system:bot:toolstage").require_success()
+            finish(stage_job)
+            check(stage_job.routine_trace == ["qc.e4b #BOT:toolstage:result $toolstage:input"],
+                  "TER trace did not retain the actual unresolved CS command")
             check(call("get #BOT:toolstage:result").require_success().value == "Listed shared memory",
                   "Native routine did not return tool result")
             check(call("get #BOT:toolstage:chat").require_success().value == {}, "Native stage wrote history")

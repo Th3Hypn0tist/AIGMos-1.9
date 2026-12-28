@@ -1,3 +1,16 @@
+## 2026-12-28 — implementation status (partial; owner acceptance pending)
+
+- [x] Direct CS-composer actions, shared WebGUI dialog, no Context action: `a77e3f19203f62cbff4917b40d0f96cfdbc6e48d`.
+- [x] Explicit BOT native/MCP capability bindings via existing owner writer, selected model streaming controls and actual q.live Thinking projection: `d353044ead1e94c6a3367064fd7a1c2b2bf08b2e`.
+- [x] Shared WebGUI collection tree/list and breadcrumbs for definition editors and selected non-chat RO symbolviewer; restricted existing ls/cat: `cb5c67a7deca70035290cf536e975fd109193f49`.
+- [x] Actual TER once-mode raw dispatch trace, selected human CS panel dialog. This commit.
+- [ ] General declarative #SITE popup bindings and custom selectable #/$ prompt roots, keeping owner authorization. Shared native indexed & mutation and complete editor consolidation.
+- [ ] Automatic parent q.send routine composition, independent MCP/#T stages, full tool vertical local acceptance, event-runner trace, and remaining legacy removal. Do not equate model response with runtime error root cause.
+- [ ] Finish systemprompt resolution using existing authority-bound mechanism before Q/QC execution. Current local BOT Q/QC share selected prompt path and only expand admitted BOT memory references. Preserve the existing owner checks; do not broaden symbol reads implicitly.
+- [ ] Operator tests locally; no autonomous execution. Review capability binding, true-stream UI, selected RO inventory, routine trace, and popup navigation. No new dependencies/locked contract edits or MetaModule package edits in these increments. Existing package backup remains as verified previously.
+
+Continue implementation from current coderunner HEAD, not from a new audit cycle. See SYMBOL_PROJECTION_CONSOLIDATION.md for exact boundaries and open work. Do not call the whole OneShot complete yet.
+
 ## 2026-12-28 — package backup verified
 
 Owner explicitly authorized the one-way package copy. Complete Jeeves Chat and Chat Editor package directories (16 files) from source commit `1fc92cdf3e1219b834a50d20497658b47ce12f1d` mirrored to Th3Hypn0tist/AIGMos-metamodules main commit `cd2b303554a240469bef1b1631769ae6f2dc2afe`. All 16 destination file paths and Git blob SHAs compared against source; exact match. Backup manifest includes source provenance. Earlier backup blocker is resolved. No runtime changes or tests executed.

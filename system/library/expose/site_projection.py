@@ -31,6 +31,7 @@ class SiteProjection:
         self.export_routes = set()
         self.selectable_routes = set()
         self._cs_response = None
+        self._cs_trace = None
         self.metrics = {}
         self.models = models
         self.model_profile, self.model_select = model_profile, model_select
@@ -199,7 +200,7 @@ class SiteProjection:
                     self.errors.fail("EXP_MISSING", "Unselected chat instance", "WEBENGINE")
                 if kind == "cs" and self.binding.declared_endpoint().get("visibility") in ("local", "lan"):
                     operation = parts[1]
-                    if operation == "execute":
+                    if operation == "execute" or (operation == "routine_trace" and prefix == "?REST:panel:"):
                         return alias, operation
                     if alias is not None:
                         if (prefix == "#REST:panel:" and operation == "send" or
@@ -527,6 +528,14 @@ class SiteProjection:
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             ref = self.chats[alias]["history"] if alias is not None else self.symbols[address.split(":")[-2]]
             return self.restricted("cat " + ref)
+        if operation == "routine_trace":
+            self._select(address, "?REST:panel:", (operation,))
+            selected = self._cs_trace
+            if selected is None or selected[0] != address:
+                return success({"commands": [], "pending": False})
+            outcome = selected[1]
+            pending = isinstance(outcome, PendingOutcome) and outcome.poll() is None
+            return success({"commands": list(outcome.routine_trace), "pending": pending})
         if operation == "execute":
             self._select(address, "?REST:panel:", (operation,))
             response, self._cs_response = self._cs_response, None
@@ -677,6 +686,7 @@ class SiteProjection:
             if self.binding.declared_endpoint().get("visibility") not in ("local", "lan"):
                 raise ValueError("CS requires trusted local/LAN ingress")
             self._cs_response = None
+            self._cs_trace = None
             if type(value) is dict:
                 # Explicit human Run action, not provider output or a BOT grant.
                 if (set(value) != {"command"} or type(value["command"]) is not str
@@ -686,6 +696,8 @@ class SiteProjection:
                 result = self.execute(value["command"].strip()).require_success()
             else:
                 result = self._submit_cs(alias, value)
+            if getattr(result, "routine_trace", None) is not None:
+                self._cs_trace = ("?" + address[1:].rsplit(":", 1)[0] + ":routine_trace", result)
             self._cs_response = ("?" + address[1:], result.cso())
             return success()
         if operation == "routine_save":

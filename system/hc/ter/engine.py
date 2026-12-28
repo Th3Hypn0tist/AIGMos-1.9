@@ -50,6 +50,7 @@ class TER:
         self.cursor = 0
         self._once_serial = 0
         self._once_stack = ()
+        self._once_trace = None
 
     def fail(self, code):
         self.errors.fail(code, "TER operation rejected", "HC.TER")
@@ -219,7 +220,9 @@ class TER:
         else:
             commands = self._snapshot_routine([raw])
         stack = self._once_stack + (raw,)
+        trace = self._once_trace if self._once_trace is not None else []
         job = {"routine": commands, "actor": actor, "stack": stack, "index": 0,
+               "trace": trace,
                "pending": None, "result": success(), "terminal": None}
         # Reserve capacity even across nested synchronous calls.
         if sum(1 for row in self.runners.values() if "once" in row) >= self.runner_capacity:
@@ -235,6 +238,7 @@ class TER:
             raise
         if job["terminal"] is not None:
             self.runners.pop(identity, None)
+            job["terminal"].routine_trace = trace
             return job["terminal"]
 
         def cancel():
@@ -244,15 +248,20 @@ class TER:
                 return True
             return False
 
-        return PendingOutcome({"status": "pending", "routine": raw if symbolic else "run"},
-                              lambda: job["terminal"], cancel)
+        outcome = PendingOutcome({"status": "pending", "routine": raw if symbolic else "run"},
+                                 lambda: job["terminal"], cancel)
+        outcome.routine_trace = trace
+        return outcome
 
     def _advance_once(self, job):
         previous, self._once_stack = self._once_stack, job["stack"]
+        previous_trace, self._once_trace = self._once_trace, job["trace"]
         try:
             pending = job["pending"]
             if pending is None:
-                result = self._execute(job["routine"][job["index"]], job["actor"])
+                command = job["routine"][job["index"]]
+                job["trace"].append(command)
+                result = self._execute(command, job["actor"])
                 if isinstance(result, PendingOutcome):
                     job["pending"] = result
                     return
@@ -270,6 +279,7 @@ class TER:
             job["terminal"] = failure(error)
         finally:
             self._once_stack = previous
+            self._once_trace = previous_trace
 
     def trigger_step(self):
         for name in sorted(self.definitions[0]):

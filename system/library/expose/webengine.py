@@ -570,6 +570,22 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
         finally{await refreshPrompt();send.disabled=false;run.disabled=false;}};
     }
     bar.append(send);if(spec.chat)bar.append(run);
+    const gui=createWebGUI({document,theme:null}),traceButton=gui.button('Routine trace',{className:'wg-button'});
+    traceButton.hidden=true;bar.append(traceButton);
+    const traceText=gui.h('pre'),traceDialog=gui.dialog({title:'Routine trace',children:[traceText]});
+    slot.append(traceDialog);
+    let traceBusy=false,tracePending=false;
+    async function refreshTrace(){
+      if(traceBusy)return;traceBusy=true;
+      try{
+        const data=await request('routine_trace');
+        tracePending=data.pending;traceButton.hidden=!data.commands.length;
+        traceText.textContent=data.commands.join('\n');
+      }catch(error){tracePending=false;traceText.textContent=error.message;}
+      finally{traceBusy=false;}
+    }
+    traceButton.onclick=()=>{gui.show(traceDialog);refreshTrace();};
+    setInterval(()=>{if(tracePending||traceDialog.open)refreshTrace();},1000);
     async function poll(){if(polling||!spec.chat)return;polling=true;try{
       const state=await request('status');
       if(!working&&typeof state==='string'&&state!=='ready'&&status.dataset.turn==='true')status.textContent=state;
@@ -583,7 +599,7 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
         input.value='';
       }catch(error){status.textContent=error.message;}
       finally{working=false;send.disabled=false;run.disabled=false;if(picker)picker.disabled=false;}
-      if(!human)poll();
+      if(human)refreshTrace();else poll();
     }
     send.onclick=()=>submit(!spec.chat);run.onclick=()=>submit(true);
     input.onkeydown=event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();send.click();}};
