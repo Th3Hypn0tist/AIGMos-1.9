@@ -1,3 +1,26 @@
+## 2026-12-28 — P0: BOT capability scope resolution (owner decision)
+
+**Supersedes earlier explicit per-instance MCP binding-list plans.** The owner confirmed that `#MCP:jeeves_chat` alone is the capability scope: all valid MCP instances beneath it are available. No duplicate BOT `mcp[]` selection is required. Apply the same scope-based principle to native `#T` tools subject to locked role/authorization contracts; verify that extension before changing those contracts.
+
+### Evidence
+- Local discovery succeeds. `ls #MCP:jeeves_chat` returns AIGMos, AIGMos.tools, fsmcp, fsmcp.tools.
+- `#MCP:jeeves_chat:AIGMos` stores loopback port 9997 /mcp and selected list_files, read_file, search_files; its .tools projection returns the same names.
+- Active routine is `q #BOT:jeeves_chat $jeeves_chat:input`. Actual first model request has no tools.
+- BOT root is an object; direct reads of both :tool_scope and :mcp_scope return STATE_MISSING, so these reads do not prove absent object fields. Root output was truncated.
+- At audited HEAD 8867b4eb6660a0eaaa854dd782ef6b486772308f, AIGMos.py validates scopes as editor ownership and separately validates explicit tools/mcp lists. ToolTask already owns bounded tool execution. Exact runtime selection path still requires audit.
+
+### Implementation worklist
+- [ ] Audit BOT owner admission, persisted definition, Q/QC selection, ToolDispatch, MCP adapter and Ollama request construction end-to-end; check locked contracts and dependency rules before editing.
+- [ ] Resolve valid MCP instance definitions from the selected BOT mcp_scope through existing guarded symbol enumeration/read. Exclude .tools projections and non-instance entries; respect each instance's selected tool names, schema, live authorization and loopback endpoint restrictions. Never broaden outside scope.
+- [ ] Resolve at next admitted turn, not boot; preserve existing pinning, bounded selection, authority rechecks and fail-closed behavior. Empty scope is valid; malformed or inaccessible selected definitions must not silently become empty.
+- [ ] Remove redundant BOT mcp list validation, authoring, runtime selection and stale documentation; plan explicit owner-safe migration preserving history/settings and flag any old narrower grants before broadening. Audit native tool_scope similarly; retain locked role grants unless explicitly authorized to change them.
+- [ ] Reuse existing Q/QC ToolTask and dispatch, no new CS commands, fallback, parallel runtime or dependencies. Keep existing chat routine and independent stage composition.
+- [ ] Update existing regression coverage for two MCP instances, selected names, metadata exclusion, scope isolation, add/remove between turns, malformed definitions, authorization changes, empty scope and actual provider tools/call trace. Do not execute tests autonomously.
+- [ ] Operator acceptance: pull/restart as required, run existing regression suite manually and confirm Jeeves actual request contains tools and successful read-only MCP call. No model text as proof.
+- [ ] Update handover/contracts documentation as applicable; back up complete changed MetaModule packages with source identifiers after implementation. AIGMos-1.9 remains SSOT.
+
+Status: documentation only; implementation and local acceptance pending.
+
 ## 2026-12-28 — explicit parent routine ingress
 
 - [x] Selected BOT routine on q.send, existing TER nested stages, private literal delivery to ordered QC and final Q, queue exclusivity during parent, clear/cancel and live/trace projection. Runtime acceptance pending.
