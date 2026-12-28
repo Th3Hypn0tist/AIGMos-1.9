@@ -1,3 +1,7 @@
+## Latest entity composition and persistence direction — 2026-12-28
+
+Read [ENTITY_COMPOSITION_PERSISTENCE_AUDIT.md](ENTITY_COMPOSITION_PERSISTENCE_AUDIT.md) before further Studio/KE work. Owner direction: entity-scoped routine composition, simple nested semantic node projection, Chat reference vertical, reusable System Library routines, declared REST feedback, optional schema-owned data store with relations. Existing PSQL/CW adapters and DWH CWAccess verified in source; upstream KE SQL, production wiring, schema lifecycle and canonical compatibility remain audit gates. No tests run.
+
 ## INSTALL-owned EXP and REST event selection — 2026-12-28
 
 Source implemented; owner-run acceptance pending. Existing version-2 install plans optionally declare `expressions` and `rest_events`. No new installer, CS command, endpoint registry, or runtime dependency.
