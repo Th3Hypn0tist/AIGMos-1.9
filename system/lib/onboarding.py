@@ -81,6 +81,7 @@ def configuration(event_capacity, runner_capacity, *, instance_name="AIGMos",
 def base_library_bindings():
     """Definition-library addresses; these are not TER runner admissions."""
     return {
+        "&": {"adapter": "lib", "config": {"directory": "library/routines", "mode": "RW", "suffix": ".cs"}},
         "#R:system": {"adapter": "lib", "config": {"directory": "system/library/routines", "mode": "R"}},
         "#P:system": {"adapter": "lib", "config": {"directory": "system/library/prompts", "mode": "R", "value_type": "text"}},
         "#R": {"adapter": "lib", "config": {"directory": "library/routines", "mode": "RW"}},

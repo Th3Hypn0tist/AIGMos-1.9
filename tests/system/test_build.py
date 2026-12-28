@@ -2290,6 +2290,18 @@ def test_onboarding_system_library():
             check(boot.execute('set #R:system:coderunner.architecture []').is_failure(), "System routine writable")
             check(boot.execute('set #P:system:coder_routine "changed"').is_failure(), "System prompt writable")
             check(boot.execute("get &coder:architecture").is_failure(), "Import created active routine")
+            boot.execute('set &MM.fixture.main ["set $native_fixture true"]').require_success()
+            native_file = root / "library/routines/MM.fixture.main.cs"
+            check(native_file.read_bytes() == b"set $native_fixture true\n", "Routine not persisted in LIB")
+            check("MM.fixture.main" in boot.execute("ls &").require_success().value,
+                  "Native routine omitted from root")
+            check("&MM.fixture.main" in boot.execute("ls &MM.fixture*").require_success().value,
+                  "Native routine omitted from prefix inventory")
+            boot.execute("run &MM.fixture.main").require_success()
+            check(boot.execute("get $native_fixture").require_success().value is True, "Native routine execution")
+            boot.execute("delete &MM.fixture.main").require_success()
+            check(not native_file.exists(), "Native routine delete left file")
+
             check(boot.execute("run.start coderunner:architecture").is_failure(), "Import admitted runner")
             check("system" in boot.execute("ls #R").require_success().value,
                   "Nested system mount omitted from logical navigation")

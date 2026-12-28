@@ -141,7 +141,8 @@ class MountRegistry:
             self._fail("MOUNT_ADDRESS", "Invalid logical address")
         selected = None
         for identity in self._known:
-            if address == identity or address.startswith(identity + ":"):
+            if (address == identity or address.startswith(identity + ":")
+                    or (identity == "&" and address.startswith("&"))):
                 if selected is None or len(identity) > len(selected):
                     selected = identity
         return selected
@@ -151,7 +152,8 @@ class MountRegistry:
         self._active()
         if not _identity(address):
             self._fail("MOUNT_ADDRESS", "Invalid logical address")
-        return any(identity.startswith(address + ":") for identity in self._known)
+        return any(identity != address and (identity.startswith(address + ":")
+                   or (address == "&" and identity.startswith("&"))) for identity in self._known)
 
     def resolve_address(self, address):
         """Return (mount identity, adapter instance, remaining address).
@@ -159,7 +161,8 @@ class MountRegistry:
         Example: #mount:point:item selects #mount:point with remainder
         item. Its adapter config can bind a PostgreSQL host, port,
         database and table. Physical addressing belongs to the adapter.
-        Exact and colon-boundary prefix matches only; longest wins.
+        Exact and colon-boundary prefix matches; the declared bare & root
+        selects its extensionless routine key directly. Longest wins.
         An unbound more-specific mount never falls back to a parent.
         Preserve the suffix exactly, without case folding, integer
         conversion or StructureTree interpretation. Only the exact mount
@@ -170,7 +173,7 @@ class MountRegistry:
         if selected is None:
             self._fail("MOUNT_UNKNOWN", "No matching mount")
         instance = self.resolve(selected)
-        remainder = "" if address == selected else address[len(selected) + 1:]
+        remainder = "" if address == selected else address[len(selected) + (0 if selected == "&" else 1):]
         if address != selected and not remainder:
             self._fail("MOUNT_ADDRESS", "Empty address after mount separator")
         return selected, instance, remainder

@@ -46,7 +46,8 @@ class State:
             self._fail("STATE_STRUCTURE", "Structured facility not selected")
 
     def _route(self, address, profile):
-        self._address(address)
+        if address != "&" or profile != "navigation":
+            self._address(address)
         selected = self._mounts.match_address(address)
         if selected is not None or address.startswith("#"):
             return self._mounts.resolve_typed(address, profile)
@@ -109,7 +110,12 @@ class State:
             if address == "#" and not self._structured:
                 self._fail("STATE_STRUCTURE", "Structured facility not selected")
             names = {mount[1:].split(":", 1)[0] for mount in self._mounts.names()
-                     if mount.startswith(address)}
+                     if mount.startswith(address) and len(mount) > 1}
+            if address == "&" and self._mounts.match_address("&") == "&":
+                _, adapter, _ = self._mounts.resolve_typed("&", "navigation")
+                names.update(key for key in self._call(adapter.list_entries, "")
+                             if self._mounts.match_address("&" + key) == "&")
+                return sorted(names)
             if address != "#":
                 _, adapter, _ = self._mounts.resolve_typed(self._basic, "navigation")
                 names.update(key[1:] for key in self._call(adapter.list_entries, "")
@@ -158,6 +164,7 @@ class State:
                 continue
             basic = mount == self._basic
             if not basic and not (mount.startswith(prefix) or prefix.startswith(mount + ":")
+                                  or (mount == "&" and prefix.startswith("&"))
                                   or prefix == mount):
                 continue
             adapter = self._mounts.resolve(mount)
@@ -165,7 +172,7 @@ class State:
             if not callable(getattr(adapter, "list_symbols", None)):
                 continue
             for key in self._call(adapter.list_symbols):
-                candidates = [mount + ":" + key]
+                candidates = [mount + ("" if mount == "&" else ":") + key]
                 if basic and key.startswith(("$", "&")):
                     candidates.append(key)
                 for ref in candidates:
