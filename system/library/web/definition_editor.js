@@ -93,13 +93,13 @@ export function mountDefinitionEditor(host, options) {
   editor.setAttribute('aria-label',options.title+' source');
   name.setAttribute('aria-label','Definition name');name.maxLength=options.maxName??64;
   name.placeholder=options.placeholder??'Definition name';
-  let entries=new Map(), current=null, loaded=false, dirty=false, busy=false;
+  let entries=new Map(), current=null, loaded=false, dirty=false, busy=false, original=null;
   const readOnly=()=>entries.get(current)?.read_only===true||options.readOnly===true;
   const exists=()=>entries.has(current);
   const format=options.format??(value=>JSON.stringify(value,null,2));
   let array=null;
   function parse(){
-    if(array)return array.value().join('\n');
+    if(array)return options.arrayJSON?array.value().map(item=>JSON.parse(item)):array.value().join('\n');
     if(options.parse)return options.parse(editor.value);
     const value=JSON.parse(editor.value);
     if(!object(value))throw Error('JSON object required');
@@ -112,7 +112,7 @@ export function mountDefinitionEditor(host, options) {
     onFolder:()=>{if(!clean())return false;reset();return true;}
   }):null;
   const body=navigation?navigation.content:host;
-  if(navigation){host.append(navigation.root);body.append(field('Name',name));}
+  if(navigation){host.append(navigation.root);if(!options.viewer)body.append(field('Name',name));}
   const bindingHost=make('div');
   if(options.mapping)body.append(bindingHost);
   const bindings=options.mapping?mountBindings(bindingHost,options.mapping,parse,value=>{
@@ -120,7 +120,7 @@ export function mountDefinitionEditor(host, options) {
   }):null;
   const details=bindings?make('details'):null;
   if(options.array){
-    array=createWebGUI({document,theme:null}).arrayEditor({onChange:()=>{dirty=true;status.textContent='Unsaved';state();}});
+    array=createWebGUI({document,theme:null}).arrayEditor({empty:()=>options.arrayJSON?'null':'',onChange:()=>{dirty=true;status.textContent='Unsaved';state();}});
     body.append(array.root);
   }else if(details){details.append(make('summary','Definition JSON'),editor);body.append(details);}
   else body.append(editor);
@@ -167,7 +167,11 @@ export function mountDefinitionEditor(host, options) {
   async function open(){
     const id=checkedName(),value=await options.read(id,entries.get(id));
     current=id;if(dynamic){name.value=id;navigation.select(exists()?id:null);}
-    if(array){
+    original=value;
+    if(array&&options.arrayJSON){
+      if(!Array.isArray(value))throw Error('Ordered array required');
+      array.set(value.map(item=>JSON.stringify(item)));
+    }else if(array){
       if(!Array.isArray(value)&&typeof value!=='string')throw Error('Ordered array required');
       array.set(Array.isArray(value)?value:value?value.replace(/\r\n/g,'\n').replace(/\n$/,'').split('\n'):[]);
     }
@@ -176,18 +180,18 @@ export function mountDefinitionEditor(host, options) {
     status.textContent=readOnly()?'Read only':dynamic&&!exists()?'New draft':'Loaded';
   }
   function reset(){
-    current=null;loaded=false;dirty=false;editor.value='';array?.set([]);name.value=typeof options.newName==='function'?options.newName():options.newName??'';
+    current=null;loaded=false;dirty=false;original=null;editor.value='';array?.set([]);name.value=typeof options.newName==='function'?options.newName():options.newName??'';
     navigation?.select(null);result.replaceChildren();bindings?.load();status.textContent='Name a definition, then Load';state();
   }
   editor.oninput=()=>{dirty=true;status.textContent='Unsaved';bindings?.load();state();};
   name.oninput=state;
   load.onclick=()=>{if(clean())run(open);};
   save.onclick=()=>run(async()=>{
-    await options.save(current,parse());dirty=false;await inventory();
+    const value=parse();await options.save(current,value,original,exists());original=value;dirty=false;await inventory();
     result.replaceChildren();status.textContent='Saved';
   });
   remove.onclick=()=>{if(confirm('Delete this owned definition?'))run(async()=>{
-    await options.remove(current);reset();await inventory();status.textContent='Deleted';
+    await options.remove(current,original,exists());reset();await inventory();status.textContent='Deleted';
   });};
   discover.onclick=()=>run(async()=>{
     const found=await options.discover(current);result.replaceChildren();
@@ -234,5 +238,6 @@ export function mountDefinitionEditor(host, options) {
       if(initial&&entries.has(initial)){name.value=initial;await open();}else reset();}
     else await open();
   });
+  if(options.viewer&&options.refreshMs)setInterval(()=>run(async()=>{await inventory();if(current&&entries.has(current))await open();else if(current)reset();}),options.refreshMs);
   return {changeCollection(update){if(busy||!clean())return;return run(async()=>{await update();await inventory();reset();});}};
 }

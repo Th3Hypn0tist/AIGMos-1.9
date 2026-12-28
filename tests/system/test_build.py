@@ -2801,6 +2801,41 @@ def test_metamodule_chat_composition():
           "Unselected export read history")
     check(mapping.handle("GET", two)[0] == 200 and reads == ["get $Q:second:history"],
           "Selected export read a sibling history")
+    # Same SITE projection for RW and RO; scope and optimistic snapshot are
+    # checked by the backend before invoking ordinary CS publication.
+    state_values = {"#BOT:SM:note": "old", "&fixture": [1, 2, 3]}
+    symbol_writes = []
+    def symbol_read(line):
+        head, ref = line.split(" ", 1)
+        if head == "ls":
+            return success([key for key in state_values if key.startswith(ref[:-1])])
+        if ref == "$system.install:modules":
+            return success({})
+        if head in ("get", "cat"):
+            return success(state_values[ref])
+        raise AssertionError("Unexpected symbol read")
+    def symbol_write(line):
+        symbol_writes.append(line)
+        return success()
+    symbols = SiteProjection(8886, ErrorSystem(), symbol_write, symbol_read,
+        lambda: (None, {"/":[("symboleditor","rw",{"symbol":"#BOT:SM"}),
+                             ("symbolviewer","ro",{"symbol":"#BOT:SM"}),
+                             ("symboleditor","array",{"symbol":"&fixture"})]}),
+        lambda site, projectors: projectors, {}, {})
+    panel = symbols.project()["/"]
+    symbol_mapping = symbols.binding._mapping
+    def symbol_post(panel_id, operation, payload):
+        return symbol_mapping.handle("POST", "/rest/panel/" + panel[panel_id]["route"] + "/" + operation,
+                                     json.dumps(payload).encode(), "application/json")[0]
+    change = {"name":"#BOT:SM:note","value":"new","present":True,"expected":"old"}
+    check(symbol_post("rw", "symbol_save", change) == 204 and
+          symbol_writes == ['set #BOT:SM:note "new"'], "Selected symbol mutation")
+    check(symbol_post("ro", "symbol_save", change) != 204 and
+          symbol_post("rw", "symbol_save", dict(change, expected="stale")) != 204 and
+          symbol_post("rw", "symbol_save", dict(change, name="#BOT:SMother:note")) != 204 and
+          len(symbol_writes) == 1, "RO, stale or sibling symbol write reached CS")
+    check(symbol_post("array", "symbol_save", {"name":"&fixture","value":[1,3],"expected":[1,2,3],"present":True}) == 204 and
+          json.loads(symbol_writes[-1].split(" ", 2)[2]) == [1,3], "Ordered array publication")
     digest = "a" * 64
     alternate = "b" * 64
     other_digest = "c" * 64

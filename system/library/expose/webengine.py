@@ -478,39 +478,23 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
   if(spec.kind==='tool_editor'||spec.kind==='mcp_editor'){
     mountScopedEditor(slot,request,spec.kind.split('_')[0],spec.command_choices,spec.capability_selection);return true;
   }
-  if(spec.kind==='symbolviewer'&&!spec.chat){
-    const gui=createWebGUI({document,theme:null});
-    let selected=null,last='',busy=false;
-    const value=document.createElement('pre'),status=document.createElement('p');
-    const array=gui.arrayEditor({format:item=>typeof item==='string'?item:JSON.stringify(item)});
-    array.setState(false,true);array.root.hidden=true;
-    function clear(){value.textContent='';value.hidden=false;array.root.hidden=true;}
-    status.setAttribute('role','status');
-    const nav=gui.collectionNavigator({title:'Symbols',onSelect:id=>{
-      selected=id;nav.select(id);clear();refresh();
-    },onFolder:()=>{selected=null;clear();status.textContent='';return true;}});
-    slot.classList.add('wg-symbolviewer');slot.append(nav.root);nav.content.append(value,array.root,status);
-    async function refresh(){
-      if(busy)return;busy=true;
-      try{
-        const items=await request('symbol_items'),serial=JSON.stringify(items);
-        if(serial!==last){
-          last=serial;nav.setItems(items.map(id=>({id,path:spec.hierarchy?id.split(':'):[id]})));
-          if(selected&&!items.includes(selected)){selected=null;nav.select(null);clear();}
-        }
-        const id=selected;
-        if(id){
-          const key=Array.from(id,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
-          const data=await request('symbol_read-'+key);
-          if(selected===id){
-            if(id.startsWith('&')&&Array.isArray(data)){array.set(data);array.root.hidden=false;value.hidden=true;}
-            else{array.root.hidden=true;value.hidden=false;value.textContent=typeof data==='string'?data:JSON.stringify(data,null,2);}
-          }
-        }
-        status.textContent=items.length?'':'No symbols';
-      }catch(error){clear();status.textContent=error.message;}finally{busy=false;}
+  if((spec.kind==='symbolviewer'&&!spec.chat)||spec.kind==='symboleditor'){
+    const viewer=spec.kind==='symbolviewer',root=spec.scope,array=spec.array;
+    const hex=name=>Array.from(name,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
+    const options={title:viewer?'Symbol Viewer':'Symbol Editor',hierarchy:spec.hierarchy,
+      readOnly:viewer,viewer,refreshMs:viewer?1000:0,maxName:512,array,arrayJSON:array,
+      newName:()=>root?(array?root:root+':'):'',
+      validateName:name=>!viewer&&(name===root||!array&&name.startsWith(root+':')),
+      list:()=>request('symbol_items'),
+      read:(name,row)=>row?request('symbol_read-'+hex(name)):array?[]:null,
+      format:value=>viewer&&typeof value==='string'?value:JSON.stringify(value,null,2),
+      parse:text=>JSON.parse(text)
+    };
+    if(!viewer){
+      options.save=(name,value,expected,present)=>request('symbol_save',{name,value,expected,present});
+      options.remove=(name,expected,present)=>request('symbol_delete',{name,expected,present});
     }
-    refresh();setInterval(refresh,1000);return true;
+    mountDefinitionEditor(slot,options);return true;
   }
   if(spec.kind==='symbolviewer'){
     const view=document.createElement('div');slot.classList.add('wg-symbolviewer');view.className='wg-conversation-log';view.setAttribute('role','log');slot.append(view);

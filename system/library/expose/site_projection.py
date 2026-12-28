@@ -71,22 +71,24 @@ class SiteProjection:
                     if "alias" in attrs:
                         selectable.add(route)
                     return route
-                if kind in ("cs", "symbolviewer"):
+                if kind in ("cs", "symbolviewer", "symboleditor"):
                     if self.binding.declared_endpoint().get("visibility") not in ("local", "lan"):
                         continue
                     target = route_id()
                     if kind == "cs" and not attrs:
                         alias = None
-                    elif kind == "symbolviewer" and set(attrs) == {"symbol"}:
+                    elif kind in ("symbolviewer", "symboleditor") and set(attrs) == {"symbol"}:
                         ref = attrs["symbol"]
                         if not ref.startswith(("#", "$", "&")) or any(c.isspace() for c in ref):
                             raise ValueError("Invalid selected symbol")
+                        if kind == "symboleditor" and not self._symbol_writable_scope(ref):
+                            raise ValueError("Unselected writable symbol scope")
                         if (ref == "#BOT:SM" and self.runtime_chats and not
                                 any(row.get("root", "").startswith("#BOT:") for row in self.chats.values())):
                             continue
                         alias = None
                         symbols[target] = ref
-                    elif set(attrs) in ({"alias"}, {"instance"}) and self._chat_identity(attrs) in self.chats:
+                    elif kind != "symboleditor" and set(attrs) in ({"alias"}, {"instance"}) and self._chat_identity(attrs) in self.chats:
                         alias = self._chat_identity(attrs)
                         if kind == "symbolviewer":
                             symbols[target] = self.chats[alias]["history"]
@@ -98,8 +100,11 @@ class SiteProjection:
                         "chat":alias is not None}
                     if kind == "symbolviewer" and alias is not None and self.runtime_chats:
                         projectors[page][panel]["live"] = True
-                    if kind == "symbolviewer" and alias is None:
+                    if kind in ("symbolviewer", "symboleditor") and alias is None:
                         projectors[page][panel]["hierarchy"] = symbols[target].startswith("#")
+                        projectors[page][panel]["array"] = symbols[target].startswith("&")
+                        if kind == "symboleditor":
+                            projectors[page][panel]["scope"] = symbols[target]
                     if kind == "cs" and alias is not None:
                         projectors[page][panel]["prompt_selector"] = bool(self.chats[alias].get("prompt_selection") or self.chats[alias].get("prompt_scope"))
                     continue
@@ -217,6 +222,10 @@ class SiteProjection:
                         return alias, parts[1]
                 local = self.binding.declared_endpoint().get("visibility") in ("local", "lan")
                 operation = parts[1]
+                if local and kind == "symboleditor" and alias is None and (
+                        prefix == "?REST:panel:" and (operation == "symbol_items" or operation.startswith("symbol_read-"))
+                        or prefix == "#REST:panel:" and operation in ("symbol_save", "symbol_delete")):
+                    return alias, operation
                 if (local and kind == "provider_alias" and prefix == "?REST:panel:"
                         and callable(self.queue_profiles)
                         and (operation == "queue_aliases" or operation.startswith("alias-models-"))):
@@ -498,6 +507,66 @@ class SiteProjection:
             raise ValueError("Unselected or read-only routine")
         return self.execute("delete " + name)
 
+    @staticmethod
+    def _symbol_name(ref):
+        return (type(ref) is str and 2 <= len(ref) <= 512 and ref[0] in "#$&"
+                and all(part and all(c.isascii() and (c.isalnum() or c in "_.-") for c in part)
+                        for part in ref[1:].split(":")))
+
+    @classmethod
+    def _symbol_writable_scope(cls, root):
+        # Generic data editing cannot substitute for definition/publication
+        # owners. The selected scope is exact and cannot be a bare root.
+        if not cls._symbol_name(root):
+            return False
+        head = root.split(":", 1)[0].casefold()
+        if root.startswith("#"):
+            return (root == "#BOT:SM" or root.startswith("#BOT:SM:")
+                    or head not in ("#bot", "#chat", "#role", "#roles", "#t", "#mcp", "#p",
+                                    "#r", "#site", "#setups", "#system", "#config", "#iam", "#ac"))
+        if root.startswith("$"):
+            return (head not in ("$q", "$sqlite", "$mem", "$studio", "$definition_editor", "$system")
+                    and not head.startswith("$system."))
+        return True
+
+    def _symbol_write(self, address, operation, value):
+        root = self.symbols[address.split(":")[-2]]
+        keys = {"name", "expected", "present"} | ({"value"} if operation == "symbol_save" else set())
+        if type(value) is not dict or set(value) != keys or type(value["present"]) is not bool:
+            raise ValueError("Invalid selected symbol mutation")
+        ref = value["name"]
+        if (not self._symbol_writable_scope(root) or not self._symbol_writable_scope(ref)
+                or not (ref == root or not root.startswith("&") and ref.startswith(root + ":"))):
+            raise ValueError("Unselected writable symbol")
+        # Model/input and installed routine references retain their existing
+        # dedicated owners; generic data selection is not a grant to replace them.
+        if ref.startswith("$") and ref.split(":")[-1] in ("model", "input"):
+            raise ValueError("Selected symbol has a separate owner")
+        if ref.startswith("&"):
+            installed = self.restricted("get $system.install:modules")
+            if installed.is_failure():
+                if installed.error.record["code"] != "STATE_MISSING":
+                    installed.require_success()
+            else:
+                for record in installed.value.values():
+                    if ref in (*record.get("runners", {}).values(), *record.get("routines", {})):
+                        raise ValueError("Read-only installed routine")
+        existing = self.restricted("get " + ref)
+        if existing.is_failure():
+            if existing.error.record["code"] != "STATE_MISSING":
+                existing.require_success()
+            if value["present"] or operation == "symbol_delete":
+                raise ValueError("Selected symbol changed")
+        elif (not value["present"] or json.dumps(existing.value, sort_keys=True, allow_nan=False)
+                != json.dumps(value["expected"], sort_keys=True, allow_nan=False)):
+            raise ValueError("Selected symbol changed")
+        if operation == "symbol_delete":
+            return self.execute("delete " + ref)
+        updated = value["value"]
+        if ref.startswith("&") and type(updated) is not list:
+            raise ValueError("Ordered array required")
+        return self.execute("set " + ref + " " + json.dumps(updated, ensure_ascii=True, allow_nan=False))
+
     def _symbol_items(self, root):
         # The selected template fixes the scope. Enumerate only through the
         # existing restricted CS ingress; never expose physical adapter keys.
@@ -506,10 +575,8 @@ class SiteProjection:
             raise ValueError("Invalid selected symbol inventory")
         result = []
         for ref in refs:
-            if (type(ref) is str and ref.startswith(root[0]) and len(ref) <= 512
-                    and (ref == root or root in ("#", "$", "&") or ref.startswith(root + ":"))
-                    and all(part and all(c.isascii() and (c.isalnum() or c in "_.-") for c in part)
-                            for part in ref[1:].split(":"))):
+            if (self._symbol_name(ref) and ref.startswith(root[0])
+                    and (ref == root or root in ("#", "$", "&") or ref.startswith(root + ":"))):
                 result.append(ref)
         return result
 
@@ -519,6 +586,8 @@ class SiteProjection:
             self._select(address, "?REST:panel:", (operation,))
             root = self.symbols[address.split(":")[-2]]
             items = self._symbol_items(root)
+            if self.routes[address.split(":")[-2]][1] == "symboleditor" and root.startswith("&"):
+                items = [ref for ref in items if ref == root]
             if operation == "symbol_items":
                 return success(items)
             key = operation[len("symbol_read-"):]
@@ -705,7 +774,11 @@ class SiteProjection:
         alias, operation = self._select(address, "#REST:panel:", (
             "execute", "send", "routine_save", "routine_delete", "prompt_save", "prompt_delete", "prompt_bind", "prompt_collection", "model_select",
             "tool_save", "tool_delete", "tool_bind", "tool_unbind",
-            "mcp_save", "mcp_delete", "mcp_discover", "mcp_bind", "mcp_unbind"))
+            "mcp_save", "mcp_delete", "mcp_discover", "mcp_bind", "mcp_unbind", "symbol_save", "symbol_delete"))
+        if operation in ("symbol_save", "symbol_delete"):
+            if self.routes[address.split(":")[-2]][1] != "symboleditor":
+                raise ValueError("Unselected writable symbol projection")
+            return self._symbol_write(address, operation, value)
         if operation == "execute":
             if self.binding.declared_endpoint().get("visibility") not in ("local", "lan"):
                 raise ValueError("CS requires trusted local/LAN ingress")

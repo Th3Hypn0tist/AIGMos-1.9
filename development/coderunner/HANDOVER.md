@@ -1,3 +1,7 @@
+## 2026-12-28 — selected general Symbol Editor / Viewer
+
+Latest source-validation correction `3ff976933b6f98347c0785899b8ecc9588950a18`: optional Q import removed from Web Authoring. Selected SITE symboleditor and symbolviewer reuse one generic editor; restricted scope, stale snapshot, read-only and existing owner validation preserved. See SYMBOL_PROJECTION_CONSOLIDATION.md. No tests run; no changed MetaModule packages. Remaining parent ingress, universal popup wiring and legacy removal.
+
 ## 2026-12-28 — shared ordered-array projection
 
 Studio/Jeeves routine editor uses shared WebGUI indexed array draft control; selected RO & viewer shares it. Existing routine validation and write path unchanged. See current HEAD. No autonomous runtime tests, no package changes. Generic RW symbol publication and automatic parent routine binding remain open.

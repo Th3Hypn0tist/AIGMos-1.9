@@ -1,3 +1,9 @@
+## 2026-12-28 — selected general Symbol Editor / Viewer
+
+- [x] Correct undeclared optional Q import in Web Authoring using shared SYMBOL_SYNTAX.
+- [x] General selected RW projection and common RO/RW collection UI, using existing CS operations with scope and stale snapshot checks; specialized owner domains retained.
+- [ ] Generic declarative popup wiring, parent chat routine composition and remaining legacy removal. Operator acceptance pending; no tests executed.
+
 ## 2026-12-28 — shared ordered-array projection
 
 - [x] Shared indexed array draft editor for Studio/Jeeves routines and read-only array view. Native push/splice; existing CS publication and TER validation remain unchanged.
