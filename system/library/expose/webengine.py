@@ -155,12 +155,22 @@ try {
 _SITE_PROJECTORS = br"""import { mountDefinitionEditor, commandArguments } from './definition-editor.js';
 import { createWebGUI } from '/lib/webgui/webgui.js';
 
-function mountScopedEditor(slot,request,mode,commandChoices=false){
+function mountScopedEditor(slot,request,mode,commandChoices=false,capabilitySelection=false){
   const title=mode==='tool'?'Tool Editor':'MCP Editor';
   const options={title,list:()=>request(mode+'s'),
     read:name=>request(mode+'-'+(mode==='tool'?name.replaceAll(':','.'):name)),
     save:(name,definition)=>request(mode+'_save',{name,definition}),
     remove:name=>request(mode+'_delete',name)};
+  if(capabilitySelection){
+    options.list=async()=>{
+      const [names,selected]=await Promise.all([request(mode+'s'),request(mode+'_selected')]);
+      return names.map(name=>({name,selected:selected.includes(name)}));
+    };
+    options.actions=[
+      {label:'Bind to BOT',enabled:row=>!row.selected,run:name=>request(mode+'_bind',name),done:'Bound to selected BOT'},
+      {label:'Unbind from BOT',enabled:row=>row.selected,run:name=>request(mode+'_unbind',name),done:'Unbound from selected BOT'}
+    ];
+  }
   if(mode==='mcp')options.discover=name=>request('mcp_discover',name);
   else {
     options.mapping=commandChoices?{...commandArguments,choices:()=>request('tool_commands')}:commandArguments;
@@ -461,25 +471,51 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
     refresh();setInterval(refresh,1000);return true;
   }
   if(spec.kind==='tool_editor'||spec.kind==='mcp_editor'){
-    mountScopedEditor(slot,request,spec.kind.split('_')[0],spec.command_choices);return true;
+    mountScopedEditor(slot,request,spec.kind.split('_')[0],spec.command_choices,spec.capability_selection);return true;
   }
   if(spec.kind==='symbolviewer'){
     const view=document.createElement('div');slot.classList.add('wg-symbolviewer');view.className='wg-conversation-log';view.setAttribute('role','log');slot.append(view);
-    let last='',busy=false;
+    const history=document.createElement('div');view.append(history);
+    const live=document.createElement('div'),thinking=document.createElement('details'),summary=document.createElement('summary');
+    const thoughts=document.createElement('pre'),answer=document.createElement('div');
+    summary.textContent='Thinking';thinking.append(summary,thoughts);thinking.hidden=true;
+    live.append(thinking,answer);if(spec.live)view.append(live);
+    let last='',busy=false,requestId=null,previousThinking='',previousResponse='',thinkingActive=false;
+    function finishThinking(){if(thinkingActive){thinking.open=false;thinkingActive=false;}}
+    async function refreshLive(){
+      if(!spec.live)return;
+      const frame=await request('live'),data=frame.live;
+      if(frame.request_id!==requestId){
+        requestId=frame.request_id;previousThinking=previousResponse='';thoughts.textContent='';answer.replaceChildren();
+        thinking.hidden=true;thinking.open=false;thinkingActive=false;
+      }
+      if(!data){finishThinking();answer.replaceChildren();return;}
+      if(data.thinking&&data.thinking!==previousThinking){
+        thoughts.textContent=data.thinking;thinking.hidden=false;
+        if(!thinkingActive){thinkingActive=true;thinking.open=true;}
+      }
+      if(data.response!==previousResponse){
+        if(data.response)finishThinking();
+        answer.replaceChildren();if(data.response)renderMessage(answer,data.response);
+      }
+      previousThinking=data.thinking;previousResponse=data.response;
+    }
     async function refresh(){
       if(busy)return;busy=true;
-      try{const data=await request('symbol'),serial=JSON.stringify(data);if(serial===last)return;last=serial;
+      try{const data=await request('symbol'),serial=JSON.stringify(data);
+        if(serial===last){await refreshLive();return;}last=serial;
         const atEnd=view.scrollHeight-view.scrollTop-view.clientHeight<48;
         const scrollTop=view.scrollTop;
-        view.replaceChildren();
+        history.replaceChildren();
         if(spec.chat){for(const key of Object.keys(data).sort((a,b)=>Number(a)-Number(b))){
           for(const [name,value] of [['You',data[key].prompt],[spec.role,data[key].response]]){
             const entry=document.createElement('div'),title=document.createElement('strong'),body=document.createElement('div');
-            entry.className='wg-message';entry.dataset.speaker=name==='You'?'user':'assistant';title.textContent=name;renderMessage(body,value);entry.append(title,body);view.append(entry);
+            entry.className='wg-message';entry.dataset.speaker=name==='You'?'user':'assistant';title.textContent=name;renderMessage(body,value);entry.append(title,body);history.append(entry);
           }
-        }}else{const body=document.createElement('pre');body.textContent=typeof data==='string'?data:JSON.stringify(data,null,2);view.append(body);}
+        }}else{const body=document.createElement('pre');body.textContent=typeof data==='string'?data:JSON.stringify(data,null,2);history.append(body);}
+        await refreshLive();
         view.scrollTop=atEnd?view.scrollHeight:scrollTop;
-      }catch(error){view.textContent=error.message;last='';}finally{busy=false;}
+      }catch(error){history.replaceChildren(document.createTextNode(error.message));last='';finishThinking();answer.replaceChildren();}finally{busy=false;}
     }
     refresh();setInterval(refresh,1000);return true;
   }
@@ -575,7 +611,17 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
     const options=document.createElement('details'), optionsTitle=document.createElement('summary');
     const ctx=document.createElement('input'), budget=document.createElement('input'), apply=document.createElement('button');
     const ctxLabel=document.createElement('label'), budgetLabel=document.createElement('label'), optionNote=document.createElement('p');
-    const sampling={};
+    const sampling={},flags={};
+    for(const [key,title] of [['stream','Stream response'],['think','Thinking'],['view_thinking','Show thinking stream']]){
+      const label=document.createElement('label'),input=document.createElement('input');
+      input.type='checkbox';label.append(input,document.createTextNode(title));flags[key]={input,label};
+    }
+    function syncFlags(){
+      const show=flags.view_thinking.input;
+      show.disabled=working||!flags.stream.input.checked||!flags.think.input.checked;
+      if(!flags.stream.input.checked||!flags.think.input.checked)show.checked=false;
+    }
+    flags.stream.input.onchange=flags.think.input.onchange=syncFlags;
     for(const [key,min,max] of [['temperature',0,2],['top_p',0,1],['presence_penalty',-2,2]]){
       const label=document.createElement('label'),input=document.createElement('input');label.textContent=key;
       input.type='number';input.min=min;input.max=max;input.step='0.05';input.className='wg-input';input.placeholder='Provider default';
@@ -592,11 +638,12 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
     ctx.type='number';ctx.min=1;ctx.max=16777216;ctx.className='wg-input';ctxLabel.className='wg-field';ctxLabel.textContent='Context capacity';ctxLabel.append(ctx);
     budget.type='number';budget.min=1;budget.max=1048576;budget.className='wg-input';budgetLabel.className='wg-field';budgetLabel.textContent='Output token limit';budgetLabel.append(budget);
     apply.className='wg-button';apply.textContent='Apply parameters';apply.disabled=true;
-    options.append(optionsTitle,ctxLabel,budgetLabel,...Object.values(sampling).map(row=>row.label),apply,optionNote);settings.prepend(options);settings.prepend(settingsTitle);
+    options.append(optionsTitle,ctxLabel,budgetLabel,...Object.values(sampling).map(row=>row.label),...Object.values(flags).map(row=>row.label),apply,optionNote);settings.prepend(options);settings.prepend(settingsTitle);
     let selected=null, rows=[], working=false;
     function setWorking(value){
       working=value;provider.disabled=value;search.disabled=value;ctx.disabled=value;budget.disabled=value;
-      apply.disabled=value||!selected;render();
+      for(const row of Object.values(flags))row.input.disabled=value;
+      syncFlags();apply.disabled=value||!selected;render();
     }
     function render(){
       const term=search.value.trim().toLowerCase();
@@ -618,6 +665,8 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
       selected=data;summary.textContent=data.model+' / '+data.provider;
       ctx.value=data.capacity;budget.value=data.max_tokens;
       for(const [key,row] of Object.entries(sampling))row.input.value=key==='presence_penalty'?(data.presence_penalty??0):(data.sampling?.[key]??'');
+      for(const [key,row] of Object.entries(flags))row.input.checked=data[key]===true;
+      syncFlags();
     }
     async function readModels(){
       if(working)return;
@@ -654,8 +703,9 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
           if(!Number.isFinite(val)||val<Number(row.input.min)||val>Number(row.input.max))throw Error('Invalid '+key);
           params[key]=val;
         }
-        await request('model_select',{provider:alias,model,num_ctx:capacity,max_tokens:max,...params});
-        showSelected({...selected,provider:alias,model,capacity,max_tokens:max,sampling:params,presence_penalty:params.presence_penalty??0});
+        const streamFlags=Object.fromEntries(Object.entries(flags).map(([key,row])=>[key,row.input.checked]));
+        await request('model_select',{provider:alias,model,num_ctx:capacity,max_tokens:max,...params,...streamFlags});
+        showSelected({...selected,...streamFlags,provider:alias,model,capacity,max_tokens:max,sampling:params,presence_penalty:params.presence_penalty??0});
         meter.hidden=true;context.textContent='Context: unknown';
         message.textContent='Selected for next turn; history retained.';
         if(close)box.open=false;

@@ -3039,6 +3039,18 @@ def test_metamodule_chat_composition():
                 check(json.loads(request(mcp_route + "mcp-fs")[1]) == mcp, "Discovery modified selection")
                 check(request(mcp_route + "tool_save", {"name":"example","definition":tool})[0] != 204,
                       "MCP projector acquired tool mutation")
+                check(request(mcp_route + "mcp_selected")[1] == b"[]", "Discovery implicitly granted MCP")
+                check(request(mcp_route + "mcp_bind", "absent")[0] != 204, "Missing MCP definition bound")
+                check(request(mcp_route + "mcp_save", {"name":"fs","definition":dict(mcp, tools=["read_file"])})[0] == 204,
+                      "MCP selection save")
+                check(request(mcp_route + "mcp_bind", "fs")[0] == 204, "MCP bind")
+                check(json.loads(request(mcp_route + "mcp_selected")[1]) == ["fs"],
+                      "MCP selected definition not published")
+                check(request(mcp_route + "mcp_delete", "fs")[0] != 204, "Active MCP deleted")
+                check(request(mcp_route + "mcp_save", {"name":"fs","definition":dict(mcp, tools=[])})[0] != 204,
+                      "Active MCP selection emptied")
+                check(request(mcp_route + "mcp_unbind", "fs")[0] == 204 and
+                      request(mcp_route + "mcp_selected")[1] == b"[]", "MCP unbind")
                 check(request(mcp_route + "mcp_delete", "fs")[0] == 204, "Owned MCP delete")
                 check(request(prompts + "prompt_save", {"name":"fixture","text":"MODE = fixture"})[0] == 204,
                       "Owned prompt save")
@@ -3083,6 +3095,10 @@ def test_metamodule_chat_composition():
                 status, payload = request(viewer + "symbol")
                 check(status == 200 and json.loads(payload)["1"]["response"] == "Hello world",
                       "Q history projection")
+                live_status, live_data = request(viewer + "live")
+                check(live_status == 200 and json.loads(live_data)["live"] is None,
+                      "Terminal chat exposed a retained live stream")
+                check(request(actions + "live")[0] != 200, "Actions acquired live stream access")
                 export_status, export_data = request(actions + "history")
                 check(export_status == 200 and json.loads(export_data) == json.loads(payload),
                       "Chat export did not use the selected completed history")
@@ -3097,7 +3113,12 @@ def test_metamodule_chat_composition():
                       "Uninstalled model selected")
                 check(request(settings + "model_select", {"model":"fixture:second","num_ctx":100,"max_tokens":2048})[0] != 204,
                       "Invalid budget selected")
-                check(request(settings + "model_select", {"model":"fixture:second","num_ctx":8192,"max_tokens":2048})[0] == 204,
+                check(request(settings + "model_select", {"model":"fixture:second","num_ctx":8192,"max_tokens":2048,
+                     "stream":False,"think":True,"view_thinking":True})[0] != 204, "Inconsistent thinking stream admitted")
+                check(request(settings + "model_select", {"model":"fixture:second","num_ctx":8192,"max_tokens":2048,
+                     "stream":True,"think":True,"view_thinking":True})[0] != 204, "Unselected provider stream admitted")
+                check(request(settings + "model_select", {"model":"fixture:second","num_ctx":8192,"max_tokens":2048,
+                     "stream":False,"think":False,"view_thinking":False})[0] == 204,
                       "Live model selection")
                 status, payload = request(settings + "context")
                 check(status == 200 and json.loads(payload)["measurement"] is None

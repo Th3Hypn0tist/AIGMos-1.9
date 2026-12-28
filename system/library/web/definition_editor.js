@@ -131,7 +131,7 @@ export function mountDefinitionEditor(host, options) {
     editor.disabled=busy||!loaded;editor.readOnly=readOnly();pick.disabled=busy;name.disabled=busy;
     bindings?.disable(busy||!mutable);
     for(const [action,button] of actions)button.disabled=busy||
-      (!action.global&&(!loaded||!same||dirty||!exists()));
+      (!action.global&&(!loaded||!same||dirty||!exists()||(action.enabled&&!action.enabled(entries.get(current)))));
   }
   async function run(fn){
     if(busy)return;busy=true;state();
@@ -147,7 +147,7 @@ export function mountDefinitionEditor(host, options) {
     for(const [id,row] of entries){
       const parts=options.hierarchy?id.split(':'):[id], leaf=parts.pop();
       const parent=parts.join(':');
-      const option=new Option(leaf+(row.read_only?' (read only)':''),id);
+      const option=new Option(leaf+(row.read_only?' (read only)':'')+(row.selected?' (bound)':''),id);
       if(!parent){pick.append(option);continue;}
       if(!groups.has(parent)){
         const group=make('optgroup');group.label=parent;groups.set(parent,group);pick.append(group);

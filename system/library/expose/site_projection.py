@@ -95,6 +95,8 @@ class SiteProjection:
                     projectors[page][panel] = {"kind":kind,"route":target,
                         "role":self.chats[alias]["label"] if alias is not None else None,
                         "chat":alias is not None}
+                    if kind == "symbolviewer" and alias is not None and self.runtime_chats:
+                        projectors[page][panel]["live"] = True
                     if kind == "cs" and alias is not None:
                         projectors[page][panel]["prompt_selector"] = bool(self.chats[alias].get("prompt_selection") or self.chats[alias].get("prompt_scope"))
                     continue
@@ -142,7 +144,8 @@ class SiteProjection:
                     mode = kind.split("_", 1)[0]
                     if self._definition_allowed(alias, mode):
                         projectors[page][panel] = {"kind": kind, "route": target,
-                                                   "command_choices": mode == "tool" and callable(self.tool_commands)}
+                                                   "command_choices": mode == "tool" and callable(self.tool_commands),
+                                                   "capability_selection": self.runtime_chats}
                     continue
                 projectors[page][panel] = {"kind": kind, "role": self.chats[alias]["label"], "route": target,
                                            "definition_editors": [],
@@ -204,8 +207,9 @@ class SiteProjection:
                                 prefix == "?REST:panel:" and operation == "prompts" or
                                 prefix == "#REST:panel:" and operation == "prompt_bind"):
                             return alias, operation
-                if kind == "symbolviewer" and prefix == "?REST:panel:" and parts[1] == "symbol" and self.binding.declared_endpoint().get("visibility") in ("local", "lan"):
-                    return alias, parts[1]
+                if kind == "symbolviewer" and prefix == "?REST:panel:" and self.binding.declared_endpoint().get("visibility") in ("local", "lan"):
+                    if parts[1] == "symbol" or parts[1] == "live" and self.runtime_chats and alias is not None:
+                        return alias, parts[1]
                 local = self.binding.declared_endpoint().get("visibility") in ("local", "lan")
                 operation = parts[1]
                 if (local and kind == "provider_alias" and prefix == "?REST:panel:"
@@ -328,6 +332,23 @@ class SiteProjection:
                 if type(ref) is str and ref.startswith(prefix)
                 and self._definition_name(mode, ref[len(prefix):])]
 
+    def _capability_selection(self, alias, mode):
+        if not self.runtime_chats or not self._definition_allowed(alias, mode):
+            raise ValueError("Unselected BOT capability editor")
+        root = self.chats[alias]["root"]
+        if root != "#BOT:" + alias:
+            raise ValueError("Invalid selected BOT root")
+        declaration = self.restricted("get " + root).require_success().value
+        if type(declaration) is not dict or declaration.get("root") != root:
+            raise ValueError("Invalid selected BOT definition")
+        field = "tools" if mode == "tool" else "mcp"
+        refs = declaration.get(field, [])
+        prefix = self.chats[alias][mode + "_scope"] + ":"
+        if (type(refs) is not list or any(type(ref) is not str or not ref.startswith(prefix)
+                or not self._definition_name(mode, ref[len(prefix):]) for ref in refs)):
+            raise ValueError("Invalid selected capabilities")
+        return root, declaration, field, refs
+
     def _definition_read(self, alias, mode, name):
         ref = self._definition_ref(alias, mode, name)
         outcome = self.restricted("cat " + ref)
@@ -345,6 +366,9 @@ class SiteProjection:
             if type(value) is not dict or set(value) != {"name", "definition"} or type(value["definition"]) is not dict:
                 raise ValueError("Object definition required")
             ref = self._definition_ref(alias, mode, value["name"])
+            if (self.runtime_chats and mode == "mcp" and not value["definition"].get("tools")
+                    and ref in self._capability_selection(alias, mode)[3]):
+                raise ValueError("Unbind selected MCP before clearing its tools")
             return self.execute("set " + ref + " " + json.dumps(value["definition"],
                                                                ensure_ascii=True, allow_nan=False))
         ref = self._definition_ref(alias, mode, value)
@@ -353,8 +377,26 @@ class SiteProjection:
             result = self.execute("mcp.discover " + ref).require_success()
             self._discovery_response = (alias, result.value)
             return success()
+        if verb in ("bind", "unbind"):
+            root, declaration, field, refs = self._capability_selection(alias, mode)
+            if verb == "bind":
+                definition = self.restricted("cat " + ref).require_success().value
+                if type(definition) is not dict or (mode == "mcp" and not definition.get("tools")):
+                    raise ValueError("Select saved capability with admitted tools")
+                if ref in refs:
+                    return success()
+                refs = [*refs, ref]
+            else:
+                if ref not in refs:
+                    return success()
+                refs = [item for item in refs if item != ref]
+            # The BOT owner validates the complete declaration, including role
+            # grants for native tools. The web editor cannot grant a role.
+            return self.execute("set " + root + " " + json.dumps(
+                dict(declaration, **{field: refs}), ensure_ascii=True, allow_nan=False))
         if verb == "delete":
-            # These are inert owned definitions; no local model grants are selected.
+            if self.runtime_chats and ref in self._capability_selection(alias, mode)[3]:
+                raise ValueError("Unbind selected capability before deleting")
             return self.execute("delete " + ref)
         raise ValueError("Unselected definition operation")
 
@@ -440,6 +482,15 @@ class SiteProjection:
         if operation == "routines" or operation.startswith("routine-"):
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             return self._routine_read(operation)
+        if operation == "live":
+            alias, _ = self._select(address, "?REST:panel:", (operation,))
+            job = self.jobs.get(alias)
+            if job is None:
+                return success({"request_id": None, "live": None})
+            number = job.value["request_id"]
+            if job.poll() is not None:
+                return success({"request_id": number, "live": None})
+            return self.restricted("q.live " + str(number))
         if operation == "symbol":
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             ref = self.chats[alias]["history"] if alias is not None else self.symbols[address.split(":")[-2]]
@@ -462,6 +513,11 @@ class SiteProjection:
                 raise ValueError("Unselected tool command inventory")
             return success(self.tool_commands())
         for mode in ("tool", "mcp"):
+            if operation == mode + "_selected":
+                alias, _ = self._select(address, "?REST:panel:", (operation,))
+                refs = self._capability_selection(alias, mode)[3]
+                prefix = self.chats[alias][mode + "_scope"] + ":"
+                return success([ref[len(prefix):] for ref in refs])
             if operation == mode + "s":
                 alias, _ = self._select(address, "?REST:panel:", (operation,))
                 return success(self._definition_names(alias, mode))
@@ -529,7 +585,9 @@ class SiteProjection:
                             "inventory_available": available,
                             "capacity": profile["num_ctx"], "max_tokens": profile["max_tokens"],
                             "sampling": {key: profile.get(key) for key in ("temperature", "top_p")},
-                            "presence_penalty": profile.get("presence_penalty", 0)})
+                            "presence_penalty": profile.get("presence_penalty", 0),
+                            "stream": profile.get("stream", False), "think": profile.get("think", False),
+                            "view_thinking": profile.get("view_thinking", False)})
         if operation == "prompts":
             chat = self.chats[alias]
             if not chat.get("prompt_scope") and not self._bot_prompt(alias):
@@ -581,7 +639,8 @@ class SiteProjection:
     def write(self, address, value):
         alias, operation = self._select(address, "#REST:panel:", (
             "execute", "send", "routine_save", "routine_delete", "prompt_save", "prompt_delete", "prompt_bind", "model_select",
-            "tool_save", "tool_delete", "mcp_save", "mcp_delete", "mcp_discover"))
+            "tool_save", "tool_delete", "tool_bind", "tool_unbind",
+            "mcp_save", "mcp_delete", "mcp_discover", "mcp_bind", "mcp_unbind"))
         if operation == "execute":
             if self.binding.declared_endpoint().get("visibility") not in ("local", "lan"):
                 raise ValueError("CS requires trusted local/LAN ingress")

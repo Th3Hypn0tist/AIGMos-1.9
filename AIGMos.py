@@ -1441,7 +1441,8 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 def select_model(identity, value):
                     keys = {"model", "num_ctx", "max_tokens"}
                     if (type(value) is not dict or not keys.issubset(value)
-                            or not set(value).issubset(keys | {"provider", "temperature", "top_p", "presence_penalty"})
+                            or not set(value).issubset(keys | {"provider", "temperature", "top_p", "presence_penalty",
+                                                               "stream", "think", "view_thinking"})
                             or type(value["model"]) is not str):
                         raise ValueError("Invalid chat model selection")
                     _, row, current, _ = q.local_chat_resolve(identity)
@@ -1454,6 +1455,11 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                     base = q.alias_profile(row["alias"])
                     selection = dict(value, provider=provider_alias, digest=matches[0])
                     checked = chat_model_profile(base, selection, q.locality)
+                    if checked["view_thinking"] and not (checked["stream"] and checked["think"]):
+                        raise ValueError("Thinking stream requires stream and think")
+                    adapter = q.providers[checked["provider"]]
+                    if not callable(getattr(adapter, "stream_chat" if checked["stream"] else "chat", None)):
+                        raise ValueError("Selected provider does not support requested streaming mode")
                     selection = {key: checked[key] for key in selection}
                     return execute("set " + row["model_selection"] + " " +
                                    json.dumps(selection, ensure_ascii=True))

@@ -99,7 +99,7 @@ def chat_model_profile(base, selection, providers):
         return dict(base)
     keys = {"model", "digest", "num_ctx", "max_tokens"}
     if (type(selection) is not dict or not keys.issubset(selection)
-            or not set(selection).issubset(keys | {"provider"} | set(_SAMPLING))):
+            or not set(selection).issubset(keys | {"provider", "stream", "think", "view_thinking"} | set(_SAMPLING))):
         raise ValueError("Invalid chat model selection")
     # Earlier local chat overrides were always pinned on the implicit Ollama
     # provider. Never reinterpret that digest under a different endpoint.
