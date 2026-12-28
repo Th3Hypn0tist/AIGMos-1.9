@@ -1271,6 +1271,79 @@ def test_metamodule_rest_bindings():
             boot.close()
 
 
+def test_metamodule_expose_projection():
+    import json
+    import shutil
+    import socket
+    from AIGMos import build, SOURCE_ROOT
+    from system.lib.onboarding import (configuration, import_system_library,
+        provision_user_libraries, base_library_bindings)
+    from system.library.expose.webengine import project_rest_panels
+    from system.lib.contracts.errors import Error
+    rejects(lambda: project_rest_panels({"/": [("rest_list", "list",
+        {"read": "/rest/expose/status", "key": "identity", "columns": "identity:Expose",
+         "action.Start": "/rest/foreign/start"})]}, lambda path: True, lambda path: False),
+        "Unadmitted REST list binding")
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        import_system_library(root, SOURCE_ROOT)
+        provision_user_libraries(root)
+        cfg = configuration(32, 32)
+        cfg["state"]["bindings"].update(base_library_bindings())
+        for symbol, filename in (("#SITE", "site.sqlite"), ("#REST", "rest.sqlite")):
+            cfg["state"]["bindings"][symbol] = {"adapter": "sqlite", "config": {"path": filename}}
+        cfg["exp"] = {"source": "lib", "path": "library/expressions"}
+        (root / "library/expressions").mkdir(exist_ok=True)
+        (root / "config").mkdir()
+        (root / "config/config.json").write_text(json.dumps(cfg), encoding="utf-8")
+        with socket.socket() as a, socket.socket() as b:
+            a.bind(("127.0.0.1", 0))
+            b.bind(("127.0.0.1", 0))
+            manager_port, target_port = a.getsockname()[1], b.getsockname()[1]
+        owner = {"instances": {
+            ">manager": {"type": "rest", "mode": "#", "port": manager_port,
+                         "site": "#SITE:expose", "rest_modules": ["expose"]},
+            ">target": {"type": "static", "port": target_port},
+        }, "boot_order": []}
+        (root / "config/exposes.json").write_text(json.dumps(owner), encoding="utf-8")
+        (root / "library/statichtml").mkdir(exist_ok=True)
+        (root / "library/statichtml/index.html").write_text("Expose fixture", encoding="utf-8")
+        package = root / "library/metamodules/expose"
+        if not package.exists():
+            shutil.copytree(SOURCE_ROOT / "library/metamodules/expose", package)
+        boot = build(root, test_enabled=False)
+        try:
+            boot.start()
+            call = boot.execute
+            call("install expose").require_success()
+            call("run.start expose:start").require_success()
+            call("run.start expose:stop").require_success()
+            call("expose.start >manager").require_success()
+            binding = boot._expose.bindings[">manager"]
+            assets = binding._server.public_assets
+            check("/" in assets and b"rest_list" in assets["/lib/webengine/site-data.js"][1],
+                  "Published REST list panel absent")
+            mapping = binding._mapping
+            def status():
+                code, payload = mapping.handle("GET", "/rest/expose/status")
+                check(code == 200, "REST status expression")
+                return {row["identity"]: row["status"] for row in json.loads(payload)}
+            check(status()[">target"] == "STOPPED", "Initial Expose status")
+            for action, expected in (("start", "RUNNING"), ("stop", "STOPPED")):
+                check(mapping.handle("POST", "/rest/expose/" + action, b'">target"',
+                                     "application/json") == (204, b""), "REST event admission")
+                for _ in range(12):
+                    check(not isinstance(boot.step(), Error), "Expose event runner failed")
+                check(status()[">target"] == expected, "Lifecycle routine not executed")
+            call('set #REST:expose:start "expose.start >target"').require_success()
+            check(call("expose.start #REST:expose:start").is_failure(), "Command payload admitted")
+            call('set #REST:expose:start ">target"').require_success()
+            check(call("expose.start #REST:expose:start lan").is_failure(), "REST sharing admitted")
+            check(status()[">target"] == "STOPPED", "Rejected operation changed lifecycle")
+        finally:
+            boot.close()
+
+
 def test_protected_configuration_layout():
     import os
     import json
@@ -4185,6 +4258,7 @@ BUILD_CASES = (
     ("EXPOSE.local_expose", test_local_expose),
     ("EXPOSE.local_rest_boot_script", test_local_rest_and_boot_script),
     ("METAMODULE.rest_bindings", test_metamodule_rest_bindings),
+    ("METAMODULE.expose_projection", test_metamodule_expose_projection),
     ("BUILD.protected_configuration_layout", test_protected_configuration_layout),
     ("BUILD.onboarding_missing_root", test_onboarding_missing_root),
     ("BUILD.manifest_schema_fixtures", test_manifest_schema_fixtures),

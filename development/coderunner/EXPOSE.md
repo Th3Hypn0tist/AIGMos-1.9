@@ -261,3 +261,7 @@ is empty for both; real FS-MCP tools, installation approval and generic
 multi-document authoring remain separate increments. Existing roots are
 not silently upgraded. Owner fixture: tests/coderunner_expose.py and native
 Ollama tests; not executed in this session.
+
+## Ordinary Expose management package (2026-12-28)
+
+The separately installed `library/metamodules/expose` package uses the ordinary configured local REST # instance, not the Coder-specific implementation documented above. Its #SITE declares a generic `rest_list` panel, with `read`, `key`, `columns` and `action.<label>` bindings. The selected installation record admits the exact REST expressions and event paths. Start and stop are normal CS routines calling the existing Expose command with a single identity read from #REST through the existing restricted getter. REST does not grant LAN/PUBLIC sharing. The existing Expose owner is authoritative for runtime status and lifecycle. See package README for explicit setup and local acceptance; management configuration and other SITE migrations remain pending.

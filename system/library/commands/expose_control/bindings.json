@@ -7,7 +7,7 @@
       "inputs": [
         {
           "name": "identity",
-          "type_ref": "selected Expose identity"
+          "type_ref": "selected literal Expose identity, or explicit $/# symbol containing exactly one identity when local restricted getter is selected; symbolic start is local-only"
         },
         {
           "name": "mode",
@@ -33,7 +33,7 @@
       "inputs": [
         {
           "name": "identity",
-          "type_ref": "selected Expose identity"
+          "type_ref": "selected literal Expose identity, or explicit $/# symbol containing exactly one identity when local restricted getter is selected"
         }
       ],
       "outputs": [],

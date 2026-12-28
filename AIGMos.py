@@ -134,6 +134,11 @@ def expose_options(expose, network_ip=None):
                 if mode != "#" or type(copy["post_events"]) is not dict:
                     raise ValueError("REST events require structured mode")
                 _event_bindings(copy.pop("post_events"))
+            if "site" in copy:
+                site = copy.pop("site")
+                if (type(site) is not str or not re.fullmatch(r"#SITE:[A-Za-z0-9][A-Za-z0-9_-]*", site)
+                        or mode != "#" or site[6:] not in row.get("rest_modules", [])):
+                    raise ValueError("REST SITE requires an explicitly selected installed module")
             if copy.setdefault("bind_ip", "127.0.0.1") != "127.0.0.1":
                 raise ValueError("Local REST requires loopback")
         if mixed:
@@ -1337,29 +1342,31 @@ def local_site_sharing(sharing):
     return selected
 
 
+def selected_site(restricted, target):
+    """Select the actual published SITE and panel declarations; no actions."""
+    from system.view.engine import resolve_template, parse_layout
+    from system.library.commands.site.support import symbol
+    inventory = restricted("site.tree " + target).require_success().value["templates"]
+    templates = {path: restricted("get " + target + symbol(path)[len("#SITE"):]).require_success().value
+                 for path in inventory}
+    site = restricted("site.tree published " + target).require_success().value
+    specs = {}
+    for page in site["layouts"]:
+        candidates = [path for path in inventory
+            if "/" + (path[:-len("index.tmpl")].rstrip("/") if path.endswith("/index.tmpl") or path == "index.tmpl"
+                       else path[:-5]) == page]
+        if len(candidates) != 1:
+            raise ValueError("Invalid selected SITE page")
+        _, specs[page], _ = parse_layout(resolve_template(templates, candidates[0]))
+    return site, specs
+
+
 def make_site_projection(source, port, errors, execute, restricted, target, chats, jobs, sharing=None, models=None,
                          model_profile=None, model_select=None, provider_specs=None, definitions_enabled=False,
                          queue_profiles=None, tool_commands=None, *, package_root=None):
     from system.library.expose.site_projection import SiteProjection
     from system.library.expose.webengine import public_assets
-    from system.view.engine import resolve_template, parse_layout
-    from system.library.commands.site.support import symbol
 
-    def select():
-        inventory = restricted("site.tree " + target).require_success().value["templates"]
-        templates = {path: restricted("get " + target + symbol(path)[len("#SITE"):]).require_success().value
-                     for path in inventory}
-        site = restricted("site.tree published " + target).require_success().value
-        specs = {}
-        for page in site["layouts"]:
-            candidates = [path for path in inventory
-                if "/" + (path[:-len("index.tmpl")].rstrip("/") if path.endswith("/index.tmpl") or path == "index.tmpl"
-                           else path[:-5]) == page]
-            # Root index wins; each published route has precisely one declared page.
-            if len(candidates) != 1:
-                raise ValueError("Invalid selected SITE page")
-            _, specs[page], _ = parse_layout(resolve_template(templates, candidates[0]))
-        return site, specs
     def assets(site, projectors, *, diagnostics=False):
         # Trusted installed site package only, never a request-selected file.
         override = None
@@ -1381,7 +1388,7 @@ def make_site_projection(source, port, errors, execute, restricted, target, chat
                     css = stream.read(65537)
                 override = (module, css)
         return public_assets(source, site=site, projectors=projectors, package_style=override, diagnostics=diagnostics)
-    return SiteProjection(port, errors, execute, restricted, select,
+    return SiteProjection(port, errors, execute, restricted, lambda: selected_site(restricted, target),
                           assets,
                           chats, jobs, local_site_sharing(sharing), models,
                            model_profile, model_select, provider_specs, definitions_enabled, queue_profiles, tool_commands,
@@ -1611,7 +1618,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                                       execute, authorize, lambda address: address, errors)
         names = register(registry, errors, scope if scope is not None else state, ter, expose, expressions, writers=writers,
                          scoped_publish=scope.publish if scope is not None else None)
-        register_expose(registry, errors, expose)
+        register_expose(registry, errors, expose, execute)
         register_help(registry, errors)
         if test_enabled:
             from tests.system.native_catalog import register_native
@@ -1690,32 +1697,59 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 raise ValueError("Published SITE unavailable")
             return result.value
 
+        def rest_binding(row, port):
+            from system.library.expose.rest import from_cs, route_suffix
+            from system.library.expose.rest_http_cp import LocalRESTBinding
+            if row["mode"] == "$":
+                return LocalRESTBinding(from_cs("$", restricted, errors), port)
+            bindings = None
+
+            def mapping_factory():
+                nonlocal bindings
+                if "rest_modules" in row:
+                    if rest_event_selection is None:
+                        errors.fail("REST_CONFIG", "REST package installation capability not selected", "REST")
+                    try:
+                        bindings = rest_event_selection(row["rest_modules"])
+                    except InstallDefinitionError as error:
+                        errors.fail("REST_CONFIG", str(error), "REST")
+                else:
+                    bindings = row.get("post_events")
+                return from_cs("#", restricted, errors, execute,
+                               lambda address: definition_lookup(address[1:]) is not None,
+                               post_events=bindings)
+
+            def assets():
+                from system.library.expose.webengine import public_assets, project_rest_panels
+                target = row["site"]
+                module = target[6:]
+                records = restricted("get $system.install:modules").require_success().value
+                if module not in records or records[module].get("site") != module:
+                    errors.fail("REST_CONFIG", "Selected REST SITE is not installed", "REST")
+                site, specs = selected_site(restricted, target)
+                # The actual selected binding snapshot is the action authority.
+                # A template cannot grant an event or select raw CS.
+                def admitted_read(path):
+                    suffix = route_suffix(path)
+                    prefix = suffix.split(":", 1)[0]
+                    owner = records.get(prefix, {})
+                    return (prefix in row["rest_modules"]
+                            and "?REST:" + suffix in owner.get("expressions", {})
+                            and definition_lookup("REST:" + suffix) is not None)
+                projectors = project_rest_panels(specs, admitted_read,
+                                                lambda path: path in bindings)
+                return public_assets(SOURCE_ROOT, site=site, projectors=projectors)
+
+            return LocalRESTBinding(None, port, assets if "site" in row else None,
+                                    mapping_factory=mapping_factory, mode="#")
+
         rows = components["exposes"].get("instances", {})
         result = {}
         for name, (kind, bind, port) in selected.items():
             if kind == "static":
                 result[name] = StaticHTMLBinding(str(root), bind, port, errors)
             elif kind == "rest":
-                from system.library.expose.rest import from_cs
-                from system.library.expose.rest_http_cp import LocalRESTBinding
-                row = rows[name]
-                if row["mode"] == "$":
-                    result[name] = LocalRESTBinding(from_cs("$", restricted, errors), port)
-                else:
-                    def mapping_factory(row=row):
-                        if "rest_modules" in row:
-                            if rest_event_selection is None:
-                                errors.fail("REST_CONFIG", "REST package installation capability not selected", "REST")
-                            try:
-                                bindings = rest_event_selection(row["rest_modules"])
-                            except InstallDefinitionError as error:
-                                errors.fail("REST_CONFIG", str(error), "REST")
-                        else:
-                            bindings = row.get("post_events")
-                        return from_cs("#", restricted, errors, execute,
-                                       lambda address: definition_lookup(address[1:]) is not None,
-                                       post_events=bindings)
-                    result[name] = LocalRESTBinding(None, port, mapping_factory=mapping_factory, mode="#")
+                result[name] = rest_binding(rows[name], port)
             elif rows[name].get("interactive") is True:
                 from system.cm.q.profiles import chat_model_profile
                 def inventory(provider_alias):

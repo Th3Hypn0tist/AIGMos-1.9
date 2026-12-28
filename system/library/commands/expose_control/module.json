@@ -48,11 +48,12 @@
   "policies": {
     "authority": "Existing Expose owner and CS; no transport permission from manifest",
     "owned_state": "none; Expose owns transport bindings and lifecycle",
-    "conditional_registration": "Requires selected Expose facade"
+    "conditional_registration": "Requires selected Expose facade; ordinary local CP may supply existing restricted getter for single symbolic identity operands. No symbolic LAN/PUBLIC sharing admission."
   },
   "tests": [
     "HC.EXPOSE.runtime_control",
-    "BUILD.manifest_real_expose"
+    "BUILD.manifest_real_expose",
+    "METAMODULE.expose_projection"
   ],
   "dependency_class": "system",
   "external_communication": [],

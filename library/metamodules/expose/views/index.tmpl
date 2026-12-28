@@ -1,0 +1,7 @@
+<layout id="expose" title="Expose">
+    <row>
+        <rest_list id="services" read="/rest/expose/status" key="identity"
+            columns="identity:Expose,status:Status,endpoint.service:Service,endpoint.bind_ip:Bind,endpoint.port:Port"
+            action.Start="/rest/expose/start" action.Stop="/rest/expose/stop">
+    </row>
+</layout>

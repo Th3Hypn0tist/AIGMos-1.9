@@ -338,3 +338,22 @@
 .wg-diagnostic-button[data-has-errors="true"] { border-color: #df6969; }
 .wg-diagnostic-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .wg-diagnostic-report { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 60dvh; overflow: auto; font-size: .85rem; }
+
+/* Generic declared REST list — no module-specific styles. */
+.wg-rest-list {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.wg-rest-list th,
+.wg-rest-list td {
+  padding: var(--space-2);
+  border-bottom: var(--border-width) solid var(--control-border);
+  overflow-wrap: anywhere;
+}
+.wg-rest-list th {
+  font-weight: 600;
+}
+.wg-rest-actions .wg-button {
+  margin: 0 var(--space-2) var(--space-2) 0;
+}

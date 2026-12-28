@@ -422,7 +422,55 @@ async function siteRequest(route,operation,value){
   const options=value===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)};
   return requestJSON('/rest/panel/'+route+'/'+operation, options);
 }
+function mountRestList(slot,spec){
+  const gui=createWebGUI({document,theme:null});
+  const toolbar=document.createElement('div'),refresh=gui.button('Refresh',{className:'wg-button'});
+  const notice=document.createElement('p'),table=document.createElement('table');
+  toolbar.className='wg-row';toolbar.append(refresh,notice);
+  notice.setAttribute('role','status');
+  table.className='wg-rest-list';slot.classList.add('wg-panel');slot.append(toolbar,table);
+  const routes=Object.entries(spec.actions??{}),head=table.createTHead().insertRow(),body=table.createTBody();
+  for(const column of spec.columns){const cell=document.createElement('th');cell.textContent=column.label;head.append(cell);}
+  if(routes.length){const cell=document.createElement('th');cell.textContent='Actions';head.append(cell);}
+  function field(row,path){return path.split('.').reduce((data,key)=>data&&typeof data==='object'&&Object.hasOwn(data,key)?data[key]:undefined,row);}
+  let busy=false;
+  async function load(){
+    if(busy)return;
+    busy=true;refresh.disabled=true;
+    try{
+      const rows=await requestJSON(spec.read);
+      if(!Array.isArray(rows))throw Error('REST list response must be an array');
+      body.replaceChildren();
+      for(const row of rows){
+        const tr=body.insertRow(),identity=field(row,spec.key);
+        for(const column of spec.columns){const cell=tr.insertCell(),value=field(row,column.key);
+          cell.textContent=value==null?'':typeof value==='object'?JSON.stringify(value):String(value);}
+        if(routes.length){
+          const actions=tr.insertCell();actions.className='wg-rest-actions';
+          for(const [label,route] of routes){
+            const button=gui.button(label,{className:'wg-button'});
+            button.disabled=typeof identity!=='string';
+            button.onclick=async()=>{
+              if(busy)return;
+              busy=true;button.disabled=true;refresh.disabled=true;
+              try{
+                await requestJSON(route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(identity)});
+                notice.textContent='Action admitted. Refresh for current state.';
+              }catch(error){capture(error,'REST list action');notice.textContent=error.message;}
+              finally{busy=false;button.disabled=false;refresh.disabled=false;}
+            };
+            actions.append(button);
+          }
+        }
+      }
+      if(!rows.length)notice.textContent='No entries';else notice.textContent='';
+    }catch(error){capture(error,'REST list');notice.textContent=error.message;}
+    finally{busy=false;refresh.disabled=false;}
+  }
+  refresh.onclick=load;load();
+}
 export function mountSiteProjector(slot, spec, resolveProjector) {
+  if(spec.kind==='rest_list'){mountRestList(slot,spec);return true;}
   const selected=new URLSearchParams(location.hash.slice(1)).get('chat');
   const route=spec.instance_selection&&selected&&/^[A-Za-z0-9_-]{1,64}$/.test(selected)?spec.route+'.'+selected:spec.route;
   const request=(operation,value)=>siteRequest(route,operation,value);
@@ -889,6 +937,41 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
   refresh();setInterval(refresh,1000);return true;
 }
 """
+
+
+def project_rest_panels(specs, read_admitted, action_admitted):
+    """Project declarative REST list panels, with no business operations.
+ 
+    The caller supplies admission from the selected EXP and event bindings.
+    This is SITE geometry/binding projection, not REST dispatch.
+    """
+    import re
+    field = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*\Z")
+    projectors = {}
+    for page, panels in specs.items():
+        projectors[page] = {}
+        for kind, panel, attrs in panels:
+            if kind != "rest_list":
+                raise ValueError("Unselected canonical REST panel: " + kind)
+            actions = {key[7:]: value for key, value in attrs.items() if key.startswith("action.")}
+            if (set(attrs) - {"read", "key", "columns"} - {"action." + label for label in actions}
+                    or not {"read", "key", "columns"}.issubset(attrs)
+                    or not field.fullmatch(attrs["key"]) or not read_admitted(attrs["read"])
+                    or len(actions) > 8
+                    or any(not 1 <= len(label) <= 32 or not action_admitted(route)
+                           for label, route in actions.items())):
+                raise ValueError("Unadmitted REST list binding")
+            columns = []
+            for entry in attrs["columns"].split(","):
+                key, sep, label = entry.partition(":")
+                if not sep or not field.fullmatch(key) or not 1 <= len(label) <= 40:
+                    raise ValueError("Invalid REST list column")
+                columns.append({"key": key, "label": label})
+            if not 1 <= len(columns) <= 12 or len({row["key"] for row in columns}) != len(columns):
+                raise ValueError("Invalid REST list columns")
+            projectors[page][panel] = {"kind": "rest_list", "read": attrs["read"],
+                "key": attrs["key"], "columns": columns, "actions": actions}
+    return projectors
 
 
 def site_assets(site, *, projectors=None, package_style=None, diagnostics=False):
