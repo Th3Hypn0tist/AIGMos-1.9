@@ -3240,7 +3240,7 @@ def test_metamodule_chat_composition():
                 check(export_status == 200 and json.loads(export_data) == json.loads(payload),
                       "Chat export did not use the selected completed history")
                 check(request(prompts + "prompt_bind", "")[0] == 204, "Prompt unbind")
-                check(request(prompts + "prompt_delete", "fixture")[0] == 204, "Owned prompt delete")
+                check(request(prompts + "prompt_delete", "#P:bot:systemp:fixture")[0] == 204, "Owned prompt delete")
                 status, payload = request(settings + "model")
                 check(status == 200 and json.loads(payload)["provider"] == "ollama"
                       and json.loads(payload)["model"] == "fixture", "Provider/model selection")
