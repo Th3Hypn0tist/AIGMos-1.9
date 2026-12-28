@@ -2772,13 +2772,34 @@ def test_metamodule_views():
             check(call("install combined").is_failure(), "Implicit component install")
             check(call("install studio").is_failure(), "Implicit Studio component install")
             check(call("get $system.install:modules").is_failure(), "Failed install mutated records")
+            check(call("install all site").is_failure(), "Implicit batch migration admitted")
+            check(call("install all").is_failure(), "Batch admitted a component cycle")
+            check(call("get $system.install:modules").is_failure(), "Invalid batch graph mutated records")
+            check(call("install undeclared").is_failure(), "Undeclared include admitted")
+            check(call("install bad_cycle").is_failure(), "Cycle admitted")
+            check(call("install missing_owned").is_failure(), "Global view substituted for missing package source")
+            for invalid in ("bad_cycle", "undeclared", "missing_owned"):
+                shutil.rmtree(root / "library/metamodules" / invalid)
+            probe = root / "library/metamodules/batchprobe"
+            probe.mkdir()
+            (probe / "install.json").write_text(json.dumps({
+                "module": "batchprobe", "version": 1,
+                "routines": {"&batchprobe:main": "#R:batchprobe.source"},
+                "prompts": [], "events": {"batchprobe:go": "batchprobe:main"},
+                "runners": {"batchprobe:main": "&batchprobe:main"}}))
+            call('set #R:batchprobe.source ["set $batchprobe:ran true"]').require_success()
+            result = call("install all").require_success().value
+            check(call("get &batchprobe:main").require_success().value ==
+                  ["set $batchprobe:ran true"], "Batch routine not prepared")
+            check(call("get $batchprobe:ran").is_failure(), "Batch executed a routine")
+            order = result["modules"]
+            check(result["installed"] and order.index("routine_editor") < order.index("combined")
+                  and order.index("chat_editor") < order.index("studio"), "Batch component order")
+            check(call("install all").require_success().value == result, "Batch reinstall differs")
             for module in ("routine_editor", "prompt_editor", "layout_editor", "tool_editor",
                            "mcp_editor", "symbolic_memory", "alias_editor", "role_editor",
                            "chat_editor"):
                 call("install " + module).require_success()
-            check(call("install undeclared").is_failure(), "Undeclared include admitted")
-            check(call("install bad_cycle").is_failure(), "Cycle admitted")
-            check(call("install missing_owned").is_failure(), "Global view substituted for missing package source")
             call("install combined").require_success()
             call("install combined").require_success()
             call("install studio").require_success()

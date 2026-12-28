@@ -7,11 +7,11 @@
       "inputs": [
         {
           "name": "module",
-          "type_ref": "exact module package identity"
+          "type_ref": "exact module package identity or all (explicit local catalog, component order)"
         },
         {
           "name": "migration",
-          "type_ref": "optional site or composition; explicit unmodified SITE or additive component, routine or owned binding update"
+          "type_ref": "optional site or composition for one module only; explicit unmodified SITE or additive component, routine or owned binding update"
         }
       ],
       "outputs": [

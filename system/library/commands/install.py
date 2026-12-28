@@ -1,7 +1,7 @@
 # deps: ["HC.CS", "HC.TER"]
 # libs: ["ERROR"]
 # target: CP
-"""Explicit module-owned definition installation; no discovery or execution.
+"""Explicit module-owned definition installation; no execution.
 
 Only the ordinary local CP composition selects this command. Library content
 is not an admitted routine. The module supplies the source/target relationships;
@@ -144,6 +144,49 @@ def read_plan(root, module):
     if len(raw) > _LIMIT:
         raise InstallDefinitionError("Module install definition too large")
     return _plan(module, json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs))
+
+
+
+def _all_plans(root):
+    """Select the local package catalog explicitly and order its component DAG."""
+    directory = Path(root).resolve()
+    for part in ("library", "metamodules"):
+        directory = directory / part
+        if directory.is_symlink() or not directory.is_dir():
+            raise InstallDefinitionError("MetaModule catalog unavailable")
+    plans = {}
+    for entry in sorted(directory.iterdir()):
+        if entry.is_symlink():
+            raise InstallDefinitionError("Linked MetaModule catalog entry")
+        if not entry.is_dir() or not os.path.lexists(entry / "install.json"):
+            continue
+        name = entry.name
+        if name == "all" or not _module(name):
+            raise InstallDefinitionError("Invalid MetaModule catalog identity")
+        if len(plans) >= 256:
+            raise InstallDefinitionError("MetaModule catalog exceeds bounds")
+        plans[name] = read_plan(root, name)
+    if not plans:
+        raise InstallDefinitionError("No MetaModule packages selected")
+    ordered, visited = [], set()
+
+    def visit(name, stack):
+        if name in stack or len(stack) >= 32:
+            raise InstallDefinitionError("Invalid MetaModule component cycle/depth: " + name)
+        if name in visited:
+            return
+        if name not in plans:
+            raise InstallDefinitionError("Missing selected MetaModule component: " + name)
+        for child in plans[name].get("components", ()):
+            if child not in plans or plans[child]["version"] != 2:
+                raise InstallDefinitionError("Missing selected view component: " + child)
+            visit(child, stack + (name,))
+        ordered.append(name)
+        visited.add(name)
+
+    for name in sorted(plans):
+        visit(name, ())
+    return [(name, plans[name]) for name in ordered]
 
 
 def _record_plan(module, record):
@@ -373,7 +416,7 @@ def installed_definitions(state, *, expression_store=None, expression_effect=Non
 
 def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *,
          prepare_chat=None, expression_store=None, expression_effect=None):
-    def handle(raw, context):
+    def handle(raw, context, selected_plan=None):
         created = []
         replaced = {}
         updated = []
@@ -390,8 +433,27 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *,
             compose = len(args) == 2 and args[1] == "composition"
             if len(args) == 2 and not (upgrade or compose):
                 raise InstallDefinitionError("Invalid installation migration")
+            if module == "all":
+                if len(args) != 1:
+                    raise InstallDefinitionError("install all does not perform migrations")
+                phase = "MetaModule catalog admission"
+                plans = _all_plans(root)
+                if not site_enabled and any("site" in plan for _, plan in plans):
+                    raise InstallDefinitionError("Selected #SITE mount required for install all")
+                installed = []
+                routine_count = 0
+                # Every package uses the exact ordinary installation path.
+                # Fail-fast: earlier successful packages remain installed;
+                # no cross-package transaction or lifecycle action is implied.
+                for name, plan in plans:
+                    phase = "install all: " + name
+                    result = handle(name, context, selected_plan=plan).require_success().value
+                    installed.append(name)
+                    routine_count += result["routines"]
+                return success({"module": "all", "modules": installed,
+                                "routines": routine_count, "installed": True})
             phase = "module installation definition"
-            plan = read_plan(root, module)
+            plan = read_plan(root, module) if selected_plan is None else selected_plan
             if "site" in plan and not site_enabled:
                 errors.fail("INSTALL_DEFINITION",
                     "Selected #SITE mount required; provision the SITE owner configuration and restart AIGMos",
