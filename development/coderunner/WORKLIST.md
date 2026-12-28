@@ -1,3 +1,7 @@
+## 2026-12-28 — fundamental symbol projection (OPEN)
+
+Owner requires common Symbol Editor/Viewer as the base projection for #/$/& and all specialized editors, Systemprompt and Routine first, with no legacy runtime solutions left behind. Active new work package: [SYMBOL_PROJECTION_CONSOLIDATION.md](SYMBOL_PROJECTION_CONSOLIDATION.md), including ordered audit, migration, deletion, chat Thinking/TER trace, systemprompt resolution and outstanding MCP/#T vertical. Existing legacy-removal and operator acceptance gates remain applicable. Design only; source audit and implementation pending.
+
 ## 2026-12-27 — canonical local chat admission slice
 
 Source commit 1fc92cdf3e1219b834a50d20497658b47ce12f1d. Local runtime rejects #CHAT bindings and interactive SITE selection without BOT SQLite before mounting. Stateless Q/QC and Q-free profiles remain selected independently. Local chat inventory admits only persisted #BOT declarations; no unmounted package seeds, automatic BOOT migrations or #CHAT owner writer. Explicit stopped-runtime migration is the only reader of legacy declarations/history. New owner declarations require canonical BOT root and ROLE reference. Local Q/QC system selector path is BOT-only. Existing $Q selector alias remains selection-only; no legacy history lookup.
