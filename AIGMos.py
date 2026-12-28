@@ -889,9 +889,10 @@ class BotCommandScope:
     """
     _HEADS = frozenset(("get", "set", "cp", "state.copy", "delete"))
 
-    def __init__(self, state, errors):
+    def __init__(self, state, errors, *, remove_chat=None):
         from contextvars import ContextVar
         self._state, self._errors = state, errors
+        self._remove_chat = remove_chat
         self._actor = ContextVar("aigmos_bot_actor", default=None)
 
     def capture(self, identity, execute):
@@ -952,6 +953,11 @@ class BotCommandScope:
         parts = address.split(":")
         if len(parts) >= 3 and parts[0] == "#BOT" and parts[1] != "SM" and parts[2] == "system":
             self._errors.fail("BOT_SCOPE", "Select an empty system prompt instead", "Q")
+        if address == "#BOT":
+            self._errors.fail("BOT_SCOPE", "Select an exact BOT definition", "Q")
+        if len(parts) == 2 and parts[0] == "#BOT" and parts[1] != "SM" and self._remove_chat is not None:
+            self._remove_chat(parts[1])
+            return
         self._state.delete(address)
 
     def replace_tree(self, address, entries):
@@ -1441,6 +1447,8 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                         # remains unadmitted. Root declarations use owner validation.
                         state.set(ref, value)
                     else:
+                        if type(value) is dict and {"tools", "mcp"}.intersection(value):
+                            raise ValueError("Use symbolic prompt/routine scopes, not BOT capability lists")
                         publish(identity, value)
                 except (ValueError, KeyError, TypeError):
                     errors.fail("Q_CONFIG", "Invalid chat definition", "Q", cs=context)
@@ -1460,9 +1468,57 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                     state.set(ref, value)
                     return success()
                 writers["#ROLE"] = save_role
+        def remove_chat(identity):
+            """Remove exactly one human-selected declaration, never its payload."""
+            from system.cm.q.chat import bot_identity
+            root_ref = "#BOT:" + identity
+            def reject(message):
+                errors.fail("Q_CONFIG", message, "Q")
+            if not bot_identity(identity):
+                reject("Invalid BOT deletion target")
+            if state.resource_identity(root_ref, "storage") != ("#BOT", identity):
+                reject("Unselected BOT storage: " + root_ref)
+            present, raw = state.get_entry(root_ref)
+            if not present:
+                reject("BOT declaration does not exist: " + root_ref)
+            if type(raw) is not dict or raw.get("root") != root_ref:
+                reject("Invalid BOT declaration: " + root_ref)
+            # The owner thread serializes CS and queue admission. A composed QC
+            # job may reference any selected BOT, so do not mutate during work.
+            if q._parent_active() is not None or any(
+                    waiting or active is not None for _, waiting, active in q.queue.inventory()):
+                reject("Finish or cancel active Q/QC work before deleting a BOT")
+            for other in state.list_entries("#BOT"):
+                if other == identity or other == "SM":
+                    continue
+                found, definition = state.get_entry("#BOT:" + other)
+                if found and type(definition) is dict and definition.get("history") == root_ref + ":chat":
+                    reject("BOT history is shared by #BOT:" + other)
+            # Configured SITE defaults and explicit published instance bindings
+            # remain valid whether the associated listener is started or stopped.
+            from system.library.commands.site.support import selected as site_templates
+            from system.view.engine import resolve_template, parse_layout
+            for entry in components["exposes"].get("instances", {}).values():
+                if entry.get("interactive") is not True:
+                    continue
+                site = entry["site"]
+                if site == "#SITE:" + identity:
+                    reject("BOT is the configured SITE instance: " + site)
+                templates = site_templates(state, site)
+                # Resolve every published page using the existing template
+                # resolver, including instance attributes from included parts.
+                for path in templates:
+                    resolved = resolve_template(templates, path)
+                    _, panels, layout = parse_layout(resolved)
+                    if "id" in layout["attrs"] and any(attrs.get("instance") == identity for _, _, attrs in panels):
+                        reject("BOT is selected by SITE: " + site)
+            state.delete(root_ref)
+            if q.local_chat_jobs is not None:
+                q.local_chat_jobs.pop(identity, None)
+
         # Only the selected local Q/#BOT composition gets the private BOT
         # capability. Human ingress and other command owners retain state.
-        scope = BotCommandScope(state, errors) if q is not None and "#BOT" in config["state"]["bindings"] else None
+        scope = BotCommandScope(state, errors, remove_chat=remove_chat) if q is not None and "#BOT" in config["state"]["bindings"] else None
         if q is not None:
             q.local_bot_scope = scope
             if ter is not None:

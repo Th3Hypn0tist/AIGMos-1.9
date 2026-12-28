@@ -161,7 +161,7 @@ try {
 """
 
 
-_SITE_PROJECTORS = br"""import { mountDefinitionEditor, commandArguments } from './definition-editor.js';
+_SITE_PROJECTORS = br"""import { mountDefinitionEditor, commandArguments, bindDefinitionRemoval } from './definition-editor.js';
 import { createWebGUI } from '/lib/webgui/webgui.js';
 import { capture, requestJSON } from './diagnostics.js';
 
@@ -436,7 +436,19 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
       if(solo)cell.classList.toggle('we-pane-collapsed',rows.length===1&&rows[0].active===true);
       if(serial===last)return;last=serial;list.replaceChildren();
       for(const row of rows){const a=document.createElement('a');a.textContent=row.label;a.className='wg-nav-link';
-        a.href=row.id?'/#chat='+encodeURIComponent(row.id):'/';if(row.id)a.onclick=event=>{event.preventDefault();location.hash='chat='+encodeURIComponent(row.id);location.reload();};if(row.active)a.setAttribute('aria-current','page');list.append(a);}
+        a.href=row.id?'/#chat='+encodeURIComponent(row.id):'/';if(row.id)a.onclick=event=>{event.preventDefault();location.hash='chat='+encodeURIComponent(row.id);location.reload();};if(row.active)a.setAttribute('aria-current','page');
+        const item=document.createElement('div');item.append(a);list.append(item);
+        if(row.deletable){const remove=document.createElement('button');remove.type='button';remove.className='wg-button';remove.textContent='Delete';remove.setAttribute('aria-label','Delete '+row.id);item.append(remove);
+          bindDefinitionRemoval(remove,item,{
+            describe:()=>({name:row.id,message:'Delete #BOT:'+row.id+' from the chat inventory? History, prompts, routines and MCP definitions remain. Active or dependent bindings must be resolved first.'}),
+            remove:async identity=>{
+              await request('chat_delete',identity);
+              if(row.active){const url=new URL(location.href);url.hash='';history.replaceState(null,'',url);location.reload();return;}
+              last='';await refresh();
+            },onError:error=>{capture(error,'Chat deletion');note.textContent=error.message;}
+          });
+        }
+      }
       note.textContent='';
     }catch(e){capture(e,'SITE projector');if(solo)cell.classList.remove('we-pane-collapsed');note.textContent=e.message;}finally{busy=false;}}
     refresh();if(spec.instance_selection)setInterval(refresh,1000);

@@ -12,6 +12,26 @@ const field = (label, el) => {
 };
 const object = value => value && typeof value==='object' && !Array.isArray(value);
 
+// One reusable confirmation popup for exact definition deletion.
+export function bindDefinitionRemoval(trigger, host, {describe, remove, onError}) {
+  const gui=createWebGUI({document,theme:null});
+  let message, confirmButton, target, busy=false;
+  const popup=gui.bindPopup(trigger,{host,title:'Delete definition',onError,
+    onOpen:()=>{target=describe();message.textContent=target.message;confirmButton.disabled=busy||!target.name;},
+    mount:content=>{
+      message=make('p');confirmButton=control('button','Delete');
+      content.append(message,confirmButton);
+      confirmButton.onclick=async()=>{
+        if(busy||!target?.name)return;
+        busy=true;confirmButton.disabled=true;
+        try{await remove(target.name);gui.hide(popup.dialog);}
+        catch(error){onError?.(error);message.textContent=error.message;}
+        finally{busy=false;confirmButton.disabled=false;}
+      };
+    }});
+  return popup;
+}
+
 // Generic ordered list of one-key bindings; no new CS syntax or execution.
 // This selection describes the existing Tool V1 descriptor, not a new schema.
 export const commandArguments = Object.freeze({
@@ -191,9 +211,15 @@ export function mountDefinitionEditor(host, options) {
     const value=parse();await options.save(current,value,original,exists());original=value;dirty=false;await inventory();
     result.replaceChildren();status.textContent='Saved';
   });
-  remove.onclick=()=>{if(confirm('Delete this owned definition?'))run(async()=>{
-    await options.remove(current,original,exists());reset();await inventory();status.textContent='Deleted';
-  });};
+  if(options.remove)bindDefinitionRemoval(remove,body,{
+    describe:()=>({name:current,message:options.deleteMessage?.(current)??('Delete '+current+'?')}),
+    remove:async selected=>{
+      if(busy||selected!==current||!exists()||readOnly())throw Error('Refresh the selected definition');
+      busy=true;state();
+      try{await options.remove(selected,original,true);reset();await inventory();status.textContent='Deleted';}
+      finally{busy=false;state();}
+    },onError:error=>{capture(error,'Definition editor');status.textContent=error.message;}
+  });
   discover.onclick=()=>run(async()=>{
     const found=await options.discover(current);result.replaceChildren();
     if(found.missing?.length)result.append(make('p','Missing selected tools: '+found.missing.join(', ')));

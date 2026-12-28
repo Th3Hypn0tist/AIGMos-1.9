@@ -1,14 +1,28 @@
 # P0 — Remove remaining MCP/BOT legacy composition
 
-Status: OPEN; implementation next. Baseline: 3feb49a452f4b8e9e2b1a12b47f2cc9bf01d963d.
+Status: PARTIAL IMPLEMENTATION; owner local acceptance and persisted legacy reconciliation open. Baseline: 3feb49a452f4b8e9e2b1a12b47f2cc9bf01d963d.
 
 ## Evidence (local diagnostic report, 2026-12-28)
 STATE_MISSING: State entry does not exist: $jeeves_chat_mcp:input; CS.BASIC, get, invocation 42. REST_PATH also recorded, causal relationship unproven. MCP list_files previously completed successfully. Source audit found automatic composition removed from SITE/WebEngine, but existing BOT definitions and parent routines survive installation; local_parent_routine validates final Q, parent_run executes stored routine. Default Jeeves chat.cs is simply q #BOT:jeeves_chat $jeeves_chat:input. Exact local persisted caller remains to be verified.
 
 ## Explicit deletion UI requirement (owner decision)
-- [ ] Provide a visible Delete action for selected BOT/chat definitions in the shared editor, including obsolete generated MCP BOTs. Reuse the canonical owner deletion path and existing authority checks; no special legacy-only runtime mechanism.
-- [ ] Require explicit confirmation identifying the selected object and affected bindings. Preserve chat history and unrelated MCP definitions by default; reject or explicitly resolve active dependent bindings before removal. Refresh inventory after successful deletion; report failures through shared Errors UI.
+- [x] Provide a visible Delete action for selected BOT/chat definitions in the shared editor, including obsolete generated MCP BOTs. Reuse the canonical owner deletion path and existing authority checks; no special legacy-only runtime mechanism.
+- [x] Require explicit confirmation identifying the selected object and affected bindings. Preserve chat history and unrelated MCP definitions by default; reject or explicitly resolve active dependent bindings before removal. Refresh inventory after successful deletion; report failures through shared Errors UI.
 - [ ] Never automatically delete user objects based on naming. Verify deletion from UI on existing and clean installations; no autonomous test execution.
+
+## Implemented — selectable BOT removal (2026-12-28)
+
+- Jeeves chat navigation exposes Delete for non-default admitted BOTs; Studio chat editor uses the same shared WebGUI confirmation popup and existing `delete #BOT:<identity>` CS operation. No new CS command, generator, cascade or runtime migration.
+- BOT owner deletion checks exact mounted declaration, idle Q/QC/parent execution, other BOT history bindings, configured interactive SITE defaults and published explicit instance bindings. Only the exact SQLite declaration is deleted; history, system selector, model override, scopes, routines and prompts remain. An invalid or non-admitted declaration can be inspected through Studio, independent of chat admission.
+- New human BOT writes reject explicit legacy `tools`/`mcp` lists. Existing persisted declarations are still visible for explicit repair; old nonempty lists remain fail-closed at inference. The optional scope fields still select editor ownership and native role authorization; their removal is not claimed complete.
+- Regressions added for selected route deletion, default and shared owner protection, active Q rejection, preserved history/routine and denied new turns. No tests executed.
+
+### Local operator reconciliation for STATE_MISSING
+
+1. Inspect `get #BOT:jeeves_chat` and its selected routine with `get <routine>` (the value of the `routine` field, if present). Inspect any nested routines shown in the trace. Identify the actual caller of `$jeeves_chat_mcp:input`; do not recreate the missing input.
+2. In Studio Chat Editor, remove obsolete explicit tools/mcp fields from the selected declaration only after inspecting the original selected grants. Preserve any intentional narrower authorization. In Routine Editor, explicitly repair the selected parent and nested stages, not unrelated custom routines. A direct canonical stage for an intentionally selected whole MCP scope is `qc.e4b #BOT:jeeves_chat:mcp_result #MCP:jeeves_chat $jeeves_chat:input`; the final command is `q #BOT:jeeves_chat $jeeves_chat:input`. Use a configured QC alias; bind the result symbol in the selected trusted prompt if final Q needs the QC output. If direct Q is intended instead, the chosen trusted systemprompt explicitly includes its approved #MCP scope and the parent remains the original Q command. Neither path auto-creates a chat.
+3. After the selected routine and prompt are correct, use Delete on verified redundant BOT entries. The old history is retained; inspect copied MCP definitions, routines and prompts separately before removing any. Never decide from a suffix alone.
+4. Send a local read-only MCP request; verify actual request-tools inventory, tool call success and final response, plus preserved history. No local persisted state was available here, so no automatic correction or deletion of those objects has been performed.
 
 ## Ordered implementation checklist
 - [ ] Inventory all readers/writers/validators/tests of BOT tools/mcp/tool_scope/mcp_scope and generated MCP stage bindings, including AIGMos.py local_chat_store, inventory, prepare_install, local_parent_routine, parent_run, SITE/definition projections, Q/QC and package definitions. Compare locked contracts before editing.

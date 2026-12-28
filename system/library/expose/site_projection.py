@@ -248,7 +248,9 @@ class SiteProjection:
                     return alias, operation
                 if local and kind == "context_meter" and prefix == "?REST:panel:" and operation in ("status", "context"):
                     return alias, operation
-                if local and kind == "chat_navigation" and prefix == "?REST:panel:" and operation == "chats":
+                if local and kind == "chat_navigation" and (
+                        prefix == "?REST:panel:" and operation == "chats"
+                        or self.runtime_chats and prefix == "#REST:panel:" and operation == "chat_delete"):
                     return alias, operation
                 if local and kind == "prompt_editor" and (operation == "prompts" or operation.startswith(("prompt-", "prompt_"))):
                     return alias, operation
@@ -574,7 +576,8 @@ class SiteProjection:
         if operation == "chats":
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             if self.runtime_chats:
-                return success([{"id": identity, "label": identity, "active": identity == alias}
+                return success([{"id": identity, "label": identity, "active": identity == alias,
+                                 "deletable": identity != self.site_identity}
                                 for identity in sorted(self.chats)])
             return success([{"label": self.chats[alias]["label"], "active": True}])
         if operation == "routines" or operation.startswith("routine-"):
@@ -790,7 +793,12 @@ class SiteProjection:
         alias, operation = self._select(address, "#REST:panel:", (
             "execute", "send", "routine_save", "routine_delete", "prompt_save", "prompt_delete", "prompt_bind", "prompt_collection", "model_select", "stream_settings", "routine_selection",
             "tool_save", "tool_delete",
-            "mcp_save", "mcp_delete", "mcp_discover", "symbol_save", "symbol_delete"))
+            "mcp_save", "mcp_delete", "mcp_discover", "symbol_save", "symbol_delete", "chat_delete"))
+        if operation == "chat_delete":
+            if (type(value) is not str or value == self.site_identity
+                    or value not in self.chats or self.chats[value]["root"] != "#BOT:" + value):
+                raise ValueError("Unselected BOT deletion")
+            return self.execute("delete #BOT:" + value)
         if operation in ("symbol_save", "symbol_delete"):
             if self.routes[address.split(":")[-2]][1] != "symboleditor":
                 raise ValueError("Unselected writable symbol projection")

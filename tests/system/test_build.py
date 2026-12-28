@@ -2780,6 +2780,26 @@ def test_metamodule_chat_composition():
     check(public_mapping.handle("GET", "/rest/diagnostics/errors")[0] != 200,
           "Public SITE disclosed BOOT diagnostics")
     from system.hc.cs.outcome import success
+    deleted = []
+    runtime_rows = {"first":{"label":"First","root":"#BOT:first"},
+                    "obsolete":{"label":"Obsolete","root":"#BOT:obsolete"}}
+    def delete_selected(line):
+        deleted.append(line)
+        runtime_rows.pop(line.removeprefix("delete #BOT:"))
+        return success()
+    deletion = SiteProjection(8886, ErrorSystem(), delete_selected, unavailable,
+        lambda: (None, {"/":[("chat_navigation","chats",{"alias":"default"})]}),
+        lambda site, projectors, **options: projectors,
+        lambda: runtime_rows, {}, site_identity="first")
+    nav = deletion.project()["/"]["chats"]
+    nav_path = "/rest/panel/" + nav["route"] + "/"
+    mapping = deletion.binding._mapping
+    check(mapping.handle("POST", nav_path + "chat_delete", b'"first"', "application/json")[0] != 204,
+          "Default SITE deletion admitted")
+    check(mapping.handle("POST", nav_path + "chat_delete", b'"obsolete"', "application/json")[0] == 204
+          and deleted == ["delete #BOT:obsolete"], "Chat deletion bypassed canonical CS")
+    check(mapping.handle("POST", nav_path + "chat_delete", b'"obsolete"', "application/json")[0] != 204,
+          "Deleted selection still admitted")
     reads = []
     def selected_history(line):
         reads.append(line)
@@ -3635,12 +3655,17 @@ def test_metamodule_chat_composition():
             for field in ("model_selection", "prompt_scope", "tool_scope", "mcp_scope"):
                 shared.pop(field, None)
             call("set #BOT:shared_coder " + json.dumps(shared)).require_success()
+            check(call("delete #BOT:coder").is_failure(), "Shared history owner deletion admitted")
+            check(call("get #BOT:coder").require_success().value["root"] == "#BOT:coder",
+                  "Rejected deletion changed declaration")
+            check(call("delete #BOT:jeeves_chat").is_failure(), "Configured SITE BOT deletion admitted")
             queued = call('q.send {"chat":"coder","prompt":"discard"}').require_success()
             deadline = time.monotonic() + 8
             while not clear_started.is_set() and time.monotonic() < deadline:
                 boot.step()
                 clear_started.wait(.002)
             check(clear_started.is_set() and queued.poll() is None, "Clear fixture never reached active provider")
+            check(call("delete #BOT:shared_coder").is_failure(), "BOT deletion admitted during active Q")
             sibling = call('q.send {"chat":"shared_coder","prompt":"discard too"}').require_success()
             cleared = call('q.send {"chat":"shared_coder","prompt":"/clear"}').require_success()
             check(cleared.value == {"cleared": "#BOT:coder:chat"}, "Clear did not resolve owner")
@@ -3654,6 +3679,10 @@ def test_metamodule_chat_composition():
             check(call("get #BOT:jeeves_chat:chat").require_success().value == updated, "Clear changed sibling")
             call('q.send {"chat":"coder","prompt":"/clear"}').require_success()
             check(call("get #BOT:coder:chat").require_success().value == {}, "Empty clear failed")
+            call("delete #BOT:shared_coder").require_success()
+            check(call("get #BOT:shared_coder").is_failure(), "Deleted BOT still admitted")
+            check(call("get #BOT:coder:chat").require_success().value == {}, "Deletion changed shared history")
+            call("set #BOT:shared_coder " + json.dumps(shared)).require_success()
             from tests.system.test_tools import definition
             tool_ref = "#T:coder:shared_list"
             tool = definition(tool_ref, handler={"kind": "command_module", "ref": "ls",
@@ -3807,6 +3836,14 @@ def test_metamodule_chat_composition():
                   "Composed turn overwrote stage input symbols")
             check([port for port, method in calls if method == "tools/call"] == [9997, 9999],
                   "Parent failed to invoke selected MCP stage")
+            call("delete #BOT:parent_fixture").require_success()
+            check(call("get #BOT:parent_fixture").is_failure(), "Deleted parent still admitted")
+            check(call("get #BOT:parent_fixture:chat").require_success().value["1"] == completed,
+                  "BOT deletion discarded chat history")
+            check(call("q.send " + json.dumps({"chat":"parent_fixture","prompt":"deleted"})).is_failure(),
+                  "Deleted BOT accepted a new turn")
+            check(call("get &fixture.parent").require_success().value == parent_commands,
+                  "BOT deletion removed unrelated routine")
         finally:
             boot.close()
         boot = build(root, q_provider=providers)
