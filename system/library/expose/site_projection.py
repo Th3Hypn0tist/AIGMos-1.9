@@ -28,7 +28,6 @@ class SiteProjection:
         self.runtime_chats = callable(chats)
         self.routes = {}
         self.symbols = {}
-        self.export_routes = set()
         self.selectable_routes = set()
         self._cs_response = None
         self._cs_trace = None
@@ -59,7 +58,7 @@ class SiteProjection:
 
     def project(self):
         site, specs = self.select()
-        routes, projectors, symbols, export_routes, selectable = {}, {}, {}, set(), set()
+        routes, projectors, symbols, selectable = {}, {}, {}, set()
         for page, panels in specs.items():
             projectors[page] = {}
             for kind, panel, attrs in panels:
@@ -108,19 +107,29 @@ class SiteProjection:
                     if kind == "cs" and alias is not None:
                         projectors[page][panel]["prompt_selector"] = bool(self.chats[alias].get("prompt_selection") or self.chats[alias].get("prompt_scope"))
                     continue
-                if kind == "chat_actions":
-                    if (set(attrs) not in ({"alias"}, {"alias", "export"}, {"instance"}, {"instance", "export"})
-                            or self._chat_identity(attrs) not in self.chats
-                            or ("export" in attrs and attrs["export"] != "true")):
-                        raise ValueError("Invalid selected chat actions")
+                if kind == "button":
+                    if set(attrs) != {"label", "popup"} or not 1 <= len(attrs["label"]) <= 80:
+                        raise ValueError("Invalid selected popup trigger")
+                    destination, separator, panel_id = attrs["popup"].partition("#")
+                    if (destination not in specs or separator and
+                            not any(item[1] == panel_id and item[0] != "button" for item in specs[destination])
+                            or not separator and destination == page):
+                        raise ValueError("Unselected popup destination")
+                    if self.binding.declared_endpoint().get("visibility") not in ("local", "lan"):
+                        continue
+                    target = route_id()
+                    routes[target] = (None, kind)
+                    projectors[page][panel] = {"kind":kind, "route":target, "label":attrs["label"],
+                                               "popup":{"page":destination, "panel":panel_id if separator else None}}
+                    continue
+                if kind == "chat_export":
+                    if set(attrs) not in ({"alias"}, {"instance"}) or self._chat_identity(attrs) not in self.chats:
+                        raise ValueError("Invalid selected chat export")
                     if self.binding.declared_endpoint().get("visibility") not in ("local", "lan"):
                         continue
                     target = route_id()
                     routes[target] = (self._chat_identity(attrs), kind)
-                    if attrs.get("export") == "true":
-                        export_routes.add(target)
-                    projectors[page][panel] = {"kind":kind, "route":target,
-                        "export":target in export_routes, "actions":[]}
+                    projectors[page][panel] = {"kind":kind, "route":target}
                     continue
                 if kind not in ("chat", "chat_settings", "provider_alias", "tool_editor", "mcp_editor",
                                 "prompt_editor", "context_meter", "chat_navigation", "routine_editor"):
@@ -161,21 +170,17 @@ class SiteProjection:
                                            "model_selector": all(callable(fn) for fn in
                                                (self.models, self.model_profile, self.model_select)),
                                            "provider_editor": False}
-        # Navigation only: advertise actual projected panels for the same
-        # selected chat, not every installed definition or a tool grant.
-        kinds = {"chat_settings", "prompt_editor", "provider_alias", "tool_editor",
-                 "mcp_editor", "routine_editor"}
+        # A trigger advertises only an explicitly declared, actually admitted
+        # destination. Missing runtime capability never becomes a grant.
         for panels in projectors.values():
-            for spec in panels.values():
-                if spec["kind"] != "chat_actions":
+            for panel, spec in list(panels.items()):
+                if spec["kind"] != "button":
                     continue
-                alias = routes[spec["route"]][0]
-                spec["actions"] = [
-                    {"kind": target["kind"], "page": page, "panel": panel}
-                    for page, selected in projectors.items()
-                    for panel, target in selected.items()
-                    if target["kind"] in kinds and routes[target["route"]][0] == alias
-                ]
+                popup = spec["popup"]
+                targets = projectors[popup["page"]]
+                if (popup["panel"] is not None and popup["panel"] not in targets
+                        or popup["panel"] is None and not any(row["kind"] != "button" for row in targets.values())):
+                    del panels[panel]
         admitted = {spec["route"] for panels in projectors.values() for spec in panels.values()}
         routes = {route: value for route, value in routes.items() if route in admitted}
         if self.runtime_chats and self.binding.declared_endpoint().get("visibility") in ("local", "lan"):
@@ -185,7 +190,6 @@ class SiteProjection:
                         spec["instance_selection"] = True
         self.routes = routes
         self.symbols = {route: value for route, value in symbols.items() if route in admitted}
-        self.export_routes = export_routes.intersection(admitted)
         self.selectable_routes = selectable.intersection(admitted)
         return self.assets(site, projectors)
 
@@ -230,8 +234,7 @@ class SiteProjection:
                         and callable(self.queue_profiles)
                         and (operation == "queue_aliases" or operation.startswith("alias-models-"))):
                     return alias, operation
-                if (local and kind == "chat_actions" and prefix == "?REST:panel:"
-                        and operation == "history" and route in self.export_routes):
+                if local and kind == "chat_export" and prefix == "?REST:panel:" and operation == "history":
                     return alias, operation
                 if kind == "chat_settings" and operation in ("status", "context", "model"):
                     return alias, operation

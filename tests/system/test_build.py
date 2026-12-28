@@ -2762,7 +2762,8 @@ def test_metamodule_chat_composition():
     projection = SiteProjection(8886, ErrorSystem(), unavailable, unavailable,
         lambda: (None, {"/":[("chat","chat",{"alias":"default"}),
                              ("tool_editor","tool",{"alias":"default"}),
-                             ("chat_actions","actions",{"alias":"default","export":"true"})]}),
+                             ("button","actions",{"label":"Tools","popup":"/#tool"}),
+                             ("chat_export","export",{"alias":"default"})]}),
         lambda site, projectors: projectors,
         {"default":{"label":"Jeeves","tool_scope":"#T:jeeves_chat","mcp_scope":"#MCP:jeeves_chat"}},
         {}, {"public":{"bind_ip":"0.0.0.0","scheme":"https","host":"example.test"}},
@@ -2770,7 +2771,7 @@ def test_metamodule_chat_composition():
     projection.binding.prepare_share("public")
     projected = projection.project()["/"]
     check(projected["chat"]["definition_editors"] == [] and "tool" not in projected
-          and "actions" not in projected,
+          and "actions" not in projected and "export" not in projected,
           "Public SITE projected authoring")
     public_mapping = projection.binding._mapping
     check(public_mapping.handle("GET", "/rest/panel/0/tools")[0] != 200 and
@@ -2782,8 +2783,9 @@ def test_metamodule_chat_composition():
         reads.append(line)
         return success({"1":{"prompt":"other","response":"reply","done":1}})
     independent = SiteProjection(8886, ErrorSystem(), unavailable, selected_history,
-        lambda: (None, {"/":[("chat_actions","one",{"alias":"default"}),
-                             ("chat_actions","two",{"alias":"other","export":"true"}),
+        lambda: (None, {"/":[("button","one",{"label":"Prompts","popup":"/#p"}),
+                             ("button","two",{"label":"Tools","popup":"/#t"}),
+                             ("chat_export","export",{"alias":"other"}),
                              ("prompt_editor","p",{"alias":"default"}),
                              ("tool_editor","t",{"alias":"other"})]}),
         lambda site, projectors: projectors,
@@ -2791,15 +2793,16 @@ def test_metamodule_chat_composition():
          "other":{"label":"Second","history":"$Q:second:history","tool_scope":"#T:second"}},
         {}, definitions_enabled=True)
     selected = independent.project()["/"]
-    check(selected["one"]["actions"] == [{"kind":"prompt_editor","page":"/","panel":"p"}]
-          and selected["two"]["actions"] == [{"kind":"tool_editor","page":"/","panel":"t"}],
-          "Chat capability instance isolation")
+    check(selected["one"]["popup"] == {"page":"/","panel":"p"}
+          and selected["two"]["popup"] == {"page":"/","panel":"t"},
+          "Explicit popup destination")
     mapping = independent.binding._mapping
     one = "/rest/panel/" + selected["one"]["route"] + "/history"
     two = "/rest/panel/" + selected["two"]["route"] + "/history"
-    check(mapping.handle("GET", one)[0] != 200 and not reads,
-          "Unselected export read history")
-    check(mapping.handle("GET", two)[0] == 200 and reads == ["get $Q:second:history"],
+    export = "/rest/panel/" + selected["export"]["route"] + "/history"
+    check(mapping.handle("GET", one)[0] != 200 and mapping.handle("GET", two)[0] != 200 and not reads,
+          "Popup trigger read history")
+    check(mapping.handle("GET", export)[0] == 200 and reads == ["get $Q:second:history"],
           "Selected export read a sibling history")
     # Same SITE projection for RW and RO; scope and optimistic snapshot are
     # checked by the backend before invoking ordinary CS publication.
@@ -2998,20 +3001,20 @@ def test_metamodule_chat_composition():
                 viewer, cs, settings, provider, tools, mcp_route, prompts, routines = (
                     route(kind) for kind in ("symbolviewer", "cs", "chat_settings",
                         "provider_alias", "tool_editor", "mcp_editor", "prompt_editor", "routine_editor"))
-                actions = route("chat_actions")
-                selected_actions = next(row for row in panels if row["kind"] == "chat_actions")
-                check(selected_actions["export"] is True
-                      and {"prompt_editor", "tool_editor", "mcp_editor", "routine_editor",
-                           "chat_settings", "provider_alias"} ==
-                          {row["kind"] for row in selected_actions["actions"]},
-                      "Chat actions did not follow selected SITE capabilities")
-                for action in selected_actions["actions"]:
-                    check(snapshot["projectors"][action["page"]][action["panel"]]["kind"] == action["kind"],
-                          "Chat action targeted an unselected panel")
-                check(request(actions + "send", "bad")[0] != 204
-                      and request(actions + "tool_commands")[0] != 200
-                      and request(actions + "history", {})[0] != 204,
-                      "Chat action navigation acquired execution or write authority")
+                export_route = route("chat_export")
+                triggers = [row for row in panels if row["kind"] == "button"]
+                check(len(triggers) == 7 and
+                      {snapshot["projectors"][row["popup"]["page"]][row["popup"]["panel"]]["kind"]
+                       for row in triggers} == {"prompt_editor", "tool_editor", "mcp_editor",
+                           "routine_editor", "chat_settings", "provider_alias", "chat_export"},
+                      "SITE popup destinations")
+                for trigger in triggers:
+                    address = "/rest/panel/" + trigger["route"] + "/"
+                    check(request(address + "send", "bad")[0] != 204
+                          and request(address + "tool_commands")[0] != 200
+                          and request(address + "history")[0] != 200,
+                          "Popup trigger acquired execution or history authority")
+                check(request(export_route + "history", {})[0] != 204, "Export acquired write authority")
                 check(request(settings + "prompts")[0] != 200, "Run settings acquired prompt editor")
                 check(request(settings + "tools")[0] != 200, "Run settings acquired tool editor")
                 status, payload = request(routines + "routine_save", {"name":"&fixture.task", "text":"get $fixture"})
@@ -3151,8 +3154,8 @@ def test_metamodule_chat_composition():
                 live_status, live_data = request(viewer + "live")
                 check(live_status == 200 and json.loads(live_data)["live"] is None,
                       "Terminal chat exposed a retained live stream")
-                check(request(actions + "live")[0] != 200, "Actions acquired live stream access")
-                export_status, export_data = request(actions + "history")
+                check(request(export_route + "live")[0] != 200, "Actions acquired live stream access")
+                export_status, export_data = request(export_route + "history")
                 check(export_status == 200 and json.loads(export_data) == json.loads(payload),
                       "Chat export did not use the selected completed history")
                 check(request(prompts + "prompt_bind", "")[0] == 204, "Prompt unbind")

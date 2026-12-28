@@ -1,3 +1,7 @@
+## 2026-12-28 — declarative SITE popup implementation
+
+Jeeves now declares each popup button and independent Export target in .tmpl; existing installations must explicitly run `install jeeves_chat site` after update. Local edits remain protected. The old chat_actions mechanism is removed. Shared WebGUI bindPopup can attach to any trigger; WebEngine mounts the already admitted panel or existing whole-page layout without navigation. See SYMBOL_PROJECTION_CONSOLIDATION.md. No tests run. Package source backup must match current source commit and blobs.
+
 ## 2026-12-28 — selected general Symbol Editor / Viewer
 
 Latest source-validation correction `3ff976933b6f98347c0785899b8ecc9588950a18`: optional Q import removed from Web Authoring. Selected SITE symboleditor and symbolviewer reuse one generic editor; restricted scope, stale snapshot, read-only and existing owner validation preserved. See SYMBOL_PROJECTION_CONSOLIDATION.md. No tests run; no changed MetaModule packages. Remaining parent ingress, universal popup wiring and legacy removal.

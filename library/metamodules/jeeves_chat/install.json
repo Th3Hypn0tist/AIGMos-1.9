@@ -19,7 +19,8 @@
     "provider_alias.tmpl",
     "routine_editor.tmpl",
     "settings.tmpl",
-    "memory.tmpl"
+    "memory.tmpl",
+    "export.tmpl"
   ],
   "components": [],
   "site": "jeeves_chat"

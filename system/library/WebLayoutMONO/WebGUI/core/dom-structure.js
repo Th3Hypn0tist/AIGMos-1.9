@@ -66,6 +66,23 @@ class DOMStructure {
     close.onclick = () => this.hide(node);
     return node;
   }
+  bindPopup(trigger, { host, title, mount, onOpen } = {}) {
+    let dialog = null;
+    const open = () => {
+      if (!dialog) {
+        const content = this.h('div');
+        const candidate = this.dialog({ title, children: [content] });
+        host.append(candidate);
+        try { mount(content); dialog = candidate; }
+        catch (error) { candidate.remove(); trigger.title = error.message; return; }
+      }
+      this.show(dialog);
+      onOpen?.();
+    };
+    trigger.addEventListener('click', open);
+    this.listeners.push(() => trigger.removeEventListener('click', open));
+    return { open, get dialog() { return dialog; } };
+  }
   // Generic navigation of a detached inventory; IDs remain opaque to WebGUI.
   arrayEditor({ onChange, format = value => String(value), parse = value => value, empty = () => '' } = {}) {
     const root = this.h('div', { className: 'wg-array-editor' });

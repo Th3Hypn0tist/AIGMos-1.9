@@ -1,3 +1,8 @@
+## 2026-12-28 — declarative SITE popup implementation
+
+- [x] Declarative named popup destination on SITE button, actual projected target only, generic WebGUI popup binding, full-page or individual panel composition; replaced chat_actions and independent export access. Jeeves requires explicit `install jeeves_chat site`. Complete package backup to be verified separately.
+- [ ] Automatic parent routine composition, event-runner trace, remaining legacy removal and operator acceptance.
+
 ## 2026-12-28 — selected general Symbol Editor / Viewer
 
 - [x] Correct undeclared optional Q import in Web Authoring using shared SYMBOL_SYNTAX.

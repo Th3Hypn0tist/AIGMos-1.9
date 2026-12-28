@@ -4,7 +4,15 @@
     <cell>
       <row h="7"><context_meter id="context" alias="default"></row>
       <row h="65"><symbolviewer id="history" alias="default"></row>
-      <row h="10"><chat_actions id="actions" alias="default" export="true"></row>
+      <row h="10">
+        <cell><button id="open_mcp" label="MCP" popup="/mcp_editor#mcp_editor"></cell>
+        <cell><button id="open_prompts" label="System prompts" popup="/prompt_editor#prompt_editor"></cell>
+        <cell><button id="open_aliases" label="Aliases" popup="/provider_alias#provider_alias"></cell>
+        <cell><button id="open_routines" label="Routines" popup="/routine_editor#routines"></cell>
+        <cell><button id="open_settings" label="Model settings" popup="/settings#settings"></cell>
+        <cell><button id="open_tools" label="Tools" popup="/tool_editor#tool_editor"></cell>
+        <cell><button id="open_export" label="Export" popup="/export#export"></cell>
+      </row>
       <row><cs id="command" alias="default"></row>
     </cell>
   </row>
