@@ -1,3 +1,14 @@
+## 2026-12-28 — Systemprompt editor identity / save repair
+
+Local Errors report: browser `Invalid definition name` during Load; five `REST_EXECUTION` responses at `prompt_save`. The report does not include the submitted name or selected collection, so the exact cause of those five rejections cannot be confirmed from it. Source-confirmed defects repaired: bare/aliased names changed identity between save and inventory; new short names ignored the selected collection on the server; editor and owner name checks differed; adding/binding a prompt in a popup did not refresh the composer selector.
+
+- Full symbolic identity throughout SITE Prompt Editor, read, save, delete, bind, inventory and composer selection. Remove the alternate `prompt-` read and synthetic `system:` / `user:` aliases. The UI expands a short draft name once to the explicitly selected writable collection, **before** sending it; backend accepts exact refs only. Default writable root is `#P:bot:systemp`; `$` collections have one leaf and `#` collections can have nested leaves.
+- Preserve system read-only libraries and generic symbolic editor ownership boundaries, including model/input and protected namespaces. Built-in prompt libraries require the exact configured mount for CS get/set/delete and Q/QC reads; never write into the broad #P mount instead. If missing, stop runtime and use existing `python3 AIGMos.py --setup-editors`.
+- Prompt save checks exact symbol inventory before reading existing text, so a new leaf is not reported as a missing-state failure. Known validation failures now record PROMPT_NAME, PROMPT_READ_ONLY, PROMPT_TEXT, PROMPT_COLLECTION, PROMPT_BOUND or PROMPT_MOUNT in the existing Errors buffer. HTTP still uses its existing generic REST envelope.
+- Native regression sources updated for full identity, flat/nested collections, denied scopes, protected owner and exact mount. No runtime tests executed. Local operator test group is `test metamodule` (lowercase); TEST_GROUP from the report means an unselected group, not a failing test case. REST_PATH remains separately unconfirmed.
+
+Manual acceptance: pull/restart, reload browser, System prompts → New → name `jeeves_local` (default #P:bot:systemp) → Load → enter text → Save → Bind to chat. Confirm full identical symbol in editor and composer dropdown. Select custom `$custom_prompts` or `#P:custom_prompts`; repeat. Do not overwrite existing prompts or broaden MCP grants. No MetaModule package changes.
+
 # P0 — Remove remaining MCP/BOT legacy composition
 
 Status: PARTIAL IMPLEMENTATION; owner local acceptance and persisted legacy reconciliation open. Baseline: 3feb49a452f4b8e9e2b1a12b47f2cc9bf01d963d.

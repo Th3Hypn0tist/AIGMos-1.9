@@ -3143,36 +3143,55 @@ def test_metamodule_chat_composition():
                 check(request(mcp_route + "mcp_save", {"name":"fs","definition":dict(mcp, tools=["read_file"])})[0] == 204,
                       "MCP definition selection save")
                 check(request(mcp_route + "mcp_delete", "fs")[0] == 204, "Owned MCP delete")
-                check(request(prompts + "prompt_save", {"name":"fixture","text":"MODE = fixture"})[0] == 204,
+                check(request(prompts + "prompt_save", {"name":"#P:bot:systemp:fixture","text":"MODE = fixture"})[0] == 204,
                       "Owned prompt save")
-                check(request(prompts + "prompt_save", {"name":"system:development","text":"bad"})[0] != 204,
+                check(request(prompts + "prompt_save", {"name":"fixture","text":"bad"})[0] != 204,
+                      "Bare prompt alias accepted")
+                status, payload = request(prompts + "prompts")
+                data = json.loads(payload)
+                check(status == 200 and data["write_root"] == "#P:bot:systemp"
+                      and "#P:bot:systemp:fixture" in data["names"],
+                      "Saved prompt identity changed between save and inventory")
+                check(request(prompts + "prompt_save", {"name":"#P:system:bot:systemp:development","text":"bad"})[0] != 204,
                       "System prompt mutable")
-                check(request(prompts + "prompt_save", {"name":"group:nested","text":"NESTED"})[0] == 204,
+                check(request(prompts + "prompt_save", {"name":"#P:bot:systemp:group:nested","text":"NESTED"})[0] == 204,
                       "Nested prompt save")
                 status, payload = request(prompts + "prompts")
-                check(status == 200 and "user:group:nested" in json.loads(payload)["names"], "Nested prompt inventory")
-                check(json.loads(request(prompts + "prompt_read-" + "group:nested".encode("ascii").hex())[1]) == "NESTED",
+                check(status == 200 and "#P:bot:systemp:group:nested" in json.loads(payload)["names"], "Nested prompt inventory")
+                check(json.loads(request(prompts + "prompt_read-" + "#P:bot:systemp:group:nested".encode("ascii").hex())[1]) == "NESTED",
                       "Nested prompt read")
-                check(request(prompts + "prompt_bind", "group:nested")[0] == 204, "Nested prompt binding")
-                check(request(prompts + "prompt_delete", "group:nested")[0] != 204, "Active prompt deleted")
+                check(request(prompts + "prompt_bind", "#P:bot:systemp:group:nested")[0] == 204, "Nested prompt binding")
+                check(request(prompts + "prompt_delete", "#P:bot:systemp:group:nested")[0] != 204, "Active prompt deleted")
                 check(request(prompts + "prompt_collection", "$custom_prompts")[0] == 204, "Custom flat prompt collection")
                 check(request(prompts + "prompt_save", {"name":"$custom_prompts:custom","text":"CUSTOM"})[0] == 204,
                       "Custom prompt save")
+                status, payload = request(prompts + "prompts")
+                check(status == 200 and json.loads(payload)["write_root"] == "$custom_prompts",
+                      "Selected custom write root not projected")
+                check(request(prompts + "prompt_save", {"name":"$unselected:custom","text":"bad"})[0] != 204,
+                      "Unselected prompt scope accepted")
                 check(request(prompts + "prompt_save", {"name":"$custom_prompts:nested:name","text":"bad"})[0] != 204,
                       "Flat prompt collection accepted nested name")
                 check(request(prompts + "prompt_bind", "$custom_prompts:custom")[0] == 204, "Custom prompt binding")
                 check(request(prompts + "prompt_collection", "")[0] != 204, "Active custom collection silently discarded")
                 check(request(prompts + "prompt_bind", "")[0] == 204, "Custom prompt unbind")
                 check(request(prompts + "prompt_delete", "$custom_prompts:custom")[0] == 204, "Custom prompt delete")
+                check(request(prompts + "prompt_collection", "#P:custom_prompts")[0] == 204,
+                      "Custom hierarchy collection")
+                check(request(prompts + "prompt_save", {"name":"#P:custom_prompts:group:prompt","text":"CUSTOM"})[0] == 204,
+                      "Custom hierarchical prompt save")
+                check(request(prompts + "prompt_collection", "#BOT")[0] == 204, "Protected collection selection")
+                check(request(prompts + "prompt_save", {"name":"#BOT:jeeves_chat:system","text":"bad"})[0] != 204,
+                      "Prompt editor crossed BOT owner")
                 check(request(prompts + "prompt_collection", "")[0] == 204, "Restore default prompt list")
-                check(request(prompts + "prompt_bind", "fixture")[0] == 204, "Prompt binding")
-                check(request(prompts + "prompt_delete", "group:nested")[0] == 204, "Nested prompt delete")
+                check(request(prompts + "prompt_bind", "#P:bot:systemp:fixture")[0] == 204, "Prompt binding")
+                check(request(prompts + "prompt_delete", "#P:bot:systemp:group:nested")[0] == 204, "Nested prompt delete")
                 status, payload = request(prompts + "prompts")
-                check(status == 200 and json.loads(payload)["active"] == "user:fixture", "Prompt inventory")
+                check(status == 200 and json.loads(payload)["active"] == "#P:bot:systemp:fixture", "Prompt inventory")
                 # Keep the selected fixture for the actual provider assertion.
                 status, payload = request(cs + "prompts")
-                check(status == 200 and json.loads(payload)["active"] == "user:fixture", "Compact prompt selector")
-                check(request(cs + "prompt_bind", "fixture")[0] == 204, "Compact prompt binding")
+                check(status == 200 and json.loads(payload)["active"] == "#P:bot:systemp:fixture", "Compact prompt selector")
+                check(request(cs + "prompt_bind", "#P:bot:systemp:fixture")[0] == 204, "Compact prompt binding")
                 check(request(cs + "prompt_save", {"name":"unexpected","text":"bad"})[0] != 204,
                       "Compact composer acquired structural editor")
                 check(request(cs + "execute", {"command":"set $fixture:human true"})[0] == 200,
@@ -3905,6 +3924,9 @@ def test_bot_command_scope():
              scoped_publish=scope.publish)
     registry.seal()
     cs = Dispatcher(registry, errors, LogSystem())
+    prompt_ref = "#P:bot:systemp:fixture"
+    check(cs.execute("set " + prompt_ref + ' "text"').is_failure()
+          and prompt_ref not in state.rows, "Unprovisioned prompt mount accepted a write")
     context = LocalQContext(cs.execute, cs.execute_restricted, ("q",), (), (), ())
     alpha = context.capture_deferred("q")
     alpha.bind_chat(context, "model:ollama:fixture", bot_execute=scope.capture("alpha", cs.execute))

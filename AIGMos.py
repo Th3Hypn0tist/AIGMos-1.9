@@ -638,6 +638,14 @@ def local_chat_selection(root, modules, provider=None):
     return q, chats
 
 
+def local_prompt_mount(state, ref):
+    """The two systemprompt libraries require their exact configured mount."""
+    from system.lib.contracts.symbol_syntax import SYSTEM_PROMPT_ROOTS
+    for root in SYSTEM_PROMPT_ROOTS:
+        if ref.startswith(root + ":") and state.resource_identity(ref, "storage")[0] != root:
+            raise ValueError("System prompt library not provisioned")
+
+
 def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, *, legacy=False, migrate=False):
     """Only the selected BOT mount admits a local chat. Legacy reads are offline only."""
     from system.cm.q.profiles import Profiles, chat_model_profile
@@ -682,11 +690,7 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, 
     q.local_tool_rows = lambda identity, grants: local_tool_rows(state, identity, grants)
     q.local_bot_definition = lambda identity: state.get_entry("#BOT:" + identity)
     def system_entry(ref):
-        # A legacy broad #P mount must not masquerade as either new library.
-        from system.cm.q.chat import SYSTEM_PROMPT_ROOTS
-        for root in SYSTEM_PROMPT_ROOTS:
-            if ref.startswith(root + ":") and state.resource_identity(ref, "storage")[0] != root:
-                raise ValueError("System prompt library not provisioned")
+        local_prompt_mount(state, ref)
         return state.get_entry(ref)
     q.local_system_entry = system_entry
     q.local_symbol_refs = state.list_references
@@ -942,14 +946,21 @@ class BotCommandScope:
                 self._errors.fail("BOT_SCOPE", "BOT write destination rejected", "Q")
         return address
 
+    def _prompt_mount(self, address):
+        try:
+            local_prompt_mount(self._state, address)
+        except ValueError:
+            self._errors.fail("PROMPT_MOUNT", "System prompt library not provisioned; use --setup-editors with runtime stopped", "Q")
+        return address
+
     def get_entry(self, address):
-        return self._state.get_entry(self._address(address))
+        return self._state.get_entry(self._prompt_mount(self._address(address)))
 
     def set(self, address, value):
-        self._state.set(self._destination(address), value)
+        self._state.set(self._prompt_mount(self._destination(address)), value)
 
     def delete(self, address):
-        address = self._destination(address)
+        address = self._prompt_mount(self._destination(address))
         parts = address.split(":")
         if len(parts) >= 3 and parts[0] == "#BOT" and parts[1] != "SM" and parts[2] == "system":
             self._errors.fail("BOT_SCOPE", "Select an empty system prompt instead", "Q")

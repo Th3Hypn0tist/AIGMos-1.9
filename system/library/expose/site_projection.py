@@ -142,7 +142,7 @@ class SiteProjection:
                 if kind in ("context_meter", "chat_navigation", "prompt_editor", "routine_editor"):
                     if self.binding.declared_endpoint().get("visibility") not in ("local", "lan"):
                         continue
-                    if kind == "prompt_editor" and not self.chats[alias].get("prompt_scope"):
+                    if kind == "prompt_editor" and not (self._bot_prompt(alias) or self.chats[alias].get("prompt_scope")):
                         continue
                     if kind == "routine_editor" and not self.definitions_enabled:
                         continue
@@ -215,7 +215,7 @@ class SiteProjection:
                         if (prefix == "#REST:panel:" and operation == "send" or
                                 prefix == "?REST:panel:" and operation == "status"):
                             return alias, operation
-                        if self.chats[alias].get("prompt_scope") and (
+                        if (self._bot_prompt(alias) or self.chats[alias].get("prompt_scope")) and (
                                 prefix == "?REST:panel:" and operation == "prompts" or
                                 prefix == "#REST:panel:" and operation == "prompt_bind"):
                             return alias, operation
@@ -252,7 +252,9 @@ class SiteProjection:
                         prefix == "?REST:panel:" and operation == "chats"
                         or self.runtime_chats and prefix == "#REST:panel:" and operation == "chat_delete"):
                     return alias, operation
-                if local and kind == "prompt_editor" and (operation == "prompts" or operation.startswith(("prompt-", "prompt_"))):
+                if local and kind == "prompt_editor" and (
+                        prefix == "?REST:panel:" and (operation == "prompts" or operation.startswith("prompt_read-"))
+                        or prefix == "#REST:panel:" and operation in ("prompt_save", "prompt_delete", "prompt_bind", "prompt_collection")):
                     return alias, operation
                 if local and kind == "routine_editor" and self.definitions_enabled and (operation == "routines" or operation.startswith(("routine-", "routine_"))):
                     return alias, operation
@@ -292,63 +294,53 @@ class SiteProjection:
     def _bot_prompt(self, alias):
         return (self.chats[alias].get("prompt_selection") or "").startswith("#BOT:")
 
+    def _prompt_writable(self, alias, ref):
+        # Prompt libraries keep their existing owner; other selected text
+        # collections use exactly the generic writable symbol boundary.
+        head = ref.casefold()
+        if head == "#p:system" or head.startswith("#p:system:"):
+            return False
+        if ref.startswith("#P:"):
+            return True
+        collection = self.chats[alias].get("prompt_collection")
+        return (collection is not None and self._symbol_writable_scope(collection)
+                and self._symbol_writable_ref(ref))
+
     def _prompt_ref(self, alias, name, mutable=False):
         if self._bot_prompt(alias):
             from system.lib.contracts.symbol_syntax import system_prompt_reference
-            if type(name) is not str:
-                raise ValueError("Invalid system prompt name")
-            if name.startswith(("#", "$")):
-                collection = self.chats[alias].get("prompt_collection")
-                ref = system_prompt_reference(name, collection)
-                if mutable and (ref.startswith("#P:system:") or not (
-                        ref.startswith("#P:bot:systemp:") or collection and ref.startswith(collection + ":")
-                        and (collection.startswith("#P:") or collection.startswith("$") and collection.split(":")[0] != "$Q"))):
-                    raise ValueError("Read-only prompt collection")
-                return ref
-            if name.startswith("system:"):
-                if mutable:
-                    raise ValueError("Read-only system prompt")
-                root, name = "#P:system:bot:systemp", name[7:]
-            else:
-                root = "#P:bot:systemp"
-                if name.startswith("user:"):
-                    name = name[5:]
-            if not is_hierarchical_name(name):
-                raise ValueError("Invalid system prompt name")
-            return root + ":" + name
-        scope = self.chats[alias].get("prompt_scope")
-        if not scope:
-            raise ValueError("Unselected prompt editor")
-        if name == "system.development" and not mutable:
-            return "#P:system:development"
-        if not is_hierarchical_name(name):
-            raise ValueError("Invalid owned prompt name")
-        return scope + ":" + name
-
-    def _prompt_readonly(self, alias, name):
-        try:
-            self._prompt_ref(alias, name, mutable=True)
-            return False
-        except ValueError:
-            return True
+            try:
+                ref = system_prompt_reference(name, self.chats[alias].get("prompt_collection"))
+                if not ref:
+                    raise ValueError("Empty prompt reference")
+            except ValueError:
+                self.errors.fail("PROMPT_NAME", "Select an exact prompt symbol in the admitted collection", "WEBENGINE")
+        else:
+            scope = self.chats[alias].get("prompt_scope")
+            if name == "#P:system:development" and not mutable:
+                return name
+            if (not scope or type(name) is not str or not name.startswith(scope + ":")
+                    or not is_hierarchical_name(name[len(scope) + 1:])):
+                self.errors.fail("PROMPT_NAME", "Select an exact prompt symbol in the owned collection", "WEBENGINE")
+            ref = name
+        if mutable and not self._prompt_writable(alias, ref):
+            self.errors.fail("PROMPT_READ_ONLY", "Selected prompt is read-only or has a separate owner", "WEBENGINE")
+        return ref
 
     def _prompt_names(self, alias):
         if self._bot_prompt(alias):
-            collection = self.chats[alias].get("prompt_collection")
-            refs = prompt_inventory(self.restricted, collection)
-            return [("system:" + ref[len("#P:system:bot:systemp:"):] if ref.startswith("#P:system:bot:systemp:")
-                     else "user:" + ref[len("#P:bot:systemp:"):] if ref.startswith("#P:bot:systemp:")
-                     else ref) for ref in refs]
-        else:
-            scopes = ((self.chats[alias]["prompt_scope"], ""),)
-        names = []
-        for scope, label in scopes:
-            refs = self.restricted("ls " + scope + "*").require_success().value
-            prefix = scope + ":"
-            names.extend(label + ref[len(prefix):] for ref in refs
-                         if type(ref) is str and ref.startswith(prefix)
-                         and is_hierarchical_name(ref[len(prefix):]))
-        return names
+            return prompt_inventory(self.restricted, self.chats[alias].get("prompt_collection"))
+        scope = self.chats[alias]["prompt_scope"]
+        prefix = scope + ":"
+        return [ref for ref in self.restricted("ls " + scope + "*").require_success().value
+                if type(ref) is str and ref.startswith(prefix)
+                and is_hierarchical_name(ref[len(prefix):])]
+
+    def _prompt_roots(self, alias):
+        if self._bot_prompt(alias):
+            from system.lib.contracts.symbol_syntax import system_prompt_roots
+            return system_prompt_roots(self.chats[alias].get("prompt_collection"))
+        return (self.chats[alias]["prompt_scope"],)
 
     def _definition_allowed(self, alias, mode):
         return (self.definitions_enabled and mode in ("tool", "mcp")
@@ -501,19 +493,22 @@ class SiteProjection:
                     and not head.startswith("$system."))
         return True
 
+    @classmethod
+    def _symbol_writable_ref(cls, ref):
+        return cls._symbol_writable_scope(ref) and not (
+            ref.startswith("$") and ref.split(":")[-1] in ("model", "input"))
+
     def _symbol_write(self, address, operation, value):
         root = self.symbols[address.split(":")[-2]]
         keys = {"name", "expected", "present"} | ({"value"} if operation == "symbol_save" else set())
         if type(value) is not dict or set(value) != keys or type(value["present"]) is not bool:
             raise ValueError("Invalid selected symbol mutation")
         ref = value["name"]
-        if (not self._symbol_writable_scope(root) or not self._symbol_writable_scope(ref)
+        if (not self._symbol_writable_scope(root) or not self._symbol_writable_ref(ref)
                 or not (ref == root or not root.startswith("&") and ref.startswith(root + ":"))):
             raise ValueError("Unselected writable symbol")
         # Model/input and installed routine references retain their existing
         # dedicated owners; generic data selection is not a grant to replace them.
-        if ref.startswith("$") and ref.split(":")[-1] in ("model", "input"):
-            raise ValueError("Selected symbol has a separate owner")
         if ref.startswith("&"):
             installed = self.restricted("get $system.install:modules")
             if installed.is_failure():
@@ -701,18 +696,15 @@ class SiteProjection:
             if not self.provider_specs or provider not in self.provider_specs:
                 raise ValueError("Unselected provider alias")
             return success(self._model_catalog(provider) if operation.startswith("catalog-") else self._models(provider))
-        if operation.startswith(("prompt-", "prompt_read-")):
+        if operation.startswith("prompt_read-"):
             alias, _ = self._select(address, "?REST:panel:", (operation,))
-            if operation.startswith("prompt_read-"):
-                try:
-                    key = operation[len("prompt_read-"):]
-                    name = bytes.fromhex(key).decode("ascii")
-                    if name.encode("ascii").hex() != key:
-                        raise ValueError("Noncanonical prompt key")
-                except (ValueError, UnicodeError):
-                    raise ValueError("Invalid prompt key")
-            else:
-                name = operation[7:]
+            try:
+                key = operation[len("prompt_read-"):]
+                name = bytes.fromhex(key).decode("ascii")
+                if name.encode("ascii").hex() != key:
+                    raise ValueError("Noncanonical prompt key")
+            except (ValueError, UnicodeError):
+                self.errors.fail("PROMPT_NAME", "Invalid prompt symbol encoding", "WEBENGINE")
             return self.restricted("cat " + self._prompt_ref(alias, name))
         alias, operation = self._select(address, "?REST:panel:", ("history", "status", "context", "prompts", "model", "providers"))
         if operation == "providers":
@@ -748,13 +740,18 @@ class SiteProjection:
                       and selection.error.record["code"] == "STATE_MISSING"
                       else selection.require_success().value)
             names = self._prompt_names(alias)
-            system = self.restricted("get #P:system:development")
-            if not self._bot_prompt(alias) and not system.is_failure():
-                names.insert(0, "system.development")
-            return success({"names": names, "active": next((name for name in names
-                            if self._prompt_ref(alias, name) == active), ""),
-                            "collection": chat.get("prompt_collection"),
-                            "read_only": [name for name in names if self._prompt_readonly(alias, name)]})
+            if not self._bot_prompt(alias):
+                system = self.restricted("get #P:system:development")
+                if not system.is_failure():
+                    names.insert(0, "#P:system:development")
+            roots = self._prompt_roots(alias)
+            collection = chat.get("prompt_collection")
+            default = collection or ("#P:bot:systemp" if self._bot_prompt(alias) else roots[0])
+            return success({"names": names, "active": active if active in names else "",
+                            "collection": collection, "roots": list(roots),
+                            "write_root": default if self._prompt_writable(alias, default + ":entry") else None,
+                            "writable_roots": [root for root in roots if self._prompt_writable(alias, root + ":entry")],
+                            "read_only": [name for name in names if not self._prompt_writable(alias, name)]})
         if operation == "status":
             return success(self._status(alias))
         if operation == "context":
@@ -868,7 +865,10 @@ class SiteProjection:
                 if value == "":
                     updated.pop("prompt_collection", None)
                 else:
-                    collection = prompt_collection(value)
+                    try:
+                        collection = prompt_collection(value)
+                    except ValueError:
+                        self.errors.fail("PROMPT_COLLECTION", "Select a named # or $ collection", "WEBENGINE")
                     self.restricted("ls " + collection + "*").require_success()
                     updated["prompt_collection"] = collection
                 return self.execute("set " + root + " " + json.dumps(updated, ensure_ascii=True))
@@ -881,20 +881,19 @@ class SiteProjection:
                 if (type(value) is not dict or set(value) != {"name", "text"}
                         or type(value["text"]) is not str or (not self._bot_prompt(alias) and not value["text"].strip())
                         or len(value["text"].encode("utf-8")) > 32768):
-                    raise ValueError("Invalid prompt text")
+                    self.errors.fail("PROMPT_TEXT", "Prompt must be text of at most 32768 UTF-8 bytes", "WEBENGINE")
                 ref = self._prompt_ref(alias, value["name"], mutable=True)
-                previous = self.restricted("get " + ref)
-                if previous.is_failure():
-                    if previous.error.record["code"] != "STATE_MISSING":
-                        previous.require_success()
-                elif type(previous.value) is not str:
-                    raise ValueError("Selected prompt is not text")
+                # A new item is not an error: inspect the exact inventory
+                # before reading an existing text value.
+                refs = self.restricted("ls " + ref + "*").require_success().value
+                if ref in refs and type(self.restricted("get " + ref).require_success().value) is not str:
+                    self.errors.fail("PROMPT_TEXT", "Selected symbol is not text", "WEBENGINE")
                 return self.execute("set " + ref + " " + json.dumps(value["text"], ensure_ascii=True))
             ref = self._prompt_ref(alias, value, mutable=True)
             if type(self.restricted("get " + ref).require_success().value) is not str:
-                raise ValueError("Selected prompt is not text")
+                self.errors.fail("PROMPT_TEXT", "Selected symbol is not text", "WEBENGINE")
             if self.restricted("get " + chat["prompt_selection"]).require_success().value == ref:
-                raise ValueError("Unbind active prompt before deleting")
+                self.errors.fail("PROMPT_BOUND", "Unbind active prompt before deleting", "WEBENGINE")
             return self.execute("delete " + ref)
         self._cs_trace = None
         pending = self._submit_cs(alias, value, chat_only=True)

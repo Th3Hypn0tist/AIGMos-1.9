@@ -180,9 +180,10 @@ export function mountDefinitionEditor(host, options) {
     navigation.select(entries.has(current)?current:null);
   }
   function checkedName(){
-    const value=dynamic?name.value.trim():fixed;
+    const raw=dynamic?name.value.trim():fixed;
+    const value=dynamic&&options.normalizeName?options.normalizeName(raw):raw;
     if(dynamic&&!entries.has(value)&&!(options.validateName??(id=>/^[A-Za-z0-9_-]{1,64}$/.test(id)))(value))
-      throw Error('Invalid definition name');
+      throw Error(options.invalidName??'Invalid definition name');
     return value;
   }
   async function open(){

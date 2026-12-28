@@ -272,25 +272,40 @@ function mountQueueAliases(slot,request){
 }
 
 function mountPromptEditor(slot,request){
-  let active='',collection='';
+  let active='',collection='',writeRoot=null,writableRoots=[];
   const gui=createWebGUI({document,theme:null}),scope=gui.h('input'),apply=gui.button('Use collection',{className:'wg-button'});
   scope.className='wg-input';scope.placeholder='#P:custom or $custom';scope.setAttribute('aria-label','Prompt collection');
   const row=gui.h('div');row.className='wg-definition-heading';row.append(scope,apply);
   const activeLabel=document.createElement('p');slot.append(row,activeLabel);
+  const segment=part=>/^[A-Za-z0-9_-]{1,64}$/.test(part);
+  const validLeaf=(root,name)=>{
+    if(!name.startsWith(root+':'))return false;
+    const leaf=name.slice(root.length+1),parts=leaf.split(':');
+    return leaf.length<=256&&parts.every(segment)&&(root.startsWith('#')||parts.length===1);
+  };
+  async function change(operation,value){
+    const result=await request(operation,value);
+    document.dispatchEvent(new Event('aigmos-prompts-changed'));
+    return result;
+  }
   const editor=mountDefinitionEditor(slot,{
-    title:'System prompts',format:value=>value,parse:text=>text,hierarchy:true,maxName:256,
-    newName:()=>collection?collection+':':'',
-    validateName:name=>name.length<=256&&name.replace(/^[#$]/,'').split(':').every(part=>/^[A-Za-z0-9_-]{1,64}$/.test(part)),
-    list:async()=>{const data=await request('prompts');active=data.active;collection=data.collection??'';scope.value=collection;
+    title:'System prompts',format:value=>value,parse:text=>text,hierarchy:true,maxName:512,
+    newName:()=>writeRoot?writeRoot+':':'',
+    normalizeName:name=>writeRoot&&name&&!/^[#$]/.test(name)?writeRoot+':'+name:name,
+    validateName:name=>writableRoots.some(root=>validLeaf(root,name))&&!/^#P:system(?::|$)/i.test(name)
+      &&!(name.startsWith('$')&&['model','input'].includes(name.split(':').at(-1))),
+    invalidName:'Use a text symbol in the selected writable collection (one name for a $ list).',
+    list:async()=>{const data=await request('prompts');active=data.active;collection=data.collection??'';
+      writeRoot=data.write_root;writableRoots=data.writable_roots;scope.value=collection;
       activeLabel.textContent='Active: '+(active||'none');
       return data.names.map(name=>({name,read_only:data.read_only.includes(name)}));},
     initial:()=>active,read:(name,row)=>row?request('prompt_read-'+Array.from(name,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('')):'',
-    save:(name,text)=>request('prompt_save',{name,text}),
-    remove:name=>request('prompt_delete',name),
-    actions:[{label:'Bind to chat',run:name=>request('prompt_bind',name)},
-             {label:'Unbind',global:true,run:()=>request('prompt_bind','')}]
+    save:(name,text)=>change('prompt_save',{name,text}),
+    remove:name=>change('prompt_delete',name),
+    actions:[{label:'Bind to chat',run:name=>change('prompt_bind',name)},
+             {label:'Unbind',global:true,run:()=>change('prompt_bind','')}]
   });
-  apply.onclick=()=>editor.changeCollection(()=>request('prompt_collection',scope.value.trim()));
+  apply.onclick=()=>editor.changeCollection(()=>change('prompt_collection',scope.value.trim()));
 }
 
 function appendInline(host,content){
@@ -592,6 +607,7 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
         picker.value=data.active;picker.disabled=false;
       }catch(error){capture(error,'SITE projector');status.textContent=error.message;}}
       refreshPrompt();
+      document.addEventListener('aigmos-prompts-changed',refreshPrompt);
       picker.onchange=async()=>{if(working)return;picker.disabled=true;send.disabled=true;run.disabled=true;
         try{await request('prompt_bind',picker.value);}catch(error){capture(error,'SITE projector');status.textContent=error.message;}
         finally{await refreshPrompt();send.disabled=false;run.disabled=false;}};

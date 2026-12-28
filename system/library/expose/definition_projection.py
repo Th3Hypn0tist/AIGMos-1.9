@@ -172,11 +172,9 @@ def prompt_inventory(restricted, collection=None):
                 system_prompt_reference(ref, collection)
             except ValueError:
                 continue
-            if root == collection:
-                outcome = restricted("get " + ref)
-                if outcome.is_failure() or type(outcome.value) is not str:
-                    continue
-            result.add(ref)
+            outcome = restricted("get " + ref).require_success()
+            if type(outcome.value) is str:
+                result.add(ref)
     return sorted(result)
 
 
