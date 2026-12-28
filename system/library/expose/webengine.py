@@ -38,6 +38,7 @@ _INDEX = b"""<!doctype html>
 <html lang="en" data-theme="dark"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AIGMos WebEngine</title><link rel="stylesheet" href="/style/style.css">
+<script type="module" src="/lib/webengine/diagnostics.js"></script>
 <script type="module" src="/lib/webengine/front.js"></script>
 </head><body class="we-shell"><main class="we-main"><div class="we-page">
 <h1>AIGMos WebEngine</h1><p id="engine-status" role="status">Loading WebEngine...</p>
@@ -50,7 +51,7 @@ document.getElementById('engine-status').textContent =
 
 
 
-def public_assets(source_root, selected_pages=None, site=None, *, projectors=None, package_style=None):
+def public_assets(source_root, selected_pages=None, site=None, *, projectors=None, package_style=None, diagnostics=False):
     """Compose the public library and explicitly selected MetaModule assets.
 
     selected_pages and site are trusted build/host input, not a dynamic
@@ -71,13 +72,15 @@ def public_assets(source_root, selected_pages=None, site=None, *, projectors=Non
                 assets[prefix + name] = (mime, stream.read(MAX_ASSET_BYTES + 1))
     with (Path(source_root) / "system/library/web/definition_editor.js").open("rb") as stream:
         assets["/lib/webengine/definition-editor.js"] = (_JS, stream.read(MAX_ASSET_BYTES + 1))
+    with (Path(source_root) / "system/library/web/diagnostics.js").open("rb") as stream:
+        assets["/lib/webengine/diagnostics.js"] = (_JS, stream.read(MAX_ASSET_BYTES + 1))
     if selected_pages is not None:
         for path, row in validate_public_assets(selected_pages).items():
             if path != "/" and (path in assets or path.startswith(("/lib/", "/style/"))):
                 raise ValueError("Reserved WebEngine public route")
             assets[path] = row
     if site is not None:
-        for path, row in site_assets(site, projectors=projectors, package_style=package_style).items():
+        for path, row in site_assets(site, projectors=projectors, package_style=package_style, diagnostics=diagnostics).items():
             if path != "/" and path in assets:
                 raise ValueError("Conflicting selected SITE route")
             assets[path] = row
@@ -90,6 +93,7 @@ _SITE_INDEX = b"""<!doctype html>
 <html lang="en" data-theme="dark"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AIGMos WebEngine</title><link rel="stylesheet" href="/style/style.css">
+<script type="module" src="/lib/webengine/diagnostics.js"></script>
 <script type="module" src="/lib/webengine/site-front.js"></script>
 </head><body><main id="site" role="status">Loading SITE...</main></body></html>"""
 _SITE_FRONT = b"""import { createSiteTreeIndex, resolveSiteNodeByPath } from './core/site-tree.js';
@@ -97,6 +101,7 @@ import { createWebEngineShell } from './core/composition.js';
 import { mountPanelLayout, normalizePanelLayout } from './core/panel-layout.js';
 import snapshot from './site-data.js';
 import { mountSiteProjector } from './site-projectors.js';
+import { capture } from './diagnostics.js';
 
 const host = document.getElementById('site');
 try {
@@ -149,7 +154,8 @@ try {
   mountPage(composition.page,path,true);
   document.title = node.label;
   host.replaceWith(composition.root);
-} catch {
+} catch (error) {
+  capture(error, 'SITE bootstrap');
   host.textContent = 'Published SITE unavailable';
 }
 """
@@ -157,6 +163,7 @@ try {
 
 _SITE_PROJECTORS = br"""import { mountDefinitionEditor, commandArguments } from './definition-editor.js';
 import { createWebGUI } from '/lib/webgui/webgui.js';
+import { capture, requestJSON } from './diagnostics.js';
 
 function mountScopedEditor(slot,request,mode,commandChoices=false){
   const title=mode==='tool'?'Tool Editor':'MCP Editor';
@@ -195,7 +202,7 @@ function mountProviderEditor(slot,request,before=null){
         rows=await request('providers');
         aliases.replaceChildren(new Option('New alias',''),...rows.map(row=>new Option(row.alias+' :'+row.port,row.alias)));
         fill();note.textContent='Endpoint edits are offline owner operations. Stop AIGMos before applying.';
-      }catch(error){note.textContent=error.message;}
+      }catch(error){capture(error,'SITE projector');note.textContent=error.message;}
     };
     aliases.onchange=fill;
     prepare.onclick=()=>{
@@ -233,7 +240,7 @@ function mountQueueAliases(slot,request){
       if(names.includes(wanted))models.value=wanted;
       ready=names.length>0;
       status.textContent=ready?'Stop AIGMos before applying the owner command. Chat history is not modified.':'No installed model';
-    }catch(error){if(sequence===generation)status.textContent=error.message;}
+    }catch(error){capture(error,'SITE projector');if(sequence===generation)status.textContent=error.message;}
     finally{if(sequence===generation){models.disabled=false;prepare.disabled=!ready;}}
   }
   async function fill(){
@@ -261,7 +268,7 @@ function mountQueueAliases(slot,request){
     pick.replaceChildren(new Option('New alias',''),...rows.map(row=>new Option(row.alias,row.alias)));
     providers.replaceChildren(...endpoints.map(row=>new Option(row.alias,row.alias)));
     pick.value='default';await fill();
-  }catch(error){status.textContent=error.message;}})();
+  }catch(error){capture(error,'SITE projector');status.textContent=error.message;}})();
 }
 
 function mountPromptEditor(slot,request){
@@ -392,15 +399,13 @@ function mountChatExport(slot,request){
       const link=document.createElement('a');link.href=url;link.download='chat-history.'+data.ext;
       document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
       status.textContent='Export prepared.';
-    }catch(error){status.textContent=error.message;}finally{button.disabled=false;}
+    }catch(error){capture(error,'SITE projector');status.textContent=error.message;}finally{button.disabled=false;}
   };
 }
 
 async function siteRequest(route,operation,value){
   const options=value===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)};
-  const reply=await fetch('/rest/panel/'+route+'/'+operation, options);
-  if(!reply.ok)throw Error('Request rejected ('+reply.status+')');
-  return reply.status===204?null:reply.json();
+  return requestJSON('/rest/panel/'+route+'/'+operation, options);
 }
 export function mountSiteProjector(slot, spec, resolveProjector) {
   const selected=new URLSearchParams(location.hash.slice(1)).get('chat');
@@ -409,7 +414,7 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
   if(spec.kind==='button'){
     const gui=createWebGUI({document,theme:null}),button=gui.button(spec.label,{className:'wg-button'});
     slot.classList.add('wg-popup-trigger');slot.append(button);
-    gui.bindPopup(button,{host:slot,title:spec.label,mount:content=>{
+    gui.bindPopup(button,{host:slot,title:spec.label,onError:error=>capture(error,'SITE popup'),mount:content=>{
       const target=resolveProjector?.(spec.popup.page,spec.popup.panel);
       if(!target)throw Error('Not available');
       if(target.kind==='popup_page')target.mount(content);
@@ -433,7 +438,7 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
       for(const row of rows){const a=document.createElement('a');a.textContent=row.label;a.className='wg-nav-link';
         a.href=row.id?'/#chat='+encodeURIComponent(row.id):'/';if(row.id)a.onclick=event=>{event.preventDefault();location.hash='chat='+encodeURIComponent(row.id);location.reload();};if(row.active)a.setAttribute('aria-current','page');list.append(a);}
       note.textContent='';
-    }catch(e){if(solo)cell.classList.remove('we-pane-collapsed');note.textContent=e.message;}finally{busy=false;}}
+    }catch(e){capture(e,'SITE projector');if(solo)cell.classList.remove('we-pane-collapsed');note.textContent=e.message;}finally{busy=false;}}
     refresh();if(spec.instance_selection)setInterval(refresh,1000);
     return true;
   }
@@ -444,7 +449,7 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
     async function refresh(){if(busy)return;busy=true;try{const info=await request('context'),m=info.measurement;
       meter.hidden=!m;if(m){meter.max=m.capacity;meter.value=m.used;}
       label.textContent=m?m.used+' / '+m.capacity+' tokens'+(Number.isFinite(m.tokens_per_second)?' | '+m.tokens_per_second.toFixed(1)+' tok/s':'')+(info.stale?' (previous turn)':''):'Context: unknown'+(info.capacity?' / '+info.capacity:'');
-    }catch(e){label.textContent=e.message;meter.hidden=true;}finally{busy=false;}}
+    }catch(e){capture(e,'SITE projector');label.textContent=e.message;meter.hidden=true;}finally{busy=false;}}
     refresh();setInterval(refresh,1000);return true;
   }
   if(spec.kind==='tool_editor'||spec.kind==='mcp_editor'){
@@ -551,7 +556,7 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
         }
         if(frame)refreshLive(frame);
         view.scrollTop=atEnd?view.scrollHeight:scrollTop;
-      }catch(error){history.replaceChildren(document.createTextNode(error.message));last='';pending.replaceChildren();lastPrompt=null;answer.replaceChildren();lastAnswer='';}
+      }catch(error){capture(error,'SITE projector');history.replaceChildren(document.createTextNode(error.message));last='';pending.replaceChildren();lastPrompt=null;answer.replaceChildren();lastAnswer='';}
       finally{busy=false;if(again){again=false;refresh();}}
     }
     if(spec.live)document.addEventListener('aigmos-chat-admitted',refresh);
@@ -573,10 +578,10 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
       async function refreshPrompt(){try{const data=await request('prompts');
         picker.replaceChildren(new Option('No system prompt',''),...data.names.map(name=>new Option(name,name)));
         picker.value=data.active;picker.disabled=false;
-      }catch(error){status.textContent=error.message;}}
+      }catch(error){capture(error,'SITE projector');status.textContent=error.message;}}
       refreshPrompt();
       picker.onchange=async()=>{if(working)return;picker.disabled=true;send.disabled=true;run.disabled=true;
-        try{await request('prompt_bind',picker.value);}catch(error){status.textContent=error.message;}
+        try{await request('prompt_bind',picker.value);}catch(error){capture(error,'SITE projector');status.textContent=error.message;}
         finally{await refreshPrompt();send.disabled=false;run.disabled=false;}};
     }
     bar.append(send);if(spec.chat)bar.append(run);
@@ -590,7 +595,7 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
         const data=await request('routine_trace');
         tracePending=data.pending;traceButton.hidden=!data.commands.length;
         traceText.textContent=data.commands.join('\n');
-      }catch(error){tracePending=false;traceText.textContent=error.message;}
+      }catch(error){capture(error,'SITE projector');tracePending=false;traceText.textContent=error.message;}
       finally{traceBusy=false;}
     }
     const tracePopup=gui.bindPopup(traceButton,{host:slot,title:'Routine trace',mount:content=>content.append(traceText),onOpen:refreshTrace});
@@ -598,7 +603,7 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
     async function poll(){if(polling||!spec.chat)return;polling=true;try{
       const state=await request('status');
       if(!working&&typeof state==='string'&&state!=='ready'&&status.dataset.turn==='true')status.textContent=state;
-    }catch(error){if(status.dataset.turn==='true')status.textContent=error.message;}finally{polling=false;}}
+    }catch(error){capture(error,'SITE projector');if(status.dataset.turn==='true')status.textContent=error.message;}finally{polling=false;}}
     async function submit(human){
       if(working||!input.value.trim())return;working=true;send.disabled=true;run.disabled=true;
       if(picker)picker.disabled=true;status.dataset.turn='false';
@@ -606,7 +611,7 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
         if(spec.chat&&!human){await request('send',input.value);status.dataset.turn='true';status.textContent='pending';document.dispatchEvent(new Event('aigmos-chat-admitted'));}
         else {const result=await request('execute',{command:input.value});status.textContent=typeof result==='string'?result:JSON.stringify(result,null,2);}
         input.value='';
-      }catch(error){status.textContent=error.message;}
+      }catch(error){capture(error,'SITE projector');status.textContent=error.message;}
       finally{working=false;send.disabled=false;run.disabled=false;if(picker)picker.disabled=false;}
       refreshTrace();if(!human)poll();
     }
@@ -671,10 +676,10 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
       if(data.active&&!data.routines.includes(data.active))routine.append(new Option(data.active+' (missing)',data.active));
       routine.value=data.active;routineSave.disabled=false;
       routineNote.textContent='The parent routine must end with the selected chat Q command.';
-    }catch(error){routineNote.textContent=error.message;}}
+    }catch(error){capture(error,'SITE projector');routineNote.textContent=error.message;}}
     routineSave.onclick=async()=>{routineSave.disabled=true;try{
       await request('routine_selection',routine.value);routineNote.textContent='Selected for the next message.';
-    }catch(error){routineNote.textContent=error.message;}finally{routineSave.disabled=false;}};
+    }catch(error){capture(error,'SITE projector');routineNote.textContent=error.message;}finally{routineSave.disabled=false;}};
     readRoutine();
     const box=document.createElement('details'),title=document.createElement('summary'),note=document.createElement('p'),save=document.createElement('button');
     box.className='wg-settings-section';box.open=true;title.textContent='Chat streams';box.append(title);
@@ -691,11 +696,11 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
     save.className='wg-button';save.textContent='Apply chat stream settings';save.disabled=true;note.setAttribute('role','status');box.append(save,note);settings.append(box);
     async function readStreams(){try{const data=await request('stream_settings');for(const [key,control] of Object.entries(fields)){
       if(control.type==='checkbox')control.checked=data[key]===true;else control.value=data[key];}save.disabled=false;
-      }catch(error){note.textContent=error.message;}}
+      }catch(error){capture(error,'SITE projector');note.textContent=error.message;}}
     save.onclick=async()=>{save.disabled=true;try{
       await request('stream_settings',Object.fromEntries(Object.entries(fields).map(([key,control])=>[key,control.type==='checkbox'?control.checked:control.value])));
       note.textContent='Saved for this chat.';document.dispatchEvent(new Event('aigmos-chat-admitted'));
-    }catch(error){note.textContent=error.message;}finally{save.disabled=false;}};
+    }catch(error){capture(error,'SITE projector');note.textContent=error.message;}finally{save.disabled=false;}};
     readStreams();
   }
   if(spec.model_selector){
@@ -771,7 +776,7 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
         showSelected(data);provider.replaceChildren(...data.providers.map(alias=>new Option(alias,alias)));
         provider.value=data.provider;rows=data.catalog;
         note.textContent=data.inventory_available?(rows.some(row=>row.name===data.model)?'':'Active model not installed'):'Provider inventory unavailable';
-      }catch(error){rows=[];note.textContent=error.message;}
+      }catch(error){capture(error,'SITE projector');rows=[];note.textContent=error.message;}
       finally{setWorking(false);}
     }
     box.ontoggle=()=>{if(box.open)readModels();};
@@ -780,7 +785,7 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
       if(working)return;
       rows=[];setWorking(true);note.textContent='Reading installed models...';
       try{rows=await request('catalog-'+provider.value);note.textContent='';}
-      catch(error){note.textContent=error.message;}
+      catch(error){capture(error,'SITE projector');note.textContent=error.message;}
       finally{setWorking(false);}
     };
     async function selectModel(alias,model,capacity,max,message,close){
@@ -805,7 +810,7 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
         meter.hidden=true;context.textContent='Context: unknown';
         message.textContent='Selected for next turn; history retained.';
         if(close)box.open=false;
-      }catch(error){message.textContent=error.message;}
+      }catch(error){capture(error,'SITE projector');message.textContent=error.message;}
       finally{modelChanging=false;setWorking(false);await refresh();}
     }
     apply.onclick=()=>{if(selected)selectModel(selected.provider,selected.model,Number(ctx.value),Number(budget.value),optionNote,false);};
@@ -842,14 +847,14 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
       }
       status.textContent=state;
       send.disabled=(!spec.instance_selection&&state==='pending')||modelChanging;
-    }catch(error){status.textContent=error.message; send.disabled=true;}
+    }catch(error){capture(error,'SITE projector');status.textContent=error.message; send.disabled=true;}
     finally{loading=false;}
   }
   send.onclick=async()=>{
     if(busy||modelChanging||!input.value.trim())return;
     busy=true; send.disabled=true; status.textContent='Sending...';
     try{await request('send',input.value); input.value='';}
-    catch(error){status.textContent=error.message;}
+    catch(error){capture(error,'SITE projector');status.textContent=error.message;}
     finally{busy=false;await refresh();}
   };
   input.onkeydown=event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();if(!send.disabled)send.click();}};
@@ -858,7 +863,7 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
 """
 
 
-def site_assets(site, *, projectors=None, package_style=None):
+def site_assets(site, *, projectors=None, package_style=None, diagnostics=False):
     """Serialize a trusted public projection; not raw templates or STATE."""
     if type(site) is not dict or set(site) != {"tree", "layouts"}:
         raise ValueError("Invalid public SITE projection")
@@ -884,6 +889,9 @@ def site_assets(site, *, projectors=None, package_style=None):
     payload = json.dumps(dict(site, projectors=projectors or {}), ensure_ascii=True, allow_nan=False, separators=(",", ":"))
     data = ("export default JSON.parse(" + json.dumps(payload) + ");\n").encode("ascii")
     shell = _SITE_INDEX
+    if diagnostics is True:
+        shell = shell.replace(b'src="/lib/webengine/diagnostics.js"',
+                              b'src="/lib/webengine/diagnostics.js" data-backend-errors="true"', 1)
     style_assets = {}
     if package_style is not None:
         module, css = package_style

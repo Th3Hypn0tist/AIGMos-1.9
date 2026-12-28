@@ -325,6 +325,7 @@
     "views/tool_editor/view.tmpl",
     "web/authoring.css",
     "web/authoring.js",
-    "web/definition_editor.js"
+    "web/definition_editor.js",
+    "web/diagnostics.js"
   ]
 }

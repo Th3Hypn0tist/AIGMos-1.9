@@ -36,12 +36,33 @@ _DEFAULTS = {"routine": "", "prompt": "", "tool": {}, "mcp": {"endpoint":"http:/
 _HTML = b"""<!doctype html><html lang="en" data-theme="dark"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AIGMos Studio</title><link rel="stylesheet" href="/style/style.css">
-<link rel="stylesheet" href="/authoring.css"><link rel="stylesheet" href="/authoring-overrides.css"><script type="module" src="/authoring.js"></script>
+<link rel="stylesheet" href="/authoring.css"><link rel="stylesheet" href="/authoring-overrides.css"><script type="module" src="/lib/webengine/diagnostics.js" data-backend-errors="true"></script><script type="module" src="/authoring.js"></script>
 </head><body><main id="app"></main></body></html>"""
 
 
 def _encode(value):
     return json.dumps(value, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
+
+
+def error_report(errors):
+    """Bounded read-only projection of the existing BOOT ErrorSystem buffer."""
+    source = errors.snapshot()
+    records, used = [], 0
+    for row in reversed(source[-200:]):
+        # Original diagnostic records already contain redacted CS context.
+        # Large records are shortened only in this detached projection.
+        if len(_encode(row)) > 65536:
+            message = str(row.get("message", ""))
+            row = {"code": row.get("code"), "source": row.get("source"),
+                   "message": message[:12000] + "\n[... report shortened ...]\n" + message[-12000:],
+                   "truncated": True}
+        size = len(_encode(row))
+        if used + size > 1048576:
+            break
+        records.append(row)
+        used += size
+    return success({"records": list(reversed(records)), "total": len(source),
+                    "omitted": len(source) - len(records)})
 
 
 def routine_name(name):
@@ -327,6 +348,8 @@ class DefinitionProjection:
         return routine_value(self.execute, value)
 
     def read(self, address):
+        if address == "?REST:diagnostics:errors":
+            return error_report(self.errors)
         if address.endswith(":system-prompts") and ":item-" in address:
             spec, name = self._collection(address[:-15], "?REST:document:")
             if spec["mode"] != "chat" or self.chat_target != "#BOT" or name is None:

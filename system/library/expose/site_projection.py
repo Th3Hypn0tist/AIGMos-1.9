@@ -13,7 +13,7 @@ import json
 import hashlib
 from system.hc.cs.outcome import PendingOutcome, success
 from system.hc.cs.parser import is_hierarchical_name
-from system.library.expose.definition_projection import routine_inventory, routine_name, routine_value, tool_template, prompt_inventory
+from system.library.expose.definition_projection import routine_inventory, routine_name, routine_value, tool_template, prompt_inventory, error_report
 from system.library.expose.rest import Rest
 from system.library.expose.rest_http_cp import ShareableRESTBinding
 
@@ -191,7 +191,7 @@ class SiteProjection:
         self.routes = routes
         self.symbols = {route: value for route, value in symbols.items() if route in admitted}
         self.selectable_routes = selectable.intersection(admitted)
-        return self.assets(site, projectors)
+        return self.assets(site, projectors, diagnostics=self.binding.declared_endpoint().get("visibility") == "local")
 
     def _select(self, address, prefix, operations):
         if address.startswith(prefix):
@@ -551,6 +551,10 @@ class SiteProjection:
         return result
 
     def read(self, address):
+        if address == "?REST:diagnostics:errors":
+            if self.binding.declared_endpoint().get("visibility") != "local":
+                self.errors.fail("EXP_MISSING", "Unselected diagnostic projection", "WEBENGINE")
+            return error_report(self.errors)
         operation = address.rsplit(":", 1)[-1]
         if operation == "symbol_items" or operation.startswith("symbol_read-"):
             self._select(address, "?REST:panel:", (operation,))

@@ -2764,7 +2764,7 @@ def test_metamodule_chat_composition():
                              ("tool_editor","tool",{"alias":"default"}),
                              ("button","actions",{"label":"Tools","popup":"/#tool"}),
                              ("chat_export","export",{"alias":"default"})]}),
-        lambda site, projectors: projectors,
+        lambda site, projectors, **options: projectors,
         {"default":{"label":"Jeeves","tool_scope":"#T:jeeves_chat","mcp_scope":"#MCP:jeeves_chat"}},
         {}, {"public":{"bind_ip":"0.0.0.0","scheme":"https","host":"example.test"}},
         definitions_enabled=True)
@@ -2777,6 +2777,8 @@ def test_metamodule_chat_composition():
     check(public_mapping.handle("GET", "/rest/panel/0/tools")[0] != 200 and
           public_mapping.handle("POST", "/rest/panel/0/mcp_discover", b'"fs"', "application/json")[0] != 200
           and not operations, "Public authoring invoked CS")
+    check(public_mapping.handle("GET", "/rest/diagnostics/errors")[0] != 200,
+          "Public SITE disclosed BOOT diagnostics")
     from system.hc.cs.outcome import success
     reads = []
     def selected_history(line):
@@ -2788,7 +2790,7 @@ def test_metamodule_chat_composition():
                              ("chat_export","export",{"alias":"other"}),
                              ("prompt_editor","p",{"alias":"default"}),
                              ("tool_editor","t",{"alias":"other"})]}),
-        lambda site, projectors: projectors,
+        lambda site, projectors, **options: projectors,
         {"default":{"label":"First","history":"$Q:first:history","prompt_scope":"#P:first"},
          "other":{"label":"Second","history":"$Q:second:history","tool_scope":"#T:second"}},
         {}, definitions_enabled=True)
@@ -2797,6 +2799,20 @@ def test_metamodule_chat_composition():
           and selected["two"]["popup"] == {"page":"/","panel":"t"},
           "Explicit popup destination")
     mapping = independent.binding._mapping
+    from system.lib.contracts.errors import Error
+    try:
+        independent.errors.fail("FIXTURE_DIAGNOSTIC", "Fixture diagnostic", "TEST")
+    except Error:
+        pass
+    before = independent.errors.snapshot()
+    code, payload = mapping.handle("GET", "/rest/diagnostics/errors")
+    report = json.loads(payload)
+    check(code == 200 and report["records"] == before and report["omitted"] == 0,
+          "Local diagnostics did not project original error buffer")
+    check(independent.errors.snapshot() == before and not reads,
+          "Reading diagnostics changed error buffer or invoked CS")
+    check(mapping.handle("POST", "/rest/diagnostics/errors", b"{}", "application/json")[0] != 204,
+          "Diagnostic projection acquired write authority")
     one = "/rest/panel/" + selected["one"]["route"] + "/history"
     two = "/rest/panel/" + selected["two"]["route"] + "/history"
     export = "/rest/panel/" + selected["export"]["route"] + "/history"
@@ -2824,7 +2840,7 @@ def test_metamodule_chat_composition():
         lambda: (None, {"/":[("symboleditor","rw",{"symbol":"#BOT:SM"}),
                              ("symbolviewer","ro",{"symbol":"#BOT:SM"}),
                              ("symboleditor","array",{"symbol":"&fixture"})]}),
-        lambda site, projectors: projectors, {}, {})
+        lambda site, projectors, **options: projectors, {}, {})
     panel = symbols.project()["/"]
     symbol_mapping = symbols.binding._mapping
     def symbol_post(panel_id, operation, payload):

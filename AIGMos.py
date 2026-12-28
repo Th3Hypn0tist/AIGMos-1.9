@@ -1307,7 +1307,7 @@ def make_site_projection(source, port, errors, execute, restricted, target, chat
                 raise ValueError("Invalid selected SITE page")
             _, specs[page], _ = parse_layout(resolve_template(templates, candidates[0]))
         return site, specs
-    def assets(site, projectors):
+    def assets(site, projectors, *, diagnostics=False):
         # Trusted installed site package only, never a request-selected file.
         override = None
         module = target[len("#SITE:"):]
@@ -1327,7 +1327,7 @@ def make_site_projection(source, port, errors, execute, restricted, target, chat
                         raise ValueError("Unsafe package style")
                     css = stream.read(65537)
                 override = (module, css)
-        return public_assets(source, site=site, projectors=projectors, package_style=override)
+        return public_assets(source, site=site, projectors=projectors, package_style=override, diagnostics=diagnostics)
     return SiteProjection(port, errors, execute, restricted, select,
                           assets,
                           chats, jobs, local_site_sharing(sharing), models,

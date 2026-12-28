@@ -1,5 +1,6 @@
 import { mountPanelLayout, normalizePanelLayout } from '/lib/webengine/core/panel-layout.js';
 import pages from '/authoring-data.js';
+import { capture, requestJSON } from '/lib/webengine/diagnostics.js';
 import { mountDefinitionEditor, commandArguments } from '/lib/webengine/definition-editor.js';
 const app = document.getElementById('app');
 const make = (tag, text, cls) => {
@@ -17,11 +18,10 @@ for (const page of pages) {
   button.addEventListener('click',()=>open(page));
 }
 async function request(page, value, write=false, suffix='') {
-  const r = await fetch('/rest/document/'+encodeURIComponent(page.id)+suffix, write ?
+  const response = await requestJSON('/rest/document/'+encodeURIComponent(page.id)+suffix, write ?
     {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value),cache:'no-store'} :
     {cache:'no-store'});
-  if (!r.ok) throw new Error('Request rejected ('+r.status+')');
-  return r.status===204 ? undefined : r.json();
+  return response === null ? undefined : response;
 }
 function open(page) {
   if (states.has(page.id)) {
@@ -84,7 +84,7 @@ function open(page) {
           picker.replaceChildren(new Option('No system prompt',''),...data.items.map(ref=>new Option(ref,ref)));
           if(data.active&&!data.items.includes(data.active))picker.append(new Option(data.active+' (missing)',data.active));
           picker.value=data.active;picker.disabled=false;status.textContent='';
-        }catch(error){status.textContent=error.message;}
+        }catch(error){capture(error,'Studio');status.textContent=error.message;}
       }
       async function refreshBots(){
         try{
@@ -92,13 +92,13 @@ function open(page) {
           bot.replaceChildren(new Option('Select BOT',''),...rows.map(row=>new Option(row.name,row.name)));
           if(rows.some(row=>row.name===previous))bot.value=previous;
           await loadPrompts();
-        }catch(error){status.textContent=error.message;}
+        }catch(error){capture(error,'Studio');status.textContent=error.message;}
       }
       bot.setAttribute('aria-label','BOT');picker.setAttribute('aria-label','System prompt');
       label.append(bot,picker);panel.append(label,status);
       bot.onchange=loadPrompts;
       picker.onchange=async()=>{picker.disabled=true;try{await request(page,picker.value,true,suffix());}
-        catch(error){status.textContent=error.message;}finally{await loadPrompts();}};
+        catch(error){capture(error,'Studio');status.textContent=error.message;}finally{await loadPrompts();}};
       const save=options.save, remove=options.remove;
       options.save=async(...args)=>{await save(...args);await refreshBots();};
       options.remove=async(...args)=>{await remove(...args);await refreshBots();};

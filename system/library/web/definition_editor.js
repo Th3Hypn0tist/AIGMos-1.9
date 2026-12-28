@@ -1,5 +1,6 @@
 // Shared definition editor. Transport selects a resource; CS owns validation and persistence.
 import { createWebGUI } from '/lib/webgui/webgui.js';
+import { capture } from '/lib/webengine/diagnostics.js';
 const make = (tag, text='') => { const el=document.createElement(tag); el.textContent=text; return el; };
 const control = (tag, text='') => {
   const el=make(tag,text);
@@ -145,7 +146,7 @@ export function mountDefinitionEditor(host, options) {
   }
   async function run(fn){
     if(busy)return;busy=true;state();
-    try{await fn();}catch(error){status.textContent=error.message;}finally{busy=false;state();}
+    try{await fn();}catch(error){capture(error,'Definition editor');status.textContent=error.message;}finally{busy=false;state();}
   }
   function clean(){return !dirty||confirm('Discard unsaved changes?');}
   async function inventory(){
@@ -208,7 +209,7 @@ export function mountDefinitionEditor(host, options) {
       if(busy||!loaded||readOnly())return;
       try{const value=parse();value.tools=checks.filter(([,box])=>box.checked).map(([id])=>id);
         editor.value=format(value);dirty=true;status.textContent='Unsaved selection';state();
-      }catch(error){status.textContent=error.message;}
+      }catch(error){capture(error,'Definition editor');status.textContent=error.message;}
     };
     result.append(list,apply);status.textContent='Discovered; save explicit selection to keep it';
   });
@@ -226,7 +227,7 @@ export function mountDefinitionEditor(host, options) {
         if(!row)return;
         editor.value=format({...value,provider:row.provider,model:row.model,digest:row.digest});
         dirty=true;status.textContent='Unsaved model selection';state();
-      }catch(error){status.textContent=error.message;}
+      }catch(error){capture(error,'Definition editor');status.textContent=error.message;}
     };
     result.append(select,apply);status.textContent=rows.length?'Choose installed model':'No installed models';
   });

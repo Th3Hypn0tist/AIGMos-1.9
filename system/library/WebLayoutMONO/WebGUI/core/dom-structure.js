@@ -66,7 +66,7 @@ class DOMStructure {
     close.onclick = () => this.hide(node);
     return node;
   }
-  bindPopup(trigger, { host, title, mount, onOpen } = {}) {
+  bindPopup(trigger, { host, title, mount, onOpen, onError } = {}) {
     let dialog = null;
     const open = () => {
       if (!dialog) {
@@ -74,7 +74,7 @@ class DOMStructure {
         const candidate = this.dialog({ title, children: [content] });
         host.append(candidate);
         try { mount(content); dialog = candidate; }
-        catch (error) { candidate.remove(); trigger.title = error.message; return; }
+        catch (error) { candidate.remove(); trigger.title = error.message; onError?.(error); return; }
       }
       this.show(dialog);
       onOpen?.();
@@ -82,6 +82,61 @@ class DOMStructure {
     trigger.addEventListener('click', open);
     this.listeners.push(() => trigger.removeEventListener('click', open));
     return { open, get dialog() { return dialog; } };
+  }
+  // Generic diagnostics projection. The host supplies the report and collection policy.
+  diagnosticsPanel({host, snapshot, refresh, count, subscribe, onError, filename = 'errors.json'} = {}) {
+    const trigger = this.button('Errors', {className: 'wg-button wg-diagnostic-button'});
+    host.append(trigger);
+    let output, status, refreshButton, popup, busy = false;
+    const render = () => {
+      const n = count();
+      trigger.textContent = n ? 'Errors (' + n + ')' : 'Errors';
+      trigger.dataset.hasErrors = String(n > 0);
+      if (output && popup?.dialog?.open) output.textContent = JSON.stringify(snapshot(), null, 2);
+    };
+    const load = async () => {
+      if (busy) return;
+      busy = true;
+      refreshButton.disabled = true;
+      status.textContent = 'Loading diagnostics...';
+      try { await refresh(); status.textContent = ''; }
+      catch (error) { onError?.(error); status.textContent = 'Diagnostics unavailable'; }
+      finally { busy = false; refreshButton.disabled = false; render(); }
+    };
+    popup = this.bindPopup(trigger, {
+      host, title: 'Errors', onError, onOpen: load,
+      mount: content => {
+        const toolbar = this.h('div', {className: 'wg-diagnostic-toolbar'});
+        refreshButton = this.button('Refresh', {className: 'wg-button'});
+        const copy = this.button('Copy report', {className: 'wg-button'});
+        const download = this.button('Save JSON', {className: 'wg-button'});
+        const view = this.document.defaultView;
+        const text = () => JSON.stringify(snapshot(), null, 2);
+        copy.disabled = !view?.navigator?.clipboard?.writeText;
+        copy.onclick = async () => {
+          try { await view.navigator.clipboard.writeText(text()); status.textContent = 'Copied'; }
+          catch (error) { onError?.(error); status.textContent = 'Copy failed'; }
+        };
+        download.onclick = () => {
+          let url;
+          try {
+            url = view.URL.createObjectURL(new view.Blob([text()], {type: 'application/json'}));
+            const anchor = this.h('a', {attrs: {href: url, download: filename}});
+            content.append(anchor); anchor.click(); anchor.remove();
+            status.textContent = 'Report saved';
+          } catch (error) { onError?.(error); status.textContent = 'Save failed'; }
+          finally { if (url) view.setTimeout(() => view.URL.revokeObjectURL(url), 1000); }
+        };
+        refreshButton.onclick = load;
+        status = this.h('p', {attrs: {role: 'status'}});
+        output = this.h('pre', {className: 'wg-diagnostic-report', text: text()});
+        toolbar.append(refreshButton, copy, download);
+        content.append(toolbar, status, output);
+      }
+    });
+    this.listeners.push(subscribe(render));
+    render();
+    return popup;
   }
   // Generic navigation of a detached inventory; IDs remain opaque to WebGUI.
   arrayEditor({ onChange, format = value => String(value), parse = value => value, empty = () => '' } = {}) {
