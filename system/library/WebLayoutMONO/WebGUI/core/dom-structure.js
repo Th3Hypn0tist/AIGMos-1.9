@@ -112,10 +112,32 @@ class DOMStructure {
         const download = this.button('Save JSON', {className: 'wg-button'});
         const view = this.document.defaultView;
         const text = () => JSON.stringify(snapshot(), null, 2);
-        copy.disabled = !view?.navigator?.clipboard?.writeText;
         copy.onclick = async () => {
-          try { await view.navigator.clipboard.writeText(text()); status.textContent = 'Copied'; }
-          catch (error) { onError?.(error); status.textContent = 'Copy failed'; }
+          const report = text();
+          try {
+            if (view?.navigator?.clipboard?.writeText) {
+              await view.navigator.clipboard.writeText(report);
+              status.textContent = 'Copied';
+              return;
+            }
+            // HTTP LAN has no secure-context Clipboard API. Select the
+            // displayed report and use the browser's user-initiated copy.
+            output.textContent = report;
+            const selection = view.getSelection();
+            const range = this.document.createRange();
+            range.selectNodeContents(output);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            if (this.document.execCommand('copy')) {
+              selection.removeAllRanges();
+              status.textContent = 'Copied';
+            } else {
+              status.textContent = 'Report selected. Press Ctrl+C (Cmd+C on Mac).';
+            }
+          } catch (error) {
+            onError?.(error);
+            status.textContent = 'Copy failed. Select the report manually or use Save JSON.';
+          }
         };
         download.onclick = () => {
           let url;
