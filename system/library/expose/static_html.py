@@ -11,8 +11,8 @@ import ipaddress
 import mimetypes
 import os
 import stat
-import threading
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.server import SimpleHTTPRequestHandler
+from system.library.expose.rest_http_cp import PublicHTTPBinding, PublicHTTPServer
 from urllib.parse import unquote, urlsplit, quote
 
 DEFAULT_PORT = 80
@@ -182,20 +182,7 @@ class _Handler(SimpleHTTPRequestHandler):
         self.send_error(405)
 
 
-class _StaticHTTPServer(ThreadingHTTPServer):
-    daemon_threads = True
-    allow_reuse_address = True
-
-    def get_request(self):
-        connection, address = super().get_request()
-        connection.settimeout(2.0)
-        return connection, address
-
-    def handle_error(self, request, client_address):
-        pass
-
-
-class StaticHTMLBinding:
+class StaticHTMLBinding(PublicHTTPBinding):
     """Transport instance only; service ownership and start time in Expose."""
     def __init__(self, root, bind_ip, port, errors):
         self._root, self._bind, self._port = root, bind_ip, port
@@ -215,34 +202,11 @@ class StaticHTMLBinding:
         except OSError:
             self._errors.fail("STATIC_ROOT", "library/statichtml must be a real directory", "EXPOSE")
         try:
-            server = _StaticHTTPServer((self._bind, self._port), _Handler)
+            server = PublicHTTPServer((self._bind, self._port), _Handler)
         except OSError:
             self._errors.fail("STATIC_BIND", "Static HTTP bind failed", "EXPOSE")
         server.installation_root = self._root
-        self._server = server
-        thread = threading.Thread(target=server.serve_forever,
-                                  kwargs={"poll_interval": 0.05}, daemon=True,
-                                  name="static:" + str(self._port))
-        try:
-            thread.start()
-            self._thread = thread
-        except BaseException:
-            self.close()
-            raise
-
-    def endpoint(self):
-        if self._thread is not None and self._thread.is_alive():
-            return self.declared_endpoint()
-
-    def close(self):
-        server, thread = self._server, self._thread
-        if server is None:
-            return
-        if thread is not None and thread.is_alive():
-            server.shutdown()
-            thread.join()
-        server.server_close()
-        self._server = self._thread = None
+        self._start_public(server, "static")
 
 
 def bindings(root, expose, errors):

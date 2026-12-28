@@ -1,3 +1,7 @@
+# HTTP ingress consolidation — 2026-12-28
+
+REST remains a single Rest/AuthenticatedRest mechanism. Interactive SITE uses cooperative REST bindings; detached public WebEngine and static HTML now share PublicHTTPServer/PublicHTTPBinding in rest_http_cp.py. Removed duplicate public server and lifecycle implementations; retained separate content handlers and cooperative REST scheduling/authentication boundaries. Further audit: common request/response primitives and locked contracts before merging any handlers. No autonomous tests; local REST, static and WebEngine regression acceptance pending.
+
 ## 2026-12-28 — Systemprompt editor identity / save repair
 
 Local Errors report: browser `Invalid definition name` during Load; five `REST_EXECUTION` responses at `prompt_save`. The report does not include the submitted name or selected collection, so the exact cause of those five rejections cannot be confirmed from it. Source-confirmed defects repaired: bare/aliased names changed identity between save and inventory; new short names ignored the selected collection on the server; editor and owner name checks differed; adding/binding a prompt in a popup did not refresh the composer selector.

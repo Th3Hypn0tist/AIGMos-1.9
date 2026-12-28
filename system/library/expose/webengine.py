@@ -10,8 +10,8 @@ actions must use a separate selected authenticated ingress.
 """
 import ipaddress
 import json
-import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
+from system.library.expose.rest_http_cp import PublicHTTPBinding, PublicHTTPServer
 from pathlib import Path
 from system.lib.web_public_assets import validate_public_assets, MAX_ASSET_BYTES
 
@@ -985,20 +985,7 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_error(405)
 
 
-class _Server(ThreadingHTTPServer):
-    daemon_threads = True
-    allow_reuse_address = True
-
-    def get_request(self):
-        connection, address = super().get_request()
-        connection.settimeout(2.0)
-        return connection, address
-
-    def handle_error(self, request, client_address):
-        pass
-
-
-class WebEngineBinding:
+class WebEngineBinding(PublicHTTPBinding):
     """One public WebEngine endpoint. Does not start until Expose starts it."""
     def __init__(self, source_root, bind_ip, port, errors, selected_pages=None,
                  site_provider=None):
@@ -1026,31 +1013,8 @@ class WebEngineBinding:
         except (OSError, ValueError):
             self._errors.fail("WEBENGINE_ASSETS", "Selected public WebEngine assets unavailable", "EXPOSE")
         try:
-            server = _Server((self._bind, self._port), _Handler)
+            server = PublicHTTPServer((self._bind, self._port), _Handler)
         except OSError:
             self._errors.fail("WEBENGINE_BIND", "WebEngine HTTP bind failed; check the selected endpoint", "EXPOSE")
         server.assets = assets
-        self._server = server
-        thread = threading.Thread(target=server.serve_forever,
-                                  kwargs={"poll_interval": 0.05}, daemon=True,
-                                  name="webengine:" + str(self._port))
-        try:
-            thread.start()
-            self._thread = thread
-        except BaseException:
-            self.close()
-            raise
-
-    def endpoint(self):
-        if self._thread is not None and self._thread.is_alive():
-            return self.declared_endpoint()
-
-    def close(self):
-        server, thread = self._server, self._thread
-        if server is None:
-            return
-        if thread is not None and thread.is_alive():
-            server.shutdown()
-            thread.join()
-        server.server_close()
-        self._server = self._thread = None
+        self._start_public(server, "webengine")
