@@ -36,14 +36,21 @@ class Expose:
     def _selected(self):
         return tuple(sorted(self.bindings)) if self._order is None else self._order
 
-    def start(self):
-        if self.state != "new":
+    def start(self, before_autostart=None):
+        """Activate registered controls, provision through BOOT, then autostart.
+
+        Only the trusted BOOT owner supplies the synchronous callback. No
+        scheduler/input polling occurs until BOOT has completed.
+        """
+        if self.state != "new" or (before_autostart is not None
+                                   and not callable(before_autostart)):
             self.fail("EXPOSE_LIFECYCLE")
-        self.state = "opening"
+        self.state = "active"
         try:
+            if before_autostart is not None:
+                before_autostart()
             for name in self._selected():
-                self._open(name)
-            self.state = "active"
+                self.start_service(name)
         except BaseException:
             self.close()
             raise

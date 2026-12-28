@@ -1,5 +1,5 @@
 # deps: ["HC.CS"]
-# libs: ["ERROR", "REST", "SYMBOL_SYNTAX"]
+# libs: ["ERROR", "REST", "REST_HTTP", "SYMBOL_SYNTAX"]
 # target: CP
 """Explicit trusted local authoring projection; no arbitrary remote CS or paths."""
 import json

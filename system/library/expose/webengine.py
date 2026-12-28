@@ -1,5 +1,5 @@
 # deps: []
-# libs: ["ERROR", "WEB_PUBLIC_ASSETS"]
+# libs: ["ERROR", "PUBLIC_HTTP", "WEB_PUBLIC_ASSETS"]
 # target: CP
 """Explicit WebEngine public transport (UNLOCKED).
 
@@ -11,7 +11,7 @@ actions must use a separate selected authenticated ingress.
 import ipaddress
 import json
 from http.server import BaseHTTPRequestHandler
-from system.library.expose.rest_http_cp import PublicHTTPBinding, PublicHTTPServer
+from system.lib.public_http_cp import PublicHTTPBinding, PublicHTTPServer
 from pathlib import Path
 from system.lib.web_public_assets import validate_public_assets, MAX_ASSET_BYTES
 

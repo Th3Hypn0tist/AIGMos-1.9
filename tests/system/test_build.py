@@ -148,14 +148,19 @@ def test_real_closure():
     from system.lib.build.local_profile import WEBENGINE_CP_ROOTS
     web = selection(snap, "CP", ROOTS + WEBENGINE_CP_ROOTS)
     check(set(web["selected"]) - expected ==
-          {p for p, owner in OWNERSHIP.items() if owner in ("WEBENGINE", "WEB_PUBLIC_ASSETS")},
+          {p for p, owner in OWNERSHIP.items() if owner in ("WEBENGINE", "WEB_PUBLIC_ASSETS", "PUBLIC_HTTP")},
           "WebEngine optional closure")
     rejects(lambda: selection(snap, "MP", ROOTS + WEBENGINE_CP_ROOTS), "Incompatible target")
     from system.lib.build.local_profile import WEB_AUTHORING_CP_ROOTS
     authoring = selection(snap, "CP", ROOTS + WEB_AUTHORING_CP_ROOTS)
     check(set(authoring["selected"]) - expected ==
-          {p for p, owner in OWNERSHIP.items() if owner in ("WEB_AUTHORING", "REST", "WEB_PUBLIC_ASSETS")},
+          {p for p, owner in OWNERSHIP.items() if owner in ("WEB_AUTHORING", "REST", "REST_HTTP", "WEB_PUBLIC_ASSETS")},
           "Authoring must not depend on sibling SYSTEM modules")
+    from system.lib.build.local_profile import REST_CP_ROOTS
+    rest = selection(snap, "CP", ROOTS + REST_CP_ROOTS)
+    check(set(rest["selected"]) - expected ==
+          {p for p, owner in OWNERSHIP.items() if owner in ("REST", "REST_HTTP", "EXP", "WEB_PUBLIC_ASSETS")},
+          "REST must not pull WebEngine or authoring")
     check("system/cm/q/worker.py" in cp["excluded"], "Q inclusion")
     check("system/cm/accesscore/engine.py" in cp["excluded"], "AC inclusion")
     check("system/library/adapters/file.py" in selection(snap,"CP",ROOTS+("FILE",))["selected"],
@@ -1108,6 +1113,62 @@ def test_static_html():
         with socket.socket() as probe:
             probe.settimeout(0.5)
             check(probe.connect_ex(("127.0.0.1", port)) != 0, "BOOT cleanup leaked listener")
+
+
+def test_local_rest_and_boot_script():
+    import json
+    import socket
+    from AIGMos import build, expose_options
+    for mode in ("$", "#"):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def config(value):
+                value["exp"] = {"source": "lib", "path": "library/expressions"}
+                value["state"]["bindings"].pop("#SETUPS")
+                value["state"]["structured"] = mode == "#"
+                if mode == "#":
+                    value["state"]["bindings"]["#REST"] = {
+                        "adapter": "sqlite", "config": {"path": "rest.db"}}
+            local_config(root, config)
+            expressions = root / "library/expressions/REST"
+            expressions.mkdir(parents=True)
+            (expressions / "value.json").write_text(json.dumps("get $boot:value"), encoding="utf-8")
+            (expressions / "write.json").write_text(json.dumps("get #REST:write"), encoding="utf-8")
+            (expressions / "forbidden.json").write_text(json.dumps("set $boot:value 99"), encoding="utf-8")
+            with socket.socket() as reserve:
+                reserve.bind(("127.0.0.1", 0))
+                port = reserve.getsockname()[1]
+            row = {"type": "rest", "mode": mode, "port": port}
+            owners = {"instances": {">rest": row}, "boot_order": [">rest"]}
+            (root / "config/exposes.json").write_text(json.dumps(owners), encoding="utf-8")
+            # An explicitly started service is not started twice by boot_order.
+            (root / "boot.cs").write_text(
+                "set $boot:value 7\nexpose.start >rest\nget ?REST:value\n",
+                encoding="utf-8")
+            output = []
+            boot = build(root, test_enabled=False)
+            try:
+                boot.start(script_output=output.append)
+                check(output == ["OK", "OK", 7], "Boot result presentation")
+                row = boot.execute("expose.status").require_success().value[0]
+                check(row["status"] == "RUNNING" and row["endpoint"]["mode"] == mode,
+                      "REST selection/lifecycle")
+                mapping = boot._expose.bindings[">rest"]._mapping
+                check(mapping.handle("GET", "/rest/value") == (200, b"7"), "EXP GET")
+                check(mapping.handle("GET", "/rest/forbidden")[0] == 500,
+                      "REST expression admitted a write")
+                check(boot.execute("get $boot:value").value == 7, "Expression changed STATE")
+                result = mapping.handle("POST", "/rest/write", b'{"value":8}', "application/json")
+                if mode == "#":
+                    check(result == (200, b'{"value":8}'), "Structured REST mapping")
+                    check(boot.execute("get #REST:write").value == {"value": 8}, "REST write owner")
+                else:
+                    check(result[0] == 405, "Dollar REST admitted POST")
+            finally:
+                boot.close()
+            rejects(lambda: expose_options({"instances": {">rest": {
+                "type": "rest", "mode": mode, "port": port, "bind_ip": "0.0.0.0"}},
+                "boot_order": []}), "Local REST requires loopback")
 
 
 def test_protected_configuration_layout():
@@ -4022,6 +4083,7 @@ BUILD_CASES = (
     ("EXPOSE.share_session", test_expose_share_session),
     ("EXPOSE.static_html", test_static_html),
     ("EXPOSE.local_expose", test_local_expose),
+    ("EXPOSE.local_rest_boot_script", test_local_rest_and_boot_script),
     ("BUILD.protected_configuration_layout", test_protected_configuration_layout),
     ("BUILD.onboarding_missing_root", test_onboarding_missing_root),
     ("BUILD.manifest_schema_fixtures", test_manifest_schema_fixtures),

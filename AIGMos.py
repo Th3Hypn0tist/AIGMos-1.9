@@ -25,7 +25,7 @@ from system.boot import Boot, _root_valid, _boot_script
 from system.lib.contracts.errors import Error
 from system.lib.build.snapshot import Snapshot
 from system.lib.build.dependency_validator import ValidationError
-from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS, STATIC_CP_ROOTS, WEBENGINE_CP_ROOTS, WEB_AUTHORING_CP_ROOTS, LIB_CP_ROOTS, INSTALL_CP_ROOTS, SITE_CP_ROOTS, EDITOR_CP_ROOTS, LOCAL_ADAPTER_INTERFACES
+from system.lib.build.local_profile import selection, LOCAL_CP_ROOTS, ONBOARD_CP_ROOTS, CS_VIEW_ROOTS, TEST_CP_ROOTS, STATIC_CP_ROOTS, WEBENGINE_CP_ROOTS, WEB_AUTHORING_CP_ROOTS, REST_CP_ROOTS, LIB_CP_ROOTS, INSTALL_CP_ROOTS, SITE_CP_ROOTS, EDITOR_CP_ROOTS, LOCAL_ADAPTER_INTERFACES
 from system.library.expose.static_html import instance_options as static_options, StaticHTMLBinding
 from system.library.expose.webengine import WebEngineBinding, DEFAULT_PORT as WEBENGINE_PORT
 from system.library.commands.expose_control import register as register_expose
@@ -116,10 +116,21 @@ def expose_options(expose, network_ip=None):
     mixed = any(type(row) is dict and row.get("type") == "webengine"
                 for row in instances.values())
     for name, row in instances.items():
-        if type(row) is not dict or row.get("type") not in ("static", "webengine"):
+        if type(row) is not dict or row.get("type") not in ("static", "webengine", "rest"):
             raise ValueError("Unselected Expose instance")
         kinds[name] = row["type"]
         copy = dict(row, type="static")
+        if kinds[name] == "rest":
+            from system.library.expose.rest import _event_bindings
+            mode = copy.pop("mode", None)
+            if mode not in ("$", "#") or "port" not in copy:
+                raise ValueError("REST requires an explicit mode and port")
+            if "post_events" in copy:
+                if mode != "#" or type(copy["post_events"]) is not dict:
+                    raise ValueError("REST events require structured mode")
+                _event_bindings(copy.pop("post_events"))
+            if copy.setdefault("bind_ip", "127.0.0.1") != "127.0.0.1":
+                raise ValueError("Local REST requires loopback")
         if mixed:
             copy.setdefault("bind_ip", network_ip if network_ip is not None else "127.0.0.1")
         if kinds[name] == "webengine":
@@ -144,8 +155,11 @@ def expose_options(expose, network_ip=None):
         normalized[name] = copy
     # Existing static-only catalogs retain their legacy behavior. A selected
     # WebEngine requires an explicit order, including [] for manual startup.
-    if "webengine" in kinds.values() and "boot_order" not in expose:
-        raise ValueError("WebEngine requires explicit boot_order")
+    if "boot_order" not in expose:
+        if "webengine" in kinds.values():
+            raise ValueError("WebEngine requires explicit boot_order")
+        if "rest" in kinds.values():
+            raise ValueError("REST requires explicit boot_order")
     checked = dict(expose, instances=normalized)
     endpoints = static_options(checked)
     for name, row in instances.items():
@@ -160,7 +174,7 @@ def expose_options(expose, network_ip=None):
     order = expose.get("boot_order", sorted(endpoints))
     # Do not silently reassign ports or stop the service that owns one.
     # A configured autostart collision is invalid; live bind is authoritative.
-    if network_ip is not None and "webengine" in kinds.values():
+    if network_ip is not None and any(kind in ("webengine", "rest") for kind in kinds.values()):
         for i, name in enumerate(order):
             bind, port = endpoints[name]
             for previous in order[:i]:
@@ -174,7 +188,7 @@ def _local_config(config, components):
     """Reject optional configuration not owned by this explicit selection."""
     if set(components) != {"exposes"} or set(config) - {"instance_name", "ip", "group",
                                     "state", "event", "runner", "input", "ac",
-                                    "errors", "logging"}:
+                                    "errors", "logging", "exp"}:
         return False
     # Retain legacy config compatibility: identity fields are optional for
     # existing installations, explicit in every newly provisioned one.
@@ -192,6 +206,11 @@ def _local_config(config, components):
                     return False
     state = config["state"]
     bindings = state["bindings"]
+    from system.lib.expressions import valid_config as valid_exp
+    exp = config.get("exp")
+    if "exp" in config and (not valid_exp(exp) or exp["source"] != "lib"
+                            or exp["path"] != "library/expressions"):
+        return False
     libraries = library_bindings()
     selected_libraries = set(bindings).intersection(libraries)
     role_libraries = role_library_bindings()
@@ -202,9 +221,9 @@ def _local_config(config, components):
     libraries.update(prompt_libraries)
     if (set(state) - {"backend", "structured", "bindings", "custom"}
             or state.get("backend", "sqlite") != "sqlite"
-            or state.get("structured", False) != (bool({"#SETUPS", "#SITE", "#CHAT", "#BOT"}.intersection(bindings)) or bool(selected_libraries))
+            or state.get("structured", False) != (bool({"#SETUPS", "#SITE", "#CHAT", "#BOT", "#REST"}.intersection(bindings)) or bool(selected_libraries))
             or state.get("custom", [])
-            or set(bindings) - ({"$SQLITE", "$MEM", "#SETUPS", "#SITE", "#CHAT", "#BOT"} | set(libraries))
+            or set(bindings) - ({"$SQLITE", "$MEM", "#SETUPS", "#SITE", "#CHAT", "#BOT", "#REST"} | set(libraries))
             or (selected_libraries and selected_libraries not in (set(base_library_bindings()), set(library_bindings())))
             or (selected_roles and selected_roles != set(role_libraries))
             or (selected_prompts and selected_prompts != set(prompt_libraries))
@@ -218,6 +237,10 @@ def _local_config(config, components):
         expose_options(components["exposes"], config.get("ip", "127.0.0.1"))
     except ValueError:
         return False
+    for row in components["exposes"].get("instances", {}).values():
+        if row.get("type") == "rest":
+            if exp is None or (row["mode"] == "#" and "#REST" not in bindings):
+                return False
     if "#SITE" not in bindings and any(
             row.get("site")
             for row in components["exposes"].get("instances", {}).values()):
@@ -257,11 +280,18 @@ def _local_dependencies(root, config, components):
                 library_directory(root, spec["config"]["directory"])
             except (OSError, ValueError):
                 return False
+    if "exp" in config:
+        try:
+            library_directory(root, config["exp"]["path"])
+        except (OSError, ValueError):
+            return False
     protected = (root / "config").resolve()
     definition_dirs = tuple((root / spec["config"]["directory"]).resolve()
                             for name, spec in {**library_bindings(), **role_library_bindings(), **system_prompt_bindings()}.items() if name in bindings)
+    if "exp" in config:
+        definition_dirs += (library_directory(root, config["exp"]["path"]).resolve(),)
     sqlite_paths = []
-    for mount in ("$SQLITE", "#SETUPS", "#SITE", "#CHAT", "#BOT"):
+    for mount in ("$SQLITE", "#SETUPS", "#SITE", "#CHAT", "#BOT", "#REST"):
         if mount not in bindings:
             continue
         path = (root / bindings[mount]["config"]["path"]).resolve()
@@ -1357,7 +1387,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
     root = Path(root).resolve()
     # Ordinary source closure gate before opening any selected adapter.
     # This is not a signature check or full installation/artifact validator.
-    roots = (CS_VIEW_ROOTS if interactive else LOCAL_CP_ROOTS) + STATIC_CP_ROOTS + WEBENGINE_CP_ROOTS + WEB_AUTHORING_CP_ROOTS + LIB_CP_ROOTS + INSTALL_CP_ROOTS + SITE_CP_ROOTS + EDITOR_CP_ROOTS
+    roots = (CS_VIEW_ROOTS if interactive else LOCAL_CP_ROOTS) + STATIC_CP_ROOTS + WEBENGINE_CP_ROOTS + WEB_AUTHORING_CP_ROOTS + REST_CP_ROOTS + LIB_CP_ROOTS + INSTALL_CP_ROOTS + SITE_CP_ROOTS + EDITOR_CP_ROOTS
     # The explicit owner catalog selects local interactive packages; malformed
     # owners still fail in the ordinary BOOT configuration loader.
     chat_modules = selected_chat_modules(root)
@@ -1384,6 +1414,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
     q, chats = local_chat_selection(root, (), q_provider) if q_selected else (None, {})
     jobs = {}
     chat_restore = None
+    definition_lookup = None
     from system.library.commands.install import bind as bind_install, installed_definitions, installed_views
 
     def dependencies(config, components):
@@ -1412,7 +1443,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
 
     def commands(registry, state, ter, expose, config, components,
                  errors, execute, authorize):
-        nonlocal setup_enabled, install_enabled, tool_commands, chat_restore
+        nonlocal setup_enabled, install_enabled, tool_commands, chat_restore, definition_lookup
         from system.library.commands.help import register as register_help
         editors_enabled = set(library_bindings()).issubset(config["state"]["bindings"])
         writers = {}
@@ -1543,7 +1574,23 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                                         invocation=(row["identity"], row["history"], prompt, streams))
                 q.local_parent_run = parent_run
                 q.local_routine_context = ter.routine_context
-        names = register(registry, errors, scope if scope is not None else state, ter, expose, writers=writers,
+        expressions = None
+        if "exp" in config:
+            from system.lib.expressions import Expressions
+            def source(path):
+                library_directory(root, path)
+                def lookup(key):
+                    adapter = lib(str(library_directory(root, path)), "R", "text")
+                    try:
+                        present, value = adapter.get_entry(key)
+                        return value if present else None
+                    finally:
+                        adapter.close()
+                return lookup
+            definition_lookup = source(config["exp"]["path"])
+            expressions = Expressions(config["exp"], {"lib": lambda path: definition_lookup},
+                                      execute, authorize, lambda address: address, errors)
+        names = register(registry, errors, scope if scope is not None else state, ter, expose, expressions, writers=writers,
                          scoped_publish=scope.publish if scope is not None else None)
         register_expose(registry, errors, expose)
         register_help(registry, errors)
@@ -1626,6 +1673,17 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
         for name, (kind, bind, port) in selected.items():
             if kind == "static":
                 result[name] = StaticHTMLBinding(str(root), bind, port, errors)
+            elif kind == "rest":
+                from system.library.expose.rest import from_cs
+                from system.library.expose.rest_http_cp import LocalRESTBinding
+                row = rows[name]
+                if row["mode"] == "$":
+                    mapping = from_cs("$", restricted, errors)
+                else:
+                    mapping = from_cs("#", restricted, errors, execute,
+                                      lambda address: definition_lookup(address[1:]) is not None,
+                                      post_events=row.get("post_events"))
+                result[name] = LocalRESTBinding(mapping, port)
             elif rows[name].get("interactive") is True:
                 from system.cm.q.profiles import chat_model_profile
                 def inventory(provider_alias):
@@ -1696,7 +1754,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 return False
         owners["q"] = validate_q_owner
 
-    return Boot("CP", str(root), ("$SQLITE", "$MEM", "#SETUPS", "#SITE", "#BOT", *library_bindings(), *role_library_bindings(), *system_prompt_bindings()), (), "$SQLITE",
+    return Boot("CP", str(root), ("$SQLITE", "$MEM", "#SETUPS", "#SITE", "#BOT", "#REST", *library_bindings(), *role_library_bindings(), *system_prompt_bindings()), (), "$SQLITE",
                 {"mem": (mem, ("storage", "navigation", "atomic_tree")),
                  "sqlite": (RootBoundSQLiteFactory(root).open, ("storage", "navigation", "atomic_tree")),
                  "lib": (open_library, ("storage", "navigation"))},
@@ -2283,7 +2341,12 @@ def main(argv=None):
 
         boot = build(root, interactive, view_info,
                      test_progress=test_progress if interactive else None)
-        boot.start()
+        # Keep boot outputs in the existing local interactive console buffer.
+        # No script results (which can contain transient invitations) go to
+        # redirected stdout, persistent diagnostics, STATE or a web response.
+        from collections import deque
+        startup_output = deque(maxlen=2048)
+        boot.start(script_output=startup_output.append if interactive else None)
         if interactive:
             from system.view.engine import ViewEngine, PanelRegistry, resolve_template
             from system.view.cs_host import ConsoleSession, compose_console, run_console
@@ -2291,6 +2354,8 @@ def main(argv=None):
             from system.view.studio_host import StudioSession, compose_studio
             session = ConsoleSession(boot.execute, boot.step,
                                      view_info["name"] + " | AIGMos 1.9 | CS")
+            while startup_output:
+                session.append(startup_output.popleft())
             template = (SOURCE_ROOT / "system/library/views/cs/view.tmpl").read_text(
                 encoding="utf-8")
             def load_site(path, draft):

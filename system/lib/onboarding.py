@@ -115,7 +115,7 @@ def role_library_bindings():
 
 def library_directory(root, relative):
     """Fixed owner-relative paths only; never traverse a linked directory."""
-    if relative not in {spec["config"]["directory"] for spec in {**library_bindings(), **role_library_bindings(), **system_prompt_bindings()}.values()}:
+    if relative != "library/expressions" and relative not in {spec["config"]["directory"] for spec in {**library_bindings(), **role_library_bindings(), **system_prompt_bindings()}.values()}:
         raise ValueError("Unselected definition library")
     path = Path(root).resolve()
     for part in relative.split("/"):

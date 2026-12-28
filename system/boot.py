@@ -144,12 +144,14 @@ class Boot:
     def _fail(self, code, message):
         self._errors.fail(code, message, "BOOT")
 
-    def start(self):
+    def start(self, script_output=None):
         if self._phase != "new":
             self._fail("BOOT_LIFECYCLE", "BOOT requires a fresh instance")
+        if script_output is not None and not callable(script_output):
+            self._fail("BOOT_SCRIPT", "Invalid local script output sink")
         self._phase = "opening"
         try:
-            self._initialize()
+            self._initialize(script_output)
             self._phase = "active"
         except Error:
             self._phase = "failed"
@@ -164,7 +166,7 @@ class Boot:
             self._cleanup()
             raise
 
-    def _initialize(self):
+    def _initialize(self, script_output):
         if self._target not in ("MP", "CP"):
             self._fail("BOOT_TARGET", "Invalid build target")
         if type(self._factories) is not dict or "mem" not in self._factories:
@@ -395,21 +397,25 @@ class Boot:
             self._fail("BOOT_AC_TER", "Authenticated TER definitions unavailable")
         ter.reload(*definitions)
 
-        script = self._script_reader(self._root)
-        if script is not None:
-            if type(script) is not str:
-                self._fail("BOOT_SCRIPT", "Invalid boot script")
-            for line in script.splitlines():
-                line = line.strip()
-                if line:
-                    if selected_ac:
-                        self._fail("BOOT_AC_SCRIPT", "Authenticated boot script unavailable")
-                    self._cs.execute(line).require_success()
+        def run_script():
+            script = self._script_reader(self._root)
+            if script is not None:
+                if type(script) is not str:
+                    self._fail("BOOT_SCRIPT", "Invalid boot script")
+                for line in script.splitlines():
+                    line = line.strip()
+                    if line:
+                        if selected_ac:
+                            self._fail("BOOT_AC_SCRIPT", "Authenticated boot script unavailable")
+                        outcome = self._cs.execute(line).require_success()
+                        if script_output is not None:
+                            # Trusted local presentation only, never STATE/logs.
+                            script_output(outcome.cso())
         self._scheduler = Scheduler((inputs.step, ter.trigger_step,
                                      ter.event_step, ter.runner_step)
                                     + self._expose.poll_steps()
                                     + ((self._deferred.step,) if self._deferred is not None else ()))
-        self._expose.start()
+        self._expose.start(before_autostart=run_script)
 
     def execute(self, line, credential=None):
         if self._phase != "active":

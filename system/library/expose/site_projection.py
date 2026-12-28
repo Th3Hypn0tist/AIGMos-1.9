@@ -1,5 +1,5 @@
 # deps: ["HC.CS"]
-# libs: ["ERROR", "REST", "SYMBOL_SYNTAX"]
+# libs: ["ERROR", "REST", "REST_HTTP", "SYMBOL_SYNTAX"]
 # target: CP
 """One trusted local SITE projection using the existing WebEngine/REST transport.
 

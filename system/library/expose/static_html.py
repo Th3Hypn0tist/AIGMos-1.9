@@ -1,5 +1,5 @@
 # deps: []
-# libs: ["ERROR"]
+# libs: ["ERROR", "PUBLIC_HTTP"]
 # target: CP
 """1.8 web_static HTTP serving, migrated into selected HC.EXPOSE lifecycle.
 
@@ -12,7 +12,7 @@ import mimetypes
 import os
 import stat
 from http.server import SimpleHTTPRequestHandler
-from system.library.expose.rest_http_cp import PublicHTTPBinding, PublicHTTPServer
+from system.lib.public_http_cp import PublicHTTPBinding, PublicHTTPServer
 from urllib.parse import unquote, urlsplit, quote
 
 DEFAULT_PORT = 80
