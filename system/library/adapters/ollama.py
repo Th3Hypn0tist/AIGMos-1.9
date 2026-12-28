@@ -84,9 +84,14 @@ class LocalHTTP:
             raise TimeoutError("Ollama deadline")
         return remaining
 
-    def __call__(self, route, payload, deadline):
+    def __call__(self, route, payload, deadline, on_frame=None):
         if route not in _ROUTES or ((route in ("/api/tags", "/api/ps")) != (payload is None)):
             raise ValueError("Invalid Ollama operation")
+        streaming = on_frame is not None
+        if streaming != (route == "/api/chat" and type(payload) is dict and payload.get("stream") is True):
+            raise ValueError("Invalid Ollama stream selection")
+        if streaming and not callable(on_frame):
+            raise ValueError("Invalid Ollama frame consumer")
         body = None if payload is None else encode(payload).encode("ascii")
         if body is not None and len(body) > 4194304:
             raise ValueError("Ollama request exceeds limit")
@@ -96,7 +101,7 @@ class LocalHTTP:
         try:
             conn.request("GET" if body is None else "POST", route, body=body,
                          headers={"Content-Type": "application/json",
-                                  "Accept": "application/json",
+                                  "Accept": "application/x-ndjson" if streaming else "application/json",
                                   "Connection": "close"})
             if conn.sock is not None:
                 conn.sock.settimeout(self._remaining(deadline))
@@ -104,17 +109,36 @@ class LocalHTTP:
             if response.status != 200:
                 raise ValueError("Ollama HTTP request rejected")
             raw = bytearray()
+            received = 0
+
+            def frame(line):
+                if not line.strip():
+                    return
+                data = decode(line.decode("utf-8"), limit=_LIMIT)
+                if type(data) is not dict or "error" in data:
+                    raise ValueError("Invalid Ollama stream frame")
+                on_frame(data)
+
             while True:
                 remaining = self._remaining(deadline)
                 if conn.sock is not None:
                     conn.sock.settimeout(remaining)
-                chunk = response.read1(min(65536, _LIMIT + 1 - len(raw)))
+                chunk = response.read1(min(65536, _LIMIT + 1 - received))
                 if not chunk:
                     break
-                raw.extend(chunk)
-                if len(raw) > _LIMIT:
+                received += len(chunk)
+                if received > _LIMIT:
                     raise ValueError("Ollama response exceeds limit")
+                raw.extend(chunk)
+                if streaming:
+                    lines = raw.split(b"\n")
+                    raw = lines.pop()
+                    for line in lines:
+                        frame(line)
             self._remaining(deadline)
+            if streaming:
+                frame(raw)
+                return None
             data = decode(raw.decode("utf-8"), limit=_LIMIT)
             if type(data) is not dict or "error" in data:
                 raise ValueError("Invalid Ollama reply")
@@ -240,15 +264,15 @@ class Ollama:
         return {"request_id": number, "model": response["model"],
                 "digest": profile["digest"], "json": raw}
 
-    def chat(self, request, deadline):
-        """Plain Q chat over the same pinned local transport; no tool calls."""
+    def _chat_payload(self, request, streaming):
+        """One shared admission and wire payload for plain Q chat."""
         profile, role = request["profile"], request["role"]
         number, messages = request["request_id"], request["messages"]
         if (type(number) is not int or number < 1
                 or profile.get("provider") != self._provider_alias
                 or _normalized(profile.get("digest")) != profile.get("digest")
                 or profile.get("digest") is None
-                or profile.get("stream") is not False
+                or profile.get("stream") is not streaming
                 or type(profile.get("think")) is not bool
                 or type(profile.get("view_thinking")) is not bool
                 or type(role.get("system")) is not str
@@ -260,12 +284,15 @@ class Ollama:
                     or message["role"] != ("user" if index % 2 == 0 else "assistant")
                     or type(message["content"]) is not str):
                 raise ValueError("Invalid chat message")
-        payload = {"model":profile["model"],"stream":False,"think":profile["think"],
+        payload = {"model":profile["model"],"stream":streaming,"think":profile["think"],
                    "messages":[{"role":"system","content":role["system"]}]+messages,
                    "options":{"num_ctx":profile["num_ctx"],"num_predict":profile["max_tokens"]}}
         payload["options"]["presence_penalty"] = profile.get("presence_penalty", 0)
         payload["options"].update({key: profile[key] for key in ("temperature", "top_p") if key in profile})
-        response = self._call("/api/chat",payload,deadline)
+        return payload
+
+    def _chat_result(self, request, response):
+        profile, number = request["profile"], request["request_id"]
         message = response.get("message")
         if (response.get("model") != profile["model"] or response.get("done") is not True
                 or response.get("done_reason") not in (None,"stop")
@@ -289,6 +316,51 @@ class Ollama:
             if type(duration) is int and duration > 0:
                 result["usage"]["eval_duration"] = duration
         return result
+
+    def chat(self, request, deadline):
+        """Plain Q chat over the pinned local transport; no tool calls."""
+        payload = self._chat_payload(request, False)
+        return self._chat_result(request, self._call("/api/chat", payload, deadline))
+
+    def stream_chat(self, request, deadline, append):
+        """Consume actual Ollama NDJSON fragments, never synthesize thinking."""
+        payload = self._chat_payload(request, True)
+        if not callable(append) or self._clock() >= deadline:
+            raise ValueError("Invalid Ollama stream admission")
+        parts, final = [], None
+        sizes = {"response": 0, "thinking": 0}
+
+        def consume(frame):
+            nonlocal final
+            if (self._clock() >= deadline or final is not None or type(frame) is not dict
+                    or "error" in frame or frame.get("model") != payload["model"]
+                    or type(frame.get("done")) is not bool):
+                raise ValueError("Invalid Ollama stream frame")
+            message = frame.get("message")
+            if message is None and frame["done"]:
+                message = {"role": "assistant", "content": ""}
+            if (type(message) is not dict or message.get("role") != "assistant"
+                    or message.get("tool_calls")):
+                raise ValueError("Invalid Ollama stream message")
+            for key, kind in (("thinking", "thinking"), ("content", "response")):
+                fragment = message.get(key, "")
+                if type(fragment) is not str:
+                    raise ValueError("Invalid Ollama stream fragment")
+                if not fragment:
+                    continue
+                sizes[kind] += len(fragment.encode("utf-8"))
+                if sizes[kind] > 262144:
+                    raise ValueError("Ollama stream exceeds bound")
+                if kind == "response":
+                    parts.append(fragment)
+                append(kind, fragment)
+            if frame["done"]:
+                final = dict(frame, message={"role": "assistant", "content": "".join(parts)})
+
+        self._transport("/api/chat", payload, deadline, consume)
+        if self._clock() >= deadline or final is None:
+            raise ValueError("Incomplete Ollama stream")
+        return self._chat_result(request, final)
 
     def tool_turn(self, request, deadline):
         """One native /api/chat turn; only the shared ToolTask executes calls."""

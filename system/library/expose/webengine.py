@@ -480,49 +480,65 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
   }
   if(spec.kind==='symbolviewer'){
     const view=document.createElement('div');slot.classList.add('wg-symbolviewer');view.className='wg-conversation-log';view.setAttribute('role','log');slot.append(view);
-    const history=document.createElement('div');view.append(history);
+    const history=document.createElement('div'),pending=document.createElement('div');view.append(history,pending);
     const live=document.createElement('div'),thinking=document.createElement('details'),summary=document.createElement('summary');
     const thoughts=document.createElement('pre'),answer=document.createElement('div');
-    summary.textContent='Thinking';thinking.append(summary,thoughts);thinking.hidden=true;
+    summary.textContent='Thinking';thinking.className='wg-thinking';thinking.append(summary,thoughts);thinking.hidden=true;
     live.append(thinking,answer);if(spec.live)view.append(live);
-    let last='',busy=false,requestId=null,previousThinking='',previousResponse='',thinkingActive=false;
+    let last='',lastPrompt=null,busy=false,again=false,requestId=null,previousThinking='',previousResponse='',thinkingActive=false,wasPending=false;
+    function message(name,value){
+      const entry=document.createElement('div'),title=document.createElement('strong'),body=document.createElement('div');
+      entry.className='wg-message';entry.dataset.speaker=name==='You'?'user':'assistant';
+      title.textContent=name;renderMessage(body,value);entry.append(title,body);return entry;
+    }
     function finishThinking(){if(thinkingActive){thinking.open=false;thinkingActive=false;}}
-    async function refreshLive(){
-      if(!spec.live)return;
-      const frame=await request('live'),data=frame.live;
-      if(frame.request_id!==requestId){
-        requestId=frame.request_id;previousThinking=previousResponse='';thoughts.textContent='';answer.replaceChildren();
-        thinking.hidden=true;thinking.open=false;thinkingActive=false;
+    function resetThinking(){
+      previousThinking=previousResponse='';thoughts.textContent='';answer.replaceChildren();
+      thinking.hidden=true;thinking.open=false;thinkingActive=false;
+    }
+    function refreshLive(frame){
+      const active=frame.pending_prompt!==null;
+      if((active&&!wasPending)||(frame.request_id!==null&&frame.request_id!==requestId)){
+        resetThinking();
       }
+      if(frame.request_id!==null)requestId=frame.request_id;
+      wasPending=active;
+      const data=frame.live;
       if(!data){finishThinking();answer.replaceChildren();return;}
       if(data.thinking&&data.thinking!==previousThinking){
         thoughts.textContent=data.thinking;thinking.hidden=false;
-        if(!thinkingActive){thinkingActive=true;thinking.open=true;}
+        if(!thinkingActive&&!data.response){thinkingActive=true;thinking.open=true;}
       }
       if(data.response!==previousResponse){
         if(data.response)finishThinking();
-        answer.replaceChildren();if(data.response)renderMessage(answer,data.response);
+        answer.replaceChildren();if(data.response)answer.append(message(spec.role,data.response));
       }
       previousThinking=data.thinking;previousResponse=data.response;
     }
     async function refresh(){
-      if(busy)return;busy=true;
-      try{const data=await request('symbol'),serial=JSON.stringify(data);
-        if(serial===last){await refreshLive();return;}last=serial;
-        const atEnd=view.scrollHeight-view.scrollTop-view.clientHeight<48;
-        const scrollTop=view.scrollTop;
-        history.replaceChildren();
-        for(const key of Object.keys(data).sort((a,b)=>Number(a)-Number(b))){
-          for(const [name,value] of [['You',data[key].prompt],[spec.role,data[key].response]]){
-            const entry=document.createElement('div'),title=document.createElement('strong'),body=document.createElement('div');
-            entry.className='wg-message';entry.dataset.speaker=name==='You'?'user':'assistant';title.textContent=name;renderMessage(body,value);entry.append(title,body);history.append(entry);
+      if(busy){again=true;return;}busy=true;
+      try{
+        const frame=spec.live?await request('live'):null;
+        const data=frame?frame.history:await request('symbol'),serial=JSON.stringify(data);
+        const atEnd=view.scrollHeight-view.scrollTop-view.clientHeight<48,scrollTop=view.scrollTop;
+        if(serial!==last){
+          last=serial;history.replaceChildren();
+          for(const key of Object.keys(data).sort((a,b)=>Number(a)-Number(b))){
+            history.append(message('You',data[key].prompt),message(spec.role,data[key].response));
           }
         }
-        await refreshLive();
+        const prompt=frame?.pending_prompt??null;
+        if(prompt!==lastPrompt){
+          lastPrompt=prompt;pending.replaceChildren();
+          if(prompt!==null)pending.append(message('You',prompt));
+        }
+        if(frame)refreshLive(frame);
         view.scrollTop=atEnd?view.scrollHeight:scrollTop;
-      }catch(error){history.replaceChildren(document.createTextNode(error.message));last='';finishThinking();answer.replaceChildren();}finally{busy=false;}
+      }catch(error){history.replaceChildren(document.createTextNode(error.message));last='';pending.replaceChildren();lastPrompt=null;finishThinking();answer.replaceChildren();}
+      finally{busy=false;if(again){again=false;refresh();}}
     }
-    refresh();setInterval(refresh,1000);return true;
+    if(spec.live)document.addEventListener('aigmos-chat-admitted',refresh);
+    refresh();setInterval(refresh,spec.live?350:1000);return true;
   }
   if(spec.kind==='cs'){
     const input=document.createElement('textarea'),send=document.createElement('button'),status=document.createElement('pre');
@@ -570,7 +586,7 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
       if(working||!input.value.trim())return;working=true;send.disabled=true;run.disabled=true;
       if(picker)picker.disabled=true;status.dataset.turn='false';
       try{
-        if(spec.chat&&!human){await request('send',input.value);status.dataset.turn='true';status.textContent='pending';}
+        if(spec.chat&&!human){await request('send',input.value);status.dataset.turn='true';status.textContent='pending';document.dispatchEvent(new Event('aigmos-chat-admitted'));}
         else {const result=await request('execute',{command:input.value});status.textContent=typeof result==='string'?result:JSON.stringify(result,null,2);}
         input.value='';
       }catch(error){status.textContent=error.message;}

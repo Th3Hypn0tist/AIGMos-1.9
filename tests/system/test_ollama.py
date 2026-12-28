@@ -228,10 +228,35 @@ def test_native_tool_turn():
             {"function": {"name": "t0", "arguments": {}}}]}}, clock=lambda: 0)
     rejects(lambda: rejected.tool_turn(req, 10))
 
+def test_chat_stream():
+    frames = [
+        {"model": "fixture", "done": False, "message": {"role": "assistant", "thinking": "first ", "content": ""}},
+        {"model": "fixture", "done": False, "message": {"role": "assistant", "thinking": "second", "content": ""}},
+        {"model": "fixture", "done": False, "message": {"role": "assistant", "content": "answer"}},
+        {"model": "fixture", "done": True, "message": {"role": "assistant", "content": ""},
+         "done_reason": "stop", "prompt_eval_count": 24, "eval_count": 4}]
+    req = {"request_id": 7, "profile": profile(stream=True, think=True, view_thinking=True),
+           "role": {"system": "Read only"}, "messages": [{"role": "user", "content": "read"}]}
+    fragments = []
+
+    def transport(route, payload, deadline, consume):
+        assert route == "/api/chat" and payload["stream"] is True and payload["think"] is True
+        for frame in frames:
+            consume(frame)
+
+    adapter = Ollama(transport, clock=lambda: 0)
+    result = adapter.stream_chat(req, 10, lambda kind, fragment: fragments.append((kind, fragment)))
+    assert fragments == [("thinking", "first "), ("thinking", "second"), ("response", "answer")]
+    assert result["text"] == "answer" and result["usage"] == {"prompt_eval_count": 24, "eval_count": 4}
+    frames.pop()
+    rejects(lambda: adapter.stream_chat(req, 10, lambda *args: None))
+
+
 OLLAMA_CASES = (("OLLAMA.inventory", test_inventory),
                 ("OLLAMA.unknown_ambiguous", test_unknown_and_ambiguous),
                 ("OLLAMA.native_requests", test_native_requests),
                 ("OLLAMA.plain_chat", test_plain_chat),
+                ("OLLAMA.chat_stream", test_chat_stream),
                 ("OLLAMA.native_tool_turn", test_native_tool_turn),
                 ("OLLAMA.failures", test_failures),
                 ("OLLAMA.cs_integration", test_cs_integration))

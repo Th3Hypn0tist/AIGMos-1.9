@@ -237,6 +237,10 @@ class QCService:
         self._actors[number] = actor
         pending = PendingOutcome({"request_id": number, "status": "pending"},
                                  lambda: record["outcome"], lambda: self._cancel(number))
+        # The admitted literal belongs to this transient pending receipt, not
+        # to a second history or to the public serialized CS outcome.
+        if literal:
+            pending.chat_prompt = prompt
         if self.local_chat_jobs is not None and invocation is None:
             self.local_chat_jobs[identity] = pending
         return pending
@@ -292,6 +296,7 @@ class QCService:
             pending = self.local_parent_run(selected, prompt).require_success()
             if not isinstance(pending, PendingOutcome):
                 self._fail("Q_ARGUMENT")
+            pending.chat_prompt = prompt
             self._parent = (identity, selected["history"], pending)
             if self.local_chat_jobs is not None:
                 self.local_chat_jobs[identity] = pending

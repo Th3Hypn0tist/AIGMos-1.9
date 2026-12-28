@@ -327,3 +327,8 @@
 @media (max-width: 700px) { .wg-collection { grid-template-columns: minmax(0, 1fr); } .wg-collection-tree { max-height: 12rem; } }
 
 .wg-array-editor,.wg-array-rows{display:grid;gap:.45rem}.wg-array-row{display:grid;grid-template-columns:2rem minmax(0,1fr) auto;gap:.45rem;align-items:center}.wg-array-row>span{text-align:right;font-variant-numeric:tabular-nums}.wg-array-editor>button{justify-self:start}
+
+/* Transient model thinking is a collapsible part of the chat projection. */
+.wg-thinking { max-width: 56rem; margin-inline: auto; margin-block: var(--space-2); color: var(--text-secondary); }
+.wg-thinking summary { cursor: pointer; font-size: var(--font-size-sm); }
+.wg-symbolviewer .wg-thinking pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 18rem; overflow: auto; font-size: var(--font-size-sm); }

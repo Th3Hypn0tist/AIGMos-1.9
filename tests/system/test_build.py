@@ -2844,6 +2844,7 @@ def test_metamodule_chat_composition():
     other_digest = "c" * 64
     queued_a_started = threading.Event()
     clear_started = threading.Event()
+    world_release = threading.Event()
     expected_system = None
     class Provider:
         def __init__(self, alias):
@@ -2883,6 +2884,7 @@ def test_metamodule_chat_composition():
                 assert profile["model"] == "fixture" and profile["num_ctx"] == 4096
             if request["messages"][-1]["content"] == "world":
                 assert request["role"]["system"].endswith("MODE = fixture")
+                assert world_release.wait(8), "Pending-prompt inspection timed out"
             if request["messages"][-1]["content"] == "after-migration":
                 assert expected_system and expected_system in request["role"]["system"]
             return {"request_id": request["request_id"], "model": profile["model"],
@@ -3135,6 +3137,14 @@ def test_metamodule_chat_composition():
                 status, payload = request(cs + "execute", {"command":"get $fixture:human"})
                 check(status == 200 and json.loads(payload) is True, "Human Run did not use ordinary CS")
                 check(request(cs + "send", "world")[0] == 204, "Literal Q turn not admitted")
+                try:
+                    pending_status, pending_data = request(viewer + "live")
+                    pending_frame = json.loads(pending_data)
+                    check(pending_status == 200 and pending_frame["pending_prompt"] == "world"
+                          and pending_frame["history"] == {},
+                          "Admitted prompt not projected before completion")
+                finally:
+                    world_release.set()
                 deadline = time.monotonic() + 8
                 while time.monotonic() < deadline:
                     status, payload = request(settings + "status")
@@ -3152,7 +3162,9 @@ def test_metamodule_chat_composition():
                 check(status == 200 and json.loads(payload)["1"]["response"] == "Hello world",
                       "Q history projection")
                 live_status, live_data = request(viewer + "live")
-                check(live_status == 200 and json.loads(live_data)["live"] is None,
+                check(live_status == 200 and json.loads(live_data)["live"] is None
+                      and json.loads(live_data)["pending_prompt"] is None
+                      and json.loads(live_data)["history"] == json.loads(payload),
                       "Terminal chat exposed a retained live stream")
                 check(request(export_route + "live")[0] != 200, "Actions acquired live stream access")
                 export_status, export_data = request(export_route + "history")

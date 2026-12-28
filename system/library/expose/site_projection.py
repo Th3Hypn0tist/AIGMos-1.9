@@ -611,17 +611,30 @@ class SiteProjection:
             return self._routine_read(operation)
         if operation == "live":
             alias, _ = self._select(address, "?REST:panel:", (operation,))
-            job = self.jobs.get(alias)
-            if job is None:
-                return success({"request_id": None, "live": None})
-            if callable(getattr(job, "active_pending", None)):
-                job = job.active_pending()
-            if job is None:
-                return success({"request_id": None, "live": None})
-            number = job.value["request_id"]
-            if job.poll() is not None:
-                return success({"request_id": number, "live": None})
-            return self.restricted("q.live " + str(number))
+            # Read the canonical history and the admitted in-flight receipt in
+            # one owner-thread projection. No intermediate STATE history row.
+            history = self.restricted("cat " + self.chats[alias]["history"]).require_success().value
+            frame = {"request_id": None, "live": None, "history": history, "pending_prompt": None}
+            receipt = self.jobs.get(alias)
+            if receipt is None or receipt.poll() is not None:
+                return success(frame)
+            frame["pending_prompt"] = getattr(receipt, "chat_prompt", None)
+            child = receipt.active_pending() if callable(getattr(receipt, "active_pending", None)) else receipt
+            if child is None:
+                return success(frame)
+            number = child.value.get("request_id")
+            if number is None:
+                return success(frame)
+            frame["request_id"] = number
+            if child.poll() is not None:
+                # The final Q child may have committed before TER closes its
+                # parent. Do not project the same prompt a second time.
+                if getattr(child, "chat_prompt", None) is not None:
+                    frame["pending_prompt"] = None
+                return success(frame)
+            snapshot = self.restricted("q.live " + str(number)).require_success().value
+            frame["live"] = snapshot["live"]
+            return success(frame)
         if operation == "symbol":
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             ref = self.chats[alias]["history"] if alias is not None else self.symbols[address.split(":")[-2]]
