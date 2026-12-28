@@ -21,8 +21,9 @@ _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
 _SEGMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_.]*\Z")
 _LIMIT = 65536
 _VIEW_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*\.tmpl\Z")
-_NATIVE_ROUTINE = re.compile(r"routines/[A-Za-z0-9][A-Za-z0-9_.-]*\.cs\Z")
-_NATIVE_EXPRESSION = re.compile(r"expressions/[A-Za-z0-9][A-Za-z0-9_.-]*\.cs\Z")
+_NATIVE_PATH = r"(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.cs\Z"
+_NATIVE_ROUTINE = re.compile("routines/" + _NATIVE_PATH)
+_NATIVE_EXPRESSION = re.compile("expressions/" + _NATIVE_PATH)
 _BIND_SEGMENT = re.compile(r"[A-Za-z0-9_-]+\Z")
 _MAX_VIEWS = 128
 _MAX_VIEW_BYTES = 4 * 1024 * 1024
@@ -276,23 +277,25 @@ def _read_views(root, module, names):
     return result
 
 
-def _read_native_cs(root, module, source):
+def _read_native_cs(root, module, source, native_library):
     # Source placement has already passed the exact kind-specific plan grammar.
-    folder, filename = source.split("/")
+    # LIB owns native decoding, bounded safe file access and hierarchy.
+    folder, relative = source.split("/", 1)
     directory = Path(root).resolve()
     for part in ("library", "metamodules", module, folder):
         directory = directory / part
         if directory.is_symlink() or not directory.is_dir():
             raise InstallDefinitionError("Missing selected MetaModule " + folder + " directory")
-    fd = os.open(directory / filename, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, "rb") as stream:
-        info = os.fstat(stream.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > _LIMIT:
-            raise InstallDefinitionError("Unsafe MetaModule CS source")
-        raw = stream.read(_LIMIT + 1)
-    if not raw or len(raw) > _LIMIT:
-        raise InstallDefinitionError("Invalid MetaModule CS source size")
-    return [line.strip() for line in raw.decode("utf-8").splitlines() if line.strip()]
+    if not callable(native_library):
+        raise InstallDefinitionError("Native CS LIB capability not selected")
+    adapter = native_library(str(directory), "R", suffix=".cs")
+    try:
+        found, lines = adapter.get_entry(relative[:-3].replace("/", ":"))
+        if not found or not lines:
+            raise InstallDefinitionError("Missing or empty MetaModule CS source")
+        return lines
+    finally:
+        adapter.close()
 
 
 def _validate_expression(line, effect):
@@ -415,7 +418,7 @@ def installed_definitions(state, *, expression_store=None, expression_effect=Non
 
 
 def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *,
-         prepare_chat=None, expression_store=None, expression_effect=None):
+         prepare_chat=None, expression_store=None, expression_effect=None, native_library=None):
     def handle(raw, context, selected_plan=None):
         created = []
         replaced = {}
@@ -518,7 +521,7 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *,
             for target, source in plan["routines"].items():
                 phase = "selected routine: " + target
                 if _NATIVE_ROUTINE.fullmatch(source):
-                    routine = _read_native_cs(root, module, source)
+                    routine = _read_native_cs(root, module, source, native_library)
                 else:
                     found, routine = state.get_entry(source)
                     if not found or type(routine) is not list:
@@ -545,7 +548,7 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *,
                 exp_store = expression_store("RW" if plan.get("expressions") else "R")
             for target, source in plan.get("expressions", {}).items():
                 phase = "selected expression: " + target
-                lines = _read_native_cs(root, module, source)
+                lines = _read_native_cs(root, module, source, native_library)
                 if len(lines) != 1:
                     raise InstallDefinitionError("Expression must contain exactly one CS line")
                 line = _validate_expression(lines[0], expression_effect)

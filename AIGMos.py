@@ -1641,7 +1641,8 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                                      bind_install(errors, state, ter, root, resolve_template, "#SITE" in config["state"]["bindings"],
                                                   prepare_chat=prepare_package_chat,
                                                   expression_store=expression_store,
-                                                  expression_effect=expression_effect), effect="control")
+                                                  expression_effect=expression_effect,
+                                                  native_library=lib), effect="control")
         if editors_enabled:
             from system.library.commands.tool.save import bind as bind_tool_save
             from system.library.commands.mcp.save import bind as bind_mcp_save

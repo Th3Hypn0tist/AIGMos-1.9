@@ -1,7 +1,7 @@
 # deps: []
 # libs: []
 # target: CP
-"""Bound JSON library directory; colon directories, dotted document members.
+"""Bound library directory; colon directories, selected JSON or native CS documents.
 
 R/RW is an installation capability. R cannot be overridden by AccessCore.
 No implicit root fallback, code execution, symlinks, or duplicate paths.
@@ -15,6 +15,7 @@ import stat
 _SEGMENT = re.compile(r"^[A-Za-z0-9_-]+$")
 _DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 _LIMIT = 4 * 1024 * 1024
+_CS_LIMIT = 65536
 
 
 def _pairs(pairs):
@@ -30,13 +31,15 @@ def _constant(value):
     raise ValueError("Invalid JSON number")
 
 
-def _parts(key):
+def _parts(key, suffix):
     if type(key) is not str or not key:
         raise ValueError("Library entry required")
     parts = key.split(":")
     members = parts[-1].split(".")
     if not all(_SEGMENT.fullmatch(p) for p in parts[:-1] + members):
         raise ValueError("Invalid library address")
+    if suffix == ".cs":
+        return parts[:-1], parts[-1], []
     return parts[:-1], members[0], members[1:]
 
 
@@ -46,9 +49,11 @@ class LibraryAdapter:
             raise ValueError("Invalid library mode")
         if value_type not in (None, "text"):
             raise ValueError("Invalid selected library value type")
-        if suffix not in (".json", ".role") or suffix == ".role" and mode != "R":
+        if (suffix not in (".json", ".role", ".cs") or suffix == ".role" and mode != "R"
+                or suffix == ".cs" and value_type is not None):
             raise ValueError("Invalid selected library suffix")
         self._suffix = suffix
+        self._limit = _CS_LIMIT if suffix == ".cs" else _LIMIT
         self._value_type = value_type
         self._mode = mode
         self._fd = os.open(directory, _DIR)
@@ -98,12 +103,19 @@ class LibraryAdapter:
         try:
             self._check_collision(fd, name)
             info = os.fstat(child)
-            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > _LIMIT:
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > self._limit:
                 raise ValueError("Unsafe library document")
             with os.fdopen(child, "rb", closefd=False) as stream:
-                raw = stream.read(_LIMIT + 1)
-            if len(raw) > _LIMIT:
+                raw = stream.read(self._limit + 1)
+            if len(raw) > self._limit:
                 raise ValueError("Library size limit")
+            if self._suffix == ".cs":
+                text = raw.decode("utf-8").replace("\r\n", "\n")
+                value = text.split("\n") if text else []
+                if value and value[-1] == "":
+                    value.pop()
+                self._cs_lines(value)
+                return True, value
             value = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs, parse_constant=_constant)
             json.dumps(value, allow_nan=False)
             return True, value
@@ -119,7 +131,7 @@ class LibraryAdapter:
         return True, value
 
     def get_entry(self, key):
-        dirs, doc, members = _parts(key)
+        dirs, doc, members = _parts(key, self._suffix)
         try:
             fd = self._directory(dirs)
         except FileNotFoundError:
@@ -133,6 +145,12 @@ class LibraryAdapter:
         finally:
             os.close(fd)
 
+    @staticmethod
+    def _cs_lines(value):
+        if (type(value) is not list or any(type(line) is not str or not line.strip()
+                or any(c in line for c in ("\r", "\n", "\x00")) for line in value)):
+            raise ValueError("Native CS library requires one nonempty command per line")
+
     def _write(self, fd, name, value):
         def check(item):
             if type(item) is dict:
@@ -142,9 +160,13 @@ class LibraryAdapter:
                 for v in item: check(v)
             elif type(item) not in (str,int,float,bool,type(None)):
                 raise ValueError("Unsupported library value")
-        check(value)
-        raw = json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")
-        if len(raw) > _LIMIT:
+        if self._suffix == ".cs":
+            self._cs_lines(value)
+            raw = ("\n".join(value) + ("\n" if value else "")).encode("utf-8")
+        else:
+            check(value)
+            raw = json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        if len(raw) > self._limit:
             raise ValueError("Library size limit")
         temp = ".lib-" + secrets.token_hex(16) + ".tmp"
         child = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=fd)
@@ -171,7 +193,7 @@ class LibraryAdapter:
         self._mutable()
         if self._value_type == "text" and type(value) is not str:
             raise ValueError("Text library requires a string")
-        dirs, doc, members = _parts(key)
+        dirs, doc, members = _parts(key, self._suffix)
         fd = self._directory(dirs, create=True)
         try:
             found, previous = self._load(fd, doc + self._suffix)
@@ -192,7 +214,7 @@ class LibraryAdapter:
 
     def delete(self, key):
         self._mutable()
-        dirs, doc, members = _parts(key)
+        dirs, doc, members = _parts(key, self._suffix)
         try:
             fd = self._directory(dirs)
         except FileNotFoundError:
@@ -216,7 +238,7 @@ class LibraryAdapter:
         parts = address.split(":") if address else []
         if not all(_SEGMENT.fullmatch(p) for p in parts):
             if address:
-                _parts(address)
+                _parts(address, self._suffix)
                 return []
         # A document is a leaf of the colon directory hierarchy. Its
         # dotted routine members are already projected at the parent.
@@ -250,14 +272,17 @@ class LibraryAdapter:
                     if name in names:
                         raise ValueError("Library file/directory collision")
                     names.add(name)
-                elif name.endswith(self._suffix) and _SEGMENT.fullmatch(name[:-len(self._suffix)]):
+                elif name.endswith(self._suffix) and (
+                        all(_SEGMENT.fullmatch(part) for part in name[:-len(self._suffix)].split("."))
+                        if self._suffix == ".cs" else _SEGMENT.fullmatch(name[:-len(self._suffix)])):
                     stem = name[:-len(self._suffix)]
                     if stem in names:
                         raise ValueError("Library file/directory collision")
                     found, value = self._load(fd, name)
                     if found:
                         names.add(stem)
-                        arrays(value, stem)
+                        if self._suffix != ".cs":
+                            arrays(value, stem)
             return sorted(names)
         finally:
             os.close(fd)

@@ -2230,6 +2230,43 @@ def test_onboarding_system_library():
         selection = json.loads((source / "manifest.json").read_text())
         check(all((target / name).read_bytes() == (source / name).read_bytes()
                   for name in selection["files"]), "Imported library differs")
+        # Native CS is a selected format of the same LIB adapter, not a second store.
+        from system.library.adapters.lib import LibraryAdapter
+        native_root = root / "native-fixture"
+        native_root.mkdir()
+        (native_root / "json_only.json").write_text('["get $example"]')
+        adapter = LibraryAdapter(str(native_root), "RW", suffix=".cs")
+        try:
+            commands = ["get $example", 'set $example "ää"']
+            adapter.set("scope:MM.chat.main", commands)
+            check((native_root / "scope/MM.chat.main.cs").read_bytes() ==
+                  ("\n".join(commands) + "\n").encode("utf-8"), "Native CS bytes")
+            check(adapter.get_entry("scope:MM.chat.main") == (True, commands), "Native CS array")
+            check(adapter.list_symbols() == ["scope:MM.chat.main"], "Native CS symbol inventory")
+            check(adapter.get_entry("json_only") == (False, None), "Native CS JSON fallback")
+            try:
+                adapter.set("scope:MM.chat.main", ["get $example\nget $other"])
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Multiple CS lines admitted as one array element")
+            check(adapter.get_entry("scope:MM.chat.main") == (True, commands), "Invalid write altered file")
+            readonly = LibraryAdapter(str(native_root), "R", suffix=".cs")
+            try:
+                try:
+                    readonly.delete("scope:MM.chat.main")
+                except PermissionError:
+                    pass
+                else:
+                    raise AssertionError("Native read-only mode bypassed")
+            finally:
+                readonly.close()
+            adapter.set("scope:MM.chat.main", commands[1:])
+            check(adapter.get_entry("scope:MM.chat.main") == (True, commands[1:]), "Native array update")
+            adapter.delete("scope:MM.chat.main")
+            check(adapter.list_symbols() == [], "Native CS delete")
+        finally:
+            adapter.close()
         # Library import exposes definitions, not admitted TER routines.
         cfg = json.loads((root / "config/config.json").read_text())
         from system.lib.onboarding import library_bindings
@@ -2781,13 +2818,17 @@ def test_metamodule_views():
             for invalid in ("bad_cycle", "undeclared", "missing_owned"):
                 shutil.rmtree(root / "library/metamodules" / invalid)
             probe = root / "library/metamodules/batchprobe"
-            probe.mkdir()
+            (probe / "routines/nested").mkdir(parents=True)
+            (probe / "routines/nested/main.cs").write_text("set $batchprobe:ran true\n")
+            (probe / "views").mkdir()
+            (probe / "views/view.tmpl").write_text(
+                (root / "library/metamodules/routine_editor/views/view.tmpl").read_text())
             (probe / "install.json").write_text(json.dumps({
-                "module": "batchprobe", "version": 1,
-                "routines": {"&batchprobe:main": "#R:batchprobe.source"},
+                "module": "batchprobe", "version": 2,
+                "routines": {"&batchprobe:main": "routines/nested/main.cs"},
                 "prompts": [], "events": {"batchprobe:go": "batchprobe:main"},
-                "runners": {"batchprobe:main": "&batchprobe:main"}}))
-            call('set #R:batchprobe.source ["set $batchprobe:ran true"]').require_success()
+                "runners": {"batchprobe:main": "&batchprobe:main"},
+                "views": ["view.tmpl"], "components": []}))
             result = call("install all").require_success().value
             check(call("get &batchprobe:main").require_success().value ==
                   ["set $batchprobe:ran true"], "Batch routine not prepared")

@@ -77,13 +77,13 @@
       "id": "module_native_cs_read",
       "direction": "outbound",
       "transport": "local_filesystem",
-      "protocol": "POSIX UTF-8 .cs",
-      "method": "bounded regular file open/read",
+      "protocol": "LIB native UTF-8 .cs",
+      "method": "selected LIB read-only bounded regular file read",
       "destination": {
         "binding_ref": "trusted install binder root",
         "scope": "library/metamodules/<selected module>/{routines,expressions}/<declared source>.cs"
       },
-      "purpose": "Read explicit native routine or single-line expression source; publish only through selected existing owners",
+      "purpose": "Read exact native routine or single-line expression source using existing LIB .cs format (nested paths supported); publish only through selected existing owners",
       "data_out": [
         "selected module identity and declared file"
       ],
