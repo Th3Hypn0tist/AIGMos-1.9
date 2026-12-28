@@ -1576,3 +1576,7 @@ Owner requests implementation after audit closure. The active implementation ord
 
 ## Tool routine correction — 2026-12-28
 See [TOOL_ROUTINE_COMPOSITION.md](TOOL_ROUTINE_COMPOSITION.md). Explicit SQLite BOT tools/mcp selections replace prompt scanning; native and MCP QC stages use the existing bounded ToolTask and TER. Owner setup and local acceptance pending. Automatic q.send parent-routine binding remains open; no tests executed or locked contracts modified.
+
+
+## INSTALL_DEFINITION — 2026-12-28
+INSTALL now reports the failed admission/publication phase and safe installer-owned rejection reason rather than collapsing all ValueError/OSError cases into one message. Explicit `install <module> site` admits a combined owned SITE change and initially absent routines/events/runners, subject to the same existing validation, migration and ownership checks. Existing routine replacements, local SITE edits and unrelated manifest changes remain rejected. The source gap is confirmed; the exact cause of the owner's local rejection is not yet established. Regression source extended; no autonomous tests executed. Local acceptance: pull/restart, use ordinary install for a fresh package or explicit site upgrade for an already installed changed SITE; report the new phase/reason if rejected.

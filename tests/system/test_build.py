@@ -3249,6 +3249,33 @@ def test_metamodule_chat_composition():
             call = boot.execute
             # Reproduce the previously shipped view-only install, then migrate
             # through the ordinary explicit install command.
+            # A single explicit SITE migration also admits an initially absent
+            # native routine without replacing user-owned definitions.
+            combined = package.parent / "combined_site_upgrade"
+            (combined / "views").mkdir(parents=True)
+            (combined / "routines").mkdir()
+            combined_plan = {"module": "combined_site_upgrade", "version": 2,
+                             "routines": {}, "prompts": [], "events": {}, "runners": {},
+                             "views": ["index.tmpl"], "components": [], "site": "combined_site_upgrade"}
+            combined_manifest = combined / "install.json"
+            combined_manifest.write_text(json.dumps(combined_plan))
+            combined_view = combined / "views/index.tmpl"
+            combined_raw = '<layout id="combined" title="Old"><row><monitor id="main" target="$fixture"></row></layout>'
+            combined_view.write_text(combined_raw)
+            call("install combined_site_upgrade").require_success()
+            combined_plan["routines"] = {"&combined_site_upgrade:run": "routines/run.cs"}
+            combined_manifest.write_text(json.dumps(combined_plan))
+            (combined / "routines/run.cs").write_text("get $fixture\n")
+            combined_view.write_text(combined_raw.replace('title="Old"', 'title="New"'))
+            rejected = call("install combined_site_upgrade")
+            check(rejected.is_failure() and "use install combined_site_upgrade site" in rejected.error.record["message"],
+                  "Implicit combined SITE migration")
+            check(call("install combined_site_upgrade site").require_success().value["routines"] == 1,
+                  "Combined SITE/routine upgrade")
+            check(call("get &combined_site_upgrade:run").require_success().value == ["get $fixture"],
+                  "Combined routine not published")
+            check(call("get #SITE:combined_site_upgrade:index.tmpl").require_success().value == combined_view.read_text(),
+                  "Combined SITE not published")
             manifest = package / "install.json"
             current = manifest.read_text()
             legacy = json.loads(current)
@@ -3270,9 +3297,13 @@ def test_metamodule_chat_composition():
             # Reinstall does not overwrite local edits, even with explicit SITE upgrade.
             raw = (package / "views/index.tmpl").read_text()
             (package / "views/index.tmpl").write_text(raw.replace('title="Jeeves"', 'title="Fixture chat"'))
-            check(call("install jeeves_chat").is_failure(), "Implicit SITE view migration")
+            rejected = call("install jeeves_chat")
+            check(rejected.is_failure() and "use install jeeves_chat site" in rejected.error.record["message"],
+                  "Implicit SITE view migration")
             call("set #SITE:jeeves_chat:index.tmpl " + json.dumps(raw.replace('title="Jeeves"', 'title="Local edit"'))).require_success()
-            check(call("install jeeves_chat site").is_failure(), "Local SITE edit overwritten")
+            rejected = call("install jeeves_chat site")
+            check(rejected.is_failure() and "Published SITE has local edits" in rejected.error.record["message"],
+                  "Local SITE edit overwritten")
             call("set #SITE:jeeves_chat:index.tmpl " + json.dumps(raw)).require_success()
             check(call("install jeeves_chat site").require_success().value["installed"], "Explicit SITE migration")
             check("Fixture chat" in call("get #SITE:jeeves_chat:index.tmpl").require_success().value,
