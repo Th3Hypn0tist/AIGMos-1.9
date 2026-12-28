@@ -5,6 +5,11 @@ Status: OPEN; implementation next. Baseline: 3feb49a452f4b8e9e2b1a12b47f2cc9bf01
 ## Evidence (local diagnostic report, 2026-12-28)
 STATE_MISSING: State entry does not exist: $jeeves_chat_mcp:input; CS.BASIC, get, invocation 42. REST_PATH also recorded, causal relationship unproven. MCP list_files previously completed successfully. Source audit found automatic composition removed from SITE/WebEngine, but existing BOT definitions and parent routines survive installation; local_parent_routine validates final Q, parent_run executes stored routine. Default Jeeves chat.cs is simply q #BOT:jeeves_chat $jeeves_chat:input. Exact local persisted caller remains to be verified.
 
+## Explicit deletion UI requirement (owner decision)
+- [ ] Provide a visible Delete action for selected BOT/chat definitions in the shared editor, including obsolete generated MCP BOTs. Reuse the canonical owner deletion path and existing authority checks; no special legacy-only runtime mechanism.
+- [ ] Require explicit confirmation identifying the selected object and affected bindings. Preserve chat history and unrelated MCP definitions by default; reject or explicitly resolve active dependent bindings before removal. Refresh inventory after successful deletion; report failures through shared Errors UI.
+- [ ] Never automatically delete user objects based on naming. Verify deletion from UI on existing and clean installations; no autonomous test execution.
+
 ## Ordered implementation checklist
 - [ ] Inventory all readers/writers/validators/tests of BOT tools/mcp/tool_scope/mcp_scope and generated MCP stage bindings, including AIGMos.py local_chat_store, inventory, prepare_install, local_parent_routine, parent_run, SITE/definition projections, Q/QC and package definitions. Compare locked contracts before editing.
 - [ ] Identify actual persisted legacy artifacts by structure and provenance, not suffix alone: generated BOTs, input references, copied scopes, parent/stage routines, wrapper prompts, active selectors. Preserve legitimate user-created objects even if names resemble generated ones.
