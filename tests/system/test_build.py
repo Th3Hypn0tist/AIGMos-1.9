@@ -2959,7 +2959,7 @@ def test_metamodule_chat_composition():
                 selected_actions = next(row for row in panels if row["kind"] == "chat_actions")
                 check(selected_actions["export"] is True
                       and {"prompt_editor", "tool_editor", "mcp_editor", "routine_editor",
-                           "chat_settings", "provider_alias", "context_meter"} ==
+                           "chat_settings", "provider_alias"} ==
                           {row["kind"] for row in selected_actions["actions"]},
                       "Chat actions did not follow selected SITE capabilities")
                 for action in selected_actions["actions"]:

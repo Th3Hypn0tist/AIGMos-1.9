@@ -300,12 +300,12 @@
 .wg-table-scroll td, .wg-table-scroll th { vertical-align: top; min-width: 5rem; overflow-wrap: anywhere; }
 .wg-symbolviewer .wg-message p { margin-block: var(--space-2); }
 .wg-symbolviewer > .wg-conversation-log { min-height: 0; }
-.wg-actions-strip { display: flex; align-items: center; padding-inline: var(--space-2); }
-.wg-action-dialog { color: var(--text-primary); background: var(--surface-bg); border: 1px solid var(--border-color); border-radius: var(--radius-md); max-width: min(28rem, calc(100vw - 3rem)); max-height: 80dvh; overflow: auto; padding: var(--space-4); }
-.wg-action-dialog::backdrop { background: #0008; }
-.wg-action-dialog > .wg-select { width: auto; margin: var(--space-2); }
-.wg-action-links { display: grid; gap: var(--space-2); margin-block: var(--space-4); }
-.wg-action-links > a { text-decoration: none; }
+.wg-actions-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding-inline: var(--space-2); }
+.wg-dialog { color: var(--text-primary); background: var(--surface-bg); border: 1px solid var(--border-color); border-radius: var(--radius-md); width: min(64rem, calc(100vw - 2rem)); max-height: 85dvh; overflow: auto; padding: var(--space-4); box-sizing: border-box; }
+.wg-dialog::backdrop { background: #0008; }
+.wg-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
+.wg-dialog-header h3 { margin: 0; }
+.wg-dialog-content { min-width: 0; }
 .wg-cs-panel { max-width: 56rem; width: 100%; margin-inline: auto; }
 .wg-cs-panel textarea { min-height: 2.75rem; flex-shrink: 0; }
 .wg-cs-toolbar { flex-shrink: 0; justify-content: flex-end; }

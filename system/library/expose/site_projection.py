@@ -153,7 +153,7 @@ class SiteProjection:
         # Navigation only: advertise actual projected panels for the same
         # selected chat, not every installed definition or a tool grant.
         kinds = {"chat_settings", "prompt_editor", "provider_alias", "tool_editor",
-                 "mcp_editor", "routine_editor", "context_meter"}
+                 "mcp_editor", "routine_editor"}
         for panels in projectors.values():
             for spec in panels.values():
                 if spec["kind"] != "chat_actions":

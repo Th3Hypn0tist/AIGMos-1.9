@@ -138,7 +138,7 @@ try {
     slot.id = 'site-panel-' + id;
     // No selected projector binding yet; never execute or infer one from ID.
     const projector = snapshot.projectors?.[path]?.[id];
-    if (!projector || !mountSiteProjector(slot, projector)) {
+    if (!projector || !mountSiteProjector(slot, projector, (page, panel) => snapshot.projectors?.[page]?.[panel])) {
       slot.textContent = 'Not available';
       slot.dataset.state = 'unbound';
       slot.classList.add('we-layout-unbound');
@@ -153,6 +153,7 @@ try {
 
 
 _SITE_PROJECTORS = br"""import { mountDefinitionEditor, commandArguments } from './definition-editor.js';
+import { createWebGUI } from '/lib/webgui/webgui.js';
 
 function mountScopedEditor(slot,request,mode,commandChoices=false){
   const title=mode==='tool'?'Tool Editor':'MCP Editor';
@@ -370,37 +371,53 @@ export function chatExport(history, format){
   throw Error('Unsupported export format');
 }
 
-function mountChatActions(slot,spec,request){
-  const actions=document.createElement('dialog'),open=document.createElement('button'),close=document.createElement('button');
-  slot.classList.add('wg-actions-strip');actions.className='wg-action-dialog';
-  actions.setAttribute('aria-label','Chat actions');open.className=close.className='wg-button';
-  open.textContent='Actions';close.textContent='Close';open.onclick=()=>actions.showModal();close.onclick=()=>actions.close();
-  actions.append(close);slot.append(open,actions);
-  const links=document.createElement('nav');links.className='wg-action-links';
-  const labels={chat_settings:'Model settings',prompt_editor:'Saved prompts',
-    provider_alias:'Aliases',tool_editor:'Tools',mcp_editor:'MCP',routine_editor:'Routines',context_meter:'Context usage'};
-  for(const action of spec.actions??[]){
-    if(!Object.hasOwn(labels,action.kind))continue;
-    const link=document.createElement('a');link.className='wg-button';link.textContent=labels[action.kind];
-    const selected=new URLSearchParams(location.hash.slice(1)).get('chat');
-    link.href=action.page+(selected?'#chat='+encodeURIComponent(selected):'#site-panel-'+encodeURIComponent(action.panel));links.append(link);
+function mountChatActions(slot,spec,request,resolveProjector){
+  const gui=createWebGUI({document,theme:null});
+  slot.classList.add('wg-actions-strip');
+  function popup(title,mount){
+    const button=gui.button(title,{className:'wg-button'});
+    let dialog=null;
+    button.onclick=()=>{
+      if(!dialog){
+        const content=gui.h('div');
+        const candidate=gui.dialog({title,children:[content]});
+        slot.append(candidate);
+        try{mount(content);dialog=candidate;}
+        catch(error){candidate.remove();button.title=error.message;return;}
+      }
+      gui.show(dialog);
+    };
+    slot.append(button);
   }
-  actions.append(links);
+  const labels={mcp_editor:'MCP',prompt_editor:'System prompts',provider_alias:'Aliases',
+    routine_editor:'Routines',chat_settings:'Model settings',tool_editor:'Tools'};
+  for(const [kind,title] of Object.entries(labels)){
+    for(const action of spec.actions??[]){
+      if(action.kind!==kind)continue;
+      const target=resolveProjector?.(action.page,action.panel);
+      if(!target||target.kind!==kind)continue;
+      popup(title,content=>{
+        if(!mountSiteProjector(content,target,resolveProjector))throw Error('Not available');
+      });
+    }
+  }
   if(!spec.export)return;
-  const format=document.createElement('select'),button=document.createElement('button'),status=document.createElement('p');
-  format.className='wg-select';format.setAttribute('aria-label','Export format');status.setAttribute('role','status');
-  for(const [key,title] of [['jsonl','JSONL'],['csv','CSV'],['md','Markdown'],['html','HTML']])format.append(new Option(title,key));
-  button.className='wg-button';button.textContent='Export chat';actions.append(format,button,status);
-  button.onclick=async()=>{
-    if(button.disabled)return;button.disabled=true;
-    try{
-      const data=chatExport(await request('history'),format.value);
-      const url=URL.createObjectURL(new Blob([data.body],{type:data.mime}));
-      const link=document.createElement('a');link.href=url;link.download='chat-history.'+data.ext;
-      document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-      status.textContent='Export prepared.';
-    }catch(error){status.textContent=error.message;}finally{button.disabled=false;}
-  };
+  popup('Export',content=>{
+    const format=document.createElement('select'),button=document.createElement('button'),status=document.createElement('p');
+    format.className='wg-select';format.setAttribute('aria-label','Export format');status.setAttribute('role','status');
+    for(const [key,title] of [['jsonl','JSONL'],['csv','CSV'],['md','Markdown'],['html','HTML']])format.append(new Option(title,key));
+    button.className='wg-button';button.textContent='Export chat';content.append(format,button,status);
+    button.onclick=async()=>{
+      if(button.disabled)return;button.disabled=true;
+      try{
+        const data=chatExport(await request('history'),format.value);
+        const url=URL.createObjectURL(new Blob([data.body],{type:data.mime}));
+        const link=document.createElement('a');link.href=url;link.download='chat-history.'+data.ext;
+        document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+        status.textContent='Export prepared.';
+      }catch(error){status.textContent=error.message;}finally{button.disabled=false;}
+    };
+  });
 }
 
 async function siteRequest(route,operation,value){
@@ -409,11 +426,11 @@ async function siteRequest(route,operation,value){
   if(!reply.ok)throw Error('Request rejected ('+reply.status+')');
   return reply.status===204?null:reply.json();
 }
-export function mountSiteProjector(slot, spec) {
+export function mountSiteProjector(slot, spec, resolveProjector) {
   const selected=new URLSearchParams(location.hash.slice(1)).get('chat');
   const route=spec.instance_selection&&selected&&/^[A-Za-z0-9_-]{1,64}$/.test(selected)?spec.route+'.'+selected:spec.route;
   const request=(operation,value)=>siteRequest(route,operation,value);
-  if(spec.kind==='chat_actions'){mountChatActions(slot,spec,request);return true;}
+  if(spec.kind==='chat_actions'){mountChatActions(slot,spec,request,resolveProjector);return true;}
   if(spec.kind==='provider_alias'){mountProviderEditor(slot,request).open=true;if(spec.queue_aliases)mountQueueAliases(slot,request);return true;}
   if(spec.kind==='prompt_editor'){mountPromptEditor(slot,request);return true;}
   if(spec.kind==='routine_editor'){mountRoutineEditor(slot,request);return true;}
@@ -649,7 +666,8 @@ export function mountSiteProjector(slot, spec) {
     readModels();
   }
   async function refresh(){
-    if(loading||busy)return;
+    const dialog=slot.closest('dialog');
+    if(loading||busy||(dialog&&!dialog.open))return;
     loading=true;
     try{
       const state=await request('status'), rows=settingsOnly?{}:await request('history'), info=await request('context');

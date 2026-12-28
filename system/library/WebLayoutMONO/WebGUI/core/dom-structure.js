@@ -58,8 +58,13 @@ class DOMStructure {
   row(children, props = {}) { return this.h('div', { ...props, dataset: { ui: 'row', ...(props.dataset ?? {}) } }, children); }
   stack(children, props = {}) { return this.h('div', { ...props, dataset: { ui: 'stack', ...(props.dataset ?? {}) } }, children); }
   dialog({ id, title, children = [], dataset = {}, className = '' } = {}) {
-    const card = this.h('div', { className, dataset: { ui: 'dialog-card' }, attrs: { role: 'document' } }, [this.h('h3', { text: title ?? '' }), children]);
-    return this.h('div', { id, hidden: true, dataset: { ui: 'dialog', ...dataset }, attrs: { role: 'dialog', 'aria-modal': 'true' } }, [card]);
+    const close = this.button('Close', { className: 'wg-button' });
+    const header = this.h('header', { className: 'wg-dialog-header' }, [this.h('h3', { text: title ?? '' }), close]);
+    const body = this.h('div', { className: 'wg-dialog-content' }, children);
+    const card = this.h('div', { className, dataset: { ui: 'dialog-card' }, attrs: { role: 'document' } }, [header, body]);
+    const node = this.h('dialog', { id, className: 'wg-dialog', dataset: { ui: 'dialog', ...dataset }, attrs: { 'aria-label': title || 'Dialog' } }, [card]);
+    close.onclick = () => this.hide(node);
+    return node;
   }
   replace(parent, children = []) {
     parent.replaceChildren(...flat([children]).map(value => child(this.document, value)));
@@ -73,8 +78,16 @@ class DOMStructure {
     for (const [name, value] of Object.entries(values)) node.style.setProperty(`--${name}`, value);
     return node;
   }
-  show(node) { node.hidden = false; return node; }
-  hide(node) { node.hidden = true; return node; }
+  show(node) {
+    if (node.localName === 'dialog') { if (!node.open) node.showModal(); }
+    else node.hidden = false;
+    return node;
+  }
+  hide(node) {
+    if (node.localName === 'dialog') { if (node.open) node.close(); }
+    else node.hidden = true;
+    return node;
+  }
   destroy() {
     for (const dispose of this.listeners.splice(0)) dispose();
   }
