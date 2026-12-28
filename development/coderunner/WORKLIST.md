@@ -1,3 +1,16 @@
+## 2026-12-28 — P0: JIT Symbolic Memory / Q-QC consolidation (latest owner decision)
+
+Read JIT_SYMBOLIC_MEMORY.md first. This supersedes the older BOT scope/list implementation plan below and conflicting TOOL_ROUTINE_COMPOSITION.md sections.
+
+- [ ] Audit current CS grammar, QC output target and alias selection, Q dynamic prompt selection, typed symbol resolver, nested prompt provenance, ToolTask, ToolDispatch, provider schemas and authority end-to-end against locked contracts.
+- [ ] Implement shared typed JIT resolution: QC explicit #MCP/#T arguments and prompt; Q dynamic systemprompt references. Resolve each invocation; exact segment scope, valid leaves only, exclude derived .tools, preserve selected remote tool names, schema/dispatch mapping and bounded execution.
+- [ ] Ensure stateless QC writes arbitrary admitted output symbol without BOT/chat creation. Separate explicit chat admission from BOT/inference definitions; preserve history and settings.
+- [ ] Remove automatic MCP stage composition UI/action/route/handler and definition copying; retain generic symbol editing, existing TER and manually composed routines. Remove redundant BOT scope/list fields and all consumers after contract audit. No fallback or parallel mechanism.
+- [ ] Plan explicit migration of existing generated BOTs, copied scopes, routines and prompts; do not delete user data or silently broaden old grants. Flag conflicts for owner.
+- [ ] Verify prompt data cannot grant tools, exact scope boundary, malformed/missing definitions fail closed, role/authority checks and model-output isolation; distinguish empty workspace from absent tools.
+- [ ] Complete symbol audit (? |, mounts, consumers, array deletion, role mapping); consolidate projections without changing storage semantics indiscriminately.
+- [ ] Update affected docs and regression fixtures; local manual acceptance only: QC arbitrary output, Q live prompt edit, scope add/remove next call, both tool types, no extra chat, unchanged history, no copied definitions, actual request/dispatch trace. Back up changed MetaModules after implementation.
+
 ## 2026-12-28 — P0: BOT capability scope resolution (owner decision)
 
 **Supersedes earlier explicit per-instance MCP binding-list plans.** The owner confirmed that `#MCP:jeeves_chat` alone is the capability scope: all valid MCP instances beneath it are available. No duplicate BOT `mcp[]` selection is required. Apply the same scope-based principle to native `#T` tools subject to locked role/authorization contracts; verify that extension before changing those contracts.

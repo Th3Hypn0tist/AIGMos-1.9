@@ -1,3 +1,5 @@
+> **Superseded architecture (2026-12-28):** Read JIT_SYMBOLIC_MEMORY.md for the latest owner decision. The BOT-owned lists and automatic stage composition below describe historical implementation, not the target. QC explicit scopes, Q dynamic systemprompt, shared typed JIT resolution. Preserve authorization independently of prompt data.
+
 # Native and MCP tool subroutines — 2026-12-28
 
 ## Source correction

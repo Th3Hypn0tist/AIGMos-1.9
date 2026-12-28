@@ -1,3 +1,7 @@
+## 2026-12-28 — latest owner decision: JIT Symbolic Memory
+
+Read JIT_SYMBOLIC_MEMORY.md and the first P0 section of WORKLIST.md. QC takes explicit output and #MCP/#T scopes plus prompt; Q resolves scopes in its dynamic systemprompt every invocation. Shared typed payload composition; no auxiliary BOT/chat or copied definitions. Source findings S-013–015 confirmed; implementation and contract audit pending. Older scope/list and automatic stage plans are superseded. No tests run.
+
 ## 2026-12-28 — explicit parent routine ingress
 
 Selected BOT routine field now delegates q.send to existing TER. Parent must end in selected Q input; nested independent native and MCP QC stages get the immutable original prompt without changing shared input STATE. Current local implementation serializes composed turn against other Q/QC ingress. Existing owner validation and clear/cancel preserved. See TOOL_ROUTINE_COMPOSITION.md. Jeeves package backup verified 14 exact blobs at destination f3eb090af8c5b665f7fa55974c201c65fe62fea0. No tests run; local acceptance required.
