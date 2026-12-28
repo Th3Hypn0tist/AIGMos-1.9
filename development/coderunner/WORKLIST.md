@@ -1,3 +1,16 @@
+# OneShot execution worklist — original architecture (2026-12-28)
+
+Authority: [ORIGINAL_WEBENGINE_ARCHITECTURE.md](ORIGINAL_WEBENGINE_ARCHITECTURE.md). Baseline a9ac80475c2b3e72573e0cdd894f8a2ddd5467c9. All entries pending until source changes are committed; runtime acceptance exclusively by owner.
+
+- [ ] Correct HTTP transport ownership and source-closure metadata: independent detached public HTTP library, independent existing cooperative REST transport; do not make static/WebEngine depend on REST or authoring.
+- [ ] Select existing EXP and REST in ordinary local CP configuration; explicit definition source, loopback-only REST, explicit $/# selection, #REST storage required for POST, exact trusted event bindings. No new command or raw CS HTTP ingress.
+- [ ] Correct BOOT/Expose lifecycle so boot.cs can explicitly start services, configured boot_order still starts after script provisioning, no duplicate start; preserve hard-fail, cleanup, and AC script restrictions. Project successful CS outcomes into existing local console buffer without recording secrets.
+- [ ] Migrate SITE/Panel application actions to canonical REST symbolic bindings, expressions and package-owned event/routine definitions; remove superseded request handlers and arbitrary CS ingress in same change. Preserve guards and all user data.
+- [ ] Compose Expose management as actual MetaModule, with routines, expressions, events/runner ownership; implement INSTALL expression handling through existing selected source and validation.
+- [ ] Implement shared FlowChart Routine Editor based on existing WebGUI nodes/links; Jeeves active routine closure, TER trace, RO/RW and exact CS round-trip.
+- [ ] Finish Q/QC/MCP/#T and prompt resolution vertical against actual traces; delete replaced legacy mechanisms, do not infer cause from model response.
+- [ ] Update owner-run regression fixtures, verify changed package source provenance and one-way backups. No autonomous test execution.
+
 > **Owner reaffirmation — 2026-12-28:** Read [ORIGINAL_WEBENGINE_ARCHITECTURE.md](ORIGINAL_WEBENGINE_ARCHITECTURE.md) first. Original architecture restored as audit baseline: WebEngine = #SITE + STATE; panels use WebGUI and one canonical REST Expose; MetaModules own application routines, EXP and bindings. No application-specific WebEngine backend. Expose management is a MetaModule. Jeeves Routine Editor exposes the actual active routine closure and TER trace using the shared FlowChart mechanism. The correction worklist in that document takes precedence over conflicting older development notes, not canonical contracts. Implementation and owner acceptance pending.
 
 # HTTP ingress consolidation — 2026-12-28
