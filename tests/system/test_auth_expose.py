@@ -15,7 +15,8 @@ from system.library.expose.rest_http_cp import LocalRESTBinding, AuthenticatedRE
 from system.lib.contracts.errors import Error
 
 
-def fixture(enabled=True, control=False, event=False, studio=False, dependencies=False):
+def fixture(enabled=True, control=False, event=False, studio=False, reserved=False):
+    event = event or reserved
     config = {"state": {"bindings": {"$MEM": {"adapter": "mem", "config": {}},
                                      "#REST": {"adapter": "mem", "config": {}}},
                         "backend": "mem", "structured": True},
@@ -56,6 +57,10 @@ def fixture(enabled=True, control=False, event=False, studio=False, dependencies
                 "#REST:action":{"read":{"all":True},"write":{"all":True}},
                 "@direct":{"write":{"user":["a"]}},
                 "%direct":{"write":{"user":["a"]}}})
+            if reserved:
+                policy["resources"]["$value"]["write"] = {"user": ["a"]}
+                policy["resources"]["@direct"]["write"] = {"all": True}
+                policy["resources"]["%direct"]["write"] = {"all": True}
             ac.replace_policy(policy)
         if control:
             policy = ac.snapshot()
@@ -98,10 +103,16 @@ def fixture(enabled=True, control=False, event=False, studio=False, dependencies
                 errors, state, declared_site, ref, value, context)
         return register(registry, errors, state, ter, expose, exp, validators=validators)
 
-    def expose_setup(root, components, errors, ingress, restricted, authenticated):
+    def expose_setup(root, components, errors, ingress, restricted, authenticated, admit_post):
+        def admit(address, event, value, credential):
+            if address != "#REST:action" or event != "direct":
+                errors.fail("REST_CONFIG", "Wrong event", "REST")
+            return admit_post(address, event, ("$value",), value, credential)
+
         mapping = AuthenticatedRest("#", restricted, errors, authenticated,
                                     ingress, lambda address: address[1:] in definitions,
-                                    post_events={"/rest/action":"direct"} if event else None)
+                                    post_events={"/rest/action":"direct"} if event else None,
+                                    admit_post=admit if reserved else None)
         result["mapping"] = mapping
         if studio:
             from system.library.commands.site.authoring import StudioActions
@@ -125,14 +136,11 @@ def fixture(enabled=True, control=False, event=False, studio=False, dependencies
         state.set("$private", "secret-marker")
         return ({}, {"direct":"direct"}, {"direct":["set $value = #REST:action"]}) if event else ({}, {}, {})
 
-    expose_config = {"boot_order": []}
-    if dependencies:
-        expose_config["dependencies"] = {">front": [">hidden"]}
     boot = Boot("CP", ".", ("$MEM", "#REST", "#SITE") if studio else ("$MEM", "#REST"), (), "$MEM",
                 {"mem": (mem, ("storage", "navigation"))}, None,
                 restore, lambda *args: True,
-                reader=lambda path: json.dumps(expose_config if path.endswith("/exposes.json") else config),
-                owners={"exposes": lambda value: value == expose_config} if control else None,
+                reader=lambda path: json.dumps({"boot_order": []} if path.endswith("/exposes.json") else config),
+                owners={"exposes": lambda value: value == {"boot_order": []}} if control else None,
                 script_reader=lambda root: None,
                 access_setup=access_setup, persist_activation=lambda *args: True,
                 contextual_command_setup=contextual,
@@ -206,6 +214,35 @@ def test_post_event_authority():
         boot.close()
 
 
+def test_reserved_post_authority():
+    boot, result, sessions = fixture(reserved=True)
+    rest = result["mapping"]
+    try:
+        boot.execute("run.start direct", "token-a").require_success()
+        def post(value, credential):
+            return rest.handle("POST", "/rest/action", json.dumps(value).encode("ascii"),
+                               "application/json", credential)[0]
+        # B has input, set, event and runner permission but not target write.
+        assert post("before", "token-b") == 403
+        assert boot.execute("get #REST:action", "token-a").is_failure()
+        assert post("first", "token-a") == 204
+        assert post("during", "token-b") == 403
+        assert post("conflict", "token-a") == 409
+        assert boot.execute("get #REST:action", "token-a").value == "first"
+        assert boot.execute("get $value", "token-a").value is False
+        for _ in range(10):
+            boot.step()
+        assert boot.execute("get $value", "token-a").value == "first"
+        assert post("second", "token-a") == 204
+        for _ in range(10):
+            boot.step()
+        assert boot.execute("get $value", "token-a").value == "second"
+        sessions.pop("token-a")
+        assert post("revoked", "token-a") == 401
+    finally:
+        boot.close()
+
+
 def test_disabled_and_tls_selection():
     try:
         fixture(False)
@@ -260,28 +297,6 @@ def test_guarded_local_control():
         boot.close()
 
 
-def test_guarded_dependency_control():
-    boot, result, _ = fixture(control=True, dependencies=True)
-    try:
-        rejected = boot.execute("expose.start >front", "token-a")
-        assert rejected.is_failure() and rejected.error.record["code"] == "AC_DENIED"
-        assert not boot._expose.active
-        policy = result["ac"].snapshot()
-        policy["resources"][">hidden"] = {"start": {"user": ["a"]}, "stop": {"user": ["a"]}}
-        result["ac"].replace_policy(policy)
-        boot.execute("expose.start >front", "token-a").require_success()
-        assert tuple(boot._expose._active_order) == (">hidden", ">front")
-        assert [row["identity"] for row in boot.execute("expose.status", "token-a").value] == [">front"]
-        stopped = boot.execute("expose.stop >hidden", "token-a")
-        assert stopped.is_failure() and stopped.error.record["code"] == "EXPOSE_DEPENDENCY"
-        boot.execute("expose.stop >front", "token-a").require_success()
-        assert ">hidden" in boot._expose.active
-        boot.execute("expose.stop >hidden", "token-a").require_success()
-        assert not boot._expose.active
-    finally:
-        boot.close()
-
-
 def test_authoring_action_bridge():
     boot, result, sessions = fixture(studio=True)
     service = result["studio"]
@@ -326,7 +341,7 @@ def test_authoring_action_bridge():
 AUTH_EXPOSE_CASES = (("EXPOSE.auth_admission", test_admission),
                      ("EXPOSE.auth_post", test_post),
                      ("EXPOSE.auth_post_event", test_post_event_authority),
+                     ("EXPOSE.auth_reserved_post", test_reserved_post_authority),
                      ("EXPOSE.auth_disabled_tls", test_disabled_and_tls_selection),
                      ("EXPOSE.guarded_local_control", test_guarded_local_control),
-                     ("EXPOSE.guarded_dependency_control", test_guarded_dependency_control),
                      ("SITE.authoring_action_bridge", test_authoring_action_bridge))

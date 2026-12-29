@@ -9,6 +9,7 @@ come from the build, not from config or CS. No retries or data rollback.
 The candidate config schema is not a locked 1.9 contract.
 """
 
+import json
 from system.config import ConfigLoader
 from system.lib.contracts.errors import Error, ErrorSystem
 from system.lib.contracts.logging import LogSystem, valid_mode
@@ -366,12 +367,36 @@ class Boot:
             if type(name) is not str or registry.resolve(name) is None:
                 self._fail("BOOT_COMMAND", "Unknown predicate command")
             read_only.add(name)
+        def reserve_post(address, event, targets, value, execute, authorize=None):
+            """Trusted route binding -> canonical STATE resource -> TER lease."""
+            if self._phase != "active":
+                self._fail("BOOT_LIFECYCLE", "Runtime not active")
+            if (type(address) is not str or not address.startswith("#REST:")
+                    or type(targets) not in (tuple, list) or not 1 <= len(targets) <= 256
+                    or any(type(target) is not str for target in targets)
+                    or registry.resolve("set") is None or registry.resolve("event.emit") is None):
+                self._fail("REST_CONFIG", "Invalid selected POST resource admission")
+            # All declared targets and the input slot are checked before
+            # resolving or disclosing a conflict. The transport never receives
+            # STATE, a TER handle, an actor, or an arbitrary write callback.
+            refs = tuple(dict.fromkeys((address, *targets)))
+            if authorize is not None:
+                for ref in refs:
+                    authorize(ref)
+            resources = tuple(selected_state.resource_identity(ref, "storage") for ref in refs)
+            line = "set " + address + " " + json.dumps(
+                value, allow_nan=False, ensure_ascii=True, separators=(",", ":"))
+            return ter.emit_reserved(event, resources, lambda: execute(line))
+
+        def local_admit_post(address, event, targets, value):
+            return reserve_post(address, event, targets, value, lambda line: self._cs.execute(line))
+
         if self._expose_setup is not None:
             if not callable(self._expose_setup):
                 self._fail("BOOT_EXPOSE", "Invalid Expose composition")
             bindings = self._expose_setup(
                 root, components, self._errors, self._cs.execute,
-                self._cs.execute_restricted)
+                self._cs.execute_restricted, local_admit_post)
             if type(bindings) is not dict:
                 self._fail("BOOT_EXPOSE", "Invalid Expose binding declarations")
             for name in sorted(bindings):
@@ -393,8 +418,19 @@ class Boot:
             def authenticated(credential):
                 return self._phase == "active" and boundary.authenticated(credential)
 
+            def authenticated_admit_post(address, event, targets, value, credential):
+                if not authenticated(credential):
+                    self._fail("AC_DENIED", "Access denied")
+                admission = getattr(boundary, "admit_authenticated", None)
+                authorize = getattr(command_state, "require_storage_write", None)
+                if ter_context is None or not callable(admission) or not callable(authorize):
+                    self._fail("BOOT_AC_TER", "Authenticated POST admission unavailable")
+                return admission(credential, lambda execute: reserve_post(
+                    address, event, targets, value, execute, authorize))
+
             bindings = self._authenticated_expose_setup(
-                root, components, self._errors, ingress, restricted_ingress, authenticated)
+                root, components, self._errors, ingress, restricted_ingress, authenticated,
+                authenticated_admit_post)
             if type(bindings) is not dict:
                 self._fail("BOOT_AC_EXPOSE", "Invalid authenticated Expose bindings")
             for name in sorted(bindings):

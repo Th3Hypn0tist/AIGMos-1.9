@@ -133,7 +133,32 @@ class AccessBoundary:
             self._errors.fail("AC_DENIED", "Access denied", "AC")
         return self._execute(line, credential, restricted)
 
+    def admit_authenticated(self, credential, admission):
+        """Private BOOT reservation admission, using the ordinary AC frame.
+
+        The trusted callback receives only the invocation-scoped executor.
+        Check the fixed write and event command permissions before any BUSY
+        disclosure. TER still independently authorizes the event and runner.
+        """
+        if not callable(admission) or not self.authenticated(credential):
+            self._errors.fail("AC_DENIED", "Access denied", "AC")
+
+        def admit():
+            if not all(self._command_allowed(name) for name in ("set", "event.emit")):
+                self._errors.fail("AC_DENIED", "Access denied", "AC")
+            return admission(self.nested_executor())
+
+        return self._with_frame(credential, False, admit)
+
     def _execute(self, line, credential, restricted, local=False):
+        def execute():
+            dispatch = (self._dispatcher.execute_restricted if restricted
+                        else self._dispatcher.execute)
+            return dispatch(line)
+
+        return self._with_frame(credential, local, execute)
+
+    def _with_frame(self, credential, local, invoke):
         if self._dispatcher is None or self._active:
             self._errors.fail("AC_CONTEXT", "Execution context unavailable", "AC")
         self._active = True
@@ -142,9 +167,7 @@ class AccessBoundary:
         self._depth = 1
         self._credential = credential
         try:
-            execute = (self._dispatcher.execute_restricted if restricted
-                       else self._dispatcher.execute)
-            return execute(line)
+            return invoke()
         finally:
             self._credential = None
             self._frame = None
@@ -459,10 +482,14 @@ class _GuardedState:
         self._require("read", address, "storage")
         return self._state.get_entry(address)
 
-    def set(self, address, value):
+    def require_storage_write(self, address):
+        """Private pre-admission check, exactly the ordinary write authority."""
         if self._boundary.restricted():
             self._boundary._errors.fail("CS_EFFECT", "Storage mutation not permitted", "AC")
         self._require("write", address, "storage")
+
+    def set(self, address, value):
+        self.require_storage_write(address)
         self._state.set(address, value)
 
     def delete(self, address):

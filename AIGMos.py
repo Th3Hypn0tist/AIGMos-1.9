@@ -1806,7 +1806,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
         expose_options(value)
         return True
 
-    def expose_setup(config, components, errors, execute, restricted):
+    def expose_setup(config, components, errors, execute, restricted, admit_post):
         selected = expose_options(components["exposes"], config.get("ip", "127.0.0.1"))
         def published_site(target):
             # Expose.start runs in the owning CS/scheduler thread. The HTTP

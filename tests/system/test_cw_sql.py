@@ -277,7 +277,7 @@ def test_foundation():
                 return "knowledge:property.set"
             return None
 
-        def expose(config, components, errors, execute, restricted, authenticated):
+        def expose(config, components, errors, execute, restricted, authenticated, admit_post):
             result["rest"] = AuthenticatedRest("#", restricted, errors, authenticated,
                 execute, lambda address: address[1:] in definitions)
             return {}

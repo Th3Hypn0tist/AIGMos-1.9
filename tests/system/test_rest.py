@@ -33,11 +33,9 @@ def fixture(mode="#", network=False, port=None, ac=False, events=False, reserved
         exp = Expressions(root["exp"],
                           {"fixture": lambda path: definitions.get},
                           execute, authorize, lambda address: address, errors)
-        if reserved:
-            result["state"], result["ter"] = state, ter
         return register(registry, errors, state, ter, expose, exp)
 
-    def expose_setup(root, components, errors, execute, execute_restricted):
+    def expose_setup(root, components, errors, execute, execute_restricted, admit_post):
         if mode == "$":
             mapping = from_cs(mode, execute_restricted, errors, max_body_bytes=64)
         elif reserved:
@@ -49,10 +47,7 @@ def fixture(mode="#", network=False, port=None, ac=False, events=False, reserved
                 selected_event, target = targets[address]
                 if event != selected_event:
                     errors.fail("REST_CONFIG", "Wrong event", "REST")
-                resources = tuple(result["state"].resource_identity(ref, "storage")
-                                  for ref in (target, address))
-                return result["ter"].emit_reserved(event, resources,
-                    lambda: execute("set " + address + " " + json.dumps(value)))
+                return admit_post(address, event, (target,), value)
             def mapping_for_routes():
                 return from_cs("#", execute_restricted, errors, execute,
                                lambda address: address[1:] in definitions,
