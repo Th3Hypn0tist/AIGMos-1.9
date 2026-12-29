@@ -67,7 +67,7 @@ def fixture(enabled=True, control=False, event=False, studio=False):
             ac.replace_policy(policy)
         if studio:
             policy = ac.snapshot()
-            for command in ("site.open", "site.edit", "site.save", "site.publish"):
+            for command in ("site.open", "site.edit", "set", "site.publish"):
                 policy["commands"][command] = {"execute": {"user": ["a"]}}
             for resource in ("#SITE", "#SITE:index.tmpl", "$studio:drafts:index.tmpl"):
                 policy["resources"][resource] = {"read": {"user": ["a"]},
@@ -86,13 +86,17 @@ def fixture(enabled=True, control=False, event=False, studio=False):
         if control:
             from system.library.commands.expose_control import register as register_expose
             register_expose(registry, errors, expose)
+        validators = {}
         if studio:
+            from system.library.commands.site.support import validate_draft
             from system.library.commands.site.register import register as register_site
             from system.view.engine import declared_site, project_site_layout, resolve_template
             from system.view.layout_edit import LayoutDraft
             register_site(registry, errors, state, declared_site, project_site_layout,
                           LayoutDraft, resolve_template, studio_seed, editor_seed)
-        return register(registry, errors, state, ter, expose, exp)
+            validators["$studio"] = lambda ref, value, context: validate_draft(
+                errors, state, declared_site, ref, value, context)
+        return register(registry, errors, state, ter, expose, exp, validators=validators)
 
     def expose_setup(root, components, errors, ingress, restricted, authenticated):
         mapping = AuthenticatedRest("#", restricted, errors, authenticated,

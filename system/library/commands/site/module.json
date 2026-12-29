@@ -41,13 +41,6 @@
           "export": "bind"
         },
         "interface_ref": "bindings.json#/interfaces/site.open"
-      },
-      "site.save": {
-        "implementation": {
-          "artifact_ref": "system/library/commands/site/save.py",
-          "export": "bind"
-        },
-        "interface_ref": "bindings.json#/interfaces/site.save"
       }
     }
   },
@@ -71,10 +64,6 @@
     {
       "command": "site.open",
       "effect": "read"
-    },
-    {
-      "command": "site.save",
-      "effect": "write"
     }
   ],
   "roots": [],
@@ -108,8 +97,7 @@
     "site.preview",
     "site.publish",
     "site.edit",
-    "site.open",
-    "site.save"
+    "site.open"
   ],
   "target_requirements": [
     "CP local operator and selected #SITE structured STATE mount"

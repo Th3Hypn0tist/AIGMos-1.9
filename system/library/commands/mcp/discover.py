@@ -7,7 +7,7 @@ import time
 from system.hc.cs.parser import parse_arguments
 from system.hc.cs.outcome import success
 from system.lib.structured import encode, decode
-from system.library.commands.mcp.save import instance, _TOOL, _REF
+from system.library.definition_validation import instance, _TOOL, _REF
 
 _LIMIT = 1024 * 1024
 

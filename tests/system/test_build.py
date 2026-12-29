@@ -2650,7 +2650,7 @@ def test_layout_editor():
             def source_command(command, path, raw):
                 return call(command + " " + json.dumps({"path": path, "raw": raw}))
 
-            check(source_command("site.save", "index.tmpl", "<layout>").is_failure(),
+            check(call("set $studio:drafts:index.tmpl " + json.dumps("<layout>")).is_failure(),
                   "Invalid draft save accepted")
             check(call("get $studio:drafts:index.tmpl").is_failure(), "Invalid draft mutated slot")
             console = ConsoleSession(call, boot.step, "Test")
@@ -2680,11 +2680,11 @@ def test_layout_editor():
                       "Explicit publication failed")
                 check(not studio.key("\x1b"), "Studio did not return to console")
                 exact = studio.draft.raw
-                source_command("site.save", "index.tmpl", seed).require_success()
+                call("set $studio:drafts:index.tmpl " + json.dumps(seed)).require_success()
                 other = '<layout id="other"><row><monitor id="main" target="|"></row></layout>'
                 check(call("site.open other.tmpl draft").is_failure(), "Cross-template draft read")
                 check(call("site.publish other.tmpl").is_failure(), "Cross-template draft publish")
-                source_command("site.save", "other.tmpl", other).require_success()
+                call("set $studio:drafts:other.tmpl " + json.dumps(other)).require_success()
                 check(call("site.open other.tmpl draft").require_success().value["draft"]["raw"] == other,
                       "Independent saved draft")
                 check(call("site.open index.tmpl draft").require_success().value["draft"]["raw"] == seed,
@@ -2939,8 +2939,8 @@ def test_metamodule_views():
             tool.save()
             check(call("get " + ref).require_success().value == row, "Tool definition save")
             bad = dict(row, handler=dict(row["handler"], ref="set"))
-            check(call("tool.save " + json.dumps({"symbol": ref, "definition": bad})).is_failure(),
-                  "Write handler admitted")
+            check(call("tool.save " + json.dumps({"symbol": ref, "definition": row})).is_failure(),
+                  "Retired Tool save command admitted")
             check(call("set " + ref + " " + json.dumps(bad)).is_failure(),
                   "Generic set bypassed Tool owner")
             call("set $fixture:bad_tool " + json.dumps(bad)).require_success()
@@ -2953,8 +2953,8 @@ def test_metamodule_views():
             mcp.save()
             check(call("get #MCP:filesystem:FS").require_success().value == endpoint, "MCP definition save")
             check(call("mcp.save " + json.dumps({"symbol": "#MCP:filesystem:FS",
-                       "definition": dict(endpoint, endpoint="http://example.org:9999/mcp")})).is_failure(),
-                  "Remote MCP endpoint selected")
+                       "definition": endpoint})).is_failure(),
+                  "Retired MCP save command admitted")
             check(call("set #MCP:filesystem:FS " + json.dumps(
                 dict(endpoint, endpoint="http://example.org:9999/mcp"))).is_failure(),
                   "Generic set bypassed MCP owner")
@@ -3133,11 +3133,11 @@ def test_metamodule_chat_composition():
     nav = deletion.project()["/"]["chats"]
     nav_path = "/rest/panel/" + nav["route"] + "/"
     mapping = deletion.binding._mapping
-    check(mapping.handle("POST", nav_path + "chat_delete", b'"first"', "application/json")[0] != 204,
+    check(mapping.handle("POST", nav_path + "delete", b'{"name":"first"}', "application/json")[0] != 204,
           "Default SITE deletion admitted")
-    check(mapping.handle("POST", nav_path + "chat_delete", b'"obsolete"', "application/json")[0] == 204
+    check(mapping.handle("POST", nav_path + "delete", b'{"name":"obsolete"}', "application/json")[0] == 204
           and deleted == ["delete #BOT:obsolete"], "Chat deletion bypassed canonical CS")
-    check(mapping.handle("POST", nav_path + "chat_delete", b'"obsolete"', "application/json")[0] != 204,
+    check(mapping.handle("POST", nav_path + "delete", b'{"name":"obsolete"}', "application/json")[0] != 204,
           "Deleted selection still admitted")
     reads = []
     def selected_history(line):
@@ -3206,13 +3206,13 @@ def test_metamodule_chat_composition():
         return symbol_mapping.handle("POST", "/rest/panel/" + panel[panel_id]["route"] + "/" + operation,
                                      json.dumps(payload).encode(), "application/json")[0]
     change = {"name":"#BOT:SM:note","value":"new","present":True,"expected":"old"}
-    check(symbol_post("rw", "symbol_save", change) == 204 and
+    check(symbol_post("rw", "save", change) == 204 and
           symbol_writes == ['set #BOT:SM:note "new"'], "Selected symbol mutation")
-    check(symbol_post("ro", "symbol_save", change) != 204 and
-          symbol_post("rw", "symbol_save", dict(change, expected="stale")) != 204 and
-          symbol_post("rw", "symbol_save", dict(change, name="#BOT:SMother:note")) != 204 and
+    check(symbol_post("ro", "save", change) != 204 and
+          symbol_post("rw", "save", dict(change, expected="stale")) != 204 and
+          symbol_post("rw", "save", dict(change, name="#BOT:SMother:note")) != 204 and
           len(symbol_writes) == 1, "RO, stale or sibling symbol write reached CS")
-    check(symbol_post("array", "symbol_save", {"name":"&fixture","value":[1,3],"expected":[1,2,3],"present":True}) == 204 and
+    check(symbol_post("array", "save", {"name":"&fixture","value":[1,3],"expected":[1,2,3],"present":True}) == 204 and
           json.loads(symbol_writes[-1].split(" ", 2)[2]) == [1,3], "Ordered array publication")
     digest = "a" * 64
     alternate = "b" * 64
@@ -3409,7 +3409,7 @@ def test_metamodule_chat_composition():
                 check(request(export_route + "history", {})[0] != 204, "Export acquired write authority")
                 check(request(settings + "prompts")[0] != 200, "Run settings acquired prompt editor")
                 check(request(settings + "tools")[0] != 200, "Run settings acquired tool editor")
-                status, payload = request(routines + "routine_save", {"name":"&MM.jeeves_chat.fixture.task", "text":"get $fixture"})
+                status, payload = request(routines + "save", {"name":"&MM.jeeves_chat.fixture.task", "value":"get $fixture"})
                 check(status == 204, "Native routine save: HTTP " + str(status) + " " + repr(payload))
                 status, payload = request(routines + "routines")
                 check(status == 200, "Native routine inventory: HTTP " + str(status) + " " + repr(payload))
@@ -3424,19 +3424,19 @@ def test_metamodule_chat_composition():
                       "Installed runner source not editable")
                 original_routine = json.loads(request(routines + "routine-" + installed[0]["key"])[1])["lines"]
                 edited = ["get $fixture", *original_routine]
-                check(request(routines + "routine_save", {"name":installed[0]["name"], "text":"\n".join(edited)})[0] == 204,
+                check(request(routines + "save", {"name":installed[0]["name"], "value":"\n".join(edited)})[0] == 204,
                       "Installed routine save failed")
                 check(json.loads(request(routines + "routine-" + installed[0]["key"])[1])["lines"] == edited,
                       "Installed routine edit not published")
-                check(request(routines + "routine_save", {"name":installed[0]["name"], "text":"\n".join(original_routine)})[0] == 204,
+                check(request(routines + "save", {"name":installed[0]["name"], "value":"\n".join(original_routine)})[0] == 204,
                       "Restore installed fixture routine")
-                check(request(routines + "routine_save", {"name":"&MM.other.foreign", "text":"get $fixture"})[0] != 204,
+                check(request(routines + "save", {"name":"&MM.other.foreign", "value":"get $fixture"})[0] != 204,
                       "Foreign entity routine write admitted")
-                check(request(routines + "routine_delete", installed[0]["name"])[0] != 204,
+                check(request(routines + "delete", {"name":installed[0]["name"]})[0] != 204,
                       "Installed runner source deleted")
                 check(request(routines + "routine-" + installed[0]["key"])[0] == 200,
                       "Rejected delete lost installed routine")
-                check(request(routines + "routine_delete", "&MM.jeeves_chat.fixture.task")[0] == 204,
+                check(request(routines + "delete", {"name":"&MM.jeeves_chat.fixture.task"})[0] == 204,
                       "Owned native routine delete")
                 check(not any(item["name"] == "&MM.jeeves_chat.fixture.task" for item in
                               json.loads(request(routines + "routines")[1])), "Deleted routine still listed")
@@ -3453,31 +3453,31 @@ def test_metamodule_chat_composition():
                 check(status == 200 and json.loads(payload)["id"] == "jeeves_chat:example",
                       "Owned tool starter")
                 tool = json.loads(payload)
-                check(request(tools + "tool_save", {"name":"example","definition":tool})[0] == 204,
+                check(request(tools + "save", {"name":"example","value":tool})[0] == 204,
                       "Jeeves tool save")
                 check(request(tools + "tools")[0] == 200 and
                       json.loads(request(tools + "tools")[1]) == ["example"], "Tool inventory")
                 bad = dict(tool, handler=dict(tool["handler"], ref="set"))
-                check(request(tools + "tool_save", {"name":"example","definition":bad})[0] != 204,
+                check(request(tools + "save", {"name":"example","value":bad})[0] != 204,
                       "Write handler admitted")
-                check(request(tools + "tool_save", {"name":"system:unsafe","definition":tool})[0] != 204,
+                check(request(tools + "save", {"name":"system:unsafe","value":tool})[0] != 204,
                       "Cross-scope tool save")
                 check(json.loads(request(tools + "tool-example")[1]) == tool, "Rejected tool mutated definition")
                 nested = dict(tool, id="jeeves_chat:group:nested")
-                check(request(tools + "tool_save", {"name":"group:nested","definition":nested})[0] == 204,
+                check(request(tools + "save", {"name":"group:nested","value":nested})[0] == 204,
                       "Nested tool save")
                 check(json.loads(request(tools + "tools")[1]) == ["example", "group:nested"],
                       "Canonical nested tool inventory")
                 check(json.loads(request(tools + "tool-group.nested")[1]) == nested,
                       "Nested tool read")
-                check(request(tools + "tool_delete", "group:nested")[0] == 204,
+                check(request(tools + "delete", {"name":"group:nested"})[0] == 204,
                       "Nested tool delete")
                 check(request(tools + "send", "bad")[0] != 204, "Tool projector acquired chat route")
-                check(request(tools + "tool_delete", "example")[0] == 204, "Owned tool delete")
+                check(request(tools + "delete", {"name":"example"})[0] == 204, "Owned tool delete")
                 check(request(tools + "tools")[1] == b"[]", "Tool not deleted")
                 mcp = {"endpoint":"http://127.0.0.1:9999/mcp","tools":["read_file","missing"]}
-                check(request(mcp_route + "mcp_save", {"name":"fs","definition":mcp})[0] == 204, "Owned MCP save")
-                check(request(mcp_route + "mcp_save", {"name":"fs","definition":dict(mcp, endpoint="http://example.test:9999/mcp")})[0] != 204,
+                check(request(mcp_route + "save", {"name":"fs","value":mcp})[0] == 204, "Owned MCP save")
+                check(request(mcp_route + "save", {"name":"fs","value":dict(mcp, endpoint="http://example.test:9999/mcp")})[0] != 204,
                       "External MCP endpoint admitted")
                 check(request(mcp_route + "mcp_discover")[0] != 200, "GET triggered MCP discovery")
                 code, payload = request(mcp_route + "mcp_discover", "fs")
@@ -3485,63 +3485,65 @@ def test_metamodule_chat_composition():
                 check(code == 200 and found["missing"] == ["missing"] and found["tools"][0]["name"] == "read_file",
                       "MCP discovery projection")
                 check(json.loads(request(mcp_route + "mcp-fs")[1]) == mcp, "Discovery modified selection")
-                check(request(mcp_route + "tool_save", {"name":"example","definition":tool})[0] != 204,
+                check(request(mcp_route + "save", {"name":"example","value":tool})[0] != 204,
                       "MCP projector acquired tool mutation")
+                check(request(tools + "tool_save", {"name":"example","definition":tool})[0] != 204,
+                      "Retired mutation route admitted")
                 check(request(mcp_route + "mcp_selected")[0] != 200, "Removed grant inventory still reachable")
                 check(request(mcp_route + "mcp_bind", "fs")[0] != 204, "Removed bind route still reachable")
-                check(request(mcp_route + "mcp_save", {"name":"fs","definition":dict(mcp, tools=["read_file"])})[0] == 204,
+                check(request(mcp_route + "save", {"name":"fs","value":dict(mcp, tools=["read_file"])})[0] == 204,
                       "MCP definition selection save")
-                check(request(mcp_route + "mcp_delete", "fs")[0] == 204, "Owned MCP delete")
-                check(request(prompts + "prompt_save", {"name":"#P:bot:systemp:fixture","text":"MODE = fixture"})[0] == 204,
+                check(request(mcp_route + "delete", {"name":"fs"})[0] == 204, "Owned MCP delete")
+                check(request(prompts + "save", {"name":"#P:bot:systemp:fixture","value":"MODE = fixture"})[0] == 204,
                       "Owned prompt save")
-                check(request(prompts + "prompt_save", {"name":"fixture","text":"bad"})[0] != 204,
+                check(request(prompts + "save", {"name":"fixture","value":"bad"})[0] != 204,
                       "Bare prompt alias accepted")
                 status, payload = request(prompts + "prompts")
                 data = json.loads(payload)
                 check(status == 200 and data["write_root"] == "#P:bot:systemp"
                       and "#P:bot:systemp:fixture" in data["names"],
                       "Saved prompt identity changed between save and inventory")
-                check(request(prompts + "prompt_save", {"name":"#P:system:bot:systemp:development","text":"bad"})[0] != 204,
+                check(request(prompts + "save", {"name":"#P:system:bot:systemp:development","value":"bad"})[0] != 204,
                       "System prompt mutable")
-                check(request(prompts + "prompt_save", {"name":"#P:bot:systemp:group:nested","text":"NESTED"})[0] == 204,
+                check(request(prompts + "save", {"name":"#P:bot:systemp:group:nested","value":"NESTED"})[0] == 204,
                       "Nested prompt save")
                 status, payload = request(prompts + "prompts")
                 check(status == 200 and "#P:bot:systemp:group:nested" in json.loads(payload)["names"], "Nested prompt inventory")
                 check(json.loads(request(prompts + "prompt_read-" + "#P:bot:systemp:group:nested".encode("ascii").hex())[1]) == "NESTED",
                       "Nested prompt read")
                 check(request(prompts + "prompt_bind", "#P:bot:systemp:group:nested")[0] == 204, "Nested prompt binding")
-                check(request(prompts + "prompt_delete", "#P:bot:systemp:group:nested")[0] != 204, "Active prompt deleted")
+                check(request(prompts + "delete", {"name":"#P:bot:systemp:group:nested"})[0] != 204, "Active prompt deleted")
                 check(request(prompts + "prompt_collection", "$custom_prompts")[0] == 204, "Custom flat prompt collection")
-                check(request(prompts + "prompt_save", {"name":"$custom_prompts:custom","text":"CUSTOM"})[0] == 204,
+                check(request(prompts + "save", {"name":"$custom_prompts:custom","value":"CUSTOM"})[0] == 204,
                       "Custom prompt save")
                 status, payload = request(prompts + "prompts")
                 check(status == 200 and json.loads(payload)["write_root"] == "$custom_prompts",
                       "Selected custom write root not projected")
-                check(request(prompts + "prompt_save", {"name":"$unselected:custom","text":"bad"})[0] != 204,
+                check(request(prompts + "save", {"name":"$unselected:custom","value":"bad"})[0] != 204,
                       "Unselected prompt scope accepted")
-                check(request(prompts + "prompt_save", {"name":"$custom_prompts:nested:name","text":"bad"})[0] != 204,
+                check(request(prompts + "save", {"name":"$custom_prompts:nested:name","value":"bad"})[0] != 204,
                       "Flat prompt collection accepted nested name")
                 check(request(prompts + "prompt_bind", "$custom_prompts:custom")[0] == 204, "Custom prompt binding")
                 check(request(prompts + "prompt_collection", "")[0] != 204, "Active custom collection silently discarded")
                 check(request(prompts + "prompt_bind", "")[0] == 204, "Custom prompt unbind")
-                check(request(prompts + "prompt_delete", "$custom_prompts:custom")[0] == 204, "Custom prompt delete")
+                check(request(prompts + "delete", {"name":"$custom_prompts:custom"})[0] == 204, "Custom prompt delete")
                 check(request(prompts + "prompt_collection", "#P:custom_prompts")[0] == 204,
                       "Custom hierarchy collection")
-                check(request(prompts + "prompt_save", {"name":"#P:custom_prompts:group:prompt","text":"CUSTOM"})[0] == 204,
+                check(request(prompts + "save", {"name":"#P:custom_prompts:group:prompt","value":"CUSTOM"})[0] == 204,
                       "Custom hierarchical prompt save")
                 check(request(prompts + "prompt_collection", "#BOT")[0] == 204, "Protected collection selection")
-                check(request(prompts + "prompt_save", {"name":"#BOT:jeeves_chat:system","text":"bad"})[0] != 204,
+                check(request(prompts + "save", {"name":"#BOT:jeeves_chat:system","value":"bad"})[0] != 204,
                       "Prompt editor crossed BOT owner")
                 check(request(prompts + "prompt_collection", "")[0] == 204, "Restore default prompt list")
                 check(request(prompts + "prompt_bind", "#P:bot:systemp:fixture")[0] == 204, "Prompt binding")
-                check(request(prompts + "prompt_delete", "#P:bot:systemp:group:nested")[0] == 204, "Nested prompt delete")
+                check(request(prompts + "delete", {"name":"#P:bot:systemp:group:nested"})[0] == 204, "Nested prompt delete")
                 status, payload = request(prompts + "prompts")
                 check(status == 200 and json.loads(payload)["active"] == "#P:bot:systemp:fixture", "Prompt inventory")
                 # Keep the selected fixture for the actual provider assertion.
                 status, payload = request(cs + "prompts")
                 check(status == 200 and json.loads(payload)["active"] == "#P:bot:systemp:fixture", "Compact prompt selector")
                 check(request(cs + "prompt_bind", "#P:bot:systemp:fixture")[0] == 204, "Compact prompt binding")
-                check(request(cs + "prompt_save", {"name":"unexpected","text":"bad"})[0] != 204,
+                check(request(cs + "save", {"name":"unexpected","value":"bad"})[0] != 204,
                       "Compact composer acquired structural editor")
                 check(request(cs + "execute", {"command":"set $fixture:human true"})[0] == 200,
                       "Explicit human Run not admitted")
@@ -3589,7 +3591,7 @@ def test_metamodule_chat_composition():
                 check(export_status == 200 and json.loads(export_data) == json.loads(payload),
                       "Chat export did not use the selected completed history")
                 check(request(prompts + "prompt_bind", "")[0] == 204, "Prompt unbind")
-                check(request(prompts + "prompt_delete", "#P:bot:systemp:fixture")[0] == 204, "Owned prompt delete")
+                check(request(prompts + "delete", {"name":"#P:bot:systemp:fixture"})[0] == 204, "Owned prompt delete")
                 status, payload = request(settings + "model")
                 check(status == 200 and json.loads(payload)["provider"] == "ollama"
                       and json.loads(payload)["model"] == "fixture", "Provider/model selection")
@@ -3759,9 +3761,9 @@ def test_metamodule_chat_composition():
                 "alias":"default","input":"$setup_fixture:input","role":"#ROLE:system:jeeves",
                 "mcp_scope":"#MCP:setup_fixture"})).require_success()
             for name, mcp_port in (("first", 9997), ("second", 9999)):
-                call("mcp.save " + json.dumps({"symbol":"#MCP:setup_fixture:" + name,
-                    "definition":{"endpoint":"http://127.0.0.1:" + str(mcp_port) + "/mcp",
-                                  "tools":["list_files"]}})).require_success()
+                call("set #MCP:setup_fixture:" + name + " " + json.dumps({
+                    "endpoint":"http://127.0.0.1:" + str(mcp_port) + "/mcp",
+                    "tools":["list_files"]})).require_success()
             call('set &MM.setup_fixture.chat ' + json.dumps([
                 "qc.e4b #BOT:setup_fixture:mcp_result #MCP:setup_fixture $setup_fixture:input",
                 "q #BOT:setup_fixture $setup_fixture:input"])).require_success()
@@ -4057,7 +4059,7 @@ def test_metamodule_chat_composition():
                                             "additionalProperties": False},
                               output_schema={"type": "array", "items": {"type": "string"}},
                               scope_contract={"resources": ["#BOT:SM"]})
-            call("tool.save " + json.dumps({"symbol": tool_ref, "definition": tool})).require_success()
+            call("set " + tool_ref + " " + json.dumps(tool)).require_success()
             role = call("get #ROLE:system:coder").require_success().value
             role = dict(role, role_id="coder_tools", tool_grants=[tool_ref])
             call("set #ROLE:coder_tools " + json.dumps(role)).require_success()
@@ -4098,7 +4100,7 @@ def test_metamodule_chat_composition():
                 check(type(prompt) is str and bool(prompt.strip()),
                       "Imported stage prompt missing: " + stage)
             stage_ref = "#T:toolstage:shared_list"
-            call("tool.save " + json.dumps({"symbol": stage_ref, "definition": dict(tool, id=stage_ref[3:])})).require_success()
+            call("set " + stage_ref + " " + json.dumps(dict(tool, id=stage_ref[3:]))).require_success()
             projected = call("ls #T:toolstage*").require_success().value
             check(stage_ref in projected and stage_ref + ".scope_contract.resources" in projected,
                   "Fixture must expose native JSON member projections")
@@ -4115,12 +4117,12 @@ def test_metamodule_chat_composition():
             check(call("get #BOT:toolstage").is_failure(), "QC created a BOT")
             connections = ["#MCP:mcpstage:fs", "#MCP:mcpstage:other"]
             for ref, port in zip(connections, (9997, 9999)):
-                call("mcp.save " + json.dumps({"symbol": ref, "definition": {
+                call("set " + ref + " " + json.dumps({
                     "endpoint": "http://127.0.0.1:" + str(port) + "/mcp",
-                    "tools": ["list_files"]}})).require_success()
+                    "tools": ["list_files"]})).require_success()
             call('set $mcpstage:input "mcp stage"').require_success()
-            call("mcp.save " + json.dumps({"symbol":"#MCP:mcpstage_other:fs",
-                "definition":{"endpoint":"http://127.0.0.1:9998/mcp","tools":["list_files"]}})).require_success()
+            call("set #MCP:mcpstage_other:fs " + json.dumps({
+                "endpoint":"http://127.0.0.1:9998/mcp","tools":["list_files"]})).require_success()
             from unittest.mock import patch
             from system.library.commands.mcp.discover import Session
             calls = []
@@ -4290,7 +4292,7 @@ def test_bot_command_scope():
                  'set #BOT:alpha {}', 'set #BOT:alpha:chat {}',
                  'set #BOT:alpha:redirect 1', 'set $outside 1',
                  'set #BOT:alpha:system "#P:bot:systemp:test"', 'delete #BOT:alpha:system',
-                 'cp #:note #BOT:beta:note', 'state.copy #:note $outside',
+                 'cp #:note #BOT:beta:note', 'cp #:note $outside',
                  'delete #BOT:beta:note', 'delete #BOT:alpha'):
         check(alpha.execute_bot(line).is_failure(), "BOT boundary accepted " + line)
     for line in ("run nested", "event.emit nested", "import.code x #BOT:alpha",

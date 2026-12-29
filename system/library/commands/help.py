@@ -25,7 +25,6 @@ HELP = {
     "site.preview": ("site.preview <path.tmpl> [draft]", "Validate and derive layout geometry without publishing."),
     "site.edit": ("site.edit <JSON>", "Return a private draft projection; optionally apply one typed edit. No write."),
     "site.open": ("site.open <path.tmpl> [draft]", "Open the selected private Studio projection."),
-    "site.save": ("site.save <JSON>", "Validate a path/raw candidate and save $studio:draft."),
     "site.publish": ("site.publish <path.tmpl|JSON>", "Publish the saved draft or an exact path/raw candidate."),
     "test": ("test <all|group>", "Run selected native test fixtures; e.g. cs, state, input, ter, expose."),
     "help": ("help [command]", "List selected commands or show usage."),

@@ -77,13 +77,6 @@
         },
         "interface_ref": "bindings.json#/interfaces/set"
       },
-      "state.copy": {
-        "implementation": {
-          "artifact_ref": "system/library/commands/state/copy.py",
-          "export": "bind"
-        },
-        "interface_ref": "bindings.json#/interfaces/state.copy"
-      },
       "state.eq": {
         "implementation": {
           "artifact_ref": "system/library/commands/state/eq.py",
@@ -163,10 +156,6 @@
       "effect": "write"
     },
     {
-      "command": "state.copy",
-      "effect": "write"
-    },
-    {
       "command": "state.eq",
       "effect": "compute"
     },
@@ -227,7 +216,6 @@
     "run.stop",
     "run.validate",
     "set",
-    "state.copy",
     "state.eq",
     "run",
     "cp",

@@ -15,7 +15,6 @@ from system.library.commands.delete import bind as bind_delete
 from system.library.commands.ls import bind as bind_ls
 from system.library.commands.cat import bind as bind_cat
 from system.library.commands.state.eq import bind as bind_state_eq
-from system.library.commands.state.copy import bind as bind_state_copy
 from system.library.commands.cp import bind as bind_cp
 from system.library.commands.dispatch import bind as bind_dispatch
 from system.library.commands.run import bind as bind_run
@@ -26,13 +25,18 @@ from system.library.commands.run.validate import bind as bind_run_validate
 from system.library.commands.event.emit import bind as bind_event_emit
 
 
-def register(registry, errors, state, ter, expose, expressions=None, *, writers=None, scoped_publish=None, before_delete=None):
+def register(registry, errors, state, ter, expose, expressions=None, *, validators=None, writers=None, scoped_publish=None, before_delete=None):
+    validation = dict(validators or {})
     owners = dict(writers or {})
 
     def publish(address, value, context):
         if scoped_publish is not None and scoped_publish(address, value):
             return
-        owner = owners.get("&" if address.startswith("&") else address.split(":", 1)[0])
+        head = "&" if address.startswith("&") else address.split(":", 1)[0]
+        validator = validation.get(head)
+        if validator is not None:
+            value = validator(address, value, context)
+        owner = owners.get(head)
         if owner is not None:
             owner(address, value, context).require_success()
         else:
@@ -64,8 +68,6 @@ def register(registry, errors, state, ter, expose, expressions=None, *, writers=
                              bind_cat(errors, state, one, expressions, ter), effect="read")
     registry.register_source("/system/library/commands/cp.py",
                              bind_cp(errors, state, fail, publish), effect="write")
-    registry.register_source("/system/library/commands/state/copy.py",
-                             bind_state_copy(errors, state, fail, publish), effect="write")
     registry.register_source("/system/library/commands/state/eq.py",
                              bind_state_eq(state, fail), effect="compute")
     if ter is not None:

@@ -84,8 +84,8 @@ class StudioSession:
 
     def _save(self):
         raw = self.draft.raw
-        self.execute("site.save " + json.dumps({"path": self.path, "raw": raw},
-                                               ensure_ascii=True)).require_success()
+        target = "$studio:drafts:" + self.symbol(self.path)[len("#SITE:"):]
+        self.execute("set " + target + " " + json.dumps(raw, ensure_ascii=True)).require_success()
         self.saved = raw
         self.status = "Draft saved and validated; not published"
 

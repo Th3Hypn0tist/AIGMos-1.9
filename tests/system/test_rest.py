@@ -49,7 +49,7 @@ def fixture(mode="#", network=False, port=None, ac=False, events=False):
 
     boot = Boot("CP", ".", standard, (), "$MEM",
                 {"mem": (mem, ("storage", "navigation"))}, None,
-                lambda *args: ({}, {"direct":"direct"}, {"direct":["state.copy #REST:cart:items $value"]})
+                lambda *args: ({}, {"direct":"direct"}, {"direct":["cp #REST:cart:items $value"]})
                     if events else ({}, {}, {}), lambda *args: True,
                 reader=lambda path: json.dumps(config), script_reader=lambda root: None,
                 contextual_command_setup=contextual, expose_setup=expose_setup,

@@ -169,8 +169,8 @@ function mountScopedEditor(slot,request,mode,commandChoices=false){
   const title=mode==='tool'?'Tool Editor':'MCP Editor';
   const options={title,list:()=>request(mode+'s'),
     read:name=>request(mode+'-'+(mode==='tool'?name.replaceAll(':','.'):name)),
-    save:(name,definition)=>request(mode+'_save',{name,definition}),
-    remove:name=>request(mode+'_delete',name)};
+    save:(name,definition)=>request('save',{name,value:definition}),
+    remove:name=>request('delete',{name})};
   if(mode==='mcp')options.discover=name=>request('mcp_discover',name);
   else {
     options.mapping=commandChoices?{...commandArguments,choices:()=>request('tool_commands')}:commandArguments;
@@ -300,8 +300,8 @@ function mountPromptEditor(slot,request){
       activeLabel.textContent='Active: '+(active||'none');
       return data.names.map(name=>({name,read_only:data.read_only.includes(name)}));},
     initial:()=>active,read:(name,row)=>row?request('prompt_read-'+Array.from(name,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('')):'',
-    save:(name,text)=>change('prompt_save',{name,text}),
-    remove:name=>change('prompt_delete',name),
+    save:(name,text)=>change('save',{name,value:text}),
+    remove:name=>change('delete',{name}),
     actions:[{label:'Bind to chat',run:name=>change('prompt_bind',name)},
              {label:'Unbind',global:true,run:()=>change('prompt_bind','')}]
   });
@@ -365,8 +365,8 @@ function mountRoutineEditor(slot,request,prefix){
     array:true,routine:true,
     list:()=>request('routines'),
     read:(name,row)=>row?request('routine-'+row.key):{lines:[],calls:{}},
-    save:(name,text)=>request('routine_save',{name,text}),
-    remove:name=>request('routine_delete',name)
+    save:(name,text)=>request('save',{name,value:text}),
+    remove:name=>request('delete',{name})
   });
 }
 
@@ -508,7 +508,7 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
           bindDefinitionRemoval(remove,item,{
             describe:()=>({name:row.id,message:'Delete #BOT:'+row.id+' from the chat inventory? History, prompts, routines and MCP definitions remain. Active or dependent bindings must be resolved first.'}),
             remove:async identity=>{
-              await request('chat_delete',identity);
+              await request('delete',{name:identity});
               if(row.active){const url=new URL(location.href);url.hash='';history.replaceState(null,'',url);location.reload();return;}
               last='';await refresh();
             },onError:error=>{capture(error,'Chat deletion');note.textContent=error.message;}
@@ -546,8 +546,8 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
       parse:text=>JSON.parse(text)
     };
     if(!viewer){
-      options.save=(name,value,expected,present)=>request('symbol_save',{name,value,expected,present});
-      options.remove=(name,expected,present)=>request('symbol_delete',{name,expected,present});
+      options.save=(name,value,expected,present)=>request('save',{name,value,expected,present});
+      options.remove=(name,expected,present)=>request('delete',{name,expected,present});
     }
     mountDefinitionEditor(slot,options);return true;
   }

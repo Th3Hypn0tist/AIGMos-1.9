@@ -938,7 +938,7 @@ class BotCommandScope:
     dispatcher and STATE owners remain authoritative. No general tool, event,
     runner, nested execution or atomic-tree capability is selected here.
     """
-    _HEADS = frozenset(("get", "set", "cp", "state.copy", "delete"))
+    _HEADS = frozenset(("get", "set", "cp", "delete"))
 
     def __init__(self, state, errors, *, remove_chat=None):
         from contextvars import ContextVar
@@ -1092,7 +1092,7 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
             from system.lib.tools import Tools
             from system.library.tool_dispatch import ToolDispatch
             from system.library.commands.mcp.discover import Session
-            from system.library.commands.mcp.save import instance
+            from system.library.definition_validation import instance
             from system.lib.structured import encode, check_schema
 
             ordered = capabilities is not None
@@ -1473,14 +1473,13 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
         nonlocal expression_store, expression_effect, rest_event_selection
         from system.library.commands.help import register as register_help
         editors_enabled = set(library_bindings()).issubset(config["state"]["bindings"])
-        writers = {}
+        validators, writers = {}, {}
         if editors_enabled:
-            from system.library.commands.tool.save import save as save_tool, handler_inventory
+            from system.library.definition_validation import validate_tool, validate_mcp, handler_inventory
             tool_commands = lambda: handler_inventory(registry)
-            from system.library.commands.mcp.save import save as save_mcp
-            writers = {
-                "#T": lambda ref, value, context: save_tool(errors, state, registry, ref, value, context),
-                "#MCP": lambda ref, value, context: save_mcp(errors, state, ref, value, context),
+            validators = {
+                "#T": lambda ref, value, context: validate_tool(errors, registry, ref, value, context),
+                "#MCP": lambda ref, value, context: validate_mcp(errors, ref, value, context),
             }
         if q is None and ({"#CHAT", "#BOT", *role_library_bindings()} & set(config["state"]["bindings"])):
             raise ValueError("Q-owned mount without selected Q")
@@ -1525,18 +1524,16 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
             if selected:
                 writers[mount] = save_chat
             if set(role_library_bindings()).issubset(config["state"]["bindings"]):
-                def save_role(ref, value, context):
+                def validate_role(ref, value, context):
                     from system.cm.q.roles import Roles
-                    from system.hc.cs.outcome import success
                     try:
                         if not ref.startswith("#ROLE:") or ref[6:].split(":")[0].casefold() == "system":
                             raise ValueError("Read-only role")
                         Roles({ref: value})
                     except (ValueError, KeyError, TypeError):
                         errors.fail("Q_CONFIG", "Invalid role definition", "Q", cs=context)
-                    state.set(ref, value)
-                    return success()
-                writers["#ROLE"] = save_role
+                    return value
+                validators["#ROLE"] = validate_role
         def remove_chat(identity):
             """Remove exactly one human-selected declaration, never its payload."""
             from system.cm.q.chat import bot_identity
@@ -1654,7 +1651,12 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
         if "&" in config["state"]["bindings"]:
             writers["&"] = lambda ref, value, context: publish_routine(
                 errors, state, ter, ref, value, context, validate_parent=validate_parent)
-        names = register(registry, errors, scope if scope is not None else state, ter, expose, expressions, writers=writers,
+        if "#SITE" in config["state"]["bindings"]:
+            from system.library.commands.site.support import validate_draft
+            from system.view.engine import declared_site
+            validators["$studio"] = lambda ref, value, context: validate_draft(
+                errors, state, declared_site, ref, value, context)
+        names = register(registry, errors, scope if scope is not None else state, ter, expose, expressions, validators=validators, writers=writers,
                          scoped_publish=scope.publish if scope is not None else None,
                          before_delete=before_delete)
         register_expose(registry, errors, expose, execute)
@@ -1683,13 +1685,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                                                   expression_effect=expression_effect,
                                                   native_library=lib), effect="control")
         if editors_enabled:
-            from system.library.commands.tool.save import bind as bind_tool_save
-            from system.library.commands.mcp.save import bind as bind_mcp_save
             from system.library.commands.mcp.discover import bind as bind_mcp_discover
-            registry.register_source("/system/library/commands/tool/save.py",
-                                     bind_tool_save(errors, state, registry), effect="write")
-            registry.register_source("/system/library/commands/mcp/save.py",
-                                     bind_mcp_save(errors, state), effect="write")
             registry.register_source("/system/library/commands/mcp/discover.py",
                                      bind_mcp_discover(errors, state), effect="control")
         if setup_enabled or "#SITE" in config["state"]["bindings"]:

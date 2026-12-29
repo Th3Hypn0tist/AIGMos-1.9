@@ -5,7 +5,10 @@
       "type": "command",
       "operation_id": "site.tree",
       "inputs": [
-        {"name": "selection", "type_ref": "optional #SITE:<target> or published [#SITE:<target>]"}
+        {
+          "name": "selection",
+          "type_ref": "optional #SITE:<target> or published [#SITE:<target>]"
+        }
       ],
       "outputs": [
         {
@@ -94,20 +97,6 @@
       ],
       "result_contract": "CS internal Outcome / CSo",
       "effect": "read"
-    },
-    "site.save": {
-      "module_id": "SITE",
-      "type": "command",
-      "operation_id": "site.save",
-      "inputs": [
-        {
-          "name": "request",
-          "type_ref": "JSON object with relative .tmpl path and exact raw .tmpl source; save only the corresponding STATE draft"
-        }
-      ],
-      "outputs": [],
-      "result_contract": "CS internal Outcome / CSo",
-      "effect": "write"
     }
   },
   "cleanup": {

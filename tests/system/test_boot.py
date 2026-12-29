@@ -264,7 +264,7 @@ def test_basic_source_bindings():
     names = register(registry, ErrorSystem(), object(), object(), None)
     registry.seal()
     expected = ("add", "cat", "cp", "delete", "dispatch", "event.emit", "get", "ls", "run", "run.flush",
-                "run.start", "run.stop", "run.validate", "set", "state.copy", "state.eq")
+                "run.start", "run.stop", "run.validate", "set", "state.eq")
     check(registry.names() == expected, "Basic command surface changed")
     for name in expected:
         check(registry.source_path(name) ==
@@ -275,13 +275,13 @@ def test_basic_source_bindings():
     check(registry.effect("set") == "write", "Set effect changed")
     check(registry.effect("add") == "write", "Append effect changed")
     check(registry.effect("state.eq") == "compute", "Compute effect changed")
-    check(registry.effect("state.copy") == "write", "Copy effect changed")
+    check(registry.effect("cp") == "write" and "state.copy" not in registry.names(), "Single copy command")
     check(registry.resolve("basic") is None, "Composition is executable")
     check(registry.effect("run") == "control", "Run effect changed")
     minimal = CommandRegistry()
     register(minimal, ErrorSystem(), object(), None, None)
     minimal.seal()
-    check(minimal.names() == ("add", "cat", "cp", "delete", "get", "ls", "set", "state.copy", "state.eq"),
+    check(minimal.names() == ("add", "cat", "cp", "delete", "get", "ls", "set", "state.eq"),
           "Pruned TER command registered")
 
 
@@ -375,13 +375,13 @@ def test_state_copy():
                 result = boot.execute("get $target").require_success().value
                 check(type(result) is type(value) and result == value, "Typed copy changed data")
             boot.execute('set $source ["get $x"]').require_success()
-            boot.execute("state.copy $source &draft").require_success()
+            boot.execute("cp $source &draft").require_success()
             check(boot.execute("get &draft").value == ["get $x"], "Array copy failed")
-            check(boot.execute("state.copy $absent &draft").is_failure(), "Missing source accepted")
+            check(boot.execute("cp $absent &draft").is_failure(), "Missing source accepted")
             boot.execute("set $source 42").require_success()
-            check(boot.execute("state.copy $source &draft").is_failure(), "Invalid list accepted")
+            check(boot.execute("cp $source &draft").is_failure(), "Invalid list accepted")
             check(boot.execute("get &draft").value == ["get $x"], "Invalid copy mutated target")
-            check(boot.execute("state.copy $source &draft extra").is_failure(), "Extra operand accepted")
+            check(boot.execute("cp $source &draft extra").is_failure(), "Extra operand accepted")
         finally:
             boot.close()
 

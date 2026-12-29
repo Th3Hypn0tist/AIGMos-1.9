@@ -230,7 +230,7 @@ class SiteProjection:
                 operation = parts[1]
                 if local and kind == "symboleditor" and alias is None and (
                         prefix == "?REST:panel:" and (operation == "symbol_items" or operation.startswith("symbol_read-"))
-                        or prefix == "#REST:panel:" and operation in ("symbol_save", "symbol_delete")):
+                        or prefix == "#REST:panel:" and operation in ("save", "delete")):
                     return alias, operation
                 if (local and kind == "provider_alias" and prefix == "?REST:panel:"
                         and callable(self.queue_profiles)
@@ -252,22 +252,26 @@ class SiteProjection:
                     return alias, operation
                 if local and kind == "chat_navigation" and (
                         prefix == "?REST:panel:" and operation == "chats"
-                        or self.runtime_chats and prefix == "#REST:panel:" and operation == "chat_delete"):
+                        or self.runtime_chats and prefix == "#REST:panel:" and operation == "delete"):
                     return alias, operation
                 if local and kind == "prompt_editor" and (
                         prefix == "?REST:panel:" and (operation == "prompts" or operation.startswith("prompt_read-"))
-                        or prefix == "#REST:panel:" and operation in ("prompt_save", "prompt_delete", "prompt_bind", "prompt_collection")):
+                        or prefix == "#REST:panel:" and operation in ("save", "delete", "prompt_bind", "prompt_collection")):
                     return alias, operation
-                if local and kind == "routine_editor" and self.definitions_enabled and (operation == "routines" or operation.startswith(("routine-", "routine_"))):
+                if local and kind == "routine_editor" and self.definitions_enabled and (
+                        prefix == "?REST:panel:" and (operation == "routines" or operation.startswith("routine-"))
+                        or prefix == "#REST:panel:" and operation in ("save", "delete")):
                     return alias, operation
                 if (kind == "chat" and (local or operation in ("history", "status", "context", "model", "send")) and operation not in ("execute", "symbol")) or (local and kind == "provider_alias" and prefix == "?REST:panel:" and parts[1] == "providers"):
                     return alias, parts[1]
                 if local and kind in ("tool_editor", "mcp_editor"):
                     mode = kind.split("_", 1)[0]
                     if (self._definition_allowed(alias, mode)
-                            and (parts[1] in (mode + "s", mode + "_save", mode + "_delete",
-                                             "mcp_discover" if mode == "mcp" else "tool_commands")
-                                 or parts[1].startswith(mode + "-"))):
+                            and (prefix == "#REST:panel:" and (operation in ("save", "delete")
+                                    or mode == "mcp" and operation == "mcp_discover")
+                                 or prefix == "?REST:panel:" and (operation in (mode + "s",
+                                    "mcp_discover" if mode == "mcp" else "tool_commands")
+                                    or operation.startswith(mode + "-")))):
                         return alias, parts[1]
         self.errors.fail("EXP_MISSING", "Unselected SITE panel route", "WEBENGINE")
 
@@ -382,24 +386,14 @@ class SiteProjection:
         target = self.chats[alias]["input"]
         return success(tool_template(ref, target))
 
-    def _definition_write(self, alias, mode, verb, value):
+    def _discover(self, alias, name):
         if not self.runtime_chats and self._status(alias) == "pending":
             raise ValueError("Chat turn pending")
-        if verb == "save":
-            if type(value) is not dict or set(value) != {"name", "definition"} or type(value["definition"]) is not dict:
-                raise ValueError("Object definition required")
-            ref = self._definition_ref(alias, mode, value["name"])
-            return self.execute("set " + ref + " " + json.dumps(value["definition"],
-                                                               ensure_ascii=True, allow_nan=False))
-        ref = self._definition_ref(alias, mode, value)
-        if verb == "discover" and mode == "mcp":
-            self._discovery_response = None
-            result = self.execute("mcp.discover " + ref).require_success()
-            self._discovery_response = (alias, result.value)
-            return success()
-        if verb == "delete":
-            return self.execute("delete " + ref)
-        raise ValueError("Unselected definition operation")
+        ref = self._definition_ref(alias, "mcp", name)
+        self._discovery_response = None
+        result = self.execute("mcp.discover " + ref).require_success()
+        self._discovery_response = (alias, result.value)
+        return success()
 
     def _model_catalog(self, provider):
         if not callable(self.models):
@@ -460,31 +454,19 @@ class SiteProjection:
         return success(routine_document(self.restricted, ref,
                        allowed=lambda target: target in inventory or target.startswith("&system:")))
 
-    def _routine_write(self, alias, value):
-        if type(value) is not dict or set(value) != {"name", "text"} or type(value["text"]) is not str:
-            raise ValueError("Invalid routine document")
-        name, raw = value["name"], value["text"]
+    def _routine_target(self, alias, name, deleting):
         inventory = self._routine_inventory(alias)
         if type(name) is not str:
             raise ValueError("Invalid routine name")
         if name in inventory:
             if inventory[name]:
                 raise ValueError("Routine belongs to another or read-only entity")
-            ref = name
-        elif (self._routine_prefix(alias) and name.startswith(self._routine_prefix(alias))
-              and len(name) <= 129 and "-" not in name
-              and self._routine_name(name[1:])):
-            ref = name
-        else:
-            raise ValueError("New routine requires the selected entity prefix")
-        lines = routine_value(raw)
-        return self.execute("set " + ref + " " + json.dumps(lines))
-
-    def _routine_delete(self, alias, name):
-        inventory = self._routine_inventory(alias)
-        if type(name) is not str or name not in inventory or inventory[name]:
-            raise ValueError("Unselected or read-only routine")
-        return self.execute("delete " + name)
+            return name
+        if (not deleting and self._routine_prefix(alias) and name.startswith(self._routine_prefix(alias))
+                and len(name) <= 129 and "-" not in name
+                and self._routine_name(name[1:])):
+            return name
+        raise ValueError("Routine requires the selected entity prefix")
 
     @staticmethod
     def _symbol_name(ref):
@@ -513,10 +495,9 @@ class SiteProjection:
         return cls._symbol_writable_scope(ref) and not (
             ref.startswith("$") and ref.split(":")[-1] in ("model", "input"))
 
-    def _symbol_write(self, address, operation, value):
-        root = self.symbols[address.split(":")[-2]]
-        keys = {"name", "expected", "present"} | ({"value"} if operation == "symbol_save" else set())
-        if type(value) is not dict or set(value) != keys or type(value["present"]) is not bool:
+    def _symbol_target(self, route, deleting, value):
+        root = self.symbols[route]
+        if type(value["present"]) is not bool:
             raise ValueError("Invalid selected symbol mutation")
         ref = value["name"]
         if (not self._symbol_writable_scope(root) or not self._symbol_writable_ref(ref)
@@ -526,17 +507,14 @@ class SiteProjection:
         if existing.is_failure():
             if existing.error.record["code"] != "STATE_MISSING":
                 existing.require_success()
-            if value["present"] or operation == "symbol_delete":
+            if value["present"] or deleting:
                 raise ValueError("Selected symbol changed")
         elif (not value["present"] or json.dumps(existing.value, sort_keys=True, allow_nan=False)
                 != json.dumps(value["expected"], sort_keys=True, allow_nan=False)):
             raise ValueError("Selected symbol changed")
-        if operation == "symbol_delete":
-            return self.execute("delete " + ref)
-        updated = value["value"]
-        if ref.startswith("&") and type(updated) is not list:
+        if not deleting and ref.startswith("&") and type(value["value"]) is not list:
             raise ValueError("Ordered array required")
-        return self.execute("set " + ref + " " + json.dumps(updated, ensure_ascii=True, allow_nan=False))
+        return ref
 
     def _symbol_items(self, root):
         # The selected template fixes the scope. Enumerate only through the
@@ -790,20 +768,87 @@ class SiteProjection:
             line = "q " + chat.get("role_name", chat["label"].lower()) + " " + line
         return self.execute(line).require_success()
 
+    def _prompt_target(self, alias, name, deleting, value):
+        chat = self.chats[alias]
+        if not chat.get("prompt_scope") and not self._bot_prompt(alias):
+            raise ValueError("Unselected prompt editor")
+        ref = self._prompt_ref(alias, name, mutable=True)
+        if not deleting:
+            if (type(value) is not str or (not self._bot_prompt(alias) and not value.strip())
+                    or len(value.encode("utf-8")) > 32768):
+                self.errors.fail("PROMPT_TEXT", "Prompt must be text of at most 32768 UTF-8 bytes", "WEBENGINE")
+            refs = self.restricted("ls " + ref + "*").require_success().value
+            if ref in refs and type(self.restricted("get " + ref).require_success().value) is not str:
+                self.errors.fail("PROMPT_TEXT", "Selected symbol is not text", "WEBENGINE")
+        else:
+            if type(self.restricted("get " + ref).require_success().value) is not str:
+                self.errors.fail("PROMPT_TEXT", "Selected symbol is not text", "WEBENGINE")
+            if self.restricted("get " + chat["prompt_selection"]).require_success().value == ref:
+                self.errors.fail("PROMPT_BOUND", "Unbind active prompt before deleting", "WEBENGINE")
+        return ref
+
+    def _chat_mutation(self, alias, deleting, request, route):
+        name = request["name"]
+        if (not deleting or name == self.site_identity or name not in self.chats
+                or self.chats[name]["root"] != "#BOT:" + name):
+            raise ValueError("Unselected BOT deletion")
+        return "#BOT:" + name, None
+
+    def _symbol_mutation(self, alias, deleting, request, route):
+        return self._symbol_target(route, deleting, request), request.get("value")
+
+    def _routine_mutation(self, alias, deleting, request, route):
+        ref = self._routine_target(alias, request["name"], deleting)
+        return ref, None if deleting else routine_value(request["value"])
+
+    def _prompt_mutation(self, alias, deleting, request, route):
+        if not self.runtime_chats and self._status(alias) == "pending":
+            raise ValueError("Chat turn pending")
+        value = request.get("value")
+        return self._prompt_target(alias, request["name"], deleting, value), value
+
+    def _object_mutation(self, alias, deleting, request, route):
+        if not self.runtime_chats and self._status(alias) == "pending":
+            raise ValueError("Chat turn pending")
+        mode = self.routes[route][1].split("_", 1)[0]
+        ref = self._definition_ref(alias, mode, request["name"])
+        value = request.get("value")
+        if not deleting and type(value) is not dict:
+            raise ValueError("Object definition required")
+        return ref, value
+
+    def _mutate(self, address, alias, operation, request):
+        """One verb; delegate validation by the admitted caller, not payload."""
+        route = address.split(":")[-2].partition(".")[0]
+        _, kind = self.routes[route]
+        validator = {
+            "chat_navigation": self._chat_mutation,
+            "symboleditor": self._symbol_mutation,
+            "routine_editor": self._routine_mutation,
+            "prompt_editor": self._prompt_mutation,
+            "tool_editor": self._object_mutation,
+            "mcp_editor": self._object_mutation,
+        }.get(kind)
+        if validator is None:
+            raise ValueError("Unselected definition operation")
+        deleting = operation == "delete"
+        required = {"name"} | (set() if deleting else {"value"})
+        if kind == "symboleditor":
+            required |= {"expected", "present"}
+        if (type(request) is not dict or set(request) != required
+                or type(request["name"]) is not str):
+            raise ValueError("Invalid definition mutation")
+        ref, value = validator(alias, deleting, request, route)
+        if deleting:
+            return self.execute("delete " + ref)
+        return self.execute("set " + ref + " " + json.dumps(value, ensure_ascii=True, allow_nan=False))
+
     def write(self, address, value):
         alias, operation = self._select(address, "#REST:panel:", (
-            "execute", "send", "routine_save", "routine_delete", "prompt_save", "prompt_delete", "prompt_bind", "prompt_collection", "model_select", "stream_settings", "routine_selection",
-            "tool_save", "tool_delete",
-            "mcp_save", "mcp_delete", "mcp_discover", "symbol_save", "symbol_delete", "chat_delete"))
-        if operation == "chat_delete":
-            if (type(value) is not str or value == self.site_identity
-                    or value not in self.chats or self.chats[value]["root"] != "#BOT:" + value):
-                raise ValueError("Unselected BOT deletion")
-            return self.execute("delete #BOT:" + value)
-        if operation in ("symbol_save", "symbol_delete"):
-            if self.routes[address.split(":")[-2]][1] != "symboleditor":
-                raise ValueError("Unselected writable symbol projection")
-            return self._symbol_write(address, operation, value)
+            "execute", "send", "save", "delete", "prompt_bind", "prompt_collection",
+            "model_select", "stream_settings", "routine_selection", "mcp_discover"))
+        if operation in ("save", "delete"):
+            return self._mutate(address, alias, operation, value)
         if operation == "execute":
             if self.binding.declared_endpoint().get("visibility") not in ("local", "lan"):
                 raise ValueError("CS requires trusted local/LAN ingress")
@@ -822,13 +867,8 @@ class SiteProjection:
                 self._cs_trace = ("?" + address[1:].rsplit(":", 1)[0] + ":routine_trace", result)
             self._cs_response = ("?" + address[1:], result.cso())
             return success()
-        if operation == "routine_save":
-            return self._routine_write(alias, value)
-        if operation == "routine_delete":
-            return self._routine_delete(alias, value)
-        if operation.startswith(("tool_", "mcp_")):
-            mode, verb = operation.split("_", 1)
-            return self._definition_write(alias, mode, verb, value)
+        if operation == "mcp_discover":
+            return self._discover(alias, value)
         if operation == "routine_selection":
             if type(value) is not str or (value and value not in self._routine_inventory(alias)):
                 raise ValueError("Unselected parent routine")
@@ -881,24 +921,7 @@ class SiteProjection:
                 if ref and not self._bot_prompt(alias):
                     self.restricted("get " + ref).require_success()
                 return self.execute("set " + chat["prompt_selection"] + " " + json.dumps(ref))
-            if operation == "prompt_save":
-                if (type(value) is not dict or set(value) != {"name", "text"}
-                        or type(value["text"]) is not str or (not self._bot_prompt(alias) and not value["text"].strip())
-                        or len(value["text"].encode("utf-8")) > 32768):
-                    self.errors.fail("PROMPT_TEXT", "Prompt must be text of at most 32768 UTF-8 bytes", "WEBENGINE")
-                ref = self._prompt_ref(alias, value["name"], mutable=True)
-                # A new item is not an error: inspect the exact inventory
-                # before reading an existing text value.
-                refs = self.restricted("ls " + ref + "*").require_success().value
-                if ref in refs and type(self.restricted("get " + ref).require_success().value) is not str:
-                    self.errors.fail("PROMPT_TEXT", "Selected symbol is not text", "WEBENGINE")
-                return self.execute("set " + ref + " " + json.dumps(value["text"], ensure_ascii=True))
-            ref = self._prompt_ref(alias, value, mutable=True)
-            if type(self.restricted("get " + ref).require_success().value) is not str:
-                self.errors.fail("PROMPT_TEXT", "Selected symbol is not text", "WEBENGINE")
-            if self.restricted("get " + chat["prompt_selection"]).require_success().value == ref:
-                self.errors.fail("PROMPT_BOUND", "Unbind active prompt before deleting", "WEBENGINE")
-            return self.execute("delete " + ref)
+            raise ValueError("Unselected prompt operation")
         self._cs_trace = None
         pending = self._submit_cs(alias, value, chat_only=True)
         if not isinstance(pending, PendingOutcome):

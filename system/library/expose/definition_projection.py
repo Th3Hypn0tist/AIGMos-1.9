@@ -535,7 +535,7 @@ class DefinitionProjection:
         if mode in ("routine", "prompt", "layout") and type(value) is not str:
             raise ValueError("Text document required")
         if mode == "layout":
-            return self.execute("site.save " + _encode({"path": target, "raw": value}))
+            return self.execute("set $studio:drafts:" + target.replace("/", ":") + " " + _encode(value))
         if mode == "routine":
             value = self._routine_value(value)
         if mode in ("tool", "mcp"):

@@ -113,3 +113,19 @@ def request(raw):
     symbol(value["path"])
     text(value["raw"])
     return value["path"], value["raw"]
+
+
+def validate_draft(errors, state, project, ref, value, context):
+    """Ordinary set owns persistence; validate the selected layout draft first."""
+    prefix = "$studio:drafts"
+    if ref == prefix or ref.startswith(prefix + ":"):
+        try:
+            if not ref.startswith(prefix + ":"):
+                raise ValueError("Select an exact draft template")
+            path = ref[len(prefix) + 1:].replace(":", "/")
+            if draft_symbol(path) != ref:
+                raise ValueError("Invalid draft reference")
+            project(candidate_text(state, path, value))
+        except (ValueError, RecursionError):
+            errors.fail("SITE_DEFINITION", "Studio draft rejected", "SITE", cs=context)
+    return value

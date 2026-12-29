@@ -3,7 +3,7 @@
 # target: CP
 """Trusted selected Studio action bridge; no listener or authority of its own."""
 import json
-from system.library.commands.site.support import symbol, request
+from system.library.commands.site.support import symbol, request, draft_symbol
 
 
 class StudioActions:
@@ -39,6 +39,7 @@ class StudioActions:
             if set(payload) not in ({"raw"}, {"raw", "action"}):
                 raise ValueError("Invalid Studio edit request")
             return self._restricted("site.edit " + raw, credential)
-        request(raw)
-        return self._execute(("site.save " if action == "save" else "site.publish ") + raw,
-                             credential)
+        path, source = request(raw)
+        command = ("set " + draft_symbol(path) + " " + json.dumps(source, ensure_ascii=True)
+                   if action == "save" else "site.publish " + raw)
+        return self._execute(command, credential)

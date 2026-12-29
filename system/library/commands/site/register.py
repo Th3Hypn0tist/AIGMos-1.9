@@ -7,7 +7,6 @@ from system.library.commands.site.preview import bind as bind_preview
 from system.library.commands.site.publish import bind as bind_publish
 from system.library.commands.site.edit import bind as bind_edit
 from system.library.commands.site.open import bind as bind_open
-from system.library.commands.site.save import bind as bind_save
 
 
 def register(registry, errors, state, project, layout, draft_type,
@@ -19,7 +18,6 @@ def register(registry, errors, state, project, layout, draft_type,
         ("edit", bind_edit(errors, draft_type), "read"),
         ("open", bind_open(errors, state, draft_type, resolve_template,
                            root_seed, editor_seed), "read"),
-        ("save", bind_save(errors, state, project), "write"),
         ("publish", bind_publish(errors, state, project), "write"),
     )
     for name, handler, effect in handlers:
