@@ -12,7 +12,7 @@ from system.hc.expose.engine import Expose
 from system.scheduler import Scheduler
 from system.hc.cs.command_registry import CommandRegistry
 from system.hc.cs.dispatcher import Dispatcher
-from system.hc.cs.outcome import success
+from system.hc.cs.outcome import PendingOutcome, success
 from system.hc.cs.parser import parse_line
 from system.lib.adapter_registry import AdapterRegistry
 from system.lib.mount_registry import MountRegistry
@@ -659,6 +659,134 @@ def test_ter_routine_snapshot():
     check(observed[-2:] == ["new2", "new10"], "Enqueued event lost its snapshot")
 
 
+def deferred_ter_fixture():
+    errors = ErrorSystem()
+    observed = []
+    held = []
+    authority = [True]
+
+    def execute(command):
+        if command == "hold":
+            slot = {"terminal": None, "allow_cancel": True, "cancel_calls": 0}
+            held.append(slot)
+
+            def cancel():
+                slot["cancel_calls"] += 1
+                return slot["allow_cancel"]
+
+            return PendingOutcome({"status": "pending"}, lambda: slot["terminal"], cancel)
+        if command == "run &child":
+            return ter.run_once("&child", lambda ref: (True, ["hold", "child tail"]))
+        observed.append(command)
+        return success()
+
+    class Context:
+        def current(self):
+            return "actor"
+
+        def trigger(self, name):
+            return "actor"
+
+        def authorize(self, actor, kind, name):
+            return authority[0]
+
+        def execute(self, actor, command):
+            return execute(command)
+
+    ter = TER(errors, execute, 4, 4, lambda command, read_only: True,
+              execution_context=Context())
+    ter.reload({}, {"e": "r"}, {"r": ["hold", "runner tail"]})
+    return ter, observed, held, authority
+
+
+def test_ter_stop_drain():
+    ter, observed, held, _ = deferred_ter_fixture()
+    ter.start("r")
+    ter.emit("e")
+    ter.event_step()
+    ter.admit("r", ["retained"])
+    ter.runner_step()
+    runner = ter.runners["r"]
+    pending = runner["pending"]
+    job = runner["job"]
+    ter.stop("r")
+    check(not runner["started"] and runner["job"] is job
+          and runner["pending"] is pending, "Stop discarded live receipt")
+    ter.stop("r")
+    check(held[0]["cancel_calls"] == 1, "Repeated stop reissued cancellation")
+    ter.runner_step()
+    ter.start("r")
+    ter.runner_step()
+    check(not observed and runner["job"] is job, "Restart overtook drain")
+    held[0]["terminal"] = success()
+    ter.runner_step()
+    check(not observed and runner["job"] is None, "Drain executed a routine tail")
+    ter.runner_step()
+    check(observed == ["retained"], "Stop lost retained queue")
+
+    ter.admit("r", ["hold", "forbidden tail"])
+    ter.admit("r", ["flushed"])
+    ter.runner_step()
+    held[1]["allow_cancel"] = False
+    rejects(lambda: ter.stop("r", flush=True), "TER_INFLIGHT")
+    check(runner["started"] and runner["pending"] is not None
+          and len(runner["queue"]) == 1, "Refused stop mutated runner")
+    held[1]["allow_cancel"] = True
+    ter.stop("r", flush=True)
+    check(not runner["queue"] and runner["pending"] is not None,
+          "Flush discarded active receipt or retained queued work")
+    held[1]["terminal"] = success()
+    ter.runner_step()
+    check(runner["job"] is None and not runner["started"], "Stopped runner did not drain")
+    ter.start("r")
+    ter.runner_step()
+    check(observed == ["retained"], "Flushed or cancelled work executed")
+
+
+def test_ter_revoked_drain():
+    ter, observed, held, authority = deferred_ter_fixture()
+    ter.start("r")
+    ter.emit("e")
+    ter.event_step()
+    ter.admit("r", ["later"])
+    ter.runner_step()
+    held[0]["allow_cancel"] = False
+    authority[0] = False
+    rejects(ter.runner_step, "TER_INFLIGHT")
+    check(ter.runners["r"]["pending"] is not None, "Refused fence lost receipt")
+    authority[0] = True
+    ter.runner_step()
+    check(held[0]["cancel_calls"] == 1 and not observed, "Failed work retried")
+    held[0]["terminal"] = success()
+    ter.runner_step()
+    ter.runner_step()
+    check(observed == ["later"], "Failed routine resumed after authority restoration")
+
+
+def test_ter_nested_once_drain():
+    ter, observed, held, _ = deferred_ter_fixture()
+    parent = ter.run_once("&parent", lambda ref: (True, ["run &child", "parent tail"]))
+    check(isinstance(parent, PendingOutcome), "Outer routine did not defer")
+    check(parent.cancel() is True and parent.cancel() is True,
+          "Nested cancellation did not fence")
+    check(held[0]["cancel_calls"] == 1 and parent.poll() is None,
+          "Nested cancel was treated as terminal")
+    check(sum("once" in row for row in ter.runners.values()) == 2,
+          "Nested drain lost scheduler slots")
+    for _ in range(6):
+        ter.runner_step()
+    check(parent.poll() is None and not observed,
+          "Nested drain executed an uncommitted continuation")
+    held[0]["terminal"] = success()
+    for _ in range(12):
+        ter.runner_step()
+    result = parent.poll()
+    check(result is not None and result.is_failure()
+          and result.error.record["code"] == "TER_CANCELLED", "Missing terminal cancellation")
+    check(parent.cancel() is False and not observed, "Cancelled routine resumed")
+    check(not any("once" in row for row in ter.runners.values()), "Nested receipt leaked")
+
+
 TER_CASES = (
     ("HC.TER.chain", test_ter_chain),
     ("HC.TER.symbol_names", test_ter_symbol_names),
@@ -666,6 +794,9 @@ TER_CASES = (
     ("HC.TER.capacity", test_ter_capacity),
     ("HC.TER.reload", test_ter_reload),
     ("HC.TER.stop_failure", test_ter_stop_failure),
+    ("HC.TER.stop_drain", test_ter_stop_drain),
+    ("HC.TER.revoked_drain", test_ter_revoked_drain),
+    ("HC.TER.nested_once_drain", test_ter_nested_once_drain),
     ("HC.TER.round_robin", test_ter_round_robin),
 )
 

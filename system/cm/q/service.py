@@ -273,7 +273,8 @@ class QCService:
                     cancelled = active.value.get("request_id")
                 if not parent[2].cancel():
                     self._fail("Q_CANCEL")
-                self._parent = None
+                # The parent CS routine remains active until its actual
+                # terminal receipt; cancellation only fences publication.
             for number in self.queue.history_jobs(target):
                 if number != cancelled and not self._cancel(number):
                     self._fail("Q_CANCEL")

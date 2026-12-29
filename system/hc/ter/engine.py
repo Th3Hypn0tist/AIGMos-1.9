@@ -144,7 +144,8 @@ class TER:
         # Keep old runner state for admitted snapshots, including removed definitions.
         for name in r:
             if name not in self.runners:
-                self.runners[name] = {"started": False, "queue": [], "job": None, "index": 0, "pending": None}
+                self.runners[name] = {"started": False, "queue": [], "job": None,
+                                      "index": 0, "pending": None, "drain": None}
         self.definitions = (t, e, r)
         self.previous = previous
         self._trigger_actors = trigger_actors
@@ -211,7 +212,7 @@ class TER:
                "trace": trace, "invocation": invocation if invocation is not None else (
                    self._once_invocation[0] if self._once_invocation is not None else None),
                "invocation_root": invocation is not None,
-               "pending": None, "result": success(), "terminal": None}
+               "pending": None, "result": success(), "terminal": None, "cancelling": False}
         # Reserve capacity even across nested synchronous calls.
         if sum(1 for row in self.runners.values() if "once" in row) >= self.runner_capacity:
             self.fail("TER_RUNNER_FULL")
@@ -230,12 +231,17 @@ class TER:
             return job["terminal"]
 
         def cancel():
-            pending = job["pending"]
-            if pending is None or pending.poll() is not None or pending.cancel() is True:
-                self.runners.pop(identity, None)
-                job["invocation"] = None
+            if job["terminal"] is not None:
+                return False
+            if job["cancelling"]:
                 return True
-            return False
+            pending = job["pending"]
+            if pending is not None and pending.poll() is None and pending.cancel() is not True:
+                return False
+            # A cancellation fence is not a terminal receipt. Keep the
+            # existing scheduler row until the underlying work has drained.
+            job["cancelling"] = True
+            return True
 
         outcome = PendingOutcome({"status": "pending", "routine": raw if symbolic else "run"},
                                  lambda: job["terminal"], cancel)
@@ -255,6 +261,16 @@ class TER:
                                  job["index"] == len(job["routine"]) - 1) if job["invocation"] is not None else None
         try:
             pending = job["pending"]
+            if job["cancelling"]:
+                if pending is not None:
+                    result = pending.poll()
+                    if result is None:
+                        return
+                    job["pending"] = None
+                    if result.is_failure():
+                        job["terminal"] = result
+                        return
+                self.fail("TER_CANCELLED")
             if pending is None:
                 command = job["routine"][job["index"]]
                 job["trace"].append(command)
@@ -277,6 +293,7 @@ class TER:
         finally:
             if job["terminal"] is not None:
                 job["invocation"] = None
+                job["terminal"].routine_trace = job["trace"]
             self._once_stack = previous
             self._once_trace = previous_trace
             self._once_invocation = previous_invocation
@@ -297,19 +314,42 @@ class TER:
             self.fail("TER_RUNNER")
         self.runners[name]["started"] = True
 
+    @staticmethod
+    def _finish_runner(runner):
+        runner["pending"] = None
+        runner["job"] = None
+        runner["index"] = 0
+        runner["drain"] = None
+
+    def _discard_runner(self, runner, *, failed=False):
+        """Fence once, retain live work in its existing runner until terminal.
+
+        A refused explicit stop leaves the runner untouched. A failed
+        execution cannot resume its remaining commands, even if its pending
+        work refuses cancellation; drain that receipt without retrying.
+        """
+        pending = runner["pending"]
+        previous = runner["drain"]
+        if failed and previous is None:
+            runner["drain"] = "unfenced"
+        if pending is None or pending.poll() is not None:
+            self._finish_runner(runner)
+            return True
+        if previous is not None:
+            return previous == "fenced"
+        if pending.cancel() is True:
+            runner["drain"] = "fenced"
+            return True
+        return False
+
     def stop(self, name, flush=False):
         self._authorize(self._actor(), "runner", name)
         if name not in self.runners:
             self.fail("TER_RUNNER")
         runner = self.runners[name]
-        pending = runner["pending"]
-        if pending is not None:
-            if pending.poll() is None and pending.cancel() is not True:
-                self.fail("TER_INFLIGHT")
-            runner["pending"] = None
+        if not self._discard_runner(runner):
+            self.fail("TER_INFLIGHT")
         runner["started"] = False
-        runner["job"] = None
-        runner["index"] = 0
         if flush:
             runner["queue"][:] = []
 
@@ -349,6 +389,12 @@ class TER:
             if job["terminal"] is not None:
                 self.runners.pop(name, None)
             return
+        if runner["drain"] is not None:
+            # Drain even a stopped runner, without reauthorizing or running
+            # another command. Restart may not overtake this completion.
+            if runner["pending"].poll() is not None:
+                self._finish_runner(runner)
+            return
         if not runner["started"]:
             return
         if runner["job"] is None:
@@ -374,17 +420,10 @@ class TER:
                     runner["pending"] = result
                     return
         except Exception:
-            pending = runner["pending"]
-            if pending is not None:
-                # A revocation/failure may not silently abandon live work.
-                if pending.poll() is None and pending.cancel() is not True:
-                    self.fail("TER_INFLIGHT")
-                runner["pending"] = None
-            runner["job"] = None
-            runner["index"] = 0
+            if not self._discard_runner(runner, failed=True):
+                self.fail("TER_INFLIGHT")
             raise
         if runner["job"] is not None:
             runner["index"] += 1
             if runner["index"] >= len(runner["job"][0]):
-                runner["job"] = None
-                runner["index"] = 0
+                self._finish_runner(runner)
