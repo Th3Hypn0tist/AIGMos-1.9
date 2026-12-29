@@ -56,73 +56,44 @@
   "open": [
     "Owner local acceptance; no autonomous tests.",
     "Five operations require actual owner implementations or an explicit override; no generic native mechanism currently selected.",
-    "Async POST uses existing route-input state and event admission; overlapping submissions to one path require an explicit serialization/snapshot contract before concurrent use.",
     "MetaModule composition migration and WebGUI operation surfaces are deferred.",
-    "Audit exact map storage, file naming, GET/EXP effect compatibility, and concurrent selection/input isolation before implementation.",
-    "Audit canonical resource identity derivation, shared reservation ownership across REST instances, composition wiring and all TER terminal paths. Verify parser and STATE support for approved operations addresses. Existing cooperative HTTP execution simplifies but does not prove atomic admission; preserve authorization and completed-write semantics.",
-    "Audit central dotted namespace resolution and locked mount contracts, key preservation, nested boundaries and BUSY identity; dynamic instance mount provisioning is superseded."
+    "Audit central dotted namespace resolution and locked mount contracts, key preservation, nested boundaries and BUSY identity; dynamic instance mount provisioning is superseded.",
+    "Owner-run verify fixed-target reservation; custom routine declaration authority and nested routine snapshot semantics, non-storage lifecycle targets, input slot protection from other writers, and authenticated production map selection remain open."
   ],
   "implementation": {
     "manifest_field": "rest_operations",
     "shape": {
-      "open": {
-        "native": [
-          "$module:document"
-        ]
-      },
-      "save": {
-        "native": [
-          "$module:document"
-        ]
-      },
-      "replace": {
-        "override": "module:replace"
-      }
+      "open": "get $module:document",
+      "save": "cp #REST:module:save $module:document",
+      "replace": "run &MM.module.replace"
     },
+    "resource_field": "rest_resources",
+    "resource_shape": {
+      "save": [
+        "$module:document"
+      ],
+      "replace": [
+        "$module:document"
+      ]
+    },
+    "map_address": "#MM.<module>:operations",
     "route": "/rest/<module>/<operation>",
-    "native_defaults": {
-      "GET": {
-        "list": "ls",
-        "browse": "ls",
-        "open": "get",
-        "new": "get explicit draft template",
-        "edit": "get",
-        "validate": "run.validate (existing routine draft)",
-        "refresh": "get",
-        "export": "get"
-      },
-      "POST": {
-        "save": "cp route input to fixed target",
-        "delete": "delete fixed target",
-        "copy": "cp fixed source to fixed target",
-        "replace": "cp complete replacement to fixed target",
-        "import": "cp structured JSON input to fixed target",
-        "play": "run.start selected owned runner",
-        "stop": "run.stop selected owned runner"
-      }
-    },
-    "override_only": [
-      "search",
-      "move",
-      "rename",
-      "reorder",
-      "pause"
-    ],
-    "dispatch": "Explicit write override selects the existing owned event/routine; that routine may use the existing dispatch CS command with an owner-controlled selection and action map. REST never interprets the dispatch table.",
-    "native_write_runner": "<module>:rest_<operation>; explicitly start through existing run.start before submitting. INSTALL does not start runners or exposes.",
-    "publication": "Existing EXP/TER/STATE installation, guarded native definitions, no fallback.",
-    "scope": "Each fixed operand is trusted package composition, never chosen by HTTP payload. Existing CS/STATE authorization and validation still apply.",
-    "status": "Existing implementation snapshot; superseded as target by shared operation JSON. Remove old manifest shape when replacement is implemented; no compatibility fallback."
+    "method": "Existing operation vocabulary selects GET or POST; GET must have read/compute/result effect.",
+    "projection": "INSTALL derives existing EXP and TER definitions from the single owner-controlled map; its installed record is an integrity snapshot, not an independent editable action source. EXP lookup rejects a differing projection. TER captures the selected CS line in its runner snapshot, not a mutable HTTP-selected dispatch key.",
+    "native_write_scope": "Fixed cp and delete mutations matching declared exact storage targets, or explicit owned routine reference. Other capability effects require an admitted owned routine and trusted resource declaration; arbitrary routine effects are not inferred.",
+    "resource_admission": "AIGMos selects trusted per-operation target declarations at listener start. BOOT checks and reserves input and target storage identities using TER; no write on conflict.",
+    "direct_event_selection": "The separately declared direct-event delta remains selected only for an explicitly direct binding, including the existing expose package. Mixing map POST and direct-event POST on the same listener is rejected, not a fallback. Dynamic service identities are not yet storage resources.",
+    "status": "Shared fixed-target package operation-map path implemented; owner-run acceptance, custom routine scope enforcement and dynamic non-storage resource admission remain open."
   },
   "target": {
     "operation_map": {
       "save": "run &MM.example.save",
       "delete": "run &MM.example.delete",
-      "validate": "run &MM.example.validate",
-      "export": "run &MM.example.export"
+      "validate": "run.validate &MM.example.save",
+      "export": "get $example:document"
     },
     "registration": "INSTALL consumes the same map that dispatch reads; no independent mutable copy.",
-    "selection": "Existing dispatch $selection #actions for admitted execution. Request-local selection and input isolation required.",
+    "selection": "Existing TER captures the map-selected CS command in its admitted routine snapshot. The protected map can also be selected by existing generic CS dispatch. No mutable request selection or competing action table.",
     "read_boundary": "Reconcile GET with existing restricted EXP; never route GET through unrestricted TER execution.",
     "symbol_addresses": [
       "#MM.<instanceid>:operations",

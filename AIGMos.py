@@ -1483,7 +1483,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
     from system.library.commands.install import (bind as bind_install, installed_definitions,
                                                  installed_views, installed_rest_bindings,
                                                  InstallDefinitionError, publish_routine, guard_routine_delete,
-                                                 guard_metadata_write)
+                                                 guard_metadata_write, admitted_rest_expression)
 
     def dependencies(config, components):
         bindings = config["state"]["bindings"]
@@ -1668,7 +1668,10 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 adapter = expression_store("R")
                 try:
                     present, value = adapter.get_entry(key)
-                    return value if present else None
+                    try:
+                        return admitted_rest_expression(state, key, value if present else None)
+                    except InstallDefinitionError as error:
+                        errors.fail("REST_CONFIG", str(error), "REST")
                 finally:
                     adapter.close()
             definition_lookup = lookup
@@ -1826,20 +1829,30 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
 
             def mapping_factory():
                 nonlocal bindings, reads
+                targets = {}
                 if "rest_modules" in row:
                     if rest_binding_selection is None:
                         errors.fail("REST_CONFIG", "REST package installation capability not selected", "REST")
                     try:
-                        reads, bindings = rest_binding_selection(row["rest_modules"])
+                        reads, bindings, targets = rest_binding_selection(row["rest_modules"])
                     except InstallDefinitionError as error:
                         errors.fail("REST_CONFIG", str(error), "REST")
                 else:
                     bindings = row.get("post_events")
+                selected_reads, selected_posts = reads, bindings
+
+                def reserve(address, event, value):
+                    path = "/rest/" + address[len("#REST:"):].replace(":", "/")
+                    if path not in targets or selected_posts.get(path) != event:
+                        errors.fail("REST_CONFIG", "Unselected REST operation", "REST")
+                    return admit_post(address, event, targets[path], value)
+
                 return from_cs("#", restricted, errors, execute,
-                               lambda address: (reads is None or
-                                                "/rest/" + address[len("?REST:"):].replace(":", "/") in reads)
+                               lambda address: (selected_reads is None or
+                                                "/rest/" + address[len("?REST:"):].replace(":", "/") in selected_reads)
                                                and definition_lookup(address[1:]) is not None,
-                               post_events=bindings, admitted_reads=reads)
+                               post_events=selected_posts, admitted_reads=selected_reads,
+                               admit_post=reserve if targets else None)
 
             def assets():
                 from system.library.expose.webengine import public_assets, project_rest_panels

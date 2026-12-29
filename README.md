@@ -76,7 +76,7 @@ One owner-controlled JSON is both the REST registration source and dispatch acti
 }
 ```
 
-Target address: `#MM.<instanceid>:operations` or `#MM.<iamid>.<instanceid>:operations`. INSTALL validates keys, CS lines, ownership and effects. GET remains restricted EXP; POST uses existing event/TER admission and dispatch. No payload-selected arbitrary CS. A resource reservation spans POST admission through terminal execution; conflicting POST returns HTTP 409 before writing. No new scheduler or automatic retry.
+Target address: `#MM.<instanceid>:operations` or `#MM.<iamid>.<instanceid>:operations`. The implemented local package path uses `rest_operations` for this map and `rest_resources` for each POST's explicitly selected exact storage targets (for example `{"save":["$example:document"]}`). Select shared `#MM`, `#REST` and EXP owners before installation; no dynamic mount creation. INSTALL publishes the map and derives the existing EXP/TER definitions. GET remains restricted EXP and rejects changed map projections; POST uses the map-selected CS line in the admitted TER snapshot. The existing dispatch command can consume the same protected map. A resource reservation spans POST admission through terminal execution; conflicting POST returns HTTP 409 before writing. No payload-selected arbitrary CS, new scheduler or automatic retry. The separately selected direct-event transport contract is retained for existing dynamic service targets; a listener cannot mix direct-event and map POST bindings. Custom routine effect scope, IAM-qualified map installation and owner-run acceptance remain open.
 
 ## Module and composition boundaries (owner clarification 2026-12-29)
 
@@ -150,6 +150,6 @@ Starting a dependent starts its declared prerequisites in order, without restart
 
 Active implementation queue: [WORKLIST](development/coderunner/WORKLIST.md) and [HANDOVER](development/coderunner/HANDOVER.md). Normative boundaries: [Model](Model/README.md), [development contracts](developer/contracts/), [REST primitives](developer/contracts/AIGMos_1.9_REST_Operation_Primitives_v0.1.0.json), [BOT composition](developer/contracts/AIGMos_1.9_BOT_Chat_Composition_v0.1.0.json).
 
-Open implementation gates include central shared mount resolution for dotted instance namespaces (no per-instance mounts), resource reservation wiring and alias/input-slot isolation, shared operation-map consolidation, remaining native operations, BOT/ChatViewer consolidation, MetaModule export and Studio composition. See [resource admission audit](development/coderunner/REST_RESOURCE_ADMISSION_AUDIT.md). Do not treat target examples as verified runtime syntax or completed features.
+Open implementation gates include central shared mount resolution for dotted instance namespaces (no per-instance mounts), custom routine resource scope and remaining input-slot isolation, authenticated/qualified operation-map installation, remaining native operations, BOT/ChatViewer consolidation, MetaModule export and Studio composition. See [resource admission audit](development/coderunner/REST_RESOURCE_ADMISSION_AUDIT.md). Do not treat target examples as verified runtime syntax or completed features.
 
 Current setup: [LOCAL_RUNTIME](development/LOCAL_RUNTIME.md). Historical foundation and platform roadmap: [development](development/README.md).

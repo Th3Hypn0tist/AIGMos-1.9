@@ -80,10 +80,11 @@ _READ_OPERATIONS = frozenset(("list", "browse", "open", "new", "edit", "search",
                               "validate", "refresh", "export"))
 _WRITE_OPERATIONS = frozenset(("save", "delete", "copy", "move", "rename",
                                "reorder", "replace", "import", "play", "pause", "stop"))
-_NATIVE_READ = {"list": "ls", "browse": "ls", "open": "get", "new": "get",
-                "edit": "get", "refresh": "get", "export": "get",
-                "validate": "run.validate"}
-_NATIVE_SOURCE = "@native.rest"
+_MAP_SOURCE = "@operation.map"
+
+
+def _operation_address(module):
+    return "#MM." + module + ":operations"
 
 
 def _operation_symbol(value):
@@ -91,71 +92,80 @@ def _operation_symbol(value):
     return (type(value) is str and len(value) <= 256
             and re.fullmatch(r"[$#&][A-Za-z0-9_.]+(?::[A-Za-z0-9_.]+)*", value)
             and not value.startswith(("$system.", "$system:", "#REST:"))
-            and value not in ("#REST", "$system"))
+            and value not in ("#REST", "$system")
+            and not (value.startswith("#MM.") and ":" in value
+                     and value.split(":", 2)[1] == "operations"))
 
 
-def _operation_lines(module, op, args, plan):
-    if type(args) is not list:
-        raise InstallDefinitionError("Native REST operation operands must be an array")
-    if op in _NATIVE_READ and len(args) == 1 and _operation_symbol(args[0]):
-        if op != "validate" or args[0].startswith("&"):
-            return _NATIVE_READ[op] + " " + args[0]
-    if op in ("save", "replace", "import") and len(args) == 1 and _operation_symbol(args[0]):
-        return "cp #REST:" + module + ":" + op + " " + args[0]
-    if op == "delete" and len(args) == 1 and _operation_symbol(args[0]):
-        return "delete " + args[0]
-    if op == "copy" and len(args) == 2 and all(_operation_symbol(x) for x in args):
-        return "cp " + " ".join(args)
-    if op in ("play", "stop") and len(args) == 1 and type(args[0]) is str and args[0] in plan["runners"]:
-        return ("run.start " if op == "play" else "run.stop ") + args[0]
-    raise InstallDefinitionError("Unsupported native REST operation or operands: " + op)
+def _operation_line(module, op, line, targets, plan):
+    if (type(line) is not str or not line or len(line) > 4096
+            or any(c in line for c in ("\r", "\n", "\x00"))):
+        raise InstallDefinitionError("REST operation requires one CS line")
+    try:
+        name, raw = parse_line(line)
+        if op in _READ_OPERATIONS:
+            # Effect admission is performed through the selected EXP owner.
+            return
+        if name == "run":
+            routine, = parse_arguments(raw, exact=1)
+            if _routine_target(module, routine) and routine in plan["routines"]:
+                return
+        elif name == "cp" and op in ("save", "replace", "import", "copy"):
+            source, target = parse_arguments(raw, exact=2)
+            if (target in targets and
+                    (source == "#REST:" + module + ":" + op or
+                     (op == "copy" and _operation_symbol(source)))):
+                return
+        elif name == "delete" and op == "delete":
+            target, = parse_arguments(raw, exact=1)
+            if target in targets:
+                return
+    except ValueError:
+        pass
+    raise InstallDefinitionError("POST requires a fixed native mutation or declared owned routine: " + op)
 
 
-def _operation_resources(module, plan):
-    """Compile explicit registration into the SAME installer definitions.
+def _operation_projection(module, plan):
+    """Project the single admitted operation map into existing EXP/TER owners.
 
-    Native actions are ordinary fixed CS lines. Overrides select already
-    declared owned EXP/event definitions (including routines using dispatch).
-    No payload can select a target, implementation, or command.
+    GET uses the existing restricted expression path. POST runners contain
+    the exact selected CS line, so TER admission captures the command rather
+    than performing a late lookup in mutable request or action data.
     """
     operations = plan.get("rest_operations", {})
-    if type(operations) is not dict or len(operations) > 20:
-        raise InstallDefinitionError("Invalid REST operation registration")
+    resources = plan.get("rest_resources", {})
+    if (type(operations) is not dict or len(operations) > 20
+            or type(resources) is not dict
+            or any(op not in _READ_OPERATIONS | _WRITE_OPERATIONS for op in operations)
+            or set(resources) != set(operations).intersection(_WRITE_OPERATIONS)):
+        raise InstallDefinitionError("Invalid REST operation map or resource selection")
+    if operations and (plan.get("rest_events") or any(
+            key.startswith("?REST:") for key in plan.get("expressions", {}))):
+        raise InstallDefinitionError("REST operation map cannot mix direct-event definitions")
     effective = dict(plan)
     for field in ("routines", "events", "runners", "expressions", "rest_events"):
         effective[field] = dict(plan.get(field, {}))
     lines = {}
-    for op, spec in operations.items():
-        if (op not in _READ_OPERATIONS | _WRITE_OPERATIONS or type(spec) is not dict
-                or set(spec) not in ({"native"}, {"override"})):
-            raise InstallDefinitionError("Invalid REST operation registration")
+    for op, line in operations.items():
+        targets = resources.get(op, [])
+        if op in _WRITE_OPERATIONS and (type(targets) is not list
+                or not 1 <= len(targets) <= 256
+                or any(not _operation_symbol(target) for target in targets)
+                or len(set(targets)) != len(targets)):
+            raise InstallDefinitionError("POST requires exact declared storage targets: " + op)
+        _operation_line(module, op, line, targets, plan)
         path = "/rest/" + module + "/" + op
         expression = "?REST:" + module + ":" + op
-        if path in plan.get("rest_events", {}):
-            raise InstallDefinitionError("Duplicate REST operation route: " + op)
-        if "override" in spec:
-            ref = spec["override"]
-            if op in _READ_OPERATIONS:
-                if ref != expression or ref not in plan.get("expressions", {}):
-                    raise InstallDefinitionError("Read override must select its owned REST expression")
-            else:
-                if type(ref) is not str or ref not in plan["events"] or expression in plan.get("expressions", {}):
-                    raise InstallDefinitionError("Write override must select an owned event")
-                effective["rest_events"][path] = ref
-            continue
-        if expression in plan.get("expressions", {}):
-            raise InstallDefinitionError("Native REST operation collides with expression: " + op)
-        line = _operation_lines(module, op, spec["native"], plan)
         if op in _READ_OPERATIONS:
-            effective["expressions"][expression] = _NATIVE_SOURCE
+            effective["expressions"][expression] = _MAP_SOURCE
             lines[expression] = line
         else:
             name = module + ":rest_" + op
             target = "&MM." + module + ".rest_" + op
             if (name in plan["events"] or name in plan["runners"]
                     or target in plan["routines"]):
-                raise InstallDefinitionError("Native REST operation collides with TER definition")
-            effective["routines"][target] = _NATIVE_SOURCE
+                raise InstallDefinitionError("REST operation collides with TER definition")
+            effective["routines"][target] = _MAP_SOURCE
             effective["runners"][name] = target
             effective["events"][name] = name
             effective["rest_events"][path] = name
@@ -171,7 +181,7 @@ def _plan(module, value):
     version = value["version"]
     if version == 2:
         fields |= {"views", "components"}
-        fields.update(key for key in ("site", "expressions", "rest_events", "rest_operations") if key in value)
+        fields.update(key for key in ("site", "expressions", "rest_events", "rest_operations", "rest_resources") if key in value)
     if version not in (1, 2) or set(value) != fields:
         raise InstallDefinitionError("Invalid module installation definition")
     if version == 2:
@@ -210,7 +220,7 @@ def _plan(module, value):
             or any(not _rest_binding(module, path, event, events)
                    for path, event in rest_events.items())):
         raise InstallDefinitionError("Invalid owned EXP or REST event binding")
-    _operation_resources(module, value)
+    _operation_projection(module, value)
     return value
 
 
@@ -336,8 +346,33 @@ def _records(state):
         return {}
     if type(value) is not dict or len(value) > 256:
         raise InstallDefinitionError("Invalid installed module records")
+    records = dict(value)
     for module, record in value.items():
-        _record_plan(module, record)
+        plan = _record_plan(module, record)
+        if plan.get("rest_operations"):
+            found, actions = state.get_entry(_operation_address(module))
+            if not found or actions != plan["rest_operations"]:
+                raise InstallDefinitionError("Installed REST operation map differs: " + module)
+            # The record is the sealed installation snapshot, not an
+            # independent action source. Consume the selected STATE map.
+            records[module] = dict(record, rest_operations=actions)
+    return records
+
+
+def admitted_rest_expression(state, key, value):
+    """Reject a changed EXP projection at its actual lookup boundary."""
+    if type(key) is not str or not key.startswith("REST:"):
+        return value
+    parts = key.split(":")
+    if len(parts) < 3:
+        return value
+    operations = _records(state).get(parts[1], {}).get("rest_operations", {})
+    if not operations:
+        return value  # explicitly selected direct-expression contract
+    if len(parts) != 3 or parts[2] not in _READ_OPERATIONS or parts[2] not in operations:
+        return None
+    if value != operations[parts[2]]:
+        raise InstallDefinitionError("REST operation EXP projection differs")
     return value
 
 
@@ -429,7 +464,7 @@ def _validate_expression(line, effect):
 def _expression_targets(records):
     targets = set()
     for module, record in records.items():
-        plan, _ = _operation_resources(module, _record_plan(module, record))
+        plan, _ = _operation_projection(module, _record_plan(module, record))
         for target in plan.get("expressions", {}):
             if target in targets:
                 raise InstallDefinitionError("Duplicate installed expression owner")
@@ -442,7 +477,7 @@ def _check_expressions(records, store, effect, staged=None):
     targets = _expression_targets(records)
     native = {}
     for module, record in records.items():
-        native.update(_operation_resources(module, _record_plan(module, record))[1])
+        native.update(_operation_projection(module, _record_plan(module, record))[1])
     if targets and store is None:
         raise InstallDefinitionError("Selected EXP library required for installed definitions")
     for target in sorted(targets):
@@ -454,7 +489,7 @@ def _check_expressions(records, store, effect, staged=None):
                 raise InstallDefinitionError("Missing installed expression: " + target)
         _validate_expression(value, effect)
         if target in native and value != native[target]:
-            raise InstallDefinitionError("Native REST expression differs: " + target)
+            raise InstallDefinitionError("REST operation expression differs: " + target)
 
 
 def rest_module_selection(modules):
@@ -466,14 +501,15 @@ def rest_module_selection(modules):
 
 
 def installed_rest_bindings(state, modules):
-    """Exact selected package closure for trusted REST transport startup."""
+    """Exact selected route projection and declared POST resources."""
     modules = rest_module_selection(modules)
     records = _records(state)
-    reads, posts = set(), {}
+    reads, posts, resources = set(), {}, {}
     for module in modules:
         if module not in records:
             raise InstallDefinitionError("REST module not installed: " + module)
-        plan, _ = _operation_resources(module, _record_plan(module, records[module]))
+        record = _record_plan(module, records[module])
+        plan, _ = _operation_projection(module, record)
         module_reads = {"/rest/" + ref[len("?REST:"):].replace(":", "/")
                         for ref in plan["expressions"] if ref.startswith("?REST:")}
         if not module_reads and not plan["rest_events"]:
@@ -483,14 +519,20 @@ def installed_rest_bindings(state, modules):
             if path in posts:
                 raise InstallDefinitionError("Duplicate installed REST event binding")
             posts[path] = event
-    return frozenset(reads), posts
+        for op, targets in record.get("rest_resources", {}).items():
+            resources["/rest/" + module + "/" + op] = tuple(targets)
+    # Direct-event is an independently selected transport contract, not a
+    # fallback for a map operation. A listener cannot mix POST admission modes.
+    if resources and set(resources) != set(posts):
+        raise InstallDefinitionError("Cannot mix reserved operation and direct-event POST bindings")
+    return frozenset(reads), posts, resources
 
 
 def _additive_bindings(old, new):
     # Existing definitions never change ownership or disappear during upgrade.
     return (old.get("version") == new.get("version") == 2
             and all(new.get(field, {}).get(key) == value
-                    for field in ("expressions", "rest_events", "rest_operations")
+                    for field in ("expressions", "rest_events", "rest_operations", "rest_resources")
                     for key, value in old.get(field, {}).items()))
 
 
@@ -512,7 +554,7 @@ def _definitions(state, records, staged=None):
     staged = {} if staged is None else staged
     events, runners = {}, {}
     for module, record in sorted(records.items()):
-        plan, native = _operation_resources(module, _record_plan(module, record))
+        plan, native = _operation_projection(module, _record_plan(module, record))
         if plan["version"] == 2:
             _view_selection(records, module)
         for name, target in plan["runners"].items():
@@ -525,7 +567,7 @@ def _definitions(state, records, staged=None):
             if type(routine) is not list or not routine:
                 raise InstallDefinitionError("Invalid installed routine")
             if target in native and routine != [native[target]]:
-                raise InstallDefinitionError("Native REST routine differs: " + target)
+                raise InstallDefinitionError("REST operation routine differs: " + target)
             runners[name] = routine
         events.update(plan["events"])
     return {}, events, runners
@@ -548,10 +590,10 @@ def publish_routine(errors, state, ter, target, value, context, *, validate_pare
     if type(value) is not list:
         errors.fail("CS_ARGUMENT", "Routine requires an array", "CS.BASIC", cs=context)
     records = _records(state)
-    admitted = any(target in _operation_resources(module, record)[0]["routines"]
+    admitted = any(target in _operation_projection(module, record)[0]["routines"]
                    for module, record in records.items())
-    if any(target in _operation_resources(module, record)[1] for module, record in records.items()):
-        errors.fail("INSTALL_DEFINITION", "Native REST routine requires an explicit override", "INSTALL", cs=context)
+    if any(target in _operation_projection(module, record)[1] for module, record in records.items()):
+        errors.fail("INSTALL_DEFINITION", "REST operation projection is owner-controlled", "INSTALL", cs=context)
     if admitted or (target.startswith("&MM.") and value):
         ter.validate_routine(value)
     if validate_parent is not None:
@@ -578,7 +620,7 @@ def publish_routine(errors, state, ter, target, value, context, *, validate_pare
 
 def guard_routine_delete(errors, state, target, context):
     """Prevent dangling installed or explicitly nested routine references."""
-    if any(target in _operation_resources(module, record)[0]["routines"]
+    if any(target in _operation_projection(module, record)[0]["routines"]
            for module, record in _records(state).items()):
         errors.fail("INSTALL_DEFINITION", "Routine is selected by an installed MetaModule: " + target,
                     "INSTALL", cs=context)
@@ -677,7 +719,7 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *,
                 # by _view_only_routine_upgrade when views are unchanged.
                 routine_fields = {"routines", "events", "runners"}
                 addition_fields = routine_fields if _initial_routine_addition(old, record) else set()
-                binding_fields = {"expressions", "rest_events", "rest_operations"} if _additive_bindings(old, record) else set()
+                binding_fields = {"expressions", "rest_events", "rest_operations", "rest_resources"} if _additive_bindings(old, record) else set()
                 site_fields = view_fields | addition_fields | binding_fields
                 site_change = (old.get("site") == record.get("site") == module
                     and set(old["views"]).issubset(record["views"])
@@ -715,13 +757,31 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *,
                 for path in plan["views"]:
                     phase = "view template validation: " + path
                     resolve_view(templates, module + "/" + path)
-            plan, native_lines = _operation_resources(module, plan)
+            phase = "REST operation map admission"
+            operation_map = plan.get("rest_operations", {})
+            map_write = None
+            if operation_map:
+                address = _operation_address(module)
+                state.resource_identity(address, "storage")
+                for op, targets in plan.get("rest_resources", {}).items():
+                    state.resource_identity("#REST:" + module + ":" + op, "storage")
+                    for target in targets:
+                        state.resource_identity(target, "storage")
+                found, existing = state.get_entry(address)
+                prior = previous.get(module, {}).get("rest_operations", {})
+                if found and (not prior or existing != prior):
+                    raise InstallDefinitionError("Unowned REST operation map: " + address)
+                if not found or existing != operation_map:
+                    map_write = (address, operation_map)
+                    if found:
+                        replaced[address] = existing
+            plan, operation_lines = _operation_projection(module, plan)
             staged = {}
             missing = []
             for target, source in plan["routines"].items():
                 phase = "selected routine: " + target
-                if source == _NATIVE_SOURCE:
-                    routine = [native_lines[target]]
+                if source == _MAP_SOURCE:
+                    routine = [operation_lines[target]]
                 elif _NATIVE_ROUTINE.fullmatch(source):
                     routine = _read_native_cs(root, module, source, native_library)
                 else:
@@ -733,7 +793,7 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *,
                 ter.validate_routine(routine)
                 found, existing = state.get_entry(target)
                 if found and existing != routine:
-                    if source == _NATIVE_SOURCE or previous.get(module, {}).get("routines", {}).get(target) != source:
+                    if source == _MAP_SOURCE or previous.get(module, {}).get("routines", {}).get(target) != source:
                         raise InstallDefinitionError("Existing unowned routine differs: " + target)
                     # Installed files belong to the editor after admission.
                     # Reinstall prepares missing definitions, never replaces edits.
@@ -755,7 +815,7 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *,
                 exp_store = expression_store("RW" if plan.get("expressions") else "R")
             for target, source in plan.get("expressions", {}).items():
                 phase = "selected expression: " + target
-                lines = ([native_lines[target]] if source == _NATIVE_SOURCE else
+                lines = ([operation_lines[target]] if source == _MAP_SOURCE else
                          _read_native_cs(root, module, source, native_library))
                 if len(lines) != 1:
                     raise InstallDefinitionError("Expression must contain exactly one CS line")
@@ -796,7 +856,7 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *,
             phase = "selected BOT declaration"
             chat_apply = prepare_chat(module) if callable(prepare_chat) else None
             if (module in previous and previous[module] == record
-                    and not missing and not site_missing and not missing_expressions):
+                    and not missing and not site_missing and not missing_expressions and map_write is None):
                 if chat_apply is not None:
                     phase = "BOT publication"
                     undo_chat = chat_apply()
@@ -823,6 +883,14 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *,
             if chat_apply is not None:
                 phase = "BOT publication"
                 undo_chat = chat_apply()
+            if map_write is not None:
+                phase = "REST operation map publication"
+                address, actions = map_write
+                state.set(address, actions)
+                if address in replaced:
+                    updated.append(address)
+                else:
+                    created.append(address)
             phase = "installed record publication"
             state.set(_RECORD, records)
             record_written = True

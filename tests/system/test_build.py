@@ -1197,10 +1197,11 @@ def test_metamodule_rest_bindings():
         provision_user_libraries(root)
         cfg = configuration(32, 32)
         cfg["state"]["bindings"].update(base_library_bindings())
-        cfg["state"]["bindings"]["#REST"] = {"adapter": "sqlite", "config": {"path": "rest.sqlite"}}
+        for symbol, filename in (("#REST", "rest.sqlite"), ("#MM", "mm.sqlite")):
+            cfg["state"]["bindings"][symbol] = {"adapter": "sqlite", "config": {"path": filename}}
         cfg["exp"] = {"source": "lib", "path": "library/expressions"}
         exp_root = root / "library/expressions"
-        exp_root.mkdir()
+        exp_root.mkdir(exist_ok=True)
         (root / "config").mkdir()
         (root / "config/config.json").write_text(json.dumps(cfg), encoding="utf-8")
         with socket.socket() as reserve:
@@ -1212,7 +1213,7 @@ def test_metamodule_rest_bindings():
         rejects(lambda: expose_options({"instances": {">rest": dict(row, post_events={})},
                                          "boot_order": []}), "Select package REST events")
         package = root / "library/metamodules/rest_demo"
-        for folder in ("views", "routines", "expressions"):
+        for folder in ("views", "routines"):
             (package / folder).mkdir(parents=True)
         (package / "views/view.tmpl").write_text(
             (SOURCE_ROOT / "library/metamodules/routine_editor/views/view.tmpl").read_text(),
@@ -1221,54 +1222,47 @@ def test_metamodule_rest_bindings():
                 "events": {}, "runners": {}, "views": ["view.tmpl"], "components": []}
         manifest = package / "install.json"
         manifest.write_text(json.dumps(plan), encoding="utf-8")
-        (package / "routines/apply.cs").write_text(
-            "cp #REST:rest_demo:apply $rest_demo:result\n", encoding="utf-8")
-        (package / "routines/replace.cs").write_text(
-            "dispatch $rest_demo:choice #REST:rest_demo:actions\n", encoding="utf-8")
-        result_source = package / "expressions/result.cs"
-        result_source.write_text("get $rest_demo:result\n", encoding="utf-8")
-        echo_source = package / "expressions/echo.cs"
-        echo_source.write_text("get #REST:rest_demo:apply\n", encoding="utf-8")
-        full = dict(plan, routines={"&MM.rest_demo.apply": "routines/apply.cs",
-                                    "&MM.rest_demo.replace": "routines/replace.cs"},
-            events={"rest_demo:apply": "rest_demo:apply", "rest_demo:replace": "rest_demo:replace"},
-            runners={"rest_demo:apply": "&MM.rest_demo.apply", "rest_demo:replace": "&MM.rest_demo.replace"},
-            expressions={"?REST:rest_demo:result": "expressions/result.cs",
-                         "?REST:rest_demo:apply": "expressions/echo.cs"},
-            rest_events={"/rest/rest_demo/apply": "rest_demo:apply"},
-            rest_operations={"open": {"native": ["$rest_demo:result"]},
-                             "save": {"native": ["$rest_demo:result"]},
-                             "replace": {"override": "rest_demo:replace"}})
+        routine_source = package / "routines/replace.cs"
+        routine_source.write_text("cp #REST:rest_demo:replace $rest_demo:result\n", encoding="utf-8")
+        operations = {"open": "get $rest_demo:result",
+                      "save": "cp #REST:rest_demo:save $rest_demo:result",
+                      "replace": "run &MM.rest_demo.replace"}
+        resources = {"save": ["$rest_demo:result"], "replace": ["$rest_demo:result"]}
+        full = dict(plan, routines={"&MM.rest_demo.replace": "routines/replace.cs"},
+                    rest_operations=operations, rest_resources=resources)
         boot = build(root, test_enabled=False)
         try:
             boot.start()
             call = boot.execute
             def advance_rest_event(label):
-                # Scheduler.step advances ONE phase; TER rotates across all
-                # three installed runners, including those not yet started.
-                # One full admission round plus three runner turns is bounded.
-                for _ in range(4 * len(boot._scheduler.steps)):
+                for _ in range(5 * len(boot._scheduler.steps)):
                     check(not isinstance(boot.step(), Error), label)
             check(call("expose.start >rest").is_failure(), "Uninstalled REST package admitted")
             call("install metamodule rest_demo").require_success()
             manifest.write_text(json.dumps(full), encoding="utf-8")
             check(call("install metamodule rest_demo").is_failure(), "Implicit binding migration admitted")
-            # Verify restrictions before any files or routines are published.
-            result_source.write_text("set $rest_demo:result 0\n", encoding="utf-8")
+            # Validate the actual GET effect and POST target declarations before any publication.
+            manifest.write_text(json.dumps(dict(full, rest_operations=dict(operations, open="set $rest_demo:result 0"))),
+                                encoding="utf-8")
             check(call("install metamodule rest_demo composition").is_failure(), "Write expression admitted")
-            check(not (exp_root / "REST/rest_demo/apply.json").exists(), "Partial expression publication")
-            check(call("get &MM.rest_demo.apply").is_failure(), "Partial routine publication")
-            result_source.write_text("get $rest_demo:result\n", encoding="utf-8")
-            manifest.write_text(json.dumps(dict(full, rest_events={"/rest/other/apply": "rest_demo:apply"})),
+            check(not (exp_root / "REST/rest_demo/open.json").exists(), "Partial expression publication")
+            check(call("get &MM.rest_demo.replace").is_failure(), "Partial routine publication")
+            check(call("get #MM.rest_demo:operations").is_failure(), "Partial map publication")
+            manifest.write_text(json.dumps(dict(full, rest_resources={"save": ["$other"], "replace": ["$rest_demo:result"]})),
                                 encoding="utf-8")
-            check(call("install metamodule rest_demo composition").is_failure(), "Foreign REST namespace admitted")
-            manifest.write_text(json.dumps(dict(full, rest_operations={"pause": {"native": []}})),
+            check(call("install metamodule rest_demo composition").is_failure(), "Undeclared mutation target admitted")
+            manifest.write_text(json.dumps(dict(full, rest_resources={"save": ["$rest_demo:result"]})),
                                 encoding="utf-8")
-            check(call("install metamodule rest_demo composition").is_failure(), "Unsupported native pause admitted")
+            check(call("install metamodule rest_demo composition").is_failure(), "Missing routine resource admitted")
+            manifest.write_text(json.dumps(dict(full, rest_operations={"open": {"native": ["$rest_demo:result"]}},
+                                                 rest_resources={})), encoding="utf-8")
+            check(call("install metamodule rest_demo composition").is_failure(), "Legacy REST compiler admitted")
             manifest.write_text(json.dumps(full), encoding="utf-8")
             call("install metamodule rest_demo composition").require_success()
             call("install metamodule rest_demo").require_success()
             installed = call("get $system.install:modules").require_success().value
+            check(call("get #MM.rest_demo:operations").require_success().value == operations,
+                  "Authoritative REST operation map missing")
             call("set $install_guard_fixture {}").require_success()
             for ref in ("$system.install:modules", "$system.install:modules:rest_demo",
                         "#MM.rest_demo:operations", "#MM.iam.rest_demo:operations:save"):
@@ -1279,18 +1273,12 @@ def test_metamodule_rest_bindings():
                           "Metadata owner bypass: " + line)
             check(call("get $system.install:modules").require_success().value == installed,
                   "Generic command rewrote installed registry")
-            call("run.start rest_demo:apply").require_success()
+            call("run.start rest_demo:rest_save").require_success()
+            call("run.start rest_demo:rest_replace").require_success()
             call("expose.start >rest").require_success()
             mapping = boot._expose.bindings[">rest"]._mapping
+            call("set $rest_demo:result 0").require_success()
             payload = b'{"value":"set $unrelated 9"}'
-            check(mapping.handle("POST", "/rest/rest_demo/apply", payload, "application/json") ==
-                  (200, payload), "Canonical REST input/expression mapping")
-            advance_rest_event("REST event runner failed")
-            check(mapping.handle("GET", "/rest/rest_demo/result") == (200, payload),
-                  "REST event did not reach installed CS routine")
-            check(call("get $unrelated").is_failure(), "HTTP payload executed as command")
-            check(mapping.handle("GET", "/rest/rest_demo/open") == (200, payload),
-                  "Native operation did not resolve through EXP")
             check(mapping.handle("POST", "/rest/rest_demo/open", b"0", "application/json")[0] == 404,
                   "Read operation accepted a write")
             check(mapping.handle("POST", "/rest/rest_demo/unknown", b"0", "application/json")[0] == 404,
@@ -1298,43 +1286,50 @@ def test_metamodule_rest_bindings():
             check(call("get #REST:rest_demo:unknown").is_failure(), "Unregistered operation wrote STATE")
             check(mapping.handle("GET", "/rest/rest_demo/save")[0] == 404,
                   "Write operation accepted a read")
-            call("set $rest_demo:result 0").require_success()
-            call("run.start rest_demo:rest_save").require_success()
             check(mapping.handle("POST", "/rest/rest_demo/save", payload, "application/json") == (204, b""),
-                  "Native save event not admitted")
-            advance_rest_event("Native REST event runner failed")
-            check(call("get $rest_demo:result").value == json.loads(payload), "Native save did not use CS copy")
+                  "Reserved save event not admitted")
+            check(mapping.handle("POST", "/rest/rest_demo/replace", b"2", "application/json")[0] == 409,
+                  "Same resource through another operation was not BUSY")
+            check(mapping.handle("POST", "/rest/rest_demo/save", b"3", "application/json")[0] == 409,
+                  "Same input slot not reserved")
+            check(call("get #REST:rest_demo:replace").is_failure(), "Conflicting operation wrote input")
+            check(call("get #REST:rest_demo:save").value == json.loads(payload), "Accepted input overwritten")
+            check(call("get $rest_demo:result").value == 0, "Admission executed before TER")
+            advance_rest_event("Reserved save failed")
+            check(mapping.handle("GET", "/rest/rest_demo/open") == (200, payload),
+                  "Map GET did not resolve through EXP")
+            projection = exp_root / "REST/rest_demo/open.json"
+            original = projection.read_bytes()
+            projection.write_text(json.dumps("get $different"), encoding="utf-8")
+            check(mapping.handle("GET", "/rest/rest_demo/open")[0] == 500,
+                  "Changed EXP projection became a second operation authority")
+            projection.write_bytes(original)
+            check(call("get $unrelated").is_failure(), "HTTP payload executed as command")
             check(call("set &MM.rest_demo.rest_save " + json.dumps(["set $unrelated 9"])).is_failure(),
-                  "Native operation silently overridden")
-            call('set $rest_demo:choice "replace"').require_success()
-            call("set #REST:rest_demo:actions " + json.dumps({
-                "replace": "cp #REST:rest_demo:replace $rest_demo:result"})).require_success()
-            call("run.start rest_demo:replace").require_success()
-            check(mapping.handle("POST", "/rest/rest_demo/actions", b"{}", "application/json")[0] == 404,
-                  "HTTP can modify the dispatch table")
-            call("set $rest_demo:result 0").require_success()
-            check(mapping.handle("POST", "/rest/rest_demo/replace", payload, "application/json") == (204, b""),
-                  "Explicit dispatch override not admitted")
-            advance_rest_event("Dispatch override failed")
-            check(call("get $rest_demo:result").value == json.loads(payload), "Dispatch override did not execute")
-
-
-            result_source.write_text("get $different\n", encoding="utf-8")
-            check(call("install metamodule rest_demo").is_failure(), "Existing expression overwritten")
-            check(mapping.handle("GET", "/rest/rest_demo/result") == (200, payload),
-                  "Rejected source modification changed live EXP")
+                  "REST operation projection silently overridden")
+            check(mapping.handle("POST", "/rest/rest_demo/replace", b"2", "application/json") == (204, b""),
+                  "Owned routine operation not admitted after release")
+            advance_rest_event("Owned routine operation failed")
+            check(mapping.handle("GET", "/rest/rest_demo/open") == (200, b"2"),
+                  "Owned routine operation did not execute")
+            # Existing operation keys and effects are sealed; no implicit remap.
+            manifest.write_text(json.dumps(dict(full, rest_operations=dict(operations, open="get $different"))),
+                                encoding="utf-8")
+            check(call("install metamodule rest_demo composition").is_failure(), "Existing map entry overwritten")
+            check(mapping.handle("GET", "/rest/rest_demo/open") == (200, b"2"),
+                  "Rejected source change modified live EXP")
         finally:
             boot.close()
-        # Restore from admitted state and the selected EXP library, not from
-        # changed or missing package source files.
-        result_source.unlink()
+        # Restore installed map/definitions, not package source files.
+        routine_source.unlink()
+        manifest.unlink()
         boot = build(root, test_enabled=False)
         try:
             boot.start()
             boot.execute("expose.start >rest").require_success()
             mapping = boot._expose.bindings[">rest"]._mapping
-            check(mapping.handle("GET", "/rest/rest_demo/result") ==
-                  (200, b'{"value":"set $unrelated 9"}'), "Installed EXP restore")
+            check(mapping.handle("GET", "/rest/rest_demo/open") == (200, b"2"), "Installed map restore")
+            check(boot.execute("get #MM.rest_demo:operations").value == operations, "Restored map differs")
         finally:
             boot.close()
 
