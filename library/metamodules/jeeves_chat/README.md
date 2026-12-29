@@ -1,6 +1,6 @@
 ## Canonical BOT storage (2026-12-27)
 
-New installs require the selected SQLite `#BOT` mount via existing chat setup. The owner definition is `#BOT:jeeves_chat` and completed history is `#BOT:jeeves_chat:chat`. The native routine selects that root; the older `$Q:jeeves_chat` selector remains an explicit Q alias, not a storage address. Legacy installations must stop AIGMos and run `python3 AIGMos.py --migrate-chat-storage` before restarting. Older historical instructions below are retained for context, not active storage guidance. Existing SITE snapshots and routines require the ordinary explicit package upgrade with local-edit protection.
+New installs require the selected SQLite `#BOT` mount via existing chat setup. The owner definition is `#BOT.jeeves_chat` and completed history is `#BOT.jeeves_chat:chat`. The native routine selects that root. Fresh development installations use the dotted BOT namespace. Existing SITE snapshots and routines require the ordinary explicit package upgrade with local-edit protection.
 
 ## Current OneShot composition
 

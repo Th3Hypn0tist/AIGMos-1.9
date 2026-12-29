@@ -1,5 +1,5 @@
 # deps: ["HC.CS", "HC.STATE"]
-# libs: ["ERROR", "LOGGING"]
+# libs: ["ERROR", "LOGGING", "SYMBOL_SYNTAX"]
 # target: MP
 """Selected AccessCore composition for the shared HC.CS dispatcher.
 
@@ -11,6 +11,7 @@ volatile TER context and authenticated ingress. Activation is one-way.
 
 from system.hc.cs.dispatcher import Dispatcher
 from system.hc.cs.outcome import success
+from system.lib.contracts.symbol_syntax import child_reference
 
 
 class _Registry:
@@ -478,7 +479,7 @@ class _GuardedState:
             self._boundary._errors.fail("AC_DENIED", "Access denied", "AC")
         result = self._state.list_entries(address)
         return [item for item in result
-                if self._allowed("read", address + ("" if bare else ":") + item, "navigation")]
+                if self._allowed("read", child_reference(address, item), "navigation")]
 
     def list_references(self, prefix):
         if prefix not in ("$", "#", "&"):
@@ -497,6 +498,6 @@ class _GuardedState:
         self._require("read", address, "navigation")
         result = self._state.list_entries(address)
         for item in result:
-            if not self._allowed("read", address + ":" + item, "navigation"):
+            if not self._allowed("read", child_reference(address, item), "navigation"):
                 self._boundary._errors.fail("AC_DENIED", "Access denied", "AC")
         return result

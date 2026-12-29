@@ -1,5 +1,5 @@
 # deps: ["HC.CS"]
-# libs: ["ERROR","STRUCTURED"]
+# libs: ["ERROR","STRUCTURED","SYMBOL_SYNTAX"]
 # target: CP
 """Selected QC service on the existing BOOT / CS / AC lifecycle.
 
@@ -13,6 +13,7 @@ from system.cm.q.worker import Worker, address, ordered_arguments
 from system.lib.structured import encode, decode
 from system.hc.cs.outcome import PendingOutcome, success, failure
 from system.lib.contracts.errors import Error
+from system.lib.contracts.symbol_syntax import reference_owner
 
 
 
@@ -185,8 +186,7 @@ class QCService:
         if selector in rows:
             return selector, rows[selector]
         matches = [(identity, row) for identity, row in rows.items()
-                   if selector in (row["root"], row["role_name"])
-                   or (row["root"] == "#BOT:" + identity and selector == "$Q:" + identity)]
+                   if selector in (row["root"], row["role_name"])]
         if len(matches) != 1:
             self._fail("Q_ARGUMENT")
         return matches[0]
@@ -365,10 +365,12 @@ class QCService:
             if ordered:
                 try:
                     target, refs, capabilities = ordered_arguments(raw)
-                    parts = target.split(":")
-                    if parts[0] == "#BOT" and (len(parts) < 2 or
-                            (parts[1] != "SM" and (len(parts) < 3 or parts[2] in ("system", "chat")))):
-                        raise ValueError("QC cannot publish a BOT declaration, selector or history")
+                    if reference_owner(target) == "#BOT":
+                        root, _, leaf = target.partition(":")
+                        shared = target == "#BOT:SM" or target.startswith("#BOT:SM:")
+                        if not shared and (not root.startswith("#BOT.") or not leaf
+                                           or leaf.split(":", 1)[0] in ("system", "chat")):
+                            raise ValueError("QC cannot publish a BOT declaration, selector or history")
                     if invocation is not None:
                         owner = self.chat_inventory().get(invocation[0][0])
                         if owner is None:

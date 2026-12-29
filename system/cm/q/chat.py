@@ -18,13 +18,22 @@ def bot_identity(value):
     return (alias_name(value) and len(value) <= 64
             and value.casefold() not in ("system", "q", "sm"))
 
+def bot_root(value):
+    """Exact BOT root; IAM qualification is address identity, not a grant."""
+    if type(value) is not str or not value.startswith("#BOT."):
+        return False
+    parts = value[5:].split(".")
+    return (len(parts) in (1, 2) and bot_identity(parts[-1])
+            and all(alias_name(part) and len(part) <= 64 for part in parts))
+
+
 class Chat:
     def __init__(self, root, role, digest, *, prompt_selection=None, prompt_scope=None, history=None, system_prompts=(), collection=None):
-        bot = type(root) is str and root.startswith("#BOT:")
+        bot = bot_root(root)
         legacy = (type(root) is str and root.startswith("$Q")
                   and all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$-:." for c in root)
                   and all(root.split(":")))
-        if (not (bot and bot_identity(root[5:]) or legacy)
+        if (not (bot or legacy)
                 or type(role) is not str or not (role.startswith("#ROLE:")
                     or (role.startswith("#ROLES:") and role.endswith(".role"))) or not _digest(digest) or len(digest) != 64):
             raise ValueError("Invalid selected chat binding")
@@ -32,8 +41,8 @@ class Chat:
         self.own_target = root + (":chat" if bot else ":ch")
         self.target = self.own_target if history is None else history
         valid_history = (type(self.target) is str and
-                         (self.target.startswith("#BOT:") and self.target.endswith(":chat")
-                          and bot_identity(self.target[5:-5]) if bot else
+                         (self.target.endswith(":chat")
+                          and bot_root(self.target[:-5]) if bot else
                           self.target.startswith("$Q:") and self.target.endswith(":ch")
                           and is_hierarchical_name(self.target[3:-3])))
         if history is not None and not valid_history:
@@ -48,7 +57,7 @@ class Chat:
         self.system_prompts = tuple(system_prompts)
 
     def prompt_reference(self, value):
-        if self.root.startswith("#BOT:"):
+        if bot_root(self.root):
             return system_prompt_reference(value, self.prompt_collection)
         if value == "":
             return value
@@ -121,7 +130,7 @@ class Chat:
         if (type(prompt) is not str or not prompt.strip()
                 or len(prompt.encode("utf-8")) > 262144):
             raise ValueError("Invalid chat prompt")
-        if self.root.startswith("#BOT:") and history:
+        if bot_root(self.root) and history:
             # One compact model-facing text projection, with the system/role
             # prompt still admitted separately by the worker. Metadata is never
             # interpreted, and timestamps are not invented for existing turns.

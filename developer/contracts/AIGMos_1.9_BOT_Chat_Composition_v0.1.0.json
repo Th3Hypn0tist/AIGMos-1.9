@@ -6,7 +6,7 @@
   "requirements": [
     {
       "id": "BOT-001",
-      "text": "Q receives the selected BOT entity by its canonical #BOT:<id> symbol. Example: q #BOT:jeeves $input. BOT-local tool bindings reside at #BOT:<id>:T and MCP bindings at #BOT:<id>:MCP. Do not introduce extra Q scope arguments or parallel binding registries for these BOT bindings."
+      "text": "Q receives the selected BOT entity by its canonical #BOT.<id> symbol. Example: q #BOT.jeeves $input. BOT-local tool bindings reside at #BOT.<id>:T and MCP bindings at #BOT.<id>:MCP. Do not introduce extra Q scope arguments or parallel binding registries for these BOT bindings."
     },
     {
       "id": "BOT-002",
@@ -22,12 +22,12 @@
     },
     {
       "id": "BOT-005",
-      "text": "BOT-local T and MCP values are canonical symbolic scope references, not embedded collections. Example: #BOT:jeeves:T = #T:jeeves; #BOT:jeeves:MCP = #MCP:jeeves. Q resolves the referenced scopes on each invocation using existing resource resolution and authorization. Editing the referenced collection changes the available tools; editing the binding changes the selected scope. Multiple BOTs may share a scope. No copied collections, parallel registry, implicit grants or fallback."
+      "text": "BOT-local T and MCP values are canonical symbolic scope references, not embedded collections. Example: #BOT.jeeves:T = #T:jeeves; #BOT.jeeves:MCP = #MCP:jeeves. Q resolves the referenced scopes on each invocation using existing resource resolution and authorization. Editing the referenced collection changes the available tools; editing the binding changes the selected scope. Multiple BOTs may share a scope. No copied collections, parallel registry, implicit grants or fallback."
     }
   ],
   "open": [
     "Audit current Q and BOT implementation and reconcile older scope-binding definitions before implementation.",
-    "History addresses and CS settings representation remain to be verified; T/MCP values are symbolic scope references. No new storage mechanism implied.",
+    "Dotted local BOT addresses and history are implemented in shared STATE; IAM-qualified routing exists, but authenticated BOT process composition remains open. T/MCP symbolic scope bindings are target behavior, not yet complete. No new storage mechanism implied.",
     "This decision does not change QC contracts."
   ]
 }

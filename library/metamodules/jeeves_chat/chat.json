@@ -1,6 +1,6 @@
 {
   "alias": "default",
-  "root": "#BOT:jeeves_chat",
+  "root": "#BOT.jeeves_chat",
   "input": "$jeeves_chat:input",
   "role": "#ROLE:system:jeeves",
   "prompt_scope": "#P:jeeves_chat",

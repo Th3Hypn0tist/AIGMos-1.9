@@ -1,5 +1,5 @@
 # deps: []
-# libs: ["ERROR", "ADAPTER_REGISTRY"]
+# libs: ["ERROR", "ADAPTER_REGISTRY", "SYMBOL_SYNTAX"]
 # target: MP
 """Private STATE mount composition. A19-058 / CLEAN-008.
 
@@ -11,10 +11,7 @@ connection and resource parameters stay in the selected adapter config.
 """
 
 from system.lib.adapter_registry import AdapterRegistry
-
-
-# Dots in other mounts (including LIB filenames) remain literal.
-_ENTITY_MOUNTS = ("#BOT", "#MM")
+from system.lib.contracts.symbol_syntax import ENTITY_NAMESPACES
 
 
 def _identity(value):
@@ -137,7 +134,7 @@ class MountRegistry:
     def _boundary(identity, address):
         return (address == identity or address.startswith(identity + ":")
                 or (identity == "&" and address.startswith("&"))
-                or (identity in _ENTITY_MOUNTS and address.startswith(identity + ".")))
+                or (identity in ENTITY_NAMESPACES and address.startswith(identity + ".")))
 
     @staticmethod
     def _instance_key(key):
@@ -150,7 +147,7 @@ class MountRegistry:
     def _relative(self, identity, address):
         if address == identity:
             return ""
-        if identity in _ENTITY_MOUNTS and address.startswith(identity + "."):
+        if identity in ENTITY_NAMESPACES and address.startswith(identity + "."):
             key = address[len(identity):]
             if not self._instance_key(key):
                 self._fail("MOUNT_ADDRESS", "Invalid dotted instance")
@@ -160,7 +157,7 @@ class MountRegistry:
             self._fail("MOUNT_ADDRESS", "Empty address after mount separator")
         # A colon-addressed first segment starting with a dot is escaped.
         # This leaves ordinary owner keys intact and makes the split injective.
-        if identity in _ENTITY_MOUNTS and key.startswith("."):
+        if identity in ENTITY_NAMESPACES and key.startswith("."):
             key = "." + key
         return key
 
@@ -171,7 +168,7 @@ class MountRegistry:
             return None
         if not key:
             return identity
-        if identity in _ENTITY_MOUNTS and key.startswith("."):
+        if identity in ENTITY_NAMESPACES and key.startswith("."):
             if key.startswith(".."):
                 address = identity + ":" + key[1:]
             elif self._instance_key(key):
@@ -185,7 +182,7 @@ class MountRegistry:
         return address if self._relative(identity, address) == key else None
 
     def is_entity_namespace(self, address):
-        return address in _ENTITY_MOUNTS
+        return address in ENTITY_NAMESPACES
 
     def match_address(self, address):
         """Return longest declared mount identity, even when unbound.

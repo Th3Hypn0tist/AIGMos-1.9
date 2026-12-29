@@ -3161,11 +3161,11 @@ def test_metamodule_chat_composition():
           "Public SITE disclosed BOOT diagnostics")
     from system.hc.cs.outcome import success
     deleted = []
-    runtime_rows = {"first":{"label":"First","root":"#BOT:first"},
-                    "obsolete":{"label":"Obsolete","root":"#BOT:obsolete"}}
+    runtime_rows = {"first":{"label":"First","root":"#BOT.first"},
+                    "obsolete":{"label":"Obsolete","root":"#BOT.obsolete"}}
     def delete_selected(line):
         deleted.append(line)
-        runtime_rows.pop(line.removeprefix("delete #BOT:"))
+        runtime_rows.pop(line.removeprefix("delete #BOT."))
         return success()
     deletion = SiteProjection(8886, ErrorSystem(), delete_selected, unavailable,
         lambda: (None, {"/":[("chat_navigation","chats",{"alias":"default"})]}),
@@ -3177,7 +3177,7 @@ def test_metamodule_chat_composition():
     check(mapping.handle("POST", nav_path + "delete", b'{"name":"first"}', "application/json")[0] != 204,
           "Default SITE deletion admitted")
     check(mapping.handle("POST", nav_path + "delete", b'{"name":"obsolete"}', "application/json")[0] == 204
-          and deleted == ["delete #BOT:obsolete"], "Chat deletion bypassed canonical CS")
+          and deleted == ["delete #BOT.obsolete"], "Chat deletion bypassed canonical CS")
     check(mapping.handle("POST", nav_path + "delete", b'{"name":"obsolete"}', "application/json")[0] != 204,
           "Deleted selection still admitted")
     reads = []
@@ -3251,7 +3251,7 @@ def test_metamodule_chat_composition():
           symbol_writes == ['set #BOT:SM:note "new"'], "Selected symbol mutation")
     check(symbol_post("ro", "save", change) != 204 and
           symbol_post("rw", "save", dict(change, expected="stale")) != 204 and
-          symbol_post("rw", "save", dict(change, name="#BOT:SMother:note")) != 204 and
+          symbol_post("rw", "save", dict(change, name="#BOT.SMother:note")) != 204 and
           len(symbol_writes) == 1, "RO, stale or sibling symbol write reached CS")
     check(symbol_post("array", "save", {"name":"&fixture","value":[1,3],"expected":[1,2,3],"present":True}) == 204 and
           json.loads(symbol_writes[-1].split(" ", 2)[2]) == [1,3], "Ordered array publication")
@@ -3305,7 +3305,7 @@ def test_metamodule_chat_composition():
             if prompt_text == "world":
                 assert request["role"]["system"].endswith("MODE = fixture")
                 assert world_release.wait(8), "Pending-prompt inspection timed out"
-            if prompt_text == "after-migration":
+            if prompt_text == "after-restart":
                 assert expected_system and expected_system in request["role"]["system"]
             if prompt_text == "setup-stage":
                 assert "MCP results received" in request["role"]["system"]
@@ -3423,7 +3423,7 @@ def test_metamodule_chat_composition():
                       "Viewer leaked sibling prefix or lost selected symbol")
                 item = "item-" + "#BOT:SM:note".encode("ascii").hex()
                 check(json.loads(request(memory + item)[1]) == "shared", "Selected viewer read")
-                sibling = "item-" + "#BOT:SMother:note".encode("ascii").hex()
+                sibling = "item-" + "#BOT.SMother:note".encode("ascii").hex()
                 check(request(memory + sibling)[0] != 200, "Viewer read sibling prefix")
                 check(request(memory + item, "bad")[0] != 204, "Viewer write admitted")
                 def route(kind):
@@ -3574,7 +3574,7 @@ def test_metamodule_chat_composition():
                 check(request(prompts + "save", {"name":"#P:custom_prompts:group:prompt","value":"CUSTOM"})[0] == 204,
                       "Custom hierarchical prompt save")
                 check(request(prompts + "prompt_collection", "#BOT")[0] == 204, "Protected collection selection")
-                check(request(prompts + "save", {"name":"#BOT:jeeves_chat:system","value":"bad"})[0] != 204,
+                check(request(prompts + "save", {"name":"#BOT.jeeves_chat:system","value":"bad"})[0] != 204,
                       "Prompt editor crossed BOT owner")
                 check(request(prompts + "prompt_collection", "")[0] == 204, "Restore default prompt list")
                 check(request(prompts + "prompt_bind", "#P:bot:systemp:fixture")[0] == 204, "Prompt binding")
@@ -3798,8 +3798,8 @@ def test_metamodule_chat_composition():
             (package / "views/index.tmpl").write_text(raw)
             call("install jeeves_chat site").require_success()
             call('set #BOT:SM:note "shared"').require_success()
-            call('set #BOT:SMother:note "private sibling"').require_success()
-            call("set #BOT:setup_fixture " + json.dumps({"root":"#BOT:setup_fixture",
+            call('set #BOT.SMother:note "private sibling"').require_success()
+            call("set #BOT.setup_fixture " + json.dumps({"root":"#BOT.setup_fixture",
                 "alias":"default","input":"$setup_fixture:input","role":"#ROLE:system:jeeves",
                 "mcp_scope":"#MCP:setup_fixture"})).require_success()
             for name, mcp_port in (("first", 9997), ("second", 9999)):
@@ -3807,13 +3807,13 @@ def test_metamodule_chat_composition():
                     "endpoint":"http://127.0.0.1:" + str(mcp_port) + "/mcp",
                     "tools":["list_files"]})).require_success()
             call('set &MM.setup_fixture.chat ' + json.dumps([
-                "qc.e4b #BOT:setup_fixture:mcp_result #MCP:setup_fixture $setup_fixture:input",
-                "q #BOT:setup_fixture $setup_fixture:input"])).require_success()
-            declaration = call("get #BOT:setup_fixture").require_success().value
-            call("set #BOT:setup_fixture " + json.dumps(dict(declaration, routine="&MM.setup_fixture.chat"))).require_success()
+                "qc.e4b #BOT.setup_fixture:mcp_result #MCP:setup_fixture $setup_fixture:input",
+                "q #BOT.setup_fixture $setup_fixture:input"])).require_success()
+            declaration = call("get #BOT.setup_fixture").require_success().value
+            call("set #BOT.setup_fixture " + json.dumps(dict(declaration, routine="&MM.setup_fixture.chat"))).require_success()
             call("set #P:bot:systemp:setup_fixture " + json.dumps(
-                 "#P:system:bot:systemp:jeeves\nMCP stage result: #BOT:setup_fixture:mcp_result")).require_success()
-            call('set #BOT:setup_fixture:system "#P:bot:systemp:setup_fixture"').require_success()
+                 "#P:system:bot:systemp:jeeves\nMCP stage result: #BOT.setup_fixture:mcp_result")).require_success()
+            call('set #BOT.setup_fixture:system "#P:bot:systemp:setup_fixture"').require_success()
             call("expose.start >jeeves_chat").require_success()
             from unittest.mock import patch
             from system.library.commands.mcp import discover as discovery
@@ -3858,15 +3858,15 @@ def test_metamodule_chat_composition():
                 check(setup_job.poll() is not None, "Configured MCP stage did not finish")
                 setup_job.poll().require_success()
             check(stage_calls == [9997,9999], "Configured MCP stage did not call selected endpoints")
-            check(call("get #BOT:setup_fixture_mcp").is_failure(), "QC created an auxiliary chat")
-            check(call("get #BOT:setup_fixture:mcp_result").require_success().value == "MCP results received",
+            check(call("get #BOT.setup_fixture_mcp").is_failure(), "QC created an auxiliary chat")
+            check(call("get #BOT.setup_fixture:mcp_result").require_success().value == "MCP results received",
                   "Configured stage did not return data to parent")
-            check(call("get #BOT:setup_fixture:chat").require_success().value["1"]["response"] == "Hello setup-stage",
+            check(call("get #BOT.setup_fixture:chat").require_success().value["1"]["response"] == "Hello setup-stage",
                   "Configured parent Q did not complete")
-            call("set #BOT:direct_mcp " + json.dumps({"root":"#BOT:direct_mcp",
+            call("set #BOT.direct_mcp " + json.dumps({"root":"#BOT.direct_mcp",
                  "alias":"default","input":"$direct_mcp:input","role":"#ROLE:system:jeeves"})).require_success()
             call('set #P:bot:systemp:direct_mcp "#MCP:setup_fixture"').require_success()
-            call('set #BOT:direct_mcp:system "#P:bot:systemp:direct_mcp"').require_success()
+            call('set #BOT.direct_mcp:system "#P:bot:systemp:direct_mcp"').require_success()
             stage_calls.clear()
             with patch.object(discovery.Session, "rpc", setup_rpc):
                 direct = call('q.send {"chat":"direct_mcp","prompt":"mcp stage"}').require_success()
@@ -3886,30 +3886,30 @@ def test_metamodule_chat_composition():
                 time.sleep(.002)
             check(direct.poll() is not None and direct.poll().require_success().value["message"] ==
                   "Hello inference after removed scope", "Q did not honor next-turn systemprompt edit")
-            check(call("get #BOT:jeeves_chat:chat").require_success().value["1"]["response"] ==
+            check(call("get #BOT.jeeves_chat:chat").require_success().value["1"]["response"] ==
                   "Hello world", "Chat not written to normal STATE")
         finally:
             boot.close()
         boot = build(root, q_provider=providers)
         try:
             boot.start()
-            check(boot.execute("get #BOT:jeeves_chat:chat").require_success().value["1"]["response"] ==
+            check(boot.execute("get #BOT.jeeves_chat:chat").require_success().value["1"]["response"] ==
                   "Hello world", "Chat not persistent across normal BOOT")
             check(boot.execute("get &MM.jeeves_chat.chat").require_success().value ==
-                  ["q #BOT:jeeves_chat $jeeves_chat:input"], "Native routine not restored")
+                  ["q #BOT.jeeves_chat $jeeves_chat:input"], "Native routine not restored")
             boot.execute('set $jeeves_chat:input "runner"').require_success()
             boot.execute("run.start jeeves_chat:chat").require_success()
             boot.execute("event.emit jeeves_chat:chat").require_success()
             deadline = time.monotonic() + 8
             while time.monotonic() < deadline:
                 boot.step()
-                history = boot.execute("get #BOT:jeeves_chat:chat").require_success().value
+                history = boot.execute("get #BOT.jeeves_chat:chat").require_success().value
                 if "4" in history:
                     break
                 time.sleep(.002)
             check(history.get("4", {}).get("response") == "Hello runner",
                   "Event/runner routine failed to complete Q turn")
-            first = boot.execute("q #BOT:jeeves_chat queued-a").require_success()
+            first = boot.execute("q #BOT.jeeves_chat queued-a").require_success()
             # Wait for the first request to reach the provider, so its
             # immutable start-time binding is already captured. No extra
             # scheduler step after observing the event before rebinding.
@@ -3922,15 +3922,15 @@ def test_metamodule_chat_composition():
                 queued_a_started.wait(.002)
             check(queued_a_started.is_set() and first.poll() is None,
                   "First queued Q turn did not reach active execution")
-            second = boot.execute("q #BOT:jeeves_chat queued-b").require_success()
+            second = boot.execute("q #BOT.jeeves_chat queued-b").require_success()
             boot.execute('set $jeeves_chat:model null').require_success()
             deadline = time.monotonic() + 8
             while time.monotonic() < deadline and (first.poll() is None or second.poll() is None):
                 boot.step()
                 time.sleep(.002)
             check(first.poll() is not None and second.poll() is not None, "Queued model turns timed out")
-            old = boot.execute("get #BOT:jeeves_chat:chat").require_success().value
-            declaration = boot.execute("get #BOT:jeeves_chat").require_success().value
+            old = boot.execute("get #BOT.jeeves_chat:chat").require_success().value
+            declaration = boot.execute("get #BOT.jeeves_chat").require_success().value
             check(first.poll().require_success().value["context"]["provider"] == "second"
                   and first.poll().value["context"]["digest"] == other_digest
                   and second.poll().require_success().value["context"]["provider"] == "ollama"
@@ -3939,115 +3939,74 @@ def test_metamodule_chat_composition():
         finally:
             boot.close()
 
-        # Build an offline historical fixture without starting a legacy runtime.
-        config_path = root / "config/config.json"
-        cfg = json.loads(config_path.read_text())
-        from system.library.adapters.sqlite import create_adapter as sqlite
-        basic = sqlite(str(root / cfg["state"]["bindings"]["$SQLITE"]["config"]["path"]))
-        try:
-            basic.set("$Q:jeeves_chat:ch", old)
-        finally:
-            basic.close()
-        legacy = sqlite(str(root / "chat.sqlite"))
-        try:
-            legacy.set("jeeves_chat", dict(declaration, root="$Q:jeeves_chat", role="#ROLES:system:jeeves.role"))
-        finally:
-            legacy.close()
-        (root / "bot.sqlite").unlink()
-        cfg["state"]["bindings"].pop("#BOT")
-        cfg["state"]["bindings"]["#CHAT"] = {"adapter": "sqlite", "config": {"path": "chat.sqlite"}}
-        config_path.write_text(json.dumps(cfg))
-        from AIGMos import migrate_local_chat_storage
-        from system.library.adapters.sqlite import create_adapter as sqlite
-        collision = sqlite(str(root / "bot.sqlite"))
-        try:
-            collision.set("jeeves_chat:chat", {"1":{"prompt":"collision","response":"keep","done":1}})
-        finally:
-            collision.close()
-        rejects(lambda: migrate_local_chat_storage(root), "BOT history migration collision")
-        check(json.loads(config_path.read_text()) == cfg, "Rejected migration changed owner config")
-        collision = sqlite(str(root / "bot.sqlite"))
-        try:
-            check(collision.get_entry("jeeves_chat:chat")[1]["1"]["response"] == "keep",
-                  "Rejected migration overwrote destination")
-        finally:
-            collision.close()
-        (root / "bot.sqlite").unlink()
-        archive = migrate_local_chat_storage(root)
-        migrated = json.loads(config_path.read_text())
-        check("#CHAT" not in migrated["state"]["bindings"] and
-              migrated["state"]["bindings"]["#BOT"]["adapter"] == "sqlite",
-              "Migration did not select canonical storage")
-        check(archive is not None and (archive / "state.sqlite").is_file() and
-              (archive / "chat.sqlite").is_file() and (root / "chat.sqlite").is_file(),
-              "Migration source backup missing")
-        check(migrate_local_chat_storage(root) is None, "Canonical migration not idempotent")
+        # Reopen the canonical store without migration or data rewriting.
         boot = build(root, q_provider=providers)
         try:
             boot.start()
             call = boot.execute
-            check(call("get #BOT:jeeves_chat").require_success().value["root"] == "#BOT:jeeves_chat",
-                  "BOT definition not migrated")
+            check(call("get #BOT.jeeves_chat").require_success().value["root"] == "#BOT.jeeves_chat",
+                  "BOT definition not restored")
             check(call("get #CHAT:jeeves_chat").is_failure(), "Legacy catalog still mounted")
-            check(call("get #BOT:jeeves_chat:chat").require_success().value == old,
-                  "BOT history changed during migration")
-            check(call("get $Q:jeeves_chat:ch").require_success().value == old,
-                  "Legacy history removed")
+            check(call("get #BOT.jeeves_chat:chat").require_success().value == old,
+                  "BOT history changed during restart")
+            check(call("get $Q:jeeves_chat:ch").is_failure(),
+                  "Legacy history unexpectedly present")
             call("set #BOT:SM:note " + json.dumps("shared")).require_success()
             check(call("get #BOT:SM:note").require_success().value == "shared",
                   "Shared namespace not stored")
-            declaration = call("get #BOT:jeeves_chat").require_success().value
+            declaration = call("get #BOT.jeeves_chat").require_success().value
             refs = ["#P:system:coder_routine", "#P:system:development"]
             expected_system = "Selected fixture system"
             call('set #P:bot:systemp:fixture "#P:bot:systemp:linked"').require_success()
             call('set #P:bot:systemp:linked "Selected fixture system"').require_success()
-            call('set #BOT:jeeves_chat:system "#P:bot:systemp:fixture"').require_success()
-            check(call('set #BOT:jeeves_chat:system "arbitrary text"').is_failure(), "Free-form selector accepted")
-            check(call('delete #BOT:jeeves_chat:system').is_failure(), "Selector deletion bypass")
-            check(call('get #BOT:jeeves_chat:system').require_success().value == "#P:bot:systemp:fixture", "Selector changed")
+            call('set #BOT.jeeves_chat:system "#P:bot:systemp:fixture"').require_success()
+            check(call('set #BOT.jeeves_chat:system "arbitrary text"').is_failure(), "Free-form selector accepted")
+            check(call('delete #BOT.jeeves_chat:system').is_failure(), "Selector deletion bypass")
+            check(call('get #BOT.jeeves_chat:system').require_success().value == "#P:bot:systemp:fixture", "Selector changed")
             invalid = dict(declaration, system_prompts=refs + refs[:1])
-            check(call("set #BOT:jeeves_chat " + json.dumps(invalid)).is_failure(),
+            check(call("set #BOT.jeeves_chat " + json.dumps(invalid)).is_failure(),
                   "Duplicate system prompt selection accepted")
-            call("set #BOT:jeeves_chat " + json.dumps(dict(declaration, system_prompts=refs))).require_success()
-            admitted = call("q $Q:jeeves_chat after-migration").require_success()
+            call("set #BOT.jeeves_chat " + json.dumps(dict(declaration, system_prompts=refs))).require_success()
+            check(call("q $Q:jeeves_chat obsolete").is_failure(), "Legacy Q selector admitted")
+            admitted = call("q #BOT.jeeves_chat after-restart").require_success()
             deadline = time.monotonic() + 8
             while admitted.poll() is None and time.monotonic() < deadline:
                 boot.step()
                 time.sleep(.002)
             check(admitted.poll() is not None, "Legacy Q selector did not complete")
             admitted.poll().require_success()
-            updated = call("get #BOT:jeeves_chat:chat").require_success().value
+            updated = call("get #BOT.jeeves_chat:chat").require_success().value
             check(len(updated) == len(old) + 1 and all(updated[key] == value for key, value in old.items()),
-                  "Migrated history append failed")
-            check(call("get $Q:jeeves_chat:ch").require_success().value == old,
-                  "Legacy history changed after migration")
+                  "Restored history append failed")
+            check(call("get $Q:jeeves_chat:ch").is_failure(),
+                  "Legacy history unexpectedly created")
             call('set $qc_fixture "qc parity"').require_success()
-            pending = call("qc #BOT:jeeves_chat:result $qc_fixture").require_success()
+            pending = call("qc #BOT.jeeves_chat:result $qc_fixture").require_success()
             deadline = time.monotonic() + 8
             while pending.poll() is None and time.monotonic() < deadline:
                 boot.step()
                 time.sleep(.002)
             check(pending.poll() is not None, "QC system prompt did not complete")
             pending.poll().require_success()
-            check(call("get #BOT:jeeves_chat:result").require_success().value == "Hello qc parity",
+            check(call("get #BOT.jeeves_chat:result").require_success().value == "Hello qc parity",
                   "QC output not published")
-            call('set #BOT:jeeves_chat:system ""').require_success()
+            call('set #BOT.jeeves_chat:system ""').require_success()
             call("delete #P:bot:systemp:fixture").require_success()
             call("delete #P:bot:systemp:linked").require_success()
             call('set $qc_fixture "qc empty"').require_success()
-            pending = call("qc #BOT:jeeves_chat:result $qc_fixture").require_success()
+            pending = call("qc #BOT.jeeves_chat:result $qc_fixture").require_success()
             deadline = time.monotonic() + 8
             while pending.poll() is None and time.monotonic() < deadline:
                 boot.step()
                 time.sleep(.002)
             check(pending.poll() is not None, "Explicit empty selector did not complete")
             pending.poll().require_success()
-            check(call("get #BOT:jeeves_chat:chat").require_success().value == updated,
+            check(call("get #BOT.jeeves_chat:chat").require_success().value == updated,
                   "QC modified chat history")
 
             coder = json.loads((SOURCE_ROOT / "library/metamodules/coder/bot.example.json").read_text())
-            call("set #BOT:coder " + json.dumps(coder)).require_success()
-            check(call("get #BOT:coder:chat").require_success().value == {}, "Coder history not independent")
+            call("set #BOT.coder " + json.dumps(coder)).require_success()
+            check(call("get #BOT.coder:chat").require_success().value == {}, "Coder history not independent")
             second_bot = call('q.send {"chat":"coder","prompt":"coder-test"}').require_success()
             deadline = time.monotonic() + 8
             while second_bot.poll() is None and time.monotonic() < deadline:
@@ -4055,44 +4014,44 @@ def test_metamodule_chat_composition():
                 time.sleep(.002)
             check(second_bot.poll() is not None, "Independent Coder did not complete")
             second_bot.poll().require_success()
-            check(call("get #BOT:coder:chat").require_success().value["1"]["response"] ==
+            check(call("get #BOT.coder:chat").require_success().value["1"]["response"] ==
                   "Hello coder-test", "Coder selected prompt/role/history")
-            check(call("get #BOT:jeeves_chat:chat").require_success().value == updated,
+            check(call("get #BOT.jeeves_chat:chat").require_success().value == updated,
                   "Coder changed Jeeves history")
             # Clear one canonical owner, including a queued sharing instance.
-            shared = dict(coder, root="#BOT:shared_coder", input="$shared_coder:input",
-                          history="#BOT:coder:chat")
+            shared = dict(coder, root="#BOT.shared_coder", input="$shared_coder:input",
+                          history="#BOT.coder:chat")
             for field in ("model_selection", "prompt_scope", "tool_scope", "mcp_scope"):
                 shared.pop(field, None)
-            call("set #BOT:shared_coder " + json.dumps(shared)).require_success()
-            check(call("delete #BOT:coder").is_failure(), "Shared history owner deletion admitted")
-            check(call("get #BOT:coder").require_success().value["root"] == "#BOT:coder",
+            call("set #BOT.shared_coder " + json.dumps(shared)).require_success()
+            check(call("delete #BOT.coder").is_failure(), "Shared history owner deletion admitted")
+            check(call("get #BOT.coder").require_success().value["root"] == "#BOT.coder",
                   "Rejected deletion changed declaration")
-            check(call("delete #BOT:jeeves_chat").is_failure(), "Configured SITE BOT deletion admitted")
+            check(call("delete #BOT.jeeves_chat").is_failure(), "Configured SITE BOT deletion admitted")
             queued = call('q.send {"chat":"coder","prompt":"discard"}').require_success()
             deadline = time.monotonic() + 8
             while not clear_started.is_set() and time.monotonic() < deadline:
                 boot.step()
                 clear_started.wait(.002)
             check(clear_started.is_set() and queued.poll() is None, "Clear fixture never reached active provider")
-            check(call("delete #BOT:shared_coder").is_failure(), "BOT deletion admitted during active Q")
+            check(call("delete #BOT.shared_coder").is_failure(), "BOT deletion admitted during active Q")
             sibling = call('q.send {"chat":"shared_coder","prompt":"discard too"}').require_success()
             cleared = call('q.send {"chat":"shared_coder","prompt":"/clear"}').require_success()
-            check(cleared.value == {"cleared": "#BOT:coder:chat"}, "Clear did not resolve owner")
+            check(cleared.value == {"cleared": "#BOT.coder:chat"}, "Clear did not resolve owner")
             check(sibling.poll() is not None and sibling.poll().is_failure(), "Shared queued job survived clear")
             deadline = time.monotonic() + 8
             while queued.poll() is None and time.monotonic() < deadline:
                 boot.step()
                 time.sleep(.002)
             check(queued.poll() is not None and queued.poll().is_failure(), "Active pre-clear reply survived drain")
-            check(call("get #BOT:coder:chat").require_success().value == {}, "History not cleared")
-            check(call("get #BOT:jeeves_chat:chat").require_success().value == updated, "Clear changed sibling")
+            check(call("get #BOT.coder:chat").require_success().value == {}, "History not cleared")
+            check(call("get #BOT.jeeves_chat:chat").require_success().value == updated, "Clear changed sibling")
             call('q.send {"chat":"coder","prompt":"/clear"}').require_success()
-            check(call("get #BOT:coder:chat").require_success().value == {}, "Empty clear failed")
-            call("delete #BOT:shared_coder").require_success()
-            check(call("get #BOT:shared_coder").is_failure(), "Deleted BOT still admitted")
-            check(call("get #BOT:coder:chat").require_success().value == {}, "Deletion changed shared history")
-            call("set #BOT:shared_coder " + json.dumps(shared)).require_success()
+            check(call("get #BOT.coder:chat").require_success().value == {}, "Empty clear failed")
+            call("delete #BOT.shared_coder").require_success()
+            check(call("get #BOT.shared_coder").is_failure(), "Deleted BOT still admitted")
+            check(call("get #BOT.coder:chat").require_success().value == {}, "Deletion changed shared history")
+            call("set #BOT.shared_coder " + json.dumps(shared)).require_success()
             from tests.system.test_tools import definition
             tool_ref = "#T:coder:shared_list"
             tool = definition(tool_ref, handler={"kind": "command_module", "ref": "ls",
@@ -4105,10 +4064,10 @@ def test_metamodule_chat_composition():
             role = call("get #ROLE:system:coder").require_success().value
             role = dict(role, role_id="coder_tools", tool_grants=[tool_ref])
             call("set #ROLE:coder_tools " + json.dumps(role)).require_success()
-            call("set #BOT:coder " + json.dumps(dict(coder, role="#ROLE:coder_tools"))).require_success()
+            call("set #BOT.coder " + json.dumps(dict(coder, role="#ROLE:coder_tools"))).require_success()
             call('set #P:bot:systemp:coder_tools "Read #BOT:SM:inert"').require_success()
             call('set #BOT:SM:inert "#T:coder:shared_list"').require_success()
-            call('set #BOT:coder:system "#P:bot:systemp:coder_tools"').require_success()
+            call('set #BOT.coder:system "#P:bot:systemp:coder_tools"').require_success()
             def finish(job):
                 deadline = time.monotonic() + 8
                 while job.poll() is None and time.monotonic() < deadline:
@@ -4119,7 +4078,7 @@ def test_metamodule_chat_composition():
             inert = finish(call('q.send {"chat":"coder","prompt":"inert capability text"}').require_success())
             check(inert.value["message"] == "Hello inert capability text", "Interpolated data granted tools")
             call("delete #BOT:SM:inert").require_success()
-            check(call("set #BOT:coder " + json.dumps(dict(coder, role="#ROLE:coder_tools", tools=["#T:other:shared_list"]))).is_failure(), "Sibling tool accepted")
+            check(call("set #BOT.coder " + json.dumps(dict(coder, role="#ROLE:coder_tools", tools=["#T:other:shared_list"]))).is_failure(), "Sibling tool accepted")
             call('set #P:bot:systemp:coder_tools "Use #T:coder:shared_list"').require_success()
             job = call('q.send {"chat":"coder","prompt":"list shared memory"}').require_success()
             deadline = time.monotonic() + 8
@@ -4130,13 +4089,13 @@ def test_metamodule_chat_composition():
             result = job.poll().require_success().value
             check(result["message"] == "Listed shared memory" and result["context"]["used"] == 45,
                   "Local BOT tool result or context telemetry missing")
-            check(call("get #BOT:jeeves_chat:chat").require_success().value == updated,
+            check(call("get #BOT.jeeves_chat:chat").require_success().value == updated,
                   "Local BOT tool job changed sibling history")
             # Separate stateless stages via actual system routines and TER.
             # Import must expose both stages and prompts from the declared file selection.
             for stage in ("toolstage", "mcpstage"):
                 routine = call("get &system:bot:" + stage).require_success().value
-                check(routine == ["qc.e4b #BOT:" + stage + ":result #" + ("T" if stage == "toolstage" else "MCP") + ":" + stage + " $" + stage + ":input"],
+                check(routine == ["qc.e4b #BOT." + stage + ":result #" + ("T" if stage == "toolstage" else "MCP") + ":" + stage + " $" + stage + ":input"],
                       "Imported stage routine mismatch: " + stage)
                 prompt = call("get #P:system:bot:systemp:" + stage).require_success().value
                 check(type(prompt) is str and bool(prompt.strip()),
@@ -4156,7 +4115,7 @@ def test_metamodule_chat_composition():
                 time.sleep(.002)
             check(denied.poll() is not None and denied.poll().is_failure(),
                   "Unbound standalone QC acquired native role grants")
-            check(call("get #BOT:toolstage").is_failure(), "QC created a BOT")
+            check(call("get #BOT.toolstage").is_failure(), "QC created a BOT")
             connections = ["#MCP:mcpstage:fs", "#MCP:mcpstage:other"]
             for ref, port in zip(connections, (9997, 9999)):
                 call("set " + ref + " " + json.dumps({
@@ -4185,7 +4144,7 @@ def test_metamodule_chat_composition():
                 finish(call("run &system:bot:mcpstage").require_success())
             check([port for port, method in calls if method == "tools/call"] == [9997, 9999],
                   "MCP routine did not invoke both selected endpoints")
-            check(call("get #BOT:mcpstage:result").require_success().value == "MCP results received",
+            check(call("get #BOT.mcpstage:result").require_success().value == "MCP results received",
                   "MCP routine did not return its loop result")
             call('set $mcp_choice "MCP"').require_success()
             call("set #BOT:SM:dispatch " + json.dumps({"MCP":
@@ -4204,14 +4163,14 @@ def test_metamodule_chat_composition():
                 time.sleep(.002)
             check(missing.poll() is not None and missing.poll().is_failure(), "Missing selected MCP admitted")
             check(call("get $mcp_output").require_success().value == "MCP results received", "Failed QC overwrote output")
-            check(call("get #BOT:mcpstage").is_failure() and call("get #BOT:mcpstage:chat").is_failure(),
+            check(call("get #BOT.mcpstage").is_failure() and call("get #BOT.mcpstage:chat").is_failure(),
                   "MCP stage created chat")
-            check(call("get #BOT:mcpstage:result").require_success().value == "MCP results received",
+            check(call("get #BOT.mcpstage:result").require_success().value == "MCP results received",
                   "Stateless QC output missing")
             parent_commands = ["run &system:bot:toolstage", "run &system:bot:mcpstage",
-                               "q #BOT:parent_fixture $parent_fixture:input"]
+                               "q #BOT.parent_fixture $parent_fixture:input"]
             call("set &fixture.parent " + json.dumps(parent_commands)).require_success()
-            call("set #BOT:parent_fixture " + json.dumps({"root":"#BOT:parent_fixture",
+            call("set #BOT.parent_fixture " + json.dumps({"root":"#BOT.parent_fixture",
                 "alias":"default","input":"$parent_fixture:input","role":"#ROLE:toolstage",
                 "tool_scope":"#T:parent_fixture","routine":"&fixture.parent"})).require_success()
             calls.clear()
@@ -4220,10 +4179,10 @@ def test_metamodule_chat_composition():
                 check(call('q.send {"chat":"parent_fixture","prompt":"overlap"}').is_failure(), "Overlapping parent admitted")
                 finish(parent)
             check(parent.routine_trace == [parent_commands[0],
-                  "qc.e4b #BOT:toolstage:result #T:toolstage $toolstage:input", parent_commands[1],
-                  "qc.e4b #BOT:mcpstage:result #MCP:mcpstage $mcpstage:input", parent_commands[2]],
+                  "qc.e4b #BOT.toolstage:result #T:toolstage $toolstage:input", parent_commands[1],
+                  "qc.e4b #BOT.mcpstage:result #MCP:mcpstage $mcpstage:input", parent_commands[2]],
                   "Parent trace lost actual nested CS dispatch")
-            completed = call("get #BOT:parent_fixture:chat").require_success().value["1"]
+            completed = call("get #BOT.parent_fixture:chat").require_success().value["1"]
             check(completed["response"] == "Hello composed stage" and type(completed["timestamp"]) is int,
                   "Parent Q did not complete original turn")
             debug = completed["debug"]["streams"]
@@ -4246,9 +4205,9 @@ def test_metamodule_chat_composition():
                   "Composed turn overwrote stage input symbols")
             check([port for port, method in calls if method == "tools/call"] == [9997, 9999],
                   "Parent failed to invoke selected MCP stage")
-            call("delete #BOT:parent_fixture").require_success()
-            check(call("get #BOT:parent_fixture").is_failure(), "Deleted parent still admitted")
-            check(call("get #BOT:parent_fixture:chat").require_success().value["1"] == completed,
+            call("delete #BOT.parent_fixture").require_success()
+            check(call("get #BOT.parent_fixture").is_failure(), "Deleted parent still admitted")
+            check(call("get #BOT.parent_fixture:chat").require_success().value["1"] == completed,
                   "BOT deletion discarded chat history")
             check(call("q.send " + json.dumps({"chat":"parent_fixture","prompt":"deleted"})).is_failure(),
                   "Deleted BOT accepted a new turn")
@@ -4259,8 +4218,8 @@ def test_metamodule_chat_composition():
         boot = build(root, q_provider=providers)
         try:
             boot.start()
-            check(boot.execute("get #BOT:jeeves_chat:chat").require_success().value == updated,
-                  "BOT restart overwrote migrated turns")
+            check(boot.execute("get #BOT.jeeves_chat:chat").require_success().value == updated,
+                  "BOT restart overwrote committed turns")
         finally:
             boot.close()
 
@@ -4276,15 +4235,17 @@ def test_bot_command_scope():
 
     class StateFixture:
         def __init__(self):
-            self.rows = {"#BOT:alpha": {"root": "#BOT:alpha"},
-                         "#BOT:beta": {"root": "#BOT:beta"},
-                         "#BOT:alpha:chat": {"history": "operator-owned"}}
+            self.rows = {"#BOT.alpha": {"root": "#BOT.alpha"},
+                         "#BOT.beta": {"root": "#BOT.beta"},
+                         "#BOT.alpha:chat": {"history": "operator-owned"}}
 
         def resource_identity(self, address, profile):
             assert profile == "storage"
-            if address == "#BOT:alpha:redirect":
+            if address == "#BOT.alpha:redirect":
                 return "#OTHER", "alpha:redirect"
-            if address.startswith("#BOT:"):
+            if address.startswith("#BOT."):
+                return "#BOT", address[4:]
+            if address == "#BOT:SM" or address.startswith("#BOT:SM:"):
                 return "#BOT", address[5:]
             return "$SQLITE", address
 
@@ -4327,27 +4288,27 @@ def test_bot_command_scope():
     alpha.execute_bot('set # {"shared":true}').require_success()
     alpha.execute_bot('set #:note "shared note"').require_success()
     check(beta.execute_bot("get #").require_success().value == {"shared": True}, "Shared BOT alias")
-    beta.execute_bot("cp #:note #BOT:beta:note").require_success()
-    check(state.rows["#BOT:beta:note"] == "shared note", "BOT copy destination")
-    alpha.execute_bot("cp #BOT:beta:note #BOT:alpha:note").require_success()
-    for line in ('set #BOT:beta:note 1', 'set #BOT:alpha2:note 1',
-                 'set #BOT:alpha {}', 'set #BOT:alpha:chat {}',
-                 'set #BOT:alpha:redirect 1', 'set $outside 1',
-                 'set #BOT:alpha:system "#P:bot:systemp:test"', 'delete #BOT:alpha:system',
-                 'cp #:note #BOT:beta:note', 'cp #:note $outside',
-                 'delete #BOT:beta:note', 'delete #BOT:alpha'):
+    beta.execute_bot("cp #:note #BOT.beta:note").require_success()
+    check(state.rows["#BOT.beta:note"] == "shared note", "BOT copy destination")
+    alpha.execute_bot("cp #BOT.beta:note #BOT.alpha:note").require_success()
+    for line in ('set #BOT.beta:note 1', 'set #BOT.alpha2:note 1',
+                 'set #BOT.alpha {}', 'set #BOT.alpha:chat {}',
+                 'set #BOT.alpha:redirect 1', 'set $outside 1',
+                 'set #BOT.alpha:system "#P:bot:systemp:test"', 'delete #BOT.alpha:system',
+                 'cp #:note #BOT.beta:note', 'cp #:note $outside',
+                 'delete #BOT.beta:note', 'delete #BOT.alpha'):
         check(alpha.execute_bot(line).is_failure(), "BOT boundary accepted " + line)
-    for line in ("run nested", "event.emit nested", "import.code x #BOT:alpha",
-                 "add #BOT:alpha:note value", "tool.invoke x"):
+    for line in ("run nested", "event.emit nested", "import.code x #BOT.alpha",
+                 "add #BOT.alpha:note value", "tool.invoke x"):
         rejects(lambda line=line: alpha.execute_bot(line), "Unselected BOT command")
     check(not owner_writes, "BOT invoked owner writer")
-    check(state.rows["#BOT:beta:note"] == "shared note", "Rejected BOT changed other state")
-    check(state.rows["#BOT:alpha:chat"] == {"history": "operator-owned"}, "BOT rewrote history")
-    alpha.execute_bot("delete #BOT:alpha:note").require_success()
-    check("#BOT:alpha:note" not in state.rows, "Own BOT delete")
-    check(cs.execute_restricted("set #BOT:alpha:note 1").is_failure(), "Restricted ceiling widened")
-    cs.execute('set #BOT:beta:note "human"').require_success()
-    check(owner_writes == ["#BOT:beta:note"], "Human owner writer changed")
+    check(state.rows["#BOT.beta:note"] == "shared note", "Rejected BOT changed other state")
+    check(state.rows["#BOT.alpha:chat"] == {"history": "operator-owned"}, "BOT rewrote history")
+    alpha.execute_bot("delete #BOT.alpha:note").require_success()
+    check("#BOT.alpha:note" not in state.rows, "Own BOT delete")
+    check(cs.execute_restricted("set #BOT.alpha:note 1").is_failure(), "Restricted ceiling widened")
+    cs.execute('set #BOT.beta:note "human"').require_success()
+    check(owner_writes == ["#BOT.beta:note"], "Human owner writer changed")
     check(cs.execute("get #").is_failure(), "BOT alias leaked into human ingress")
     # The existing Studio definition editor addresses the same SQLite symbol,
     # including the root value, without reinterpreting human CS "#".
@@ -4369,7 +4330,7 @@ def test_bot_command_scope():
           "Studio BOT nested memory sharing")
     alpha.close()
     rejects(lambda: alpha.execute_bot("get #"), "Unselected BOT operation")
-    state.delete("#BOT:beta")
+    state.delete("#BOT.beta")
     rejects(lambda: beta.execute_bot("get #"), "BOT admission changed")
     beta.close()
 

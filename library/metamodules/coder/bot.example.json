@@ -1,6 +1,6 @@
 {
   "alias": "default",
-  "root": "#BOT:coder",
+  "root": "#BOT.coder",
   "input": "$coder:input",
   "role": "#ROLE:system:coder",
   "prompt_scope": "#P:coder",

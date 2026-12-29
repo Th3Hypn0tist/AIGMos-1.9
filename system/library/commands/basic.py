@@ -1,5 +1,5 @@
 # deps: ["HC.CS"]
-# libs: ["ERROR"]
+# libs: ["ERROR", "SYMBOL_SYNTAX"]
 # target: MP
 """Transitional trusted composition of selected concrete basic commands.
 
@@ -8,6 +8,7 @@ registered source files enter the exact CS registry. No source scanning,
 callback loading or permission from path existence.
 """
 from system.hc.cs.parser import parse_arguments
+from system.lib.contracts.symbol_syntax import reference_owner
 from system.library.commands.get import bind as bind_get
 from system.library.commands.set import bind as bind_set
 from system.library.commands.add import bind as bind_add
@@ -32,7 +33,7 @@ def register(registry, errors, state, ter, expose, expressions=None, *, validato
     def publish(address, value, context):
         if scoped_publish is not None and scoped_publish(address, value):
             return
-        head = "&" if address.startswith("&") else address.split(":", 1)[0]
+        head = reference_owner(address)
         validator = validation.get(head)
         if validator is not None:
             value = validator(address, value, context)

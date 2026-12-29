@@ -104,17 +104,18 @@ def test_chat_history_validation():
 
 def test_bot_history_binding():
     legacy = setup_and_close()[-1]
-    binding = Chat("#BOT:jeeves", legacy.role, legacy.digest)
-    assert binding.target == "#BOT:jeeves:chat"
+    binding = Chat("#BOT.jeeves", legacy.role, legacy.digest)
+    assert binding.target == "#BOT.jeeves:chat"
+    assert Chat("#BOT.iam.jeeves", legacy.role, legacy.digest).target == "#BOT.iam.jeeves:chat"
     ordered = ["#P:system:coder_routine", "#P:system:development"]
-    configured = Chat("#BOT:jeeves", legacy.role, legacy.digest, system_prompts=ordered)
+    configured = Chat("#BOT.jeeves", legacy.role, legacy.digest, system_prompts=ordered)
     assert configured.system_prompts == tuple(ordered)
     ordered.reverse()
     assert configured.system_prompts == ("#P:system:coder_routine", "#P:system:development")
     for bad in ("#P:system:development", ["#P:user:custom"],
                 ["#P:system:development"] * 2, ["#P:system:"], [None]):
         try:
-            Chat("#BOT:jeeves", legacy.role, legacy.digest, system_prompts=bad)
+            Chat("#BOT.jeeves", legacy.role, legacy.digest, system_prompts=bad)
         except ValueError:
             pass
         else:
@@ -127,10 +128,10 @@ def test_bot_history_binding():
     assert binding.history(history)["1"]["debug"] == debug
     assert binding.messages(history, "next") == [
         {"role": "user", "content": "1790000000 >Q< hello >A< world\n>Q< next"}]
-    for root, history in (("#BOT:SM", None), ("#BOT:sm", None),
-                          ("#BOT:jeeves:child", None), ("#BOT:jeeves", "$Q:jeeves:ch"),
-                          ("#BOT:jeeves", "#BOT:SM:chat"),
-                          ("#BOT:jeeves", "#BOT:other:chat:child")):
+    for root, history in (("#BOT:jeeves", None), ("#BOT.SM", None), ("#BOT.sm", None),
+                          ("#BOT.jeeves:child", None), ("#BOT.jeeves", "$Q:jeeves:ch"),
+                          ("#BOT.jeeves", "#BOT.SM:chat"),
+                          ("#BOT.jeeves", "#BOT.other:chat:child")):
         try:
             Chat(root, legacy.role, legacy.digest, history=history)
         except ValueError:
@@ -150,7 +151,7 @@ def test_local_bot_tool_selection():
     from AIGMos import local_tool_rows
     from tests.system.test_tools import definition
     ref = "#T:coder:read"
-    target = "#BOT:coder:data"
+    target = "#BOT.coder:data"
     row = definition(ref, handler={"kind": "command_module", "ref": "get",
                                    "arguments": [{"literal": target}]},
                      input_schema={"type": "object", "properties": {},
@@ -161,13 +162,13 @@ def test_local_bot_tool_selection():
         def get_entry(self, address):
             return address == ref, row
         def resource_identity(self, address, kind):
-            return "#BOT", address[5:]
+            return "#BOT", address[4:]
     state = State()
     assert local_tool_rows(state, "coder", [ref]) == {ref: row}
     for head in ("cat", "ls"):
         row["handler"]["ref"] = head
         assert local_tool_rows(state, "coder", [ref]) == {ref: row}
-    for other in ("#BOT:coder:data:*", "#BOT:another:data", "#BOT:coder:chat", "#BOT:coder:system", "#BOT:coder", "$secret"):
+    for other in ("#BOT.coder:data:*", "#BOT.another:data", "#BOT.coder:chat", "#BOT.coder:system", "#BOT.coder", "$secret"):
         row["handler"]["arguments"][0]["literal"] = other
         row["scope_contract"]["resources"] = [other]
         try:

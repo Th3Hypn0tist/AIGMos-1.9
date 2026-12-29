@@ -14,6 +14,7 @@ import hashlib
 from system.hc.cs.outcome import PendingOutcome, success
 from system.hc.cs.parser import is_hierarchical_name
 from system.library.expose.definition_projection import routine_inventory, routine_name, routine_value, routine_document, tool_template, prompt_inventory, error_report
+from system.lib.contracts.symbol_syntax import reference_owner
 from system.library.expose.rest import Rest
 from system.library.expose.rest_http_cp import ShareableRESTBinding
 
@@ -83,7 +84,7 @@ class SiteProjection:
                         if kind == "symboleditor" and not self._symbol_writable_scope(ref):
                             raise ValueError("Unselected writable symbol scope")
                         if (ref == "#BOT:SM" and self.runtime_chats and not
-                                any(row.get("root", "").startswith("#BOT:") for row in self.chats.values())):
+                                any(row.get("root", "").startswith("#BOT.") for row in self.chats.values())):
                             continue
                         alias = None
                         symbols[target] = ref
@@ -299,7 +300,7 @@ class SiteProjection:
         return "complete"
 
     def _bot_prompt(self, alias):
-        return (self.chats[alias].get("prompt_selection") or "").startswith("#BOT:")
+        return (self.chats[alias].get("prompt_selection") or "").startswith("#BOT.")
 
     def _prompt_writable(self, alias, ref):
         # Prompt libraries keep their existing owner; other selected text
@@ -478,7 +479,7 @@ class SiteProjection:
         # owners. The selected scope is exact and cannot be a bare root.
         if not cls._symbol_name(root):
             return False
-        head = root.split(":", 1)[0].casefold()
+        head = reference_owner(root).casefold()
         if root.startswith("#"):
             return (root == "#BOT:SM" or root.startswith("#BOT:SM:")
                     or head not in ("#bot", "#chat", "#role", "#roles", "#t", "#mcp", "#p",
@@ -796,9 +797,9 @@ class SiteProjection:
     def _chat_mutation(self, alias, deleting, request, route):
         name = request["name"]
         if (not deleting or name == self.site_identity or name not in self.chats
-                or self.chats[name]["root"] != "#BOT:" + name):
+                or self.chats[name]["root"] != "#BOT." + name):
             raise ValueError("Unselected BOT deletion")
-        return "#BOT:" + name, None
+        return "#BOT." + name, None
 
     def _symbol_mutation(self, alias, deleting, request, route):
         return self._symbol_target(route, deleting, request), request.get("value")

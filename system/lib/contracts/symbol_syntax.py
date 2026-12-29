@@ -10,6 +10,23 @@ segment alphabets. Physical adapter keys are not CS symbol references.
 ROOTS = "$#&%!@|?>"
 LEGACY_REFERENCE_ROOTS = "$#&%!@|"
 REFERENCE_ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._"
+ENTITY_NAMESPACES = ("#BOT", "#MM")
+
+
+def reference_owner(address):
+    """Owner selection, not mount resolution or an authorization decision."""
+    if address.startswith("&"):
+        return "&"
+    head = address.split(":", 1)[0]
+    for namespace in ENTITY_NAMESPACES:
+        if head.startswith(namespace + "."):
+            return namespace
+    return head
+
+
+def child_reference(address, child):
+    """Join a logical navigation root and one child without normalizing dots."""
+    return address + ("" if address in ("$", "#", "&") else ":") + child
 
 
 def split_reference(text, roots=ROOTS, allow_bare=False):

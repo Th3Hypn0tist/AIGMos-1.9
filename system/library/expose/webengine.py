@@ -509,7 +509,7 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
         const item=document.createElement('div');item.append(a);list.append(item);
         if(row.deletable){const remove=document.createElement('button');remove.type='button';remove.className='wg-button';remove.textContent='Delete';remove.setAttribute('aria-label','Delete '+row.id);item.append(remove);
           bindDefinitionRemoval(remove,item,{
-            describe:()=>({name:row.id,message:'Delete #BOT:'+row.id+' from the chat inventory? History, prompts, routines and MCP definitions remain. Active or dependent bindings must be resolved first.'}),
+            describe:()=>({name:row.id,message:'Delete #BOT.'+row.id+' from the chat inventory? History, prompts, routines and MCP definitions remain. Active or dependent bindings must be resolved first.'}),
             remove:async identity=>{
               await request('delete',{name:identity});
               if(row.active){const url=new URL(location.href);url.hash='';history.replaceState(null,'',url);location.reload();return;}

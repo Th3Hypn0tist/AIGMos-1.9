@@ -361,7 +361,7 @@ class DefinitionProjection:
             return spec["target"]
         if spec["mode"] == "routine":
             return name
-        return spec["target"] + ":" + name
+        return spec["target"] + ("." if spec["mode"] == "chat" else ":") + name
 
     def _discover_target(self, address, prefix):
         base = address[:-9]
@@ -391,9 +391,9 @@ class DefinitionProjection:
             spec, name = self._collection(address[:-15], "?REST:document:")
             if spec["mode"] != "chat" or self.chat_target != "#BOT" or name is None:
                 raise ValueError("Unselected system prompt selector")
-            declaration = self.restricted("get #BOT:" + name).require_success().value
+            declaration = self.restricted("get #BOT." + name).require_success().value
             refs = prompt_inventory(self.restricted, declaration.get("prompt_collection"))
-            selected = self.restricted("get #BOT:" + name + ":system")
+            selected = self.restricted("get #BOT." + name + ":system")
             active = ("" if selected.is_failure() and selected.error.record["code"] == "STATE_MISSING"
                       else selected.require_success().value)
             return success({"items": sorted(set(refs)), "active": active})
@@ -442,7 +442,7 @@ class DefinitionProjection:
                 return success(routine_document(self.restricted, name))
             if name is None:
                 refs = self.restricted("ls " + target + "*").require_success().value
-                prefix = target + ":"
+                prefix = target + ("." if mode == "chat" else ":")
                 entries = [{"name": ref[len(prefix):], "read_only": self._readonly(mode, ref[len(prefix):])}
                            for ref in refs if type(ref) is str and ref.startswith(prefix)
                            and self._name_allowed(mode, ref[len(prefix):])]
@@ -452,7 +452,7 @@ class DefinitionProjection:
             result = self.restricted("cat " + self._item_target(spec, name))
             if result.is_failure() and result.error.record["code"] == "STATE_MISSING":
                 if mode == "chat":
-                    return success({"alias":"default", "root":"#BOT:"+name, "input":"$"+name+":input",
+                    return success({"alias":"default", "root":"#BOT."+name, "input":"$"+name+":input",
                                     "role":"#ROLE:system:jeeves", "prompt_scope":"#P:"+name,
                                     "tool_scope":"#T:"+name, "mcp_scope":"#MCP:"+name})
                 if mode == "role":
@@ -485,7 +485,7 @@ class DefinitionProjection:
             spec, name = self._collection(address[:-15], "#REST:document:")
             if spec["mode"] != "chat" or self.chat_target != "#BOT" or name is None or type(value) is not str:
                 raise ValueError("Unselected system prompt selector")
-            return self.execute("set #BOT:" + name + ":system " + _encode(value))
+            return self.execute("set #BOT." + name + ":system " + _encode(value))
         if address.endswith(":discover"):
             target = self._discover_target(address, "#REST:document:")
             if value != {}:

@@ -101,19 +101,19 @@ Studio is itself a composition of editor MetaModules. The Symbol Editor/Viewer p
 Chat composes CS controller and ChatViewer. CS controls one or more selected chats with distinct histories; ChatViewer renders history, Markdown, tables, copyable code, streaming and thinking. Q executes inference. BOT stores scope references, not copied tool collections:
 
 ```text
-#BOT:jeeves:T   = #T:jeeves
-#BOT:jeeves:MCP = #MCP:jeeves
+#BOT.jeeves:T   = #T:jeeves
+#BOT.jeeves:MCP = #MCP:jeeves
 ```
 
 ```cs
-q #BOT:jeeves $input
+q #BOT.jeeves $input
 ```
 
-Q resolves current scopes per invocation under existing access boundaries. Target custom instance naming includes `#BOT.<instanceid>` and `#BOT.<iamid>.<instanceid>`; IAM ID is process separation, not a grant or ownership hierarchy.
+Q resolves current scopes per invocation under existing access boundaries. Shared mount routing supports `#BOT.<instanceid>` and `#BOT.<iamid>.<instanceid>`; IAM ID is process separation, not a grant or ownership hierarchy.
 
 ## Owner decision — shared mount resolution (2026-12-29)
 
-One common mount mechanism for all symbol families. Mounts select storage, not users, processes or instances. `#BOT.<instanceid>` / `#BOT.<iamid>.<instanceid>` and `#MM.<instanceid>:operations` / `#MM.<iamid>.<instanceid>:operations` distinguish logical instances within shared storage. IAM ID separates processes only; AccessCore remains authorization. No per-instance or per-IAM mounts/adapters, no dynamic mount provisioning by INSTALL, no restart solely to create an instance. Preserve explicit BOOT mount selection and sealed configuration. Refactor existing central resolver to support dotted instance namespaces consistently; no parallel routing or fallback. Verify full instance-qualified storage keys, exact segment boundaries, nested mount precedence, canonical resource identity and BUSY isolation, including aliases. Exact resolver grammar and compatibility with locked contracts require source audit before implementation. This supersedes the earlier dynamic mount provisioning question.
+One common mount mechanism for all symbol families. Mounts select storage, not users, processes or instances. `#BOT.<instanceid>` / `#BOT.<iamid>.<instanceid>` and `#MM.<instanceid>:operations` / `#MM.<iamid>.<instanceid>:operations` distinguish logical instances within shared storage. IAM ID separates processes only; AccessCore remains authorization. No per-instance or per-IAM mounts/adapters, no dynamic mount provisioning by INSTALL, no restart solely to create an instance. Preserve explicit BOOT mount selection and sealed configuration. Refactor existing central resolver to support dotted instance namespaces consistently; no parallel routing or fallback. Verify full instance-qualified storage keys, exact segment boundaries, nested mount precedence, canonical resource identity and BUSY isolation, including aliases. The dotted mount resolver and local BOT address cutover are implemented; owner acceptance, remaining alias policy and IAM/AC BOT composition are still open. This supersedes the earlier dynamic mount provisioning question.
 
 ## Runtime lifecycle
 

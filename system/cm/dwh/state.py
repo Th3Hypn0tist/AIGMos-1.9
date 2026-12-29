@@ -1,5 +1,5 @@
 # deps: ["HC.STATE"]
-# libs: ["ERROR"]
+# libs: ["ERROR", "SYMBOL_SYNTAX"]
 # target: MP
 """Selected local DWH structural boundary, UNLOCKED development ABI.
 
@@ -9,6 +9,7 @@ pairs. Declarations are structural admissibility, not AC grants.
 No remote traversal, field projection, CW inference or raw adapter API.
 """
 from system.lib.contracts.errors import Error
+from system.lib.contracts.symbol_syntax import child_reference
 
 
 def _identity(value):
@@ -90,7 +91,7 @@ class DWHState:
             # Resolve each child through the real longest-match route.
             # An unbound or incompatible child cannot inherit admission.
             try:
-                self._resolve(address + ("" if bare else ":") + child, "navigation", "read")
+                self._resolve(child_reference(address, child), "navigation", "read")
             except Error:
                 continue
             visible.append(child)

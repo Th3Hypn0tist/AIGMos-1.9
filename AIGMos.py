@@ -231,9 +231,9 @@ def _local_config(config, components):
     libraries.update(prompt_libraries)
     if (set(state) - {"backend", "structured", "bindings", "custom"}
             or state.get("backend", "sqlite") != "sqlite"
-            or state.get("structured", False) != (bool({"#SETUPS", "#SITE", "#CHAT", "#BOT", "#MM", "#REST"}.intersection(bindings)) or bool(selected_libraries))
+            or state.get("structured", False) != (bool({"#SETUPS", "#SITE", "#BOT", "#MM", "#REST"}.intersection(bindings)) or bool(selected_libraries))
             or state.get("custom", [])
-            or set(bindings) - ({"$SQLITE", "$MEM", "#SETUPS", "#SITE", "#CHAT", "#BOT", "#MM", "#REST"} | set(libraries))
+            or set(bindings) - ({"$SQLITE", "$MEM", "#SETUPS", "#SITE", "#BOT", "#MM", "#REST"} | set(libraries))
             or (selected_libraries and selected_libraries not in (set(base_library_bindings()), set(library_bindings())))
             or (selected_roles and selected_roles != set(role_libraries))
             or (selected_prompts and selected_prompts != set(prompt_libraries))
@@ -302,7 +302,7 @@ def _local_dependencies(root, config, components):
     if "exp" in config:
         definition_dirs += (library_directory(root, config["exp"]["path"]).resolve(),)
     sqlite_paths = []
-    for mount in ("$SQLITE", "#SETUPS", "#SITE", "#CHAT", "#BOT", "#MM", "#REST"):
+    for mount in ("$SQLITE", "#SETUPS", "#SITE", "#BOT", "#MM", "#REST"):
         if mount not in bindings:
             continue
         path = (root / bindings[mount]["config"]["path"]).resolve()
@@ -551,7 +551,7 @@ def local_chat_row(identity, row, roles):
                           "model_selection", "tool_scope", "mcp_scope", "history", "system_prompts",
                           "tools", "mcp", "prompt_collection", "routine", "stream_view"}
             or not alias_name(row["alias"])
-            or not bot_identity(identity) or row["root"] != "#BOT:" + identity
+            or not bot_identity(identity) or row["root"] != "#BOT." + identity
             or type(row["role"]) is not str or not row["role"].startswith("#ROLE:")
             or row["input"] != "$" + identity + ":input"
             or row.get("model_selection", "$" + identity + ":model") != "$" + identity + ":model"):
@@ -650,7 +650,7 @@ def local_chat_seed(root, module):
 
 
 def local_chat_selection(root, modules, provider=None):
-    """Package declarations are only migration seeds, not live Q bindings."""
+    """Package declarations are setup inputs, not live Q bindings."""
     from system.cm.q.composition import SelectedQ
     from system.cm.q.roles import Roles
     from system.cm.q.profiles import local_owner
@@ -693,28 +693,18 @@ def local_prompt_mount(state, ref):
             raise ValueError("System prompt library not provisioned")
 
 
-def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, *, legacy=False, migrate=False):
-    """Only the selected BOT mount admits a local chat. Legacy reads are offline only."""
-    from system.cm.q.profiles import Profiles, chat_model_profile
+def local_bot_identities(state):
+    """Exact persisted local BOT declarations; a payload alone admits no BOT."""
     from system.cm.q.chat import bot_identity
+    return [ref[5:] for ref in state.list_references("#BOT.")
+            if ref.startswith("#BOT.") and bot_identity(ref[5:])]
+
+
+def local_chat_store(q, state, selected, defaults, roles_selected=False):
+    """Only the selected shared BOT mount admits a local chat."""
+    from system.cm.q.profiles import Profiles, chat_model_profile
     profiles = Profiles(defaults, q.locality)
     mount = "#BOT"
-
-    def normalize(identity, raw):
-        if not bot_identity(identity) or type(raw) is not dict:
-            raise ValueError("Invalid BOT identity")
-        if raw.get("root") == "$Q:" + identity:
-            raw = dict(raw, root="#BOT:" + identity)
-            if "history" in raw:
-                old = raw["history"]
-                if (type(old) is not str or not old.startswith("$Q:") or
-                        not old.endswith(":ch") or not bot_identity(old[3:-3])):
-                    raise ValueError("Invalid legacy BOT history")
-                raw["history"] = "#BOT:" + old[3:-3] + ":chat"
-        if raw.get("root") != "#BOT:" + identity:
-            raise ValueError("Invalid BOT root")
-        from system.cm.q.roles import _symbol
-        return dict(raw, role="#ROLE:" + _symbol(raw.get("role"))[7:-5])
 
     def alias_profile(alias):
         found, override = state.get_entry("$Q:alias:" + alias + ":model")
@@ -735,7 +725,7 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, 
 
     q.alias_profile, q.alias_selection = alias_profile, select_alias
     q.local_tool_rows = lambda identity, grants: local_tool_rows(state, identity, grants)
-    q.local_bot_definition = lambda identity: state.get_entry("#BOT:" + identity)
+    q.local_bot_definition = lambda identity: state.get_entry("#BOT." + identity)
     def system_entry(ref):
         local_prompt_mount(state, ref)
         return state.get_entry(ref)
@@ -747,10 +737,8 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, 
         if not selected:
             return {}
         rows = {}
-        for identity in state.list_entries(mount):
-            if identity.casefold() == "sm":
-                continue
-            present, raw = state.get_entry(mount + ":" + identity)
+        for identity in local_bot_identities(state):
+            present, raw = state.get_entry(mount + "." + identity)
             if not present:
                 # A payload subtree alone never admits a BOT.
                 continue
@@ -769,7 +757,7 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, 
                 raise ValueError("Unselected role")
             roles = Roles({ref: definition})
         binding, row = local_chat_row(identity, raw, roles)
-        if binding.root != "#BOT:" + identity:
+        if binding.root != "#BOT." + identity:
             raise ValueError("Invalid persisted BOT root")
         base = alias_profile(row["alias"])
         found, override = state.get_entry(row["model_selection"])
@@ -781,7 +769,7 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, 
         if binding.target != binding.own_target:
             # Share only an explicitly admitted instance's own history key.
             owner = binding.target[5:-5]
-            prefix = "#BOT:"
+            prefix = "#BOT."
             if owner not in rows or type(rows[owner]) is not dict or rows[owner].get("root") != prefix + owner:
                 raise ValueError("Unselected shared history")
             if not state.get_entry(binding.target)[0]:
@@ -807,7 +795,7 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, 
         rows = raw_rows()
         return inspect(identity, rows[identity], rows)
 
-    def publish(identity, raw, *, admitted=None):
+    def publish(identity, raw):
         if not selected:
             raise ValueError("Provision chat storage through the selected owner configuration")
         rows = raw_rows()
@@ -817,7 +805,7 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, 
             raise ValueError("Chat identity collision")
         previous = rows.get(identity)
         rows[identity] = raw
-        binding, row, _, _ = inspect(identity, raw, rows if admitted is None else admitted)
+        binding, row, _, _ = inspect(identity, raw, rows)
         if row.get("routine") is not None and (previous is None or previous.get("routine") != row["routine"]):
             local_parent_routine(state, row)
         # A collection change cannot silently invalidate an active prompt.
@@ -831,16 +819,16 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, 
                 if ref is not None and not state.get_entry(ref)[0]:
                     state.set(ref, value)
                     created.append(ref)
-            state.set(mount + ":" + identity, dict(raw, role=row["role"]))
+            state.set(mount + "." + identity, dict(raw, role=row["role"]))
         except Exception:
             for ref in reversed(created):
                 state.delete(ref)
             raise
         def undo():
             if previous is None:
-                state.delete(mount + ":" + identity)
+                state.delete(mount + "." + identity)
             else:
-                state.set(mount + ":" + identity, previous)
+                state.set(mount + "." + identity, previous)
             for ref in reversed(created):
                 state.delete(ref)
         return undo
@@ -859,74 +847,7 @@ def local_chat_store(q, state, selected, seeds, defaults, roles_selected=False, 
         return apply
 
     def restore():
-        if not migrate:
-            inventory()
-            return
-        # Explicit offline owner migration only, against staged databases.
-        # Migrate selected legacy definitions plus installed package seeds.
-        # Preflight all histories before any write, preserve old keys, and
-        # stage own histories before admitting explicit shared bindings.
-        candidates = dict(seeds)
-        if legacy:
-            for identity in state.list_entries("#CHAT"):
-                present, raw = state.get_entry("#CHAT:" + identity)
-                if not present:
-                    raise ValueError("Invalid legacy chat inventory")
-                candidates[identity] = raw
-        existing = raw_rows()
-        pending = {}
-        histories = {}
-        for identity, raw in candidates.items():
-            marker = "$Q:bot_migrated:" + identity
-            done, value = state.get_entry(marker)
-            if done:
-                if value is not True:
-                    raise ValueError("Invalid BOT migration marker")
-                continue
-            normalized = normalize(identity, raw)
-            # Validate the original and the converted declaration through
-            # normal admission below; retain the exact source turn data.
-            target = "#BOT:" + identity + ":chat"
-            old_target = "$Q:" + identity + ":ch"
-            found, history = state.get_entry(old_target)
-            if found:
-                from system.cm.q.chat import Chat
-                Chat.history(history)
-                present, current = state.get_entry(target)
-                if present and current != history:
-                    raise ValueError("BOT history migration collision")
-                if not present:
-                    histories[target] = history
-            if identity in existing:
-                if existing[identity] != normalized:
-                    raise ValueError("BOT definition migration collision")
-            pending[identity] = normalized
-        # Resolve all definitions first, allowing legacy explicit shared
-        # targets from the same batch. Ordinary errors roll back new keys.
-        rows = dict(existing, **pending)
-        if len(rows) > 256 or len({key.casefold() for key in rows}) != len(rows):
-            raise ValueError("BOT inventory collision")
-        created, undos = [], []
-        try:
-            for target, history in histories.items():
-                state.set(target, history)
-                created.append(target)
-            for identity, raw in pending.items():
-                inspect(identity, raw, rows)
-            for identity, raw in pending.items():
-                undos.append(publish(identity, raw, admitted=rows))
-            for identity in pending:
-                marker = "$Q:bot_migrated:" + identity
-                state.set(marker, True)
-                created.append(marker)
-        except Exception:
-            for undo in reversed(undos):
-                undo()
-            for target in reversed(created):
-                state.delete(target)
-            raise
         inventory()
-        return
 
     return inventory, resolve, publish, restore, prepare_install
 
@@ -951,10 +872,10 @@ class BotCommandScope:
         from system.hc.cs.parser import parse_line
         if not bot_identity(identity) or self._actor.get() is not None:
             raise ValueError("Invalid selected BOT actor")
-        root = "#BOT:" + identity
+        root = "#BOT." + identity
         present, definition = self._state.get_entry(root)
         if (not present or type(definition) is not dict or definition.get("root") != root
-                or self._state.resource_identity(root, "storage") != ("#BOT", identity)):
+                or self._state.resource_identity(root, "storage")[0] != "#BOT"):
             raise ValueError("Unselected BOT actor")
 
         def admitted(line):
@@ -984,12 +905,12 @@ class BotCommandScope:
         actor = self._actor.get()
         address = self._address(address)
         if actor is not None:
-            mount, key = self._state.resource_identity(address, "storage")
-            parts = key.split(":")
-            own_data = (len(parts) > 1 and parts[0] == actor and parts[1] not in ("chat", "system"))
-            shared = parts[0] == "SM"
-            if (mount != "#BOT" or address != "#BOT:" + key
-                    or not (own_data or shared)):
+            mount, _ = self._state.resource_identity(address, "storage")
+            root = "#BOT." + actor + ":"
+            own_data = (address.startswith(root)
+                        and address[len(root):].split(":", 1)[0] not in ("chat", "system"))
+            shared = address == "#BOT:SM" or address.startswith("#BOT:SM:")
+            if mount != "#BOT" or not (own_data or shared):
                 self._errors.fail("BOT_SCOPE", "BOT write destination rejected", "Q")
         return address
 
@@ -1009,17 +930,20 @@ class BotCommandScope:
     def delete(self, address):
         address = self._prompt_mount(self._destination(address))
         parts = address.split(":")
-        if len(parts) >= 3 and parts[0] == "#BOT" and parts[1] != "SM" and parts[2] == "system":
-            self._errors.fail("BOT_SCOPE", "Select an empty system prompt instead", "Q")
-        if address == "#BOT":
+        if parts[0].startswith("#BOT."):
+            if len(parts) >= 2 and parts[1] == "system":
+                self._errors.fail("BOT_SCOPE", "Select an empty system prompt instead", "Q")
+            if len(parts) == 1 and self._remove_chat is not None:
+                self._remove_chat(parts[0][5:])
+                return
+        elif address == "#BOT":
             self._errors.fail("BOT_SCOPE", "Select an exact BOT definition", "Q")
-        if len(parts) == 2 and parts[0] == "#BOT" and parts[1] != "SM" and self._remove_chat is not None:
-            self._remove_chat(parts[1])
-            return
+        elif address.startswith("#BOT:") and not (address == "#BOT:SM" or address.startswith("#BOT:SM:")):
+            self._errors.fail("BOT_SCOPE", "Unselected BOT address", "Q")
         self._state.delete(address)
 
     def replace_tree(self, address, entries):
-        if address == "#BOT" or address.startswith("#BOT:"):
+        if address == "#BOT" or address.startswith(("#BOT:", "#BOT.")):
             self._errors.fail("BOT_SCOPE", "BOT tree replacement is not selected", "Q")
         return self._state.replace_tree(address, entries)
 
@@ -1060,11 +984,12 @@ def local_tool_rows(state, identity, grants):
                 or row["input_schema"].get("properties") != {}):
             raise ValueError("Unselected local BOT tool handler")
         target = args[0]["literal"]
-        mount, key = state.resource_identity(target, "storage")
-        if (mount != "#BOT" or target != "#BOT:" + key
+        mount, _ = state.resource_identity(target, "storage")
+        root = "#BOT." + identity + ":"
+        if (mount != "#BOT"
                 or not (target == "#BOT:SM" or target.startswith("#BOT:SM:")
-                        or (target.startswith("#BOT:" + identity + ":")
-                            and key.split(":")[1] not in ("chat", "system")))
+                        or (target.startswith(root)
+                            and target[len(root):].split(":", 1)[0] not in ("chat", "system")))
                 or row["scope_contract"]["resources"] != [target]):
             raise ValueError("Unselected local BOT tool resource")
         rows[ref] = row
@@ -1159,7 +1084,7 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                             return selected_prompt(symbol, stack + (ref,))
                         if (symbol == "#BOT:SM" or symbol.startswith("#BOT:SM:")
                                 or (symbol.startswith(binding.root + ":")
-                                    and symbol.split(":")[2] not in ("chat", "system"))):
+                                    and symbol[len(binding.root) + 1:].split(":", 1)[0] not in ("chat", "system"))):
                             found, data = read(symbol)
                             # Interpolated data is never recursively scanned for grants.
                             return encode(data) if found else ""
@@ -1302,7 +1227,7 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                                      (binding.target,) if binding else (), (), providers=q.locality)
             scope = getattr(q, "local_bot_scope", None)
             bot_execute = (scope.capture(row["identity"], execute)
-                           if not ordered and scope is not None and binding.root == "#BOT:" + row["identity"] else None)
+                           if not ordered and scope is not None and binding.root == "#BOT." + row["identity"] else None)
             job.context.bind_chat(detached, model, bot_execute=bot_execute,
                                   tool_binding=tool_binding, tool_dispatch=tool_dispatch, tool_read=tool_read,
                                   ordered=ordered)
@@ -1322,7 +1247,7 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
             # Resolve again before fencing; use the existing human CS writer.
             try:
                 binding, _, _, _ = q.local_chat_resolve(identity)
-                if binding.target != target or not target.startswith("#BOT:"):
+                if binding.target != target or not target.startswith("#BOT."):
                     raise ValueError("Unselected history owner")
             except (ValueError, KeyError, TypeError):
                 errors.fail("Q_CONFIG", "Invalid selected history owner", "Q")
@@ -1443,7 +1368,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
 
     def dependencies(config, components):
         bindings = config["state"]["bindings"]
-        if "#CHAT" in bindings or (chat_modules and "#BOT" not in bindings):
+        if chat_modules and "#BOT" not in bindings:
             return False
         return _local_dependencies(root, config, {"exposes": components["exposes"]})
 
@@ -1481,36 +1406,44 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 "#T": lambda ref, value, context: validate_tool(errors, registry, ref, value, context),
                 "#MCP": lambda ref, value, context: validate_mcp(errors, ref, value, context),
             }
-        if q is None and ({"#CHAT", "#BOT", *role_library_bindings()} & set(config["state"]["bindings"])):
+        if q is None and ({"#BOT", *role_library_bindings()} & set(config["state"]["bindings"])):
             raise ValueError("Q-owned mount without selected Q")
         if q is not None:
             from system.cm.q.profiles import local_owner
             _, defaults = local_owner(components["q"])
             selected = "#BOT" in config["state"]["bindings"]
             mount = "#BOT"
-            if "#CHAT" in config["state"]["bindings"] or (chat_modules and not selected):
-                raise ValueError("Stop runtime and run --migrate-chat-storage")
+            if chat_modules and not selected:
+                raise ValueError("Provision the selected BOT mount through --setup-chat")
             q.local_chat_inventory, q.local_chat_resolve, publish, chat_restore, prepare_chat = local_chat_store(
-                q, state, selected, {}, defaults, set(role_library_bindings()).issubset(config["state"]["bindings"]))
+                q, state, selected, defaults, set(role_library_bindings()).issubset(config["state"]["bindings"]))
             def save_chat(ref, value, context):
                 from system.hc.cs.outcome import success
                 try:
-                    if not selected or not ref.startswith(mount + ":"):
+                    if not selected or state.resource_identity(ref, "storage")[0] != mount:
                         raise ValueError("Unselected chat mount")
+                    if ref == "#BOT:SM" or ref.startswith("#BOT:SM:"):
+                        state.set(ref, value)
+                        return success()
+                    if not ref.startswith(mount + "."):
+                        raise ValueError("Unselected BOT address")
                     identity = ref[len(mount) + 1:]
-                    if ":" in identity and identity.split(":")[0] != "SM" and identity.split(":")[1] == "system":
+                    from system.cm.q.chat import bot_identity
+                    owner, _, leaf = identity.partition(":")
+                    if not bot_identity(owner):
+                        raise ValueError("Invalid local BOT identity")
+                    if leaf.split(":", 1)[0] == "system":
                         from system.cm.q.chat import system_prompt_reference
-                        owner, leaf = identity.split(":", 1)
-                        if leaf != "system" or not state.get_entry("#BOT:" + owner)[0]:
+                        if leaf != "system" or not state.get_entry("#BOT." + owner)[0]:
                             raise ValueError("Unselected BOT system selector")
-                        declaration = state.get_entry("#BOT:" + owner)[1]
+                        declaration = state.get_entry("#BOT." + owner)[1]
                         chosen = system_prompt_reference(value, declaration.get("prompt_collection"))
                         if chosen:
                             present, prompt = q.local_system_entry(chosen)
                             if not present or type(prompt) is not str or len(prompt.encode("utf-8")) > 32768:
                                 raise ValueError("Invalid selected prompt")
                         state.set(ref, chosen)
-                    elif identity == "SM" or ":" in identity:
+                    elif leaf:
                         # Existing human STATE publication; model-origin CS
                         # remains unadmitted. Root declarations use owner validation.
                         state.set(ref, value)
@@ -1537,12 +1470,12 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
         def remove_chat(identity):
             """Remove exactly one human-selected declaration, never its payload."""
             from system.cm.q.chat import bot_identity
-            root_ref = "#BOT:" + identity
+            root_ref = "#BOT." + identity
             def reject(message):
                 errors.fail("Q_CONFIG", message, "Q")
             if not bot_identity(identity):
                 reject("Invalid BOT deletion target")
-            if state.resource_identity(root_ref, "storage") != ("#BOT", identity):
+            if state.resource_identity(root_ref, "storage")[0] != "#BOT":
                 reject("Unselected BOT storage: " + root_ref)
             present, raw = state.get_entry(root_ref)
             if not present:
@@ -1554,12 +1487,12 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
             if q._parent_active() is not None or any(
                     waiting or active is not None for _, waiting, active in q.queue.inventory()):
                 reject("Finish or cancel active Q/QC work before deleting a BOT")
-            for other in state.list_entries("#BOT"):
-                if other == identity or other == "SM":
+            for other in local_bot_identities(state):
+                if other == identity:
                     continue
-                found, definition = state.get_entry("#BOT:" + other)
+                found, definition = state.get_entry("#BOT." + other)
                 if found and type(definition) is dict and definition.get("history") == root_ref + ":chat":
-                    reject("BOT history is shared by #BOT:" + other)
+                    reject("BOT history is shared by #BOT." + other)
             # Configured SITE defaults and explicit published instance bindings
             # remain valid whether the associated listener is started or stopped.
             from system.library.commands.site.support import selected as site_templates
@@ -1621,10 +1554,8 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                                       execute, authorize, lambda address: address, errors)
         def selected_parents(ref):
             if scope is not None:
-                for identity in state.list_entries("#BOT"):
-                    if identity == "SM":
-                        continue
-                    present, row = state.get_entry("#BOT:" + identity)
+                for identity in local_bot_identities(state):
+                    present, row = state.get_entry("#BOT." + identity)
                     if present and type(row) is dict and row.get("routine") == ref:
                         yield row
 
@@ -1924,7 +1855,7 @@ def console(boot, fd, interactive=False):
 
 
 def chat_expose_catalog(expose, network_ip):
-    """Prepare an explicit owner migration without changing existing endpoints."""
+    """Prepare the explicit owner expose catalog without changing existing endpoints."""
     endpoints = expose_options(expose, network_ip)
     order = list(expose.get("boot_order", sorted(endpoints)))
     if "instances" not in expose:
@@ -1990,192 +1921,6 @@ def setup_local_editors(root):
             staged.unlink(missing_ok=True)
 
 
-def migrate_local_chat_storage(root):
-    """Explicit stopped-runtime owner operation; never reached by ordinary BOOT.
-
-    Snapshot the source databases, run the existing admission/migration on
-    staged STATE mounts, then publish the BOT database and config in order.
-    Old databases and the original config remain as recovery evidence.
-    """
-    import shutil
-    import sqlite3
-    import tempfile
-    from system.cm.q.profiles import local_owner
-    from system.lib.contracts.errors import ErrorSystem
-    from system.lib.adapter_registry import AdapterRegistry
-    from system.lib.mount_registry import MountRegistry
-    from system.hc.state.engine import State
-    from system.library.adapters.lib import create_adapter as lib
-
-    root = Path(root).resolve()
-    config_path, expose_path = (root / "config" / name for name in ("config.json", "exposes.json"))
-    if config_path.parent.is_symlink() or any(path.is_symlink() for path in (config_path, expose_path)):
-        raise ValueError("Linked owner configuration rejected")
-    config, expose = (json.loads(path.read_text(encoding="utf-8")) for path in (config_path, expose_path))
-    original = json.loads(json.dumps(config))
-    qdoc = local_q_document(root)
-    if not _root_valid(config) or not _local_dependencies(root, config, {"exposes": expose}):
-        raise ValueError("Invalid existing local owner configuration")
-    bindings = config["state"]["bindings"]
-    if "#BOT" in bindings and "#CHAT" not in bindings:
-        selected_path = root / bindings["#BOT"]["config"]["path"]
-        if selected_path.is_symlink():
-            raise ValueError("Unsafe canonical database path")
-        if selected_path.is_file():
-            # A previous migration may already be committed. Do not recopy
-            # stale source history over the canonical owner.
-            return None
-    provision_user_libraries(root)
-    bindings.setdefault("#BOT", {"adapter": "sqlite", "config": {"path": "bot.sqlite"}})
-    for mount, spec in {**role_library_bindings(), **system_prompt_bindings()}.items():
-        bindings.setdefault(mount, spec)
-    config["state"]["structured"] = True
-    legacy = bindings.pop("#CHAT", None)
-    if not _local_dependencies(root, config, {"exposes": expose}):
-        raise ValueError("Invalid destination owner configuration")
-    # Validate combined source/dest selection as well: no shared physical DB.
-    combined = json.loads(json.dumps(config))
-    if legacy is not None:
-        combined["state"]["bindings"]["#CHAT"] = legacy
-    if not _local_dependencies(root, combined, {"exposes": expose}):
-        raise ValueError("Conflicting migration database selection")
-
-    def database(spec):
-        path = root / spec["config"]["path"]
-        if path.is_symlink() or (path.exists() and
-                (not path.is_file() or path.stat().st_nlink != 1)):
-            raise ValueError("Unsafe migration database path")
-        return path.resolve()
-
-    basic, target = database(bindings["$SQLITE"]), database(bindings["#BOT"])
-    source = database(legacy) if legacy is not None else None
-    if not basic.is_file() or (source is not None and not source.is_file()):
-        raise ValueError("Missing selected source database")
-    if not target.parent.is_dir():
-        raise ValueError("Missing destination database directory")
-    # The operator must stop AIGMos first; there is no claimed cross-process
-    # runtime lock. SQLite backup incorporates committed WAL data.
-    archive = Path(tempfile.mkdtemp(prefix=".chat-migration-", dir=root))
-    def backup(path, destination):
-        src = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
-        try:
-            dst = sqlite3.connect(str(destination))
-            try:
-                src.backup(dst)
-            finally:
-                dst.close()
-        finally:
-            src.close()
-
-    (archive / "config.json").write_text(json.dumps(original, indent=2) + "\n", encoding="utf-8")
-    backup(basic, archive / "state.sqlite")
-    if source is not None:
-        backup(source, archive / "chat.sqlite")
-    if target.exists():
-        backup(target, archive / "bot.sqlite")
-    stage = None
-    staged_config = None
-    try:
-        # Stage on the destination filesystem. Preserve existing BOT payloads
-        # and markers in the snapshots; only the BOT file will be published.
-        fd, name = tempfile.mkstemp(prefix=".bot-migration-", dir=target.parent)
-        os.close(fd)
-        stage = Path(name)
-        if (archive / "bot.sqlite").exists():
-            shutil.copyfile(archive / "bot.sqlite", stage)
-        scratch = archive / "staged-state.sqlite"
-        shutil.copyfile(archive / "state.sqlite", scratch)
-        mounts = {"$SQLITE": {"adapter": "sqlite", "config": {"path": str(scratch)}},
-                  "#BOT": {"adapter": "sqlite", "config": {"path": str(stage)}}}
-        if source is not None:
-            legacy_copy = archive / "staged-chat.sqlite"
-            shutil.copyfile(archive / "chat.sqlite", legacy_copy)
-            mounts["#CHAT"] = {"adapter": "sqlite", "config": {"path": str(legacy_copy)}}
-        mounts.update({name: spec for name, spec in bindings.items() if spec["adapter"] == "lib"})
-        errors = ErrorSystem()
-        adapters = AdapterRegistry(errors)
-        for name, methods in LOCAL_ADAPTER_INTERFACES.items():
-            adapters.register_interface(name, methods)
-        adapters.register("sqlite", RootBoundSQLiteFactory(root).open,
-                          interfaces=("storage", "navigation", "atomic_tree"))
-        adapters.register("lib", lambda directory, mode, value_type=None, suffix=".json":
-                          lib(str(library_directory(root, directory)), mode, value_type, suffix),
-                          interfaces=("storage", "navigation"))
-        adapters.seal()
-        registry = MountRegistry(errors, adapters, tuple(mounts), ("$SQLITE", "#BOT"))
-        registry.configure(mounts)
-        try:
-            state = State(errors, registry, "$SQLITE", True)
-            q, _ = local_chat_selection(root, ())
-            _, defaults = local_owner(qdoc)
-            found, installed = state.get_entry("$system.install:modules")
-            if found and type(installed) is not dict:
-                raise ValueError("Invalid installed module records")
-            seeds = {}
-            for module in selected_chat_modules(root):
-                if not found or module not in installed:
-                    continue
-                if source is not None and state.get_entry("$Q:chat_migrated:" + module)[0]:
-                    continue
-                seed = local_chat_seed(root, module)
-                if seed is None:
-                    raise ValueError("Missing installed chat declaration")
-                seeds[module] = seed
-            inventory, resolve, _, restore, _ = local_chat_store(
-                q, state, True, seeds, defaults, True,
-                legacy=source is not None, migrate=True)
-            restore()
-            # Inventory may omit an invalid definition for runtime isolation.
-            # Migration must instead reject the entire invalid destination.
-            for identity in state.list_entries("#BOT"):
-                if identity.casefold() != "sm" and state.get_entry("#BOT:" + identity)[0]:
-                    resolve(identity)
-            # Archive the old prompt selections with the original basic DB;
-            # do not reinterpret a legacy selector as a new system prompt.
-        finally:
-            registry.close()
-        scratch.unlink()
-        if source is not None:
-            legacy_copy.unlink()
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8",
-                                         dir=config_path.parent, delete=False) as out:
-            staged_config = Path(out.name)
-            json.dump(config, out, ensure_ascii=True, indent=2)
-            out.write("\n")
-            out.flush()
-            os.fsync(out.fileno())
-        if (config_path.is_symlink() or expose_path.is_symlink()
-                or json.loads(config_path.read_text(encoding="utf-8")) != original
-                or json.loads(expose_path.read_text(encoding="utf-8")) != expose
-                or local_q_document(root) != qdoc):
-            raise ValueError("Owner configuration changed; retry explicitly")
-        # No stale WAL may be attached to a replacement database.
-        if any(Path(str(target) + suffix).exists() for suffix in ("-wal", "-shm", "-journal")):
-            raise ValueError("Close all destination SQLite users before migration")
-        with stage.open("rb") as stream:
-            os.fsync(stream.fileno())
-        os.replace(stage, target)
-        stage = None
-        directory = os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.fsync(directory)
-        finally:
-            os.close(directory)
-        os.replace(staged_config, config_path)
-        staged_config = None
-        directory = os.open(config_path.parent, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.fsync(directory)
-        finally:
-            os.close(directory)
-        return archive
-    finally:
-        if stage is not None:
-            stage.unlink(missing_ok=True)
-        if staged_config is not None:
-            staged_config.unlink(missing_ok=True)
-
-
 def setup_local_chat(root, module, model, *, port=None, context=8192, max_tokens=4096):
     """Explicit owner action, never a CS operation or an implicit BOOT write."""
     from system.library.commands.install import read_plan
@@ -2213,8 +1958,6 @@ def setup_local_chat(root, module, model, *, port=None, context=8192, max_tokens
     if not set(base_library_bindings()).issubset(config["state"]["bindings"]):
         raise ValueError("Install the System Library through onboarding first")
     bindings = config["state"]["bindings"]
-    if "#CHAT" in bindings or ("#BOT" not in bindings and selected_chat_modules(root)):
-        raise ValueError("Stop runtime and run --migrate-chat-storage before chat setup")
     config["state"]["bindings"].setdefault("#SITE", {"adapter": "sqlite", "config": {"path": "site.sqlite"}})
     config["state"]["bindings"].setdefault("#BOT", {"adapter": "sqlite", "config": {"path": "bot.sqlite"}})
     config["state"]["bindings"].setdefault("#MM", {"adapter": "sqlite", "config": {"path": "mm.sqlite"}})
@@ -2335,8 +2078,6 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="AIGMos 1.9 local CP runtime")
     parser.add_argument("--setup-chat", nargs=2, metavar=("PACKAGE", "MODEL"),
                         help="Explicit owner setup of a local chat package and WebEngine endpoint")
-    parser.add_argument("--migrate-chat-storage", action="store_true",
-                        help="Stopped-runtime owner migration to canonical BOT SQLite; retain source backups")
     parser.add_argument("--setup-editors", action="store_true",
                         help="Offline owner enablement of existing Tool and MCP library mounts")
     parser.add_argument("--chat-port", type=int, default=None,
@@ -2362,7 +2103,7 @@ def main(argv=None):
     try:
         root = Path(args.root).resolve()
         if sum((args.setup_chat is not None, args.setup_editors, args.q_alias is not None, args.q_models,
-                args.q_providers, args.q_provider is not None, args.migrate_chat_storage)) > 1:
+                args.q_providers, args.q_provider is not None)) > 1:
             parser.error("Select one owner operation")
         if args.q_provider_name is not None and not (args.q_models or args.q_alias is not None):
             parser.error("--q-provider-name requires --q-models or --q-alias")
@@ -2393,16 +2134,6 @@ def main(argv=None):
             except (OSError, ValueError, TypeError, KeyError) as error:
                 print("ERROR: Q owner: " + str(error), file=sys.stderr)
                 return 1
-            return 0
-        if args.migrate_chat_storage:
-            import sqlite3
-            try:
-                archive = migrate_local_chat_storage(root)
-            except (Error, OSError, ValueError, TypeError, KeyError, sqlite3.Error) as error:
-                print("ERROR: Chat migration: " + str(error), file=sys.stderr)
-                return 1
-            print("BOT storage already selected." if archive is None else
-                  "BOT storage migrated. Source backups: " + str(archive))
             return 0
         if args.setup_editors:
             try:

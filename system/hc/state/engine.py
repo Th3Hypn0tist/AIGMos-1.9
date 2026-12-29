@@ -11,7 +11,7 @@ UNLOCKED development ABI.
 
 from system.lib.contracts.errors import Error
 from system.lib.mount_registry import MountRegistry
-from system.lib.contracts.symbol_syntax import split_reference, is_reference_segment
+from system.lib.contracts.symbol_syntax import split_reference, is_reference_segment, child_reference
 
 
 class State:
@@ -233,7 +233,7 @@ class State:
             parts = relative.split(":")
             if any(":".join(parts[:i]) in entries for i in range(1, len(parts))):
                 self._fail("STATE_TREE", "Tree entry collision")
-            actual, _, key = self._route(address + ":" + relative, "atomic_tree")
+            actual, _, key = self._route(child_reference(address, relative), "atomic_tree")
             if actual != identity or not key or key in rows:
                 self._fail("STATE_TREE", "Tree entry crosses mount boundary")
             rows[key] = value
@@ -255,7 +255,7 @@ class State:
                            for c in relative)
                     or any(not part for part in relative.split(":"))):
                 self._fail("STATE_INPUT", "Invalid INPUT destination")
-            address = root + ":" + relative
+            address = child_reference(root, relative)
             actual, adapter, key = self._key(address)
             if actual != identity:
                 self._fail("STATE_INPUT", "INPUT mount boundary exceeded")
