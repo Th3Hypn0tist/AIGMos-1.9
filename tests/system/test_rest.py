@@ -5,15 +5,15 @@
 import json
 import socket
 from system.boot import Boot
-from system.lib.contracts.errors import Error
+from system.lib.contracts.errors import Error, ErrorSystem
 from system.lib.expressions import Expressions
 from system.library.adapters.mem import create_adapter as mem
 from system.library.commands.basic import register
-from system.library.expose.rest import from_cs
+from system.library.expose.rest import from_cs, AuthenticatedRest
 from system.library.expose.rest_http_cp import LocalRESTBinding
 
 
-def fixture(mode="#", network=False, port=None, ac=False, events=False):
+def fixture(mode="#", network=False, port=None, ac=False, events=False, reserved=False):
     definitions = {"REST:value": "get $value",
                    "REST:cart:items": "get #REST:cart:items",
                    "REST:broken": "unknown",
@@ -33,11 +33,34 @@ def fixture(mode="#", network=False, port=None, ac=False, events=False):
         exp = Expressions(root["exp"],
                           {"fixture": lambda path: definitions.get},
                           execute, authorize, lambda address: address, errors)
+        if reserved:
+            result["state"], result["ter"] = state, ter
         return register(registry, errors, state, ter, expose, exp)
 
     def expose_setup(root, components, errors, execute, execute_restricted):
         if mode == "$":
             mapping = from_cs(mode, execute_restricted, errors, max_body_bytes=64)
+        elif reserved:
+            # Trusted selected composition; the request never supplies
+            # resource addresses or a command. Both listeners share TER.
+            targets = {"#REST:cart:items": ("direct", "$value"),
+                       "#REST:other": ("other", "$value")}
+            def admit(address, event, value):
+                selected_event, target = targets[address]
+                if event != selected_event:
+                    errors.fail("REST_CONFIG", "Wrong event", "REST")
+                resources = tuple(result["state"].resource_identity(ref, "storage")
+                                  for ref in (target, address))
+                return result["ter"].emit_reserved(event, resources,
+                    lambda: execute("set " + address + " " + json.dumps(value)))
+            def mapping_for_routes():
+                return from_cs("#", execute_restricted, errors, execute,
+                               lambda address: address[1:] in definitions,
+                               post_events={"/rest/cart/items": "direct", "/rest/other": "other"},
+                               admitted_reads={"/rest/value", "/rest/cart/items"},
+                               admit_post=admit)
+            mapping = mapping_for_routes()
+            result["other"] = mapping_for_routes()
         else:
             mapping = from_cs(mode, execute_restricted, errors, execute,
                               lambda address: address[1:] in definitions,
@@ -47,15 +70,21 @@ def fixture(mode="#", network=False, port=None, ac=False, events=False):
         result["rest"] = mapping
         return {">rest:local": LocalRESTBinding(mapping, port)} if network else {}
 
+    def restore(*args):
+        if reserved:
+            return {}, {"direct": "direct", "other": "other"}, {
+                "direct": ["cp #REST:cart:items $value"],
+                "other": ["cp #REST:other $value"]}
+        return ({}, {"direct":"direct"}, {"direct":["cp #REST:cart:items $value"]}) if events else ({}, {}, {})
+
     boot = Boot("CP", ".", standard, (), "$MEM",
                 {"mem": (mem, ("storage", "navigation"))}, None,
-                lambda *args: ({}, {"direct":"direct"}, {"direct":["cp #REST:cart:items $value"]})
-                    if events else ({}, {}, {}), lambda *args: True,
+                restore, lambda *args: True,
                 reader=lambda path: json.dumps(config), script_reader=lambda root: None,
                 contextual_command_setup=contextual, expose_setup=expose_setup,
                 access_setup=(lambda *args: None) if ac else None)
     boot.start()
-    return boot, result["rest"]
+    return (boot, result["rest"], result["other"]) if reserved else (boot, result["rest"])
 
 
 def test_dollar():
@@ -117,6 +146,56 @@ def test_post_event():
         assert boot.execute("get $value").value == "unchanged"
     finally:
         boot.close()
+
+
+def test_reserved_post():
+    boot, first, second = fixture(reserved=True)
+    try:
+        boot.execute("run.start direct").require_success()
+        boot.execute("run.start other").require_success()
+        boot.execute("set $value 0").require_success()
+        assert first.handle("POST", "/rest/cart/items", b"1", "application/json") == (200, b"1")
+        status, body = second.handle("POST", "/rest/other", b"2", "application/json")
+        assert status == 409 and json.loads(body)["error"]["code"] == "REST_RESOURCE_BUSY"
+        assert boot.execute("get #REST:other").is_failure()
+        assert first.handle("POST", "/rest/cart/items", b"3", "application/json")[0] == 409
+        assert boot.execute("get #REST:cart:items").value == 1
+        assert boot.execute("get $value").value == 0
+        for _ in range(12):
+            boot.step()
+        assert boot.execute("get $value").value == 1
+        assert second.handle("POST", "/rest/other", b"2", "application/json") == (204, b"")
+        for _ in range(12):
+            boot.step()
+        assert boot.execute("get $value").value == 2
+    finally:
+        boot.close()
+
+
+def test_authenticated_reservation_boundary():
+    errors = ErrorSystem()
+    calls = []
+
+    def unused(*args):
+        raise AssertionError("Reserved request used ordinary write or emit")
+
+    def admit(address, event, value, credential):
+        calls.append((address, event, value, credential))
+        if credential != "owner":
+            errors.fail("AC_DENIED", "Denied", "AC")
+        return False
+
+    mapping = AuthenticatedRest("#", unused, errors,
+                                lambda credential: credential in ("owner", "other"),
+                                unused, lambda address: False,
+                                post_events={"/rest/action": "action"},
+                                admitted_reads=set(), admit_post=admit)
+    assert mapping.handle("POST", "/rest/action", b"1", "application/json", "unknown")[0] == 401
+    assert not calls
+    assert mapping.handle("POST", "/rest/action", b"1", "application/json", "other")[0] == 403
+    assert mapping.handle("POST", "/rest/action", b"2", "application/json", "owner")[0] == 409
+    assert calls == [("#REST:action", "action", 1, "other"),
+                     ("#REST:action", "action", 2, "owner")]
 
 
 def test_invalid():
@@ -192,5 +271,7 @@ def test_ac_expose_closed():
 
 REST_CASES = (("REST.dollar", test_dollar), ("REST.post", test_post),
               ("REST.post_event", test_post_event),
+              ("REST.reserved_post", test_reserved_post),
+              ("REST.authenticated_reservation_boundary", test_authenticated_reservation_boundary),
               ("REST.invalid", test_invalid), ("REST.listener", test_listener),
               ("REST.ac_expose_closed", test_ac_expose_closed))

@@ -71,16 +71,19 @@ def _event_bindings(post_events):
 
 class Rest:
     def __init__(self, mode, read, errors, write=None, responds=None,
-                 max_body_bytes=1048576, post_events=None, emit=None, *, admitted_reads=None):
+                 max_body_bytes=1048576, post_events=None, emit=None, *,
+                 admitted_reads=None, admit_post=None):
         if (mode not in ("$", "#") or not callable(read)
                 or type(max_body_bytes) is not int or max_body_bytes <= 0
                 or (mode == "$" and (write is not None or responds is not None))
                 or (mode == "#" and not all(callable(fn) for fn in (write, responds)))):
             raise ValueError("Invalid REST composition")
         self._post_events = _event_bindings(post_events)
-        if ((mode == "$" and (post_events is not None or emit is not None))
-                or (self._post_events and not callable(emit))
-                or (emit is not None and not callable(emit))):
+        if ((mode == "$" and (post_events is not None or emit is not None or admit_post is not None))
+                or (self._post_events and not (callable(emit) or callable(admit_post)))
+                or (emit is not None and not callable(emit))
+                or (admit_post is not None and (not callable(admit_post)
+                                               or not self._post_events or emit is not None))):
             raise ValueError("Invalid REST event composition")
         # Package-selected REST is closed over its installed EXP/event surface.
         # None retains the canonical owner-configured symbol transport, not a
@@ -94,6 +97,7 @@ class Rest:
         else:
             self._admitted_reads = None
         self._emit = emit
+        self._admit_post = admit_post
         self.mode = mode
         self.max_body_bytes = max_body_bytes
         self._read = read
@@ -126,12 +130,14 @@ class Rest:
         """One synchronous request. Return HTTP status and encoded JSON.
 
         A successful POST without configured response is 204, no body.
-        A bound POST emits once after successful write. A failed emit or
-        response is a failure, not a rollback of the completed write.
+        A bound POST uses its explicitly selected admission owner, or the
+        existing direct-event contract when that is the selected composition.
+        Failure after a completed write is not a rollback.
         """
-        return self._handle(method, path, body, content_type, self._read, self._write, self._emit)
+        return self._handle(method, path, body, content_type, self._read, self._write,
+                            self._emit, self._admit_post)
 
-    def _handle(self, method, path, body, content_type, read, write, emit):
+    def _handle(self, method, path, body, content_type, read, write, emit, admit_post):
         if self._busy:
             return self.reject(503, "REST_BUSY")
         self._busy = True
@@ -166,10 +172,21 @@ class Rest:
             response = self._responds("?REST:" + suffix)
             if type(response) is not bool:
                 self._fail("REST_CONFIG", "Invalid response selection")
-            write("#REST:" + suffix, value).require_success()
+            address = "#REST:" + suffix
             event = self._post_events.get(suffix)
-            if event is not None:
-                emit(event).require_success()
+            if event is not None and admit_post is not None:
+                # The trusted owner validates authority, resolves both target
+                # and input, reserves, writes and admits the captured event.
+                # False means no write and no event; never retry via emit.
+                admitted = admit_post(address, event, value)
+                if admitted is False:
+                    return self.reject(409, "REST_RESOURCE_BUSY")
+                if admitted is not True:
+                    self._fail("REST_CONFIG", "Invalid reservation admission result")
+            else:
+                write(address, value).require_success()
+                if event is not None:
+                    emit(event).require_success()
             if response:
                 return self._read_json(suffix, read)
             return 204, b""
@@ -187,11 +204,13 @@ class Rest:
 
 
 def from_cs(mode, execute_restricted, errors, execute=None, responds=None,
-            max_body_bytes=1048576, post_events=None, *, admitted_reads=None):
+            max_body_bytes=1048576, post_events=None, *, admitted_reads=None, admit_post=None):
     """Trusted composition only; no raw executor is exposed to HTTP callers.
 
     Both command heads and roots are fixed by the mapping. JSON is encoded
     before CS receives it; the payload is never executable command text.
+    A selected admit_post callback owns the reservation/write/event chain;
+    it is trusted composition, not an additional HTTP operation registry.
     """
     if not callable(execute_restricted):
         raise ValueError("Restricted CS required")
@@ -200,7 +219,8 @@ def from_cs(mode, execute_restricted, errors, execute=None, responds=None,
         return execute_restricted("get " + address)
 
     if mode == "$":
-        if execute is not None or responds is not None or post_events is not None or admitted_reads is not None:
+        if (execute is not None or responds is not None or post_events is not None
+                or admitted_reads is not None or admit_post is not None):
             raise ValueError("Read-only REST cannot receive write capability")
         return Rest(mode, read, errors, max_body_bytes=max_body_bytes)
     if mode != "#" or not callable(execute):
@@ -209,9 +229,9 @@ def from_cs(mode, execute_restricted, errors, execute=None, responds=None,
     def write(address, value):
         return execute("set " + address + " " + _json(value).decode("ascii"))
 
+    emit = (lambda name: execute("event.emit " + name)) if post_events is not None and admit_post is None else None
     return Rest(mode, read, errors, write, responds, max_body_bytes,
-                post_events, (lambda name: execute("event.emit " + name)) if post_events is not None else None,
-                admitted_reads=admitted_reads)
+                post_events, emit, admitted_reads=admitted_reads, admit_post=admit_post)
 
 
 def _valid_credential(credential):
@@ -225,11 +245,14 @@ class AuthenticatedRest(Rest):
 
     The credential belongs only to the current call; no stored actor,
     alternate identity lookup, fallback credential or policy cache.
-    Every actual CS execution rechecks IAM and AC independently.
+    Every actual CS execution rechecks IAM and AC independently. A selected
+    reservation callback must authorize target and input before disclosure of
+    BUSY and retain the requesting actor in the existing TER admission.
     """
 
     def __init__(self, mode, execute_restricted, errors, authenticated,
-                 execute=None, responds=None, max_body_bytes=1048576, post_events=None, *, admitted_reads=None):
+                 execute=None, responds=None, max_body_bytes=1048576, post_events=None, *,
+                 admitted_reads=None, admit_post=None):
         if not callable(authenticated) or not callable(execute_restricted):
             raise ValueError("Authenticated REST requires explicit ingress")
         if (mode == "$" and execute is not None
@@ -243,8 +266,12 @@ class AuthenticatedRest(Rest):
         super().__init__(mode, self._unavailable, errors,
                          self._unavailable if mode == "#" else None,
                          responds, max_body_bytes, post_events,
-                         self._unavailable if post_events is not None else None,
-                         admitted_reads=admitted_reads)
+                         self._unavailable if post_events is not None and admit_post is None else None,
+                         admitted_reads=admitted_reads,
+                         admit_post=self._unavailable if admit_post is not None else None)
+        if admit_post is not None and not callable(admit_post):
+            raise ValueError("Invalid authenticated REST reservation admission")
+        self._authenticated_admit = admit_post
 
     def _unavailable(self, *args):
         self._fail("AC_DENIED", "Access denied")
@@ -268,6 +295,10 @@ class AuthenticatedRest(Rest):
         def emit(event):
             return self._ingress("event.emit " + event, credential)
 
+        def admit(address, event, value):
+            return self._authenticated_admit(address, event, value, credential)
+
         return self._handle(method, path, body, content_type, read,
                             write if self.mode == "#" else None,
-                            emit if self.mode == "#" else None)
+                            emit if self.mode == "#" and self._authenticated_admit is None else None,
+                            admit if self._authenticated_admit is not None else None)

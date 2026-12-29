@@ -1268,6 +1268,17 @@ def test_metamodule_rest_bindings():
             manifest.write_text(json.dumps(full), encoding="utf-8")
             call("install rest_demo composition").require_success()
             call("install rest_demo").require_success()
+            installed = call("get $system.install:modules").require_success().value
+            call("set $install_guard_fixture {}").require_success()
+            for ref in ("$system.install:modules", "$system.install:modules:rest_demo",
+                        "#MM.rest_demo:operations", "#MM.iam.rest_demo:operations:save"):
+                for line in ("set " + ref + " {}", "cp $install_guard_fixture " + ref,
+                             "delete " + ref):
+                    rejected = call(line)
+                    check(rejected.is_failure() and rejected.error.record["code"] == "INSTALL_DEFINITION",
+                          "Metadata owner bypass: " + line)
+            check(call("get $system.install:modules").require_success().value == installed,
+                  "Generic command rewrote installed registry")
             call("run.start rest_demo:apply").require_success()
             call("expose.start >rest").require_success()
             mapping = boot._expose.bindings[">rest"]._mapping

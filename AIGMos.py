@@ -1476,7 +1476,8 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
     rest_binding_selection = None
     from system.library.commands.install import (bind as bind_install, installed_definitions,
                                                  installed_views, installed_rest_bindings,
-                                                 InstallDefinitionError, publish_routine, guard_routine_delete)
+                                                 InstallDefinitionError, publish_routine, guard_routine_delete,
+                                                 guard_metadata_write)
 
     def dependencies(config, components):
         bindings = config["state"]["bindings"]
@@ -1686,6 +1687,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
         def scoped_publication(ref, value):
             if scope is not None and scope.publish(ref, value):
                 return True
+            guard_metadata_write(errors, ref)
             if q is not None:
                 try:
                     return q.local_model_publication(ref, value)
@@ -1694,6 +1696,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
             return False
 
         def before_delete(ref, context):
+            guard_metadata_write(errors, ref, context)
             if q is not None and ref.startswith("$") and ref.endswith(":model"):
                 if scope is not None:
                     scope._destination(ref)

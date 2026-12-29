@@ -299,6 +299,15 @@ def _record_plan(module, record):
     return _plan(module, record)
 
 
+def guard_metadata_write(errors, ref, context=None):
+    """Installer-controlled registry and reserved operation-map namespace."""
+    if (ref == _RECORD or ref.startswith(_RECORD + ":")
+            or (ref.startswith("#MM.") and ":" in ref
+                and ref.split(":", 2)[1] == "operations")):
+        errors.fail("INSTALL_DEFINITION", "Installation metadata is owner-controlled",
+                    "INSTALL", cs=context)
+
+
 def _records(state):
     present, value = state.get_entry(_RECORD)
     if not present:
