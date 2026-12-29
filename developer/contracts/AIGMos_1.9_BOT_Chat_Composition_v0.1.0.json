@@ -19,11 +19,15 @@
     {
       "id": "BOT-004",
       "text": "Use existing INSTALL routine registration, naming and dispatch for routine selection. No separate chat router, legacy or fallback. BOT bindings do not grant authorization; resolve only admitted resources under existing owner and access boundaries."
+    },
+    {
+      "id": "BOT-005",
+      "text": "BOT-local T and MCP values are canonical symbolic scope references, not embedded collections. Example: #BOT:jeeves:T = #T:jeeves; #BOT:jeeves:MCP = #MCP:jeeves. Q resolves the referenced scopes on each invocation using existing resource resolution and authorization. Editing the referenced collection changes the available tools; editing the binding changes the selected scope. Multiple BOTs may share a scope. No copied collections, parallel registry, implicit grants or fallback."
     }
   ],
   "open": [
     "Audit current Q and BOT implementation and reconcile older scope-binding definitions before implementation.",
-    "Exact T/MCP value schema, history addresses and CS settings representation remain to be verified; no new storage mechanism implied.",
+    "History addresses and CS settings representation remain to be verified; T/MCP values are symbolic scope references. No new storage mechanism implied.",
     "This decision does not change QC contracts."
   ]
 }

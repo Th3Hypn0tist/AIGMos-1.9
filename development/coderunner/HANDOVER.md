@@ -1,3 +1,7 @@
+## Owner clarification — BOT scope references (2026-12-29)
+
+`#BOT:jeeves:T = #T:jeeves` and `#BOT:jeeves:MCP = #MCP:jeeves`. BOT stores symbolic scope references only; Q resolves current collections on every invocation under existing authorization. Shared scopes and explicit rebinding are supported; no copied collections or fallback. This resolves the binding value question in BOT-005. Implementation audit remains pending; no tests run.
+
 ## Owner decision — BOT and chat composition (2026-12-29)
 
 See `developer/contracts/AIGMos_1.9_BOT_Chat_Composition_v0.1.0.json`. Q receives #BOT:<id>; tool and MCP bindings are #BOT:<id>:T and #BOT:<id>:MCP. CS controller owns its associated chat histories and can select multiple admitted chats via Settings/Select; ChatViewer is a reusable projection. Use existing routine registration and dispatch, no parallel binding registry or chat router. Audit existing Q/BOT contracts and implementation before consolidation; exact binding value schema remains open. Documentation only, no tests run.
