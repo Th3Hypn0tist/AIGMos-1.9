@@ -8,6 +8,7 @@ optionally a detached published SITE snapshot; no request-time CS, DWH/STATE,
 Python execution, credential handling or filesystem routing. Protected panel
 actions must use a separate selected authenticated ingress.
 """
+import errno
 import ipaddress
 import json
 from http.server import BaseHTTPRequestHandler
@@ -1102,7 +1103,10 @@ class WebEngineBinding(PublicHTTPBinding):
             self._errors.fail("WEBENGINE_ASSETS", "Selected public WebEngine assets unavailable", "EXPOSE")
         try:
             server = PublicHTTPServer((self._bind, self._port), _Handler)
-        except OSError:
-            self._errors.fail("WEBENGINE_BIND", "WebEngine HTTP bind failed; check the selected endpoint", "EXPOSE")
+        except OSError as error:
+            code = errno.errorcode.get(error.errno, "UNKNOWN")
+            self._errors.fail("WEBENGINE_BIND",
+                              f"WebEngine HTTP bind failed at {self._bind}:{self._port} ({code})",
+                              "EXPOSE")
         server.assets = assets
         self._start_public(server, "webengine")

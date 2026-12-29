@@ -261,11 +261,19 @@ def test_atomic_tree_rollback():
                 connection.execute("CREATE TRIGGER reject_bad BEFORE INSERT ON kv "
                                    "WHEN NEW.symbol = 'scope:bad' "
                                    "BEGIN SELECT RAISE(ABORT, 'fixture'); END")
+            # Explicit trusted fixture admission; production STATE supplies its own.
+            admitted = []
+            def admit(removed, written):
+                admitted.append((removed, written))
             expect_error(lambda: adapter.replace_tree(
-                "scope", {"scope:new": 3, "scope:bad": 4}), sqlite3.IntegrityError)
+                "scope", {"scope:new": 3, "scope:bad": 4}, admit), sqlite3.IntegrityError)
+            check(admitted == [(("scope:old",), ("scope:bad", "scope:new"))],
+                  "Rollback did not admit the complete affected set")
             check(adapter.get_entry("scope:old") == (True, 1), "Delete not rolled back")
             check(adapter.get_entry("scope:new") == (False, None), "Partial insert")
-            adapter.replace_tree("scope", {"scope:entry.json": "{}"})
+            adapter.replace_tree("scope", {"scope:entry.json": "{}"}, admit)
+            check(admitted[-1] == (("scope:old",), ("scope:entry.json",)),
+                  "Successful replacement did not admit the complete affected set")
             check(adapter.get_entry("scope:old") == (False, None), "Stale file")
             check(adapter.get_entry("scope2:keep") == (True, 2), "Sibling deleted")
         finally:

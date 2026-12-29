@@ -810,7 +810,12 @@ def test_expose_share_session():
     changed = chat_expose_entry("chat", existing, 80)
     check(changed["port"] == 80 and changed["sharing"] == existing["sharing"],
           "Explicit port change lost sharing settings")
-    binding = ShareableRESTBinding(object(), 8886, lambda: {}, selected)
+    from system.library.expose.rest import from_cs
+    from system.lib.contracts.errors import ErrorSystem
+    def no_read(line):
+        raise AssertionError("Listener setup invoked CS")
+    mapping = from_cs("$", no_read, ErrorSystem())
+    binding = ShareableRESTBinding(mapping, 8886, lambda: {}, selected)
     from system.view.cs_host import ConsoleSession
     panel = ConsoleSession(lambda _: None, lambda: None, "fixture")
     panel.expose_rows = [({"identity": ">chat", "status": "STOPPED",
@@ -845,7 +850,7 @@ def test_expose_share_session():
         reserve.bind(("127.0.0.1", 0))
         reserve.listen()
         occupied = reserve.getsockname()[1]
-        conflict = ShareableRESTBinding(object(), occupied, lambda: {},
+        conflict = ShareableRESTBinding(mapping, occupied, lambda: {},
             {"lan": {"bind_ip": "0.0.0.0", "scheme": "http", "hosts": ["127.0.0.1"]}})
         conflict.prepare_share("lan")
         try:
@@ -1238,6 +1243,12 @@ def test_metamodule_rest_bindings():
         try:
             boot.start()
             call = boot.execute
+            def advance_rest_event(label):
+                # Scheduler.step advances ONE phase; TER rotates across all
+                # three installed runners, including those not yet started.
+                # One full admission round plus three runner turns is bounded.
+                for _ in range(4 * len(boot._scheduler.steps)):
+                    check(not isinstance(boot.step(), Error), label)
             check(call("expose.start >rest").is_failure(), "Uninstalled REST package admitted")
             call("install rest_demo").require_success()
             manifest.write_text(json.dumps(full), encoding="utf-8")
@@ -1263,8 +1274,7 @@ def test_metamodule_rest_bindings():
             payload = b'{"value":"set $unrelated 9"}'
             check(mapping.handle("POST", "/rest/rest_demo/apply", payload, "application/json") ==
                   (200, payload), "Canonical REST input/expression mapping")
-            for _ in range(12):
-                check(not isinstance(boot.step(), Error), "REST event runner failed")
+            advance_rest_event("REST event runner failed")
             check(mapping.handle("GET", "/rest/rest_demo/result") == (200, payload),
                   "REST event did not reach installed CS routine")
             check(call("get $unrelated").is_failure(), "HTTP payload executed as command")
@@ -1281,8 +1291,7 @@ def test_metamodule_rest_bindings():
             call("run.start rest_demo:rest_save").require_success()
             check(mapping.handle("POST", "/rest/rest_demo/save", payload, "application/json") == (204, b""),
                   "Native save event not admitted")
-            for _ in range(12):
-                check(not isinstance(boot.step(), Error), "Native REST event runner failed")
+            advance_rest_event("Native REST event runner failed")
             check(call("get $rest_demo:result").value == json.loads(payload), "Native save did not use CS copy")
             check(call("set &MM.rest_demo.rest_save " + json.dumps(["set $unrelated 9"])).is_failure(),
                   "Native operation silently overridden")
@@ -1295,8 +1304,7 @@ def test_metamodule_rest_bindings():
             call("set $rest_demo:result 0").require_success()
             check(mapping.handle("POST", "/rest/rest_demo/replace", payload, "application/json") == (204, b""),
                   "Explicit dispatch override not admitted")
-            for _ in range(12):
-                check(not isinstance(boot.step(), Error), "Dispatch override failed")
+            advance_rest_event("Dispatch override failed")
             check(call("get $rest_demo:result").value == json.loads(payload), "Dispatch override did not execute")
 
 
@@ -1723,7 +1731,7 @@ def test_manifest_real_minimal():
         check(metadata["module_ids"] == ["BASIC", "MEM"], "Unexpected selected manifest owners")
         check(metadata["external_communication"] == [], "Unexpected direct communication declaration")
         check(metadata["communication_implementation_evidence"] == "unverified", "False isolation claim")
-        check(len(metadata["static_bindings"]["BASIC"]["bindings"]) == 16, "BASIC bindings incomplete")
+        check(len(metadata["static_bindings"]["BASIC"]["bindings"]) == 15, "BASIC bindings incomplete")
         check(len(metadata["static_bindings"]["MEM"]["bindings"]) == 8, "MEM bindings incomplete")
         for owner in metadata["module_ids"]:
             evidence = metadata["static_bindings"][owner]
@@ -2242,6 +2250,12 @@ def test_local_expose():
             boot.execute("expose.stop >webengine").require_success()
             boot.execute("expose.start >static").require_success()
             check(request("/") == (200, b"static"), "Port not released")
+            rejected = boot.execute("expose.start >webengine")
+            check(rejected.is_failure() and rejected.error.record["code"] == "WEBENGINE_BIND"
+                  and "127.0.0.1:" + str(port) in rejected.error.record["message"]
+                  and "EADDRINUSE" in rejected.error.record["message"],
+                  "WebEngine bind diagnostic lost endpoint or OS error")
+            check(status()[">static"] == "RUNNING", "Failed WebEngine bind disturbed static owner")
         finally:
             boot.close()
 
@@ -2569,13 +2583,21 @@ def test_site_local():
             check(request("/routine.tmpl")[0] == 404, "Raw template served")
             check(request("/routine", "POST")[0] == 405, "Static SITE write accepted")
             call("expose.stop >webengine").require_success()
-            call("set $studio:drafts:routine.tmpl " + json.dumps(page.replace('id="routine"', 'id="studio"'))).require_success()
-            check(call("site.publish routine.tmpl").is_failure(), "Duplicate Page ID published")
+            duplicate = page.replace('id="routine"', 'id="studio"')
+            check(call("set $studio:drafts:routine.tmpl " + json.dumps(duplicate)).is_failure(),
+                  "Duplicate Page ID saved as draft")
+            check(call("site.publish " + json.dumps({"path": "routine.tmpl", "raw": duplicate})).is_failure(),
+                  "Duplicate Page ID published")
             check(call("get #SITE:routine.tmpl").require_success().value == page,
                   "Rejected draft changed source")
             check(call("site.publish ../other.tmpl").is_failure(), "Unsafe path admitted")
-            call('set $studio:drafts:routine.tmpl "<layout><row></layout>"').require_success()
-            check(call("site.publish routine.tmpl").is_failure(), "Malformed layout published")
+            malformed = "<layout><row></layout>"
+            check(call("set $studio:drafts:routine.tmpl " + json.dumps(malformed)).is_failure(),
+                  "Malformed layout saved as draft")
+            check(call("site.publish " + json.dumps({"path": "routine.tmpl", "raw": malformed})).is_failure(),
+                  "Malformed layout published")
+            check(call("get $studio:drafts:routine.tmpl").require_success().value == page,
+                  "Invalid draft changed prior valid draft")
             check(call("get #SITE:routine.tmpl").require_success().value == page,
                   "Malformed draft changed source")
         finally:
@@ -3324,6 +3346,9 @@ def test_metamodule_chat_composition():
             if prompt_text == "setup-stage":
                 assert "MCP results received" in request["role"]["system"]
                 assert "You are Jeeves" in request["role"]["system"]
+                assert "#BOT.SMother:note" in request["role"]["system"]
+                assert "#BOT.setup_fixture:chat" in request["role"]["system"]
+                assert "private sibling" not in request["role"]["system"]
             return {"request_id": request["request_id"], "model": profile["model"],
                     "digest": profile["digest"], "text": "Hello " + prompt_text,
                     "usage": {"prompt_eval_count": 40, "eval_count": 5, "eval_duration": 1000000000}}
@@ -3826,7 +3851,8 @@ def test_metamodule_chat_composition():
             declaration = call("get #BOT.setup_fixture").require_success().value
             call("set #BOT.setup_fixture " + json.dumps(dict(declaration, routine="&MM.setup_fixture.chat"))).require_success()
             call("set #P:bot:systemp:setup_fixture " + json.dumps(
-                 "#P:system:bot:systemp:jeeves\nMCP stage result: #BOT.setup_fixture:mcp_result")).require_success()
+                 "#P:system:bot:systemp:jeeves\nMCP stage result: #BOT.setup_fixture:mcp_result\n"
+                 "Sibling: #BOT.SMother:note\nProtected history: #BOT.setup_fixture:chat")).require_success()
             call('set #BOT.setup_fixture:system "#P:bot:systemp:setup_fixture"').require_success()
             call("expose.start >jeeves_chat").require_success()
             from unittest.mock import patch

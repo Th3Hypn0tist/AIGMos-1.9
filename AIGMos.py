@@ -1086,7 +1086,9 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                 capabilities = []
                 selector_entry = read(binding.prompt_selection)
                 selector = binding.prompt_reference(selector_entry[1]) if selector_entry[0] else ""
-                token = re.compile(r"(?<![A-Za-z0-9_#$:])[$#][A-Za-z0-9_-]+(?::[A-Za-z0-9_.-]+)+(?![A-Za-z0-9_:-])")
+                # Match complete entity-qualified references before the existing
+                # exact prompt/symbol scope checks. Dotted roots are not new grants.
+                token = re.compile(r"(?<![A-Za-z0-9_.#$:-])[$#][A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*(?::[A-Za-z0-9_.-]+)+(?![A-Za-z0-9_.:-])")
 
                 def selected_prompt(ref, stack=()):
                     if ref not in binding.system_prompts:
