@@ -129,7 +129,9 @@ def test_bot_history_binding():
     assert binding.messages(history, "next") == [
         {"role": "user", "content": "1790000000 >Q< hello >A< world\n>Q< next"}]
     for root, history in (("#BOT:jeeves", None), ("#BOT.SM", None), ("#BOT.sm", None),
-                          ("#BOT.jeeves:child", None), ("#BOT.jeeves", "$Q:jeeves:ch"),
+                          ("#BOT.jeeves:child", None), ("#BOT.iam.SM", None),
+                          ("#BOT.iam..jeeves", None), ("#BOT.a.b.jeeves", None),
+                          ("#BOT.jeeves", "$Q:jeeves:ch"),
                           ("#BOT.jeeves", "#BOT.SM:chat"),
                           ("#BOT.jeeves", "#BOT.other:chat:child")):
         try:

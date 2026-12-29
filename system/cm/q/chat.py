@@ -8,23 +8,12 @@ in STATE, not the queue or adapter. Only complete turns are committed.
 No layout resolver, tool loop, stream cache or implicit history reset.
 """
 from system.cm.q.profiles import _digest
-from system.cm.q.queue import alias_name
 from system.lib.structured import encode, decode
 
 from system.hc.cs.parser import is_hierarchical_name
-from system.lib.contracts.symbol_syntax import SYSTEM_PROMPT_ROOTS, prompt_collection, system_prompt_reference
-
-def bot_identity(value):
-    return (alias_name(value) and len(value) <= 64
-            and value.casefold() not in ("system", "q", "sm"))
-
-def bot_root(value):
-    """Exact BOT root; IAM qualification is address identity, not a grant."""
-    if type(value) is not str or not value.startswith("#BOT."):
-        return False
-    parts = value[5:].split(".")
-    return (len(parts) in (1, 2) and bot_identity(parts[-1])
-            and all(alias_name(part) and len(part) <= 64 for part in parts))
+from system.lib.contracts.symbol_syntax import (
+    SYSTEM_PROMPT_ROOTS, prompt_collection, system_prompt_reference, bot_root,
+)
 
 
 class Chat:

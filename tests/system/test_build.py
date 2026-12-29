@@ -4123,6 +4123,37 @@ def test_metamodule_chat_composition():
                   "Hello coder-test", "Coder selected prompt/role/history")
             check(call("get #BOT.jeeves_chat:chat").require_success().value == updated,
                   "Coder changed Jeeves history")
+            # The same BOT owner admits IAM-qualified declarations, without
+            # sharing the unqualified instance's history or model selection.
+            qualified = dict(coder, root="#BOT.tenant.coder", input="$tenant.coder:input")
+            for field in ("model_selection", "prompt_scope", "tool_scope", "mcp_scope"):
+                qualified.pop(field, None)
+            call("set #BOT.tenant.coder " + json.dumps(qualified)).require_success()
+            check(call("get #BOT.tenant.coder:chat").require_success().value == {},
+                  "Qualified BOT inherited unqualified history")
+            check(call("get $tenant.coder:model").require_success().value is None,
+                  "Qualified BOT model selector not initialized")
+            invalid_scope = dict(qualified, tool_scope="#T:tenant.coder")
+            check(call("set #BOT.tenant.coder " + json.dumps(invalid_scope)).is_failure(),
+                  "Dotted LIB scope inferred from STATE identity")
+            invalid_input = dict(qualified, input="$coder:input")
+            check(call("set #BOT.tenant.coder " + json.dumps(invalid_input)).is_failure(),
+                  "Qualified BOT admitted another instance's input")
+            qualified_turn = call('q.send {"chat":"#BOT.tenant.coder","prompt":"coder-test"}').require_success()
+            deadline = time.monotonic() + 8
+            while qualified_turn.poll() is None and time.monotonic() < deadline:
+                boot.step()
+                time.sleep(.002)
+            check(qualified_turn.poll() is not None, "Qualified BOT did not complete")
+            qualified_turn.poll().require_success()
+            check(call("get #BOT.tenant.coder:chat").require_success().value["1"]["response"] ==
+                  "Hello coder-test", "Qualified BOT did not use own history")
+            check(len(call("get #BOT.coder:chat").require_success().value) == 1,
+                  "Qualified BOT modified unqualified history")
+            call("delete #BOT.tenant.coder").require_success()
+            check(call("get #BOT.tenant.coder").is_failure(), "Qualified BOT deletion failed")
+            check(call("get #BOT.tenant.coder:chat").require_success().value["1"]["response"] ==
+                  "Hello coder-test", "Qualified BOT deletion removed history")
             # Clear one canonical owner, including a queued sharing instance.
             shared = dict(coder, root="#BOT.shared_coder", input="$shared_coder:input",
                           history="#BOT.coder:chat")
@@ -4343,6 +4374,7 @@ def test_bot_command_scope():
         def __init__(self):
             self.rows = {"#BOT.alpha": {"root": "#BOT.alpha"},
                          "#BOT.beta": {"root": "#BOT.beta"},
+                         "#BOT.tenant.alpha": {"root": "#BOT.tenant.alpha"},
                          "#BOT.alpha:chat": {"history": "operator-owned"}}
 
         def resource_identity(self, address, profile):
@@ -4390,6 +4422,16 @@ def test_bot_command_scope():
     alpha.bind_chat(context, "model:ollama:fixture", bot_execute=scope.capture("alpha", cs.execute))
     beta = context.capture_deferred("q")
     beta.bind_chat(context, "model:ollama:fixture", bot_execute=scope.capture("beta", cs.execute))
+    qualified = context.capture_deferred("q")
+    qualified.bind_chat(context, "model:ollama:fixture",
+                        bot_execute=scope.capture("tenant.alpha", cs.execute))
+    qualified.execute_bot('set #BOT.tenant.alpha:note "qualified"').require_success()
+    check(qualified.execute_bot('set #BOT.alpha:note "wrong"').is_failure(),
+          "Qualified BOT accessed unqualified peer")
+    check(alpha.execute_bot('set #BOT.tenant.alpha:note "wrong"').is_failure(),
+          "Unqualified BOT accessed qualified peer")
+    check(state.rows["#BOT.tenant.alpha:note"] == "qualified", "Qualified BOT payload lost")
+    qualified.close()
 
     alpha.execute_bot('set # {"shared":true}').require_success()
     alpha.execute_bot('set #:note "shared note"').require_success()

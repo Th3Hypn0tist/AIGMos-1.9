@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 from system.hc.cs.outcome import success
 from system.hc.cs.parser import parse_line
+from system.lib.contracts.symbol_syntax import bot_identity
 from system.library.expose.rest import Rest
 from system.library.expose.rest_http_cp import LocalRESTBinding
 
@@ -316,6 +317,8 @@ class DefinitionProjection:
     def _collection_name(mode, name):
         if type(name) is not str or len(name) > 256:
             return False
+        if mode == "chat":
+            return bot_identity(name)
         if mode == "routine":
             return ((name.startswith("&") or name.startswith("#R:"))
                     and all(routine_name(part) for part in (name[1:] if name.startswith("&") else name[3:]).split(":"))
@@ -347,9 +350,7 @@ class DefinitionProjection:
             return (name == "#" or (type(name) is str and len(name) <= 256
                     and re.fullmatch(_SEG + r"(?::" + _SEG + r")*", name) is not None
                     and all(len(part) <= 64 for part in name.split(":"))))
-        return (self._collection_name(mode, name) and not
-                (mode == "chat" and self.chat_target == "#BOT" and
-                 name.casefold() in ("system", "q", "sm")))
+        return self._collection_name(mode, name)
 
     def _collection(self, address, prefix):
         base, _, suffix = address.rpartition(":")
@@ -464,9 +465,11 @@ class DefinitionProjection:
             result = self.restricted("cat " + self._item_target(spec, name))
             if result.is_failure() and result.error.record["code"] == "STATE_MISSING":
                 if mode == "chat":
-                    return success({"alias":"default", "root":"#BOT."+name, "input":"$"+name+":input",
-                                    "role":"#ROLE:system:jeeves", "prompt_scope":"#P:"+name,
-                                    "tool_scope":"#T:"+name, "mcp_scope":"#MCP:"+name})
+                    draft = {"alias":"default", "root":"#BOT."+name, "input":"$"+name+":input",
+                             "role":"#ROLE:system:jeeves"}
+                    if "." not in name:
+                        draft.update(prompt_scope="#P:"+name, tool_scope="#T:"+name, mcp_scope="#MCP:"+name)
+                    return success(draft)
                 if mode == "role":
                     return success({"kind":"role", "protocol":"AIGMOS_ROLE_V1", "version":1,
                                     "role_id":name.split(":")[-1], "system_prompt":"You are a helpful assistant."})

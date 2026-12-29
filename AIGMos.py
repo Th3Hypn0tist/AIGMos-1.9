@@ -597,16 +597,17 @@ def local_provider_adapters(specs, supplied=None):
 
 def local_chat_row(identity, row, roles):
     """Validate a bounded instance declaration; identity is not a queue alias."""
-    from system.cm.q.chat import Chat, bot_identity
+    from system.cm.q.chat import Chat
+    from system.lib.contracts.symbol_syntax import bot_identity
     from system.cm.q.roles import _symbol
     from system.cm.q.queue import alias_name
-    if (not alias_name(identity) or len(identity) > 64 or identity.casefold() in ("system", "q")
+    if (not bot_identity(identity)
             or type(row) is not dict or not {"alias", "root", "input", "role"}.issubset(row)
             or set(row) - {"alias", "root", "input", "role", "prompt_scope",
                           "model_selection", "tool_scope", "mcp_scope", "history", "system_prompts",
                           "tools", "mcp", "prompt_collection", "routine", "stream_view"}
             or not alias_name(row["alias"])
-            or not bot_identity(identity) or row["root"] != "#BOT." + identity
+            or row["root"] != "#BOT." + identity
             or type(row["role"]) is not str or not row["role"].startswith("#ROLE:")
             or row["input"] != "$" + identity + ":input"
             or row.get("model_selection", "$" + identity + ":model") != "$" + identity + ":model"):
@@ -623,7 +624,9 @@ def local_chat_row(identity, row, roles):
             or any(type(stream_view[key]) is not bool for key in ("thinking_auto_close", "qc_auto_close"))):
         raise ValueError("Invalid chat stream presentation")
     for field, prefix in (("prompt_scope", "#P:"), ("tool_scope", "#T:"), ("mcp_scope", "#MCP:")):
-        if field in row and row[field] != prefix + identity:
+        # LIB treats dotted names as document paths in some formats. Do not
+        # derive a library authority from an IAM-qualified STATE identity.
+        if field in row and ("." in identity or row[field] != prefix + identity):
             raise ValueError("Chat scope must be instance-owned")
     role_ref = "#ROLE:" + _symbol(row["role"])[7:-5]
     pin = roles.pin(role_ref)
@@ -750,9 +753,9 @@ def local_prompt_mount(state, ref):
 
 def local_bot_identities(state):
     """Exact persisted local BOT declarations; a payload alone admits no BOT."""
-    from system.cm.q.chat import bot_identity
+    from system.lib.contracts.symbol_syntax import bot_root
     return [ref[5:] for ref in state.list_references("#BOT.")
-            if ref.startswith("#BOT.") and bot_identity(ref[5:])]
+            if bot_root(ref) and state.resource_identity(ref, "storage")[0] == "#BOT"]
 
 
 def local_chat_store(q, state, selected, defaults, roles_selected=False):
@@ -923,7 +926,7 @@ class BotCommandScope:
         self._actor = ContextVar("aigmos_bot_actor", default=None)
 
     def capture(self, identity, execute):
-        from system.cm.q.chat import bot_identity
+        from system.lib.contracts.symbol_syntax import bot_identity
         from system.hc.cs.parser import parse_line
         if not bot_identity(identity) or self._actor.get() is not None:
             raise ValueError("Invalid selected BOT actor")
@@ -1493,7 +1496,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                     if not ref.startswith(mount + "."):
                         raise ValueError("Unselected BOT address")
                     identity = ref[len(mount) + 1:]
-                    from system.cm.q.chat import bot_identity
+                    from system.lib.contracts.symbol_syntax import bot_identity
                     owner, _, leaf = identity.partition(":")
                     if not bot_identity(owner):
                         raise ValueError("Invalid local BOT identity")
@@ -1534,7 +1537,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 validators["#ROLE"] = validate_role
         def remove_chat(identity):
             """Remove exactly one human-selected declaration, never its payload."""
-            from system.cm.q.chat import bot_identity
+            from system.lib.contracts.symbol_syntax import bot_identity
             root_ref = "#BOT." + identity
             def reject(message):
                 errors.fail("Q_CONFIG", message, "Q")

@@ -11,7 +11,7 @@ connection and resource parameters stay in the selected adapter config.
 """
 
 from system.lib.adapter_registry import AdapterRegistry
-from system.lib.contracts.symbol_syntax import ENTITY_NAMESPACES
+from system.lib.contracts.symbol_syntax import ENTITY_NAMESPACES, entity_instance_parts
 
 
 def _identity(value):
@@ -147,11 +147,7 @@ class MountRegistry:
 
     @staticmethod
     def _instance_key(key):
-        # A dotted instance has one or two nonempty identity components.
-        parts = key[1:].split(":", 1)[0].split(".")
-        return (1 <= len(parts) <= 2 and all(parts)
-                and all(all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
-                            for c in part) for part in parts))
+        return bool(entity_instance_parts(key[1:].split(":", 1)[0]))
 
     def _relative(self, identity, address):
         if address == identity:

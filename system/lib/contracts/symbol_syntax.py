@@ -13,6 +13,30 @@ REFERENCE_ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ012345
 ENTITY_NAMESPACES = ("#BOT", "#MM")
 
 
+def entity_instance_parts(value):
+    """Exact one- or two-component entity identity, without a mount or leaf."""
+    if type(value) is not str:
+        return ()
+    parts = tuple(value.split("."))
+    alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
+    if not (1 <= len(parts) <= 2 and all(parts)
+            and all(all(c in alphabet for c in part) for part in parts)):
+        return ()
+    return parts
+
+
+def bot_identity(value):
+    """BOT policy on top of shared entity syntax; never an authority grant."""
+    parts = entity_instance_parts(value)
+    return (bool(parts) and all(len(part) <= 64 for part in parts)
+            and parts[-1].casefold() not in ("system", "q", "sm"))
+
+
+def bot_root(value):
+    return (type(value) is str and value.startswith("#BOT.")
+            and bot_identity(value[5:]))
+
+
 def reference_owner(address):
     """Owner selection, not mount resolution or an authorization decision."""
     if address.startswith("&"):
