@@ -1,3 +1,11 @@
+# Current continuation — implementation sequence (2026-12-29)
+
+SSOT AIGMos-1.9/coderunner. Verify HEAD. Read [P0_IMPLEMENTATION_SEQUENCE_2026-12-29.md](P0_IMPLEMENTATION_SEQUENCE_2026-12-29.md) and current [WORKLIST.md](WORKLIST.md) first; they supersede stale resolver-gap descriptions below. Source baseline 5d120a76d981a5847661d0d70471e5c52f3d40a0.
+
+Current source already implements reversible dotted #BOT/#MM key encoding, inverse projection, SQLite physical alias rejection and shared child reference helpers. Do not redo these. Phase 1 owner fixes can start; actual defects and remaining authority gates in P0 sequence. Then REST/TER resource lifetime, typed INSTALL/Expose dependency closure, initial four MetaModules symbol_editor/routine_editor/chat/studio. No autonomous testing/new dependencies/fallback/legacy/parallel backends. Preserve locked contracts and actual user-run acceptance. Prior handover retained for history, not as evidence of current unresolved mechanisms.
+
+Read additional source audits [METAMODULE_COMMAND_AUDIT_2026-12-29.md](METAMODULE_COMMAND_AUDIT_2026-12-29.md), [BOT_OWNER_EXP_AUDIT_2026-12-29.md](BOT_OWNER_EXP_AUDIT_2026-12-29.md), [INSTALL_DEPENDENCY_LOCKED_AUDIT_2026-12-29.md](INSTALL_DEPENDENCY_LOCKED_AUDIT_2026-12-29.md). Do not repeat their command inventories. 
+---
 # Active handover — 2026-12-29
 
 SSOT: Th3Hypn0tist/AIGMos-1.9 / coderunner. Evidence baseline: cb1d3ca7bc6c1312c5940717013be90644b90876. Verify actual HEAD before work. This is a documentation consolidation, not implementation completion.
