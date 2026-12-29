@@ -1,3 +1,7 @@
+# Current priority — 2026-12-29 session consolidation
+
+Read [SESSION_HANDOVER_2026-12-29.md](SESSION_HANDOVER_2026-12-29.md) first. It supersedes conflicting historical development instructions, not locked contracts. MCB-009 mandatory routine composition and all remaining gates are included there. Detailed evidence: REST_RESOURCE_ADMISSION_AUDIT.md.
+
 ## P0 — TER lifecycle, package inventory and live projection (2026-12-29)
 
 Evidence: 4653369ab2d6768d121b82841db026ad8fae2269. Source audit only.
