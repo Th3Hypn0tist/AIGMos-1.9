@@ -556,17 +556,6 @@ def onboard(root, run_view=None, run_tests=None, port_reader=None):
             boot.close()
 
 
-def selected_chat_modules(root):
-    """Explicit local package selection from the existing Expose owner."""
-    try:
-        catalog = json.loads((root / "config/exposes.json").read_text(encoding="utf-8"))
-        expose_options(catalog)
-    except (OSError, ValueError, TypeError, KeyError):
-        return ()
-    return tuple(sorted({row["site"][len("#SITE:"):] for row in catalog.get("instances", {}).values()
-                         if row.get("interactive") is True}))
-
-
 def local_q_document(root):
     """Read the explicit Q owner, without following a linked config path."""
     path = root / "config/q.json"
@@ -1450,10 +1439,8 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
     # Ordinary source closure gate before opening any selected adapter.
     # This is not a signature check or full installation/artifact validator.
     roots = (CS_VIEW_ROOTS if interactive else LOCAL_CP_ROOTS) + STATIC_CP_ROOTS + WEBENGINE_CP_ROOTS + WEB_AUTHORING_CP_ROOTS + REST_CP_ROOTS + LIB_CP_ROOTS + INSTALL_CP_ROOTS + SITE_CP_ROOTS + EDITOR_CP_ROOTS
-    # The explicit owner catalog selects local interactive packages; malformed
-    # owners still fail in the ordinary BOOT configuration loader.
-    chat_modules = selected_chat_modules(root)
-    q_selected = os.path.lexists(root / "config/q.json") or bool(chat_modules)
+    # The Q owner, not interactive SITE presentation, selects Q.
+    q_selected = os.path.lexists(root / "config/q.json")
     if q_selected:
         from system.lib.build.local_profile import Q_CP_ROOTS
         roots += Q_CP_ROOTS
@@ -1488,8 +1475,6 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
     def dependencies(config, components):
         bindings = config["state"]["bindings"]
         failure = _local_dependency_failure(root, config, {"exposes": components["exposes"]})
-        if failure is None and chat_modules and "#BOT" not in bindings:
-            failure = "Selected chat package requires #BOT; use --setup-chat"
         if failure is not None:
             raise DependencyRejected(failure)
         return True
@@ -1535,8 +1520,6 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
             _, defaults = local_owner(components["q"])
             selected = "#BOT" in config["state"]["bindings"]
             mount = "#BOT"
-            if chat_modules and not selected:
-                raise ValueError("Provision the selected BOT mount through --setup-chat")
             q.local_chat_inventory, q.local_chat_resolve, publish, chat_restore, prepare_chat = local_chat_store(
                 q, state, selected, defaults, set(role_library_bindings()).issubset(config["state"]["bindings"]))
             def save_chat(ref, value, context):
@@ -1879,6 +1862,14 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
             elif kind == "rest":
                 result[name] = rest_binding(rows[name], port)
             elif rows[name].get("interactive") is True:
+                if q is None:
+                    # Same selected SITE projection, with no chat capabilities.
+                    # Chat panels fail admission; no implicit Q or BOT is created.
+                    result[name] = make_site_projection(SOURCE_ROOT, port, errors, execute, restricted,
+                        rows[name]["site"], {}, jobs, expose_sharing(rows[name].get("sharing", {})),
+                        package_root=root).binding
+                    continue
+
                 def inventory(provider_alias):
                     adapter = q.providers.get(provider_alias)
                     installed = getattr(adapter, "installed", None)

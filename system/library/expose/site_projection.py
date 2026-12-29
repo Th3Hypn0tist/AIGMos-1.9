@@ -64,7 +64,7 @@ class SiteProjection:
             projectors[page] = {}
             for kind, panel, attrs in panels:
                 def route_id():
-                    if not self.runtime_chats:
+                    if not self.runtime_chats and self.site_identity is None:
                         return str(len(routes))
                     identity = json.dumps([page, panel, kind, attrs, self.site_identity], sort_keys=True)
                     route = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:24]
@@ -81,7 +81,11 @@ class SiteProjection:
                         ref = attrs["symbol"]
                         if not ref.startswith(("#", "$", "&")) or any(c.isspace() for c in ref):
                             raise ValueError("Invalid selected symbol")
-                        if kind == "symboleditor" and not self._symbol_writable_scope(ref):
+                        if ref in ("#", "$", "&"):
+                            # Full namespace inventory is a trusted local capability.
+                            if self.binding.declared_endpoint().get("visibility") != "local":
+                                continue
+                        elif kind == "symboleditor" and not self._symbol_writable_scope(ref):
                             raise ValueError("Unselected writable symbol scope")
                         if (ref == "#BOT:SM" and self.runtime_chats and not
                                 any(row.get("root", "").startswith("#BOT.") for row in self.chats.values())):
@@ -202,6 +206,9 @@ class SiteProjection:
             route, separator, requested = parts[0].partition(".")
             if len(parts) == 2 and route in self.routes and parts[1] in operations:
                 alias, kind = self.routes[route]
+                if (self.symbols.get(route) in ("#", "$", "&")
+                        and self.binding.declared_endpoint().get("visibility") != "local"):
+                    self.errors.fail("EXP_MISSING", "Unselected local symbol inventory", "WEBENGINE")
                 if separator:
                     if (not self.runtime_chats or route not in self.selectable_routes or alias is None or requested not in self.chats
                             or self.binding.declared_endpoint().get("visibility") not in ("local", "lan")):
@@ -476,18 +483,20 @@ class SiteProjection:
     @classmethod
     def _symbol_writable_scope(cls, root):
         # Generic data editing cannot substitute for definition/publication
-        # owners. The selected scope is exact and cannot be a bare root.
+        # owners. This predicate checks concrete targets, not namespace selectors.
         if not cls._symbol_name(root):
             return False
         head = reference_owner(root).casefold()
         if root.startswith("#"):
+            if root.casefold().startswith("#mm."):
+                return False
             return (root == "#BOT:SM" or root.startswith("#BOT:SM:")
                     or head not in ("#bot", "#chat", "#role", "#roles", "#t", "#mcp", "#p",
-                                    "#site", "#setups", "#system", "#config", "#iam", "#ac", "#r"))
+                                    "#site", "#setups", "#system", "#config", "#iam", "#ac", "#r", "#mm", "#rest"))
         if root.startswith("$"):
             return (head not in ("$q", "$sqlite", "$mem", "$studio", "$definition_editor", "$system")
                     and not head.startswith("$system."))
-        return True
+        return not root.casefold().startswith("&mm.")
 
     @classmethod
     def _symbol_writable_ref(cls, ref):
@@ -499,8 +508,10 @@ class SiteProjection:
         if type(value["present"]) is not bool:
             raise ValueError("Invalid selected symbol mutation")
         ref = value["name"]
-        if (not self._symbol_writable_scope(root) or not self._symbol_writable_ref(ref)
-                or not (ref == root or not root.startswith("&") and ref.startswith(root + ":"))):
+        namespace = root in ("#", "$", "&")
+        if (not (namespace or self._symbol_writable_scope(root)) or not self._symbol_writable_ref(ref)
+                or not (ref == root or namespace and ref.startswith(root)
+                        or not root.startswith("&") and ref.startswith(root + ":"))):
             raise ValueError("Unselected writable symbol")
         existing = self.restricted("get " + ref)
         if existing.is_failure():
@@ -553,9 +564,12 @@ class SiteProjection:
     def _symbol_read(self, alias, name, route):
         root = self.symbols[route]
         items = self._symbol_items(root)
-        if self.routes[route][1] == "symboleditor" and root.startswith("&"):
+        editor = self.routes[route][1] == "symboleditor"
+        if editor and root.startswith("&") and root != "&":
             items = [ref for ref in items if ref == root]
         if name is None:
+            if editor:
+                return success([{"name": ref, "read_only": not self._symbol_writable_ref(ref)} for ref in items])
             return success(items)
         if name not in items:
             raise ValueError("Unselected symbol")

@@ -3361,7 +3361,8 @@ def test_metamodule_chat_composition():
           "Selected export read a sibling history")
     # Same SITE projection for RW and RO; scope and optimistic snapshot are
     # checked by the backend before invoking ordinary CS publication.
-    state_values = {"#BOT:SM:note": "old", "&fixture": [1, 2, 3]}
+    state_values = {"#BOT:SM:note": "old", "#R:system:fixture": "read only",
+                    "$fixture": 9, "$system.install:modules": {}, "&fixture": [1, 2, 3]}
     symbol_writes = []
     def symbol_read(line):
         head, ref = line.split(" ", 1)
@@ -3378,7 +3379,10 @@ def test_metamodule_chat_composition():
     symbols = SiteProjection(8886, ErrorSystem(), symbol_write, symbol_read,
         lambda: (None, {"/":[("symboleditor","rw",{"symbol":"#BOT:SM"}),
                              ("symbolviewer","ro",{"symbol":"#BOT:SM"}),
-                             ("symboleditor","array",{"symbol":"&fixture"})]}),
+                             ("symboleditor","array",{"symbol":"&fixture"}),
+                             ("symboleditor","tree",{"symbol":"#"}),
+                             ("symboleditor","flat",{"symbol":"$"}),
+                             ("symboleditor","arrays",{"symbol":"&"})]}),
         lambda site, projectors, **options: projectors, {}, {})
     panel = symbols.project()["/"]
     symbol_mapping = symbols.binding._mapping
@@ -3394,6 +3398,16 @@ def test_metamodule_chat_composition():
           len(symbol_writes) == 1, "RO, stale or sibling symbol write reached CS")
     check(symbol_post("array", "save", {"name":"&fixture","value":[1,3],"expected":[1,2,3],"present":True}) == 204 and
           json.loads(symbol_writes[-1].split(" ", 2)[2]) == [1,3], "Ordered array publication")
+    check(symbols._symbol_read(None, None, panel["tree"]["route"]).value ==
+          [{"name":"#BOT:SM:note","read_only":False},{"name":"#R:system:fixture","read_only":True}],
+          "Root tree did not distinguish dedicated owner")
+    check(symbol_post("tree", "save", dict(change, name="#R:system:fixture", expected="read only")) != 204
+          and symbol_post("tree", "save", dict(change, name="$fixture", expected=9)) != 204,
+          "Root tree escaped its namespace or dedicated owner")
+    check(symbol_post("flat", "save", {"name":"$fixture","value":10,"expected":9,"present":True}) == 204
+          and symbol_writes[-1] == "set $fixture 10", "Flat namespace did not reuse native CS")
+    check(symbol_post("arrays", "save", {"name":"&fixture","value":[3,1],"expected":[1,2,3],"present":True}) == 204
+          and json.loads(symbol_writes[-1].split(" ", 2)[2]) == [3,1], "Array namespace did not reuse native CS")
     digest = "a" * 64
     alternate = "b" * 64
     other_digest = "c" * 64

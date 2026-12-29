@@ -1,0 +1,15 @@
+{
+  "module": "symbol_editor",
+  "version": 2,
+  "routines": {},
+  "prompts": [],
+  "events": {},
+  "runners": {},
+  "views": [
+    "index.tmpl",
+    "flat.tmpl",
+    "arrays.tmpl"
+  ],
+  "components": [],
+  "site": "symbol_editor"
+}
