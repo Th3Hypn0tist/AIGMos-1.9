@@ -74,6 +74,10 @@ def _root_valid(root):
     )
 
 
+class DependencyRejected(Exception):
+    """Trusted composition reports a fixed, non-sensitive admission reason."""
+
+
 class Boot:
     """One-use trusted lifecycle owner; selected synchronous AC composition.
 
@@ -90,6 +94,8 @@ class Boot:
     restore returns (trigger_defs, event_defs, runner_defs) after loading
     and validating the selected persisted definition source.
     check_dependencies is the selected composition's validation gate.
+    It may raise DependencyRejected with a safe fixed reason; otherwise
+    only exactly True admits BOOT.
     """
 
     def __init__(self, target, root, standard, required, basic_mount,
@@ -227,7 +233,11 @@ class Boot:
         binding = bindings.get(self._basic)
         if type(binding) is not dict or binding.get("adapter") != backend:
             self._fail("BOOT_BACKEND", "Basic binding does not match selected backend")
-        if self._check_dependencies(root, components) is not True:
+        try:
+            admitted = self._check_dependencies(root, components)
+        except DependencyRejected as error:
+            self._fail("BOOT_DEPENDENCY", "Composition dependency check failed: " + str(error))
+        if admitted is not True:
             self._fail("BOOT_DEPENDENCY", "Composition dependency check failed")
 
         adapters = AdapterRegistry(self._errors)

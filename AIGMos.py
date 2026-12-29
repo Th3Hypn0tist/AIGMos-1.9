@@ -21,7 +21,7 @@ import stat
 import sys
 import time
 
-from system.boot import Boot, _root_valid, _boot_script
+from system.boot import Boot, DependencyRejected, _root_valid, _boot_script
 from system.lib.contracts.errors import Error
 from system.lib.build.snapshot import Snapshot
 from system.lib.build.dependency_validator import ValidationError
@@ -194,12 +194,12 @@ def expose_options(expose, network_ip=None):
     return {name: (kinds[name], *endpoint) for name, endpoint in endpoints.items()}
 
 
-def _local_config(config, components):
-    """Reject optional configuration not owned by this explicit selection."""
+def _local_config_failure(config, components):
+    """Return one safe rejection reason; no raw configuration values."""
     if set(components) != {"exposes"} or set(config) - {"instance_name", "ip", "group",
                                     "state", "event", "runner", "input", "ac",
                                     "errors", "logging", "exp"}:
-        return False
+        return "Unselected configuration field or component"
     # Retain legacy config compatibility: identity fields are optional for
     # existing installations, explicit in every newly provisioned one.
     for field in ("instance_name", "ip", "group"):
@@ -208,19 +208,19 @@ def _local_config(config, components):
             if (type(value) is not str or not value or value != value.strip()
                     or len(value) > 128
                     or any(ord(char) < 32 or ord(char) == 127 for char in value)):
-                return False
+                return "Invalid instance identity field"
             if field == "ip":
                 try:
                     ipaddress.ip_address(value)
                 except ValueError:
-                    return False
+                    return "Invalid instance IP"
     state = config["state"]
     bindings = state["bindings"]
     from system.lib.expressions import valid_config as valid_exp
     exp = config.get("exp")
     if "exp" in config and (not valid_exp(exp) or exp["source"] != "lib"
                             or exp["path"] != "library/expressions"):
-        return False
+        return "Invalid selected EXP source"
     libraries = library_bindings()
     selected_libraries = set(bindings).intersection(libraries)
     role_libraries = role_library_bindings()
@@ -229,78 +229,91 @@ def _local_config(config, components):
     prompt_libraries = system_prompt_bindings()
     selected_prompts = set(bindings).intersection(prompt_libraries)
     libraries.update(prompt_libraries)
-    if (set(state) - {"backend", "structured", "bindings", "custom"}
-            or state.get("backend", "sqlite") != "sqlite"
-            or state.get("structured", False) != (bool({"#SETUPS", "#SITE", "#BOT", "#MM", "#REST"}.intersection(bindings)) or bool(selected_libraries))
-            or state.get("custom", [])
-            or set(bindings) - ({"$SQLITE", "$MEM", "#SETUPS", "#SITE", "#BOT", "#MM", "#REST"} | set(libraries))
-            or (selected_libraries and selected_libraries not in (set(base_library_bindings()), set(library_bindings())))
-            or (selected_roles and selected_roles != set(role_libraries))
-            or (selected_prompts and selected_prompts != set(prompt_libraries))
-            or "$SQLITE" not in bindings
-            or set(config["event"]) != {"capacity"}
-            or set(config["runner"]) - {"capacity", "modes"}
-            or config.get("input", {}) not in ({}, {"root": "$I"})
-            or config.get("ac", {}) not in ({}, {"enabled": False})):
-        return False
+    if "#CHAT" in bindings:
+        return "Retired #CHAT mount; use a freshly provisioned #BOT instance"
+    if set(state) - {"backend", "structured", "bindings", "custom"}:
+        return "Unselected STATE configuration field"
+    if state.get("backend", "sqlite") != "sqlite" or "$SQLITE" not in bindings:
+        return "Local CP requires the selected $SQLITE basic store"
+    if state.get("structured", False) != (bool({"#SETUPS", "#SITE", "#BOT", "#MM", "#REST"}.intersection(bindings)) or bool(selected_libraries)):
+        return "STATE structured flag does not match selected mounts"
+    if state.get("custom", []):
+        return "Custom mounts not selected in local CP"
+    if set(bindings) - ({"$SQLITE", "$MEM", "#SETUPS", "#SITE", "#BOT", "#MM", "#REST"} | set(libraries)):
+        return "Unselected mount in STATE bindings"
+    if selected_libraries and selected_libraries not in (set(base_library_bindings()), set(library_bindings())):
+        return "Incomplete selected System Library bindings"
+    if selected_roles and selected_roles != set(role_libraries):
+        return "Incomplete selected role library bindings"
+    if selected_prompts and selected_prompts != set(prompt_libraries):
+        return "Incomplete selected system prompt library bindings"
+    if set(config["event"]) != {"capacity"} or set(config["runner"]) - {"capacity", "modes"}:
+        return "Unselected event or runner configuration field"
+    if config.get("input", {}) not in ({}, {"root": "$I"}):
+        return "Unselected local input root"
+    if config.get("ac", {}) not in ({}, {"enabled": False}):
+        return "Unselected local AccessCore configuration"
     try:
         expose_options(components["exposes"], config.get("ip", "127.0.0.1"))
     except ValueError:
-        return False
+        return "Invalid selected Expose catalog"
     for row in components["exposes"].get("instances", {}).values():
         if row.get("type") == "rest":
-            if (exp is None or (row["mode"] == "#" and "#REST" not in bindings)
-                    or ("rest_modules" in row and not set(base_library_bindings()).issubset(bindings))):
-                return False
+            if exp is None:
+                return "REST requires selected EXP"
+            if row["mode"] == "#" and "#REST" not in bindings:
+                return "Structured REST requires the #REST mount"
+            if "rest_modules" in row and not set(base_library_bindings()).issubset(bindings):
+                return "Package REST requires the System Library"
     if "#SITE" not in bindings and any(
             row.get("site")
             for row in components["exposes"].get("instances", {}).values()):
-        return False
+        return "Selected WebEngine SITE requires the #SITE mount"
     if any(row.get("authoring") is True for row in components["exposes"].get("instances", {}).values()):
         if "#SITE" not in bindings or not set(library_bindings()).issubset(bindings):
-            return False
+            return "Selected authoring requires #SITE and the extended System Library"
     for name, binding in bindings.items():
         if type(binding) is not dict or set(binding) != {"adapter", "config"}:
-            return False
+            return "Invalid selected adapter binding"
         options = binding["config"]
         if type(options) is not dict:
-            return False
+            return "Invalid selected adapter options"
         if name in libraries:
             if binding != libraries[name]:
-                return False
+                return "Library mount does not match its selected owner binding"
         elif name == "$MEM":
             if binding["adapter"] != "mem" or options:
-                return False
+                return "Invalid selected $MEM binding"
         else:
             if binding["adapter"] != "sqlite" or set(options) != {"path"}:
-                return False
+                return "Invalid selected SQLite binding"
             path = options["path"]
             if (type(path) is not str or not path or "\x00" in path
                     or path == ":memory:" or path.startswith("file:")):
-                return False
-    return True
+                return "Invalid selected SQLite path"
+    return None
 
 
-def _local_dependencies(root, config, components):
-    if not _root_valid(config) or not _local_config(config, components):
-        return False
+def _local_dependency_failure(root, config, components):
+    if not _root_valid(config):
+        return "Invalid root configuration"
+    failure = _local_config_failure(config, components)
+    if failure is not None:
+        return failure
     bindings = config["state"]["bindings"]
+    definition_dirs = []
     for mount, spec in {**library_bindings(), **role_library_bindings(), **system_prompt_bindings()}.items():
         if mount in bindings:
             try:
-                library_directory(root, spec["config"]["directory"])
+                definition_dirs.append(library_directory(root, spec["config"]["directory"]).resolve())
             except (OSError, ValueError):
-                return False
+                return "Selected library directory missing or inadmissible: " + mount
     if "exp" in config:
         try:
-            library_directory(root, config["exp"]["path"])
+            definition_dirs.append(library_directory(root, config["exp"]["path"]).resolve())
         except (OSError, ValueError):
-            return False
+            return "Selected EXP library directory missing or inadmissible"
     protected = (root / "config").resolve()
-    definition_dirs = tuple((root / spec["config"]["directory"]).resolve()
-                            for name, spec in {**library_bindings(), **role_library_bindings(), **system_prompt_bindings()}.items() if name in bindings)
-    if "exp" in config:
-        definition_dirs += (library_directory(root, config["exp"]["path"]).resolve(),)
     sqlite_factory = RootBoundSQLiteFactory(root)
     sqlite_keys = set()
     for mount in ("$SQLITE", "#SETUPS", "#SITE", "#BOT", "#MM", "#REST"):
@@ -310,15 +323,20 @@ def _local_dependencies(root, config, components):
         if (any(path == directory or directory in path.parents for directory in definition_dirs)
                 or path == protected or protected in path.parents
                 or path in ((root / "config.json").resolve(), (root / "boot.cs").resolve())):
-            return False
+            return "SQLite binding overlaps a protected owner path: " + mount
         try:
             keys = sqlite_factory.binding_keys(bindings[mount]["config"]["path"])
         except (OSError, ValueError):
-            return False
+            return "SQLite binding path inadmissible: " + mount
         if sqlite_keys.intersection(keys):
-            return False
+            return "SQLite bindings alias the same physical store: " + mount
         sqlite_keys.update(keys)
-    return True
+    return None
+
+
+def _local_dependencies(root, config, components):
+    """Same admission result used by offline provisioning and BOOT."""
+    return _local_dependency_failure(root, config, components) is None
 
 
 def _native_test_report(execute):
@@ -1376,9 +1394,12 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
 
     def dependencies(config, components):
         bindings = config["state"]["bindings"]
-        if chat_modules and "#BOT" not in bindings:
-            return False
-        return _local_dependencies(root, config, {"exposes": components["exposes"]})
+        failure = _local_dependency_failure(root, config, {"exposes": components["exposes"]})
+        if failure is None and chat_modules and "#BOT" not in bindings:
+            failure = "Selected chat package requires #BOT; use --setup-chat"
+        if failure is not None:
+            raise DependencyRejected(failure)
+        return True
 
     def restore(state, components):
         if setup_enabled:
@@ -1902,16 +1923,18 @@ def setup_local_editors(root):
     if paths[0].parent.is_symlink() or any(path.is_symlink() for path in paths):
         raise ValueError("Linked owner configuration rejected")
     config, expose = (json.loads(path.read_text(encoding="utf-8")) for path in paths)
-    if not _local_dependencies(root, config, {"exposes": expose}):
-        raise ValueError("Invalid existing local owner configuration")
+    failure = _local_dependency_failure(root, config, {"exposes": expose})
+    if failure is not None:
+        raise ValueError("Invalid existing local owner configuration: " + failure)
     if not set(base_library_bindings()).issubset(config["state"]["bindings"]):
         raise ValueError("Install the System Library through onboarding first")
     original = json.loads(json.dumps(config))
     provision_user_libraries(root)
     config["state"]["bindings"].update(library_bindings())
     config["state"]["bindings"].update(system_prompt_bindings())
-    if not _local_dependencies(root, config, {"exposes": expose}):
-        raise ValueError("Extended definition library unavailable")
+    failure = _local_dependency_failure(root, config, {"exposes": expose})
+    if failure is not None:
+        raise ValueError("Extended definition library unavailable: " + failure)
     if config == original:
         return
     staged = None
@@ -1981,8 +2004,9 @@ def setup_local_chat(root, module, model, *, port=None, context=8192, max_tokens
     name = ">" + module
     entry = chat_expose_entry(module, expose["instances"].get(name), port)
     expose["instances"][name] = entry
-    if not _local_dependencies(root, config, {"exposes": expose}):
-        raise ValueError("Invalid selected owner configuration")
+    failure = _local_dependency_failure(root, config, {"exposes": expose})
+    if failure is not None:
+        raise ValueError("Invalid selected owner configuration: " + failure)
     if existing is not None:
         if Profiles(defaults, locality).resolve("default") != Profiles(qdoc, locality).resolve("default"):
             raise ValueError("Existing Q model/profile differs; edit the Q owner explicitly")

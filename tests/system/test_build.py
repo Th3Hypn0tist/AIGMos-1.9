@@ -304,8 +304,15 @@ def test_local_runtime_fail_closed():
               "Active AC silently bypassed")
         local_config(root, lambda config: config.update(exp={"source": "not-selected"}))
         optional = local_run(root, "")
-        check(optional.returncode != 0 and "BOOT_DEPENDENCY" in optional.stderr,
-              "Unselected configuration silently ignored")
+        check(optional.returncode != 0 and "BOOT_DEPENDENCY" in optional.stderr
+              and "Invalid selected EXP source" in optional.stderr,
+              "Unselected configuration silently ignored or cause lost")
+        local_config(root, lambda cfg: cfg["state"]["bindings"].update(
+            {"#CHAT": {"adapter": "sqlite", "config": {"path": "old-chat.sqlite"}}}))
+        retired = local_run(root, "")
+        check(retired.returncode != 0 and "BOOT_DEPENDENCY" in retired.stderr
+              and "Retired #CHAT mount" in retired.stderr,
+              "Retired mount accepted or cause lost")
         check(not (root / "state.sqlite").exists(), "Rejected boot opened storage")
 
 
@@ -398,8 +405,9 @@ def test_local_import_rejects():
         local_config(root, lambda cfg: cfg["state"]["bindings"]["#SETUPS"]
                      ["config"].update(path="state.sqlite"))
         alias = local_run(root, "")
-        check(alias.returncode != 0 and "BOOT_DEPENDENCY" in alias.stderr,
-              "Shared physical SQLite path accepted")
+        check(alias.returncode != 0 and "BOOT_DEPENDENCY" in alias.stderr
+              and "SQLite bindings alias the same physical store: #SETUPS" in alias.stderr,
+              "Shared physical SQLite path accepted or cause lost")
 
 
 def test_local_import_protected_config():
