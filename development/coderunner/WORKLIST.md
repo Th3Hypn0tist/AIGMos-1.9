@@ -1,3 +1,15 @@
+# 2026-12-29 — BOT owner and EXP continuation
+
+Evidence: [BOT_OWNER_EXP_AUDIT_2026-12-29.md](BOT_OWNER_EXP_AUDIT_2026-12-29.md); audited baseline 1bbfcb1dc1be59f535fae3e9896852ab0f20baf2. No runtime changes/tests.
+
+- [ ] Reuse existing BOT set/cp publication and exact delete owner guard. Consolidate IAM-qualified address construction/inverse and auxiliary input/model/prompt/tool scopes; preserve role pin, shared history owner, parent routine and SITE dependency guards.
+- [ ] Move instance model profile validation from WebEngine callback to existing Q owner admission; validate exact model/digest and stream capability across writes. Explicit reset distinct from fallback. Preserve Q clear/cancel/history authority; define parent cancellation and any individual turn mutation.
+- [ ] Read Q receipt directly; remove duplicate per-SiteProjection metric/job assignment, preserve real usage and stale profile checks.
+- [ ] Preserve EXP exact definition lookup and read/compute/result effect ceiling; TER predicate whitelist is separate. state.eq already exists (not CAS). Shared operation map must preserve both authorities.
+- [ ] Reuse actual routine_inventory/routine_document/routine_entities from DefinitionProjection (literal run closure, bounded, no execution); wire entity scope and common read admission, do not claim dynamic dispatch closure.
+- [ ] Reuse existing stopped-port configuration owner with CS admission; saved port applies on subsequent BOOT. Generic dependency graph at HC.EXPOSE, validated BOOT composition; replace both old application-specific authoring/interactive projections.
+- [ ] Next: locked-contract comparison and complete INSTALL dependency and operation compiler owner inventory. Keep prior P0 gates open.
+
 # 2026-12-29 — Native MetaModule command audit continuation
 
 Evidence: [METAMODULE_COMMAND_AUDIT_2026-12-29.md](METAMODULE_COMMAND_AUDIT_2026-12-29.md), source baseline f41369528c85d963dd9039afbf27e169e8b60fb9. Routine Editor, Chat and Studio native owners audited; no runtime changes/tests.
