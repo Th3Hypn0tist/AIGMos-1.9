@@ -202,6 +202,11 @@
       "kind": "library",
       "ref": "ERROR",
       "origin": "source_header"
+    },
+    {
+      "kind": "library",
+      "ref": "SYMBOL_SYNTAX",
+      "origin": "source_header"
     }
   ],
   "optional_requires": [],

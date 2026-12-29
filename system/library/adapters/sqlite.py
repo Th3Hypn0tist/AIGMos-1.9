@@ -58,6 +58,26 @@ def _reject_constant(value):
     raise ValueError("Non-finite JSON value")
 
 
+def sqlite_binding_keys(path):
+    """Side-effect-free physical ownership of the configured database file.
+
+    A canonical path catches not-yet-created files; device/inode catches
+    existing hard links. The deployment owns stable path configuration.
+    """
+    if (type(path) is not str or not path or "\x00" in path
+            or path == ":memory:" or path.startswith("file:")):
+        raise ValueError("Explicit persistent SQLite path required")
+    canonical = os.path.realpath(os.path.abspath(path))
+    keys = [("local-file-path", canonical)]
+    try:
+        info = os.stat(canonical)
+    except FileNotFoundError:
+        pass
+    else:
+        keys.append(("local-file-inode", info.st_dev, info.st_ino))
+    return tuple(keys)
+
+
 class SQLiteAdapter:
     def __init__(self, path):
         if type(path) is not str or not path or "\x00" in path:
@@ -197,6 +217,9 @@ class RootBoundSQLiteFactory:
     """
     def __init__(self, root):
         self._root = Path(root)
+
+    def binding_keys(self, path):
+        return sqlite_binding_keys(str(self._root / path))
 
     def open(self, path):
         return create_adapter(str(self._root / path))

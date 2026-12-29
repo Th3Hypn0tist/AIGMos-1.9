@@ -15,7 +15,7 @@
   },
   "source_evidence": {
     "implementation": "system/library/adapters/sqlite.py",
-    "factory_binding": "AIGMos.py#build supplies resolved deployment root to RootBoundSQLiteFactory(root).open; raw create_adapter remains unchanged",
+    "factory_binding": "AIGMos.py#build supplies resolved deployment root to RootBoundSQLiteFactory(root).open; RootBoundSQLiteFactory.binding_keys supplies the pre-open ownership claim; raw create_adapter remains unchanged",
     "communication_scope": "Local database/VFS, not a network SQL endpoint; file location and auxiliary I/O are deployment-specific and not certified by declaration."
   }
 }

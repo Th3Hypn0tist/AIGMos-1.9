@@ -75,6 +75,15 @@ class MountRegistry:
                     self._fail("MOUNT_CONFIG", "Invalid adapter binding")
                 if spec["adapter"] not in available:
                     self._fail("MOUNT_ADAPTER", "Selected adapter unavailable")
+            # All selected physical ownership claims are checked before
+            # opening any factory (including SQLite journal initialization).
+            claimed = set()
+            for identity in sorted(bindings):
+                spec = bindings[identity]
+                keys = self._adapters.binding_keys(spec["adapter"], spec["config"])
+                if claimed.intersection(keys):
+                    self._fail("MOUNT_SHARED", "Physical adapter binding overlaps another mount")
+                claimed.update(keys)
             for identity in sorted(bindings):
                 spec = bindings[identity]
                 instance = self._adapters.create_adapter(spec["adapter"], **spec["config"])

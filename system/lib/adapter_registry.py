@@ -63,10 +63,16 @@ class AdapterRegistry:
             self._fail("ADAPTER_DUPLICATE", "Adapter interface already registered")
         self._interfaces[name] = tuple(sorted(methods))
 
-    def register(self, name, factory, interfaces=("storage",)):
-        """Bind a factory to explicit profiles; never infer capabilities."""
+    def register(self, name, factory, interfaces=("storage",), binding_keys=None):
+        """Bind a factory to explicit profiles and optional pre-open ownership keys.
+
+        binding_keys(**config) is a trusted, side-effect-free factory operation.
+        Its opaque keys describe physical overlap, not logical authorization.
+        A factory without this operation supplies no physical alias evidence.
+        """
         self._ensure_unsealed()
-        if not _valid_name(name) or not callable(factory):
+        if (not _valid_name(name) or not callable(factory)
+                or (binding_keys is not None and not callable(binding_keys))):
             self._fail("ADAPTER_REGISTRATION", "Invalid adapter registration")
         if name in self._factories:
             self._fail("ADAPTER_DUPLICATE", "Adapter already registered")
@@ -77,7 +83,7 @@ class AdapterRegistry:
             self._fail("ADAPTER_REGISTRATION", "Duplicate adapter interface")
         if any(i not in self._interfaces for i in interfaces):
             self._fail("ADAPTER_INTERFACE", "Unknown adapter interface")
-        self._factories[name] = (factory, tuple(sorted(interfaces)))
+        self._factories[name] = (factory, tuple(sorted(interfaces)), binding_keys)
 
     def seal(self):
         self._sealed = True
@@ -109,6 +115,28 @@ class AdapterRegistry:
         for profile in profiles:
             methods.update(self._interfaces[profile])
         return tuple(sorted(methods))
+
+    def binding_keys(self, name, config):
+        """Resolve selected factory ownership keys before opening any mount."""
+        if not self._sealed:
+            self._fail("ADAPTER_UNSEALED", "Adapter registration is not closed")
+        self.interfaces(name)
+        identify = self._factories[name][2]
+        if identify is None:
+            return ()
+        try:
+            keys = identify(**config)
+            if (type(keys) is not tuple or not keys
+                    or any(type(key) is not tuple or not key
+                           or any(type(part) not in (str, int) for part in key)
+                           for key in keys)
+                    or len(set(keys)) != len(keys)):
+                raise ValueError("Invalid binding keys")
+            return keys
+        except Error:
+            raise
+        except Exception:
+            self._fail("ADAPTER_BINDING", "Adapter physical binding unavailable")
 
     def create_adapter(self, name, **config):
         """Create and verify a fresh adapter; no implicit mount."""

@@ -55,7 +55,7 @@
   "roots": [],
   "policies": {
     "authority": "Existing selected STATE mount and protected-config gate; trusted host supplies deployment root. No manifest grant or new confinement rule.",
-    "persistence": "One synchronous local SQLite connection per mounted instance; legacy kv table; atomic transaction for tree replacement. Explicit paths, no automatic parent directory creation.",
+    "persistence": "One synchronous local SQLite connection per mounted instance; legacy kv table; atomic transaction for tree replacement. Explicit paths, no automatic parent directory creation. Trusted factory pre-open binding keys identify canonical paths and existing file inodes before any mount is opened.",
     "target": "CP only; stdlib sqlite3 and local filesystem"
   },
   "tests": [
@@ -70,6 +70,7 @@
     "SQLITE.paths_close",
     "SQLITE.navigation",
     "SQLITE.atomic_tree_rollback",
+    "HC.STATE.sqlite_mount_aliases",
     "BUILD.manifest_real_sqlite"
   ],
   "dependency_class": "system",
@@ -79,7 +80,7 @@
       "direction": "outbound",
       "transport": "local_filesystem",
       "protocol": "SQLite local database/VFS through Python sqlite3",
-      "method": "sqlite3.connect/Connection.close/os.path.isdir",
+      "method": "sqlite3.connect/Connection.close/os.path.isdir/os.path.realpath/os.stat",
       "destination": {
         "binding_ref": "selected STATE SQLite mount factory configuration",
         "factory_parameters": [

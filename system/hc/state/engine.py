@@ -115,6 +115,16 @@ class State:
             self._fail("STATE_RESULT", "Invalid navigation result")
         return result
 
+    def _visible_children(self, address, names):
+        """A declared but unbound child must not expose parent-store rows."""
+        bound = set(self._mounts.names())
+        visible = []
+        for name in set(names):
+            selected = self._mounts.match_address(child_reference(address, name))
+            if selected is None or selected in bound:
+                visible.append(name)
+        return sorted(visible)
+
     def list_entries(self, address):
         if address in ("$", "#", "&"):
             if address == "#" and not self._structured:
@@ -133,18 +143,18 @@ class State:
                         ref = self._mounts.address_for_key(mount, key)
                         if ref is not None and ref.startswith(mount + "."):
                             names.add(ref[1:])
-                return sorted(names)
+                return self._visible_children(address, names)
             if address == "&" and self._mounts.match_address("&") == "&":
                 _, adapter, _ = self._mounts.resolve_typed("&", "navigation")
                 names.update(key for key in self._entries(adapter, "")
                              if self._mounts.address_for_key("&", key) is not None)
-                return sorted(names)
+                return self._visible_children(address, names)
             if address != "#":
                 _, adapter, _ = self._mounts.resolve_typed(self._basic, "navigation")
                 names.update(key[1:] for key in self._entries(adapter, "")
                              if key.startswith(address) and len(key) > 1
                              and self._mounts.match_address(key) is None)
-            return sorted(names)
+            return self._visible_children(address, names)
         identity, adapter, key = self._route(address, "navigation")
         result = self._entries(adapter, key)
         if address == identity and self._mounts.is_entity_namespace(identity):
@@ -159,7 +169,7 @@ class State:
         prefix = address + ":"
         children = {mount[len(prefix):].split(":", 1)[0]
                     for mount in self._mounts.names() if mount.startswith(prefix)}
-        return sorted(set(result) | children)
+        return self._visible_children(address, set(result) | children)
 
     def project_read_allowed(self, root, address, command):
         """Trusted ToolDispatch gate: no nested mount or alternate route."""

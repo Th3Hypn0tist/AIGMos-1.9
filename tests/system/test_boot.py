@@ -10,7 +10,7 @@ from system.hc.cs.command_registry import CommandRegistry
 from system.lib.contracts.errors import Error, ErrorSystem
 from system.library.adapters.mem import create_adapter as mem
 from system.library.adapters.file import create_adapter as file
-from system.library.adapters.sqlite import create_adapter as sqlite
+from system.library.adapters.sqlite import create_adapter as sqlite, sqlite_binding_keys
 from system.library.commands.basic import register
 
 
@@ -34,7 +34,7 @@ def fixture(root, backend="sqlite", target="CP", explicit=False,
     if factories is None:
         factories = {"mem": (mem, ("storage", "navigation")),
                      "file": (file, ("storage", "navigation")),
-                     "sqlite": (sqlite, ("storage", "navigation"))}
+                     "sqlite": (sqlite, ("storage", "navigation"), sqlite_binding_keys)}
     config = {"state": {"bindings": {
         "$MEM": {"adapter": backend, "config": (
             {"path": os.path.join(root, "basic.db")} if backend == "sqlite"
@@ -101,7 +101,7 @@ def test_boot_mp_selection():
 
 def test_boot_mandatory_mem():
     with tempfile.TemporaryDirectory() as root:
-        boot = fixture(root, factories={"sqlite": (sqlite, ("storage", "navigation"))})
+        boot = fixture(root, factories={"sqlite": (sqlite, ("storage", "navigation"), sqlite_binding_keys)})
         rejects(boot.start, "BOOT_MEM")
         check(boot.status() == "failed", "Missing MEM did not fail boot")
 

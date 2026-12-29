@@ -19,7 +19,7 @@ from system.lib.mount_registry import MountRegistry
 from system.lib.contracts.errors import Error, ErrorSystem
 from system.lib.contracts.logging import LogSystem
 from system.library.adapters.mem import create_adapter as mem_factory
-from system.library.adapters.sqlite import create_adapter as sqlite_factory
+from system.library.adapters.sqlite import create_adapter as sqlite_factory, sqlite_binding_keys
 
 
 def check(condition, message):
@@ -40,7 +40,8 @@ def fixture(path=None, structured=True):
     errors = ErrorSystem()
     adapters = AdapterRegistry(errors)
     adapters.register("mem", mem_factory, interfaces=("storage", "navigation"))
-    adapters.register("sqlite", sqlite_factory, interfaces=("storage", "navigation"))
+    adapters.register("sqlite", sqlite_factory, interfaces=("storage", "navigation"),
+                      binding_keys=sqlite_binding_keys)
     adapters.seal()
     mounts = MountRegistry(errors, adapters,
                            ("$MEM", "#KE:index", "#I", "#I:other", "#UNBOUND"))
@@ -340,6 +341,13 @@ def test_atomic_tree():
     try:
         state.set("#A:scope:old", 1)
         state.set("#A:scope2:keep", 2)
+        # A physical parent-store row behind an unbound mount is not visible.
+        mounts.resolve("#A").set("nested:secret", 3)
+        check(state.list_entries("#A") == ["scope", "scope2"],
+              "Navigation exposed shadowed unbound mount")
+        check("#A:nested:secret" not in state.list_references("#A"),
+              "Wildcard exposed shadowed unbound mount")
+        rejects(lambda: state.get_entry("#A:nested:secret"), "MOUNT_UNKNOWN")
         state.replace_tree("#A:scope", {"entry.json": "{}", "d:file.py": "pass"})
         check(state.list_entries("#A:scope") == ["d", "entry.json"], "Tree replacement")
         check(state.get_entry("#A:scope2:keep") == (True, 2), "Sibling deleted")
@@ -379,7 +387,8 @@ def test_state_entity_namespaces():
         adapters.register("mem", mem_factory,
                           interfaces=("storage", "navigation", "atomic_tree"))
         adapters.register("sqlite", sqlite_factory,
-                          interfaces=("storage", "navigation", "atomic_tree"))
+                          interfaces=("storage", "navigation", "atomic_tree"),
+                          binding_keys=sqlite_binding_keys)
         adapters.seal()
         mounts = MountRegistry(errors, adapters,
                                ("$MEM", "#BOT", "#BOT:locked", "#MM", "#MM2"))
@@ -418,12 +427,48 @@ def test_state_entity_namespaces():
             mounts.close()
 
 
+def test_sqlite_mount_aliases():
+    with tempfile.TemporaryDirectory() as root:
+        path = os.path.join(root, "shared.db")
+        def attempt(first, second, should_fail):
+            errors = ErrorSystem()
+            adapters = AdapterRegistry(errors)
+            adapters.register("sqlite", sqlite_factory, binding_keys=sqlite_binding_keys)
+            adapters.seal()
+            mounts = MountRegistry(errors, adapters, ("#A", "#B"))
+            bindings = {name: {"adapter": "sqlite", "config": {"path": value}}
+                        for name, value in (("#A", first), ("#B", second))}
+            try:
+                if should_fail:
+                    rejects(lambda: mounts.configure(bindings), "MOUNT_SHARED")
+                else:
+                    mounts.configure(bindings)
+                    mounts.resolve("#A").set("item", 1)
+                    check(mounts.resolve("#B").get_entry("item") == (False, None),
+                          "Independent physical stores collided")
+            finally:
+                mounts.close()
+
+        attempt(path, os.path.join(root, ".", "shared.db"), True)
+        check(not os.path.exists(path), "Alias admission opened a database")
+        instance = sqlite_factory(path)
+        instance.close()
+        hard = os.path.join(root, "hard.db")
+        os.link(path, hard)
+        attempt(path, hard, True)
+        symbolic = os.path.join(root, "link.db")
+        os.symlink(path, symbolic)
+        attempt(path, symbolic, True)
+        attempt(path, os.path.join(root, "other.db"), False)
+
+
 STATE_CASES = (
     ("HC.STATE.routes", test_state_routes),
     ("HC.STATE.entity_namespaces", test_state_entity_namespaces),
     ("HC.STATE.symbol_structure", test_state_symbol_structure),
     ("HC.STATE.atomic_tree", test_atomic_tree),
     ("HC.STATE.sqlite", test_state_sqlite),
+    ("HC.STATE.sqlite_mount_aliases", test_sqlite_mount_aliases),
     ("HC.STATE.minimal", test_state_minimal),
 )
 

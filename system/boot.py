@@ -84,7 +84,7 @@ class Boot:
     boot scripts remain blocked. persist_activation
     is a trusted narrow writer (root_path, expected_root) -> True.
 
-    factories: {name: (factory, interface_names)}; MEM always required.
+    factories: {name: (factory, interface_names[, binding_keys])}; MEM always required.
     command_setup receives private services only in trusted composition
     and returns the explicit names permitted in trigger predicates.
     restore returns (trigger_defs, event_defs, runner_defs) after loading
@@ -236,8 +236,12 @@ class Boot:
         for name in sorted(self._adapter_interfaces):
             adapters.register_interface(name, self._adapter_interfaces[name])
         for name in sorted(self._factories):
-            factory, profiles = self._factories[name]
-            adapters.register(name, factory, interfaces=profiles)
+            selection = self._factories[name]
+            if type(selection) not in (tuple, list) or len(selection) not in (2, 3):
+                self._fail("BOOT_ADAPTER", "Invalid factory selection")
+            factory, profiles = selection[:2]
+            keys = selection[2] if len(selection) == 3 else None
+            adapters.register(name, factory, interfaces=profiles, binding_keys=keys)
         if "storage" not in adapters.interfaces("mem"):
             self._fail("BOOT_MEM", "Mandatory MEM storage profile missing")
         adapters.seal()

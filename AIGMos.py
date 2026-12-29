@@ -301,7 +301,8 @@ def _local_dependencies(root, config, components):
                             for name, spec in {**library_bindings(), **role_library_bindings(), **system_prompt_bindings()}.items() if name in bindings)
     if "exp" in config:
         definition_dirs += (library_directory(root, config["exp"]["path"]).resolve(),)
-    sqlite_paths = []
+    sqlite_factory = RootBoundSQLiteFactory(root)
+    sqlite_keys = set()
     for mount in ("$SQLITE", "#SETUPS", "#SITE", "#BOT", "#MM", "#REST"):
         if mount not in bindings:
             continue
@@ -310,11 +311,13 @@ def _local_dependencies(root, config, components):
                 or path == protected or protected in path.parents
                 or path in ((root / "config.json").resolve(), (root / "boot.cs").resolve())):
             return False
-        if any(path == previous or (path.exists() and previous.exists()
-                                     and os.path.samefile(path, previous))
-               for previous in sqlite_paths):
+        try:
+            keys = sqlite_factory.binding_keys(bindings[mount]["config"]["path"])
+        except (OSError, ValueError):
             return False
-        sqlite_paths.append(path)
+        if sqlite_keys.intersection(keys):
+            return False
+        sqlite_keys.update(keys)
     return True
 
 
@@ -1783,9 +1786,11 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 return False
         owners["q"] = validate_q_owner
 
+    sqlite_factory = RootBoundSQLiteFactory(root)
     return Boot("CP", str(root), ("$SQLITE", "$MEM", "#SETUPS", "#SITE", "#BOT", "#MM", "#REST", *library_bindings(), *role_library_bindings(), *system_prompt_bindings()), (), "$SQLITE",
                 {"mem": (mem, ("storage", "navigation", "atomic_tree")),
-                 "sqlite": (RootBoundSQLiteFactory(root).open, ("storage", "navigation", "atomic_tree")),
+                 "sqlite": (sqlite_factory.open, ("storage", "navigation", "atomic_tree"),
+                            sqlite_factory.binding_keys),
                  "lib": (open_library, ("storage", "navigation"))},
                 None, restore, dependencies, contextual_command_setup=commands,
                 script_reader=scripts, expose_setup=expose_setup,
