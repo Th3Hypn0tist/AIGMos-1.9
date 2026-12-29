@@ -77,6 +77,21 @@ One owner-controlled JSON is both the REST registration source and dispatch acti
 
 Target address: `#MM.<instanceid>:operations` or `#MM.<iamid>.<instanceid>:operations`. INSTALL validates keys, CS lines, ownership and effects. GET remains restricted EXP; POST uses existing event/TER admission and dispatch. No payload-selected arbitrary CS. A resource reservation spans POST admission through terminal execution; conflicting POST returns HTTP 409 before writing. No new scheduler or automatic retry.
 
+## Module and composition boundaries (owner clarification 2026-12-29)
+
+Contract: `developer/contracts/AIGMos_1.9_Module_Composition_Boundaries_v0.1.0.json`.
+
+- MCB-001: SystemModule and UserModule provide mechanisms; MetaModule composes admitted mechanisms. MetaModule is not a fifth code dependency class. Preserve Core, System, AIGM User and User dependency classes and command/input/adapter/backend/panel primitive types.
+- MCB-002: BOT is a native system mechanism. Jeeves Chat is a MetaModule composing BOT, Q, CS controller, ChatViewer and existing STATE, TER, REST and presentation facilities; each retains its existing owner.
+- MCB-003: UserModules are separate executable extensions admitted through existing manifests, build selection and dependency rules. AIGM User and User remain distinct. MetaModules may select admitted native or extension capabilities through public interfaces; no implicit grants or private imports.
+- MCB-004: Compose first. Reuse existing mechanisms whenever possible. MetaModule owns declarative definitions, CS routines, operation selections, symbolic bindings, optional schema/relations, templates and style, not a private application runtime. Missing capabilities belong to the appropriate mechanism owner.
+- MCB-005: Native #BOT remains native. MetaModule-specific data uses shared #MM namespace. If BOT were a MetaModule it would be #MM.BOT. This example does not settle general module/instance grammar. Preserve approved #MM.<instanceid>:operations and IAM-qualified form.
+- MCB-006: One shared mount mechanism selects storage. No per-instance or IAM mounts/adapters. IAM separates processes only; AccessCore authorizes. Preserve &MM.<module>. routine prefix and shared library references. No parallel resolver or fallback.
+- MCB-007: Studio composes editor MetaModules. Export reinstallable mechanism definitions separately from user data. UserModule source development and admission are distinct workflows, not implicitly authorized by MetaModule INSTALL.
+- MCB-008: INSTALL prepares definitions only. Shared operations JSON serves REST registration and dispatch. GET uses restricted EXP; POST uses TER and resource BUSY lifecycle. No new runtime or dependency solely for composition.
+
+Audit actual owners and dependencies before removing redundant implementation paths. Continue central resolver and BUSY audit. Documentation only.
+
 ## MetaModule and Studio
 
 A MetaModule selects existing commands, owned routines, operations, symbolic bindings, panels and optional schema with relations. Presentation uses .tmpl, WebGUI and optional style overrides. It does not introduce its own backend merely to implement application behavior.

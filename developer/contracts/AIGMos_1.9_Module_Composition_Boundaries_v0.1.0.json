@@ -1,0 +1,52 @@
+{
+  "id": "AIGMOS19_MODULE_COMPOSITION_BOUNDARIES",
+  "version": "0.1.0",
+  "status": "UNLOCKED",
+  "authority": "Owner development clarifications 2026-12-29; not a locked CW contract",
+  "references": [
+    "development/DEPENDENCY_RULES.md",
+    "developer/contracts/AIGMos_1.9_Common_Module_Manifest_v0.1.2.json",
+    "developer/contracts/AIGMos_1.9_Routine_LIB_MetaModule_v0.1.0.json",
+    "developer/contracts/AIGMos_1.9_REST_Operation_Primitives_v0.1.0.json"
+  ],
+  "requirements": [
+    {
+      "id": "MCB-001",
+      "requirement": "SystemModule and UserModule provide mechanisms; MetaModule composes admitted mechanisms. MetaModule is not a fifth code dependency class. Preserve Core, System, AIGM User and User dependency classes and command/input/adapter/backend/panel primitive types."
+    },
+    {
+      "id": "MCB-002",
+      "requirement": "BOT is a native system mechanism. Jeeves Chat is a MetaModule composing BOT, Q, CS controller, ChatViewer and existing STATE, TER, REST and presentation facilities; each retains its existing owner."
+    },
+    {
+      "id": "MCB-003",
+      "requirement": "UserModules are separate executable extensions admitted through existing manifests, build selection and dependency rules. AIGM User and User remain distinct. MetaModules may select admitted native or extension capabilities through public interfaces; no implicit grants or private imports."
+    },
+    {
+      "id": "MCB-004",
+      "requirement": "Compose first. Reuse existing mechanisms whenever possible. MetaModule owns declarative definitions, CS routines, operation selections, symbolic bindings, optional schema/relations, templates and style, not a private application runtime. Missing capabilities belong to the appropriate mechanism owner."
+    },
+    {
+      "id": "MCB-005",
+      "requirement": "Native #BOT remains native. MetaModule-specific data uses shared #MM namespace. If BOT were a MetaModule it would be #MM.BOT. This example does not settle general module/instance grammar. Preserve approved #MM.<instanceid>:operations and IAM-qualified form."
+    },
+    {
+      "id": "MCB-006",
+      "requirement": "One shared mount mechanism selects storage. No per-instance or IAM mounts/adapters. IAM separates processes only; AccessCore authorizes. Preserve &MM.<module>. routine prefix and shared library references. No parallel resolver or fallback."
+    },
+    {
+      "id": "MCB-007",
+      "requirement": "Studio composes editor MetaModules. Export reinstallable mechanism definitions separately from user data. UserModule source development and admission are distinct workflows, not implicitly authorized by MetaModule INSTALL."
+    },
+    {
+      "id": "MCB-008",
+      "requirement": "INSTALL prepares definitions only. Shared operations JSON serves REST registration and dispatch. GET uses restricted EXP; POST uses TER and resource BUSY lifecycle. No new runtime or dependency solely for composition."
+    }
+  ],
+  "open": [
+    "Audit actual module owners and package definitions against these boundaries.",
+    "Reconcile central dotted namespace resolution, reversible storage keys, navigation, DWH/AC and locked contracts.",
+    "Verify existing extension admission; no new loader implied.",
+    "Owner-run acceptance only."
+  ]
+}
