@@ -371,8 +371,56 @@ def test_state_symbol_structure():
         mounts.close()
 
 
+def test_state_entity_namespaces():
+    with tempfile.TemporaryDirectory() as root:
+        errors = ErrorSystem()
+        adapters = AdapterRegistry(errors)
+        adapters.register_interface("atomic_tree", ("replace_tree",))
+        adapters.register("mem", mem_factory,
+                          interfaces=("storage", "navigation", "atomic_tree"))
+        adapters.register("sqlite", sqlite_factory,
+                          interfaces=("storage", "navigation", "atomic_tree"))
+        adapters.seal()
+        mounts = MountRegistry(errors, adapters,
+                               ("$MEM", "#BOT", "#BOT:locked", "#MM", "#MM2"))
+        mounts.configure({
+            "$MEM": {"adapter": "mem", "config": {}},
+            "#BOT": {"adapter": "mem", "config": {}},
+            "#MM": {"adapter": "sqlite", "config": {"path": os.path.join(root, "mm.db")}},
+        })
+        state = State(errors, mounts, "$MEM", True)
+        try:
+            addresses = ("#BOT:jeeves", "#BOT:.jeeves", "#BOT.jeeves",
+                         "#BOT.iam.jeeves:chat", "#MM.jeeves:operations",
+                         "#MM.iam.jeeves:operations")
+            for number, address in enumerate(addresses):
+                state.set(address, number)
+                mount, key = state.resource_identity(address, "storage")
+                check(mounts.address_for_key(mount, key) == address, "Inverse changed address")
+            for number, address in enumerate(addresses):
+                check(state.get_entry(address) == (True, number), "Entity address collision")
+            check(state.list_entries("#") == ["BOT", "BOT.iam.jeeves", "BOT.jeeves",
+                                              "MM", "MM.iam.jeeves", "MM.jeeves"],
+                  "Dotted namespace root projection")
+            check(state.list_entries("#BOT") == [".jeeves", "jeeves"],
+                  "Colon and dotted navigation conflated")
+            check(state.list_entries("#BOT.iam.jeeves") == ["chat"], "Instance navigation")
+            check(state.list_references("#MM.") == sorted(addresses[4:]),
+                  "Instance wildcard projection")
+            rejects(lambda: state.set("#BOT..jeeves", 1), "MOUNT_ADDRESS")
+            rejects(lambda: state.set("#BOT:locked:x", 1), "MOUNT_UNKNOWN")
+            rejects(lambda: state.set("#MM2.jeeves:x", 1), "MOUNT_UNKNOWN")
+            rejects(lambda: state.replace_tree("#MM", {"x": 1}), "STATE_TREE")
+            state.replace_tree("#MM.jeeves", {"operations": {"save": "ok"}})
+            check(state.get_entry("#MM.iam.jeeves:operations") == (True, 5),
+                  "Tree replacement crossed instance boundary")
+        finally:
+            mounts.close()
+
+
 STATE_CASES = (
     ("HC.STATE.routes", test_state_routes),
+    ("HC.STATE.entity_namespaces", test_state_entity_namespaces),
     ("HC.STATE.symbol_structure", test_state_symbol_structure),
     ("HC.STATE.atomic_tree", test_atomic_tree),
     ("HC.STATE.sqlite", test_state_sqlite),

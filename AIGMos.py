@@ -231,9 +231,9 @@ def _local_config(config, components):
     libraries.update(prompt_libraries)
     if (set(state) - {"backend", "structured", "bindings", "custom"}
             or state.get("backend", "sqlite") != "sqlite"
-            or state.get("structured", False) != (bool({"#SETUPS", "#SITE", "#CHAT", "#BOT", "#REST"}.intersection(bindings)) or bool(selected_libraries))
+            or state.get("structured", False) != (bool({"#SETUPS", "#SITE", "#CHAT", "#BOT", "#MM", "#REST"}.intersection(bindings)) or bool(selected_libraries))
             or state.get("custom", [])
-            or set(bindings) - ({"$SQLITE", "$MEM", "#SETUPS", "#SITE", "#CHAT", "#BOT", "#REST"} | set(libraries))
+            or set(bindings) - ({"$SQLITE", "$MEM", "#SETUPS", "#SITE", "#CHAT", "#BOT", "#MM", "#REST"} | set(libraries))
             or (selected_libraries and selected_libraries not in (set(base_library_bindings()), set(library_bindings())))
             or (selected_roles and selected_roles != set(role_libraries))
             or (selected_prompts and selected_prompts != set(prompt_libraries))
@@ -302,7 +302,7 @@ def _local_dependencies(root, config, components):
     if "exp" in config:
         definition_dirs += (library_directory(root, config["exp"]["path"]).resolve(),)
     sqlite_paths = []
-    for mount in ("$SQLITE", "#SETUPS", "#SITE", "#CHAT", "#BOT", "#REST"):
+    for mount in ("$SQLITE", "#SETUPS", "#SITE", "#CHAT", "#BOT", "#MM", "#REST"):
         if mount not in bindings:
             continue
         path = (root / bindings[mount]["config"]["path"]).resolve()
@@ -1852,7 +1852,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 return False
         owners["q"] = validate_q_owner
 
-    return Boot("CP", str(root), ("$SQLITE", "$MEM", "#SETUPS", "#SITE", "#BOT", "#REST", *library_bindings(), *role_library_bindings(), *system_prompt_bindings()), (), "$SQLITE",
+    return Boot("CP", str(root), ("$SQLITE", "$MEM", "#SETUPS", "#SITE", "#BOT", "#MM", "#REST", *library_bindings(), *role_library_bindings(), *system_prompt_bindings()), (), "$SQLITE",
                 {"mem": (mem, ("storage", "navigation", "atomic_tree")),
                  "sqlite": (RootBoundSQLiteFactory(root).open, ("storage", "navigation", "atomic_tree")),
                  "lib": (open_library, ("storage", "navigation"))},
@@ -2217,6 +2217,7 @@ def setup_local_chat(root, module, model, *, port=None, context=8192, max_tokens
         raise ValueError("Stop runtime and run --migrate-chat-storage before chat setup")
     config["state"]["bindings"].setdefault("#SITE", {"adapter": "sqlite", "config": {"path": "site.sqlite"}})
     config["state"]["bindings"].setdefault("#BOT", {"adapter": "sqlite", "config": {"path": "bot.sqlite"}})
+    config["state"]["bindings"].setdefault("#MM", {"adapter": "sqlite", "config": {"path": "mm.sqlite"}})
     provision_user_libraries(root)
     for mount, spec in {**role_library_bindings(), **system_prompt_bindings()}.items():
         config["state"]["bindings"].setdefault(mount, spec)

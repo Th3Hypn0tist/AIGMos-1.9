@@ -13,6 +13,10 @@ connection and resource parameters stay in the selected adapter config.
 from system.lib.adapter_registry import AdapterRegistry
 
 
+# Dots in other mounts (including LIB filenames) remain literal.
+_ENTITY_MOUNTS = ("#BOT", "#MM")
+
+
 def _identity(value):
     return (type(value) is str and bool(value)
             and not any(c.isspace() or c == "\x00" for c in value))
@@ -129,6 +133,60 @@ class MountRegistry:
         """Exact identity lookup, private to STATE/BOOT."""
         return self._entry(identity)[1]
 
+    @staticmethod
+    def _boundary(identity, address):
+        return (address == identity or address.startswith(identity + ":")
+                or (identity == "&" and address.startswith("&"))
+                or (identity in _ENTITY_MOUNTS and address.startswith(identity + ".")))
+
+    @staticmethod
+    def _instance_key(key):
+        # A dotted instance has one or two nonempty identity components.
+        parts = key[1:].split(":", 1)[0].split(".")
+        return (1 <= len(parts) <= 2 and all(parts)
+                and all(all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
+                            for c in part) for part in parts))
+
+    def _relative(self, identity, address):
+        if address == identity:
+            return ""
+        if identity in _ENTITY_MOUNTS and address.startswith(identity + "."):
+            key = address[len(identity):]
+            if not self._instance_key(key):
+                self._fail("MOUNT_ADDRESS", "Invalid dotted instance")
+            return key
+        key = address[len(identity) + (0 if identity == "&" else 1):]
+        if not key:
+            self._fail("MOUNT_ADDRESS", "Empty address after mount separator")
+        # A colon-addressed first segment starting with a dot is escaped.
+        # This leaves ordinary owner keys intact and makes the split injective.
+        if identity in _ENTITY_MOUNTS and key.startswith("."):
+            key = "." + key
+        return key
+
+    def address_for_key(self, identity, key):
+        """Inverse of the mount split; None for shadowed or invalid keys."""
+        self._entry(identity)
+        if type(key) is not str:
+            return None
+        if not key:
+            return identity
+        if identity in _ENTITY_MOUNTS and key.startswith("."):
+            if key.startswith(".."):
+                address = identity + ":" + key[1:]
+            elif self._instance_key(key):
+                address = identity + key
+            else:
+                return None
+        else:
+            address = identity + ("" if identity == "&" else ":") + key
+        if not _identity(address) or self.match_address(address) != identity:
+            return None
+        return address if self._relative(identity, address) == key else None
+
+    def is_entity_namespace(self, address):
+        return address in _ENTITY_MOUNTS
+
     def match_address(self, address):
         """Return longest declared mount identity, even when unbound.
 
@@ -141,8 +199,7 @@ class MountRegistry:
             self._fail("MOUNT_ADDRESS", "Invalid logical address")
         selected = None
         for identity in self._known:
-            if (address == identity or address.startswith(identity + ":")
-                    or (identity == "&" and address.startswith("&"))):
+            if self._boundary(identity, address):
                 if selected is None or len(identity) > len(selected):
                     selected = identity
         return selected
@@ -152,8 +209,8 @@ class MountRegistry:
         self._active()
         if not _identity(address):
             self._fail("MOUNT_ADDRESS", "Invalid logical address")
-        return any(identity != address and (identity.startswith(address + ":")
-                   or (address == "&" and identity.startswith("&"))) for identity in self._known)
+        return any(identity != address and self._boundary(address, identity)
+                   for identity in self._known)
 
     def resolve_address(self, address):
         """Return (mount identity, adapter instance, remaining address).
@@ -161,11 +218,12 @@ class MountRegistry:
         Example: #mount:point:item selects #mount:point with remainder
         item. Its adapter config can bind a PostgreSQL host, port,
         database and table. Physical addressing belongs to the adapter.
-        Exact and colon-boundary prefix matches; the declared bare & root
+        Exact and colon-boundary prefix matches, plus declared entity namespaces;
+        the bare & root
         selects its extensionless routine key directly. Longest wins.
         An unbound more-specific mount never falls back to a parent.
-        Preserve the suffix exactly, without case folding, integer
-        conversion or StructureTree interpretation. Only the exact mount
+        Preserve ordinary suffixes exactly; entity namespace keys retain the
+        dot/colon distinction through the reversible leading-dot encoding. Only the exact mount
         identity denotes its root; an extra separator with no suffix is
         rejected to keep the address split reversible.
         """
@@ -173,10 +231,7 @@ class MountRegistry:
         if selected is None:
             self._fail("MOUNT_UNKNOWN", "No matching mount")
         instance = self.resolve(selected)
-        remainder = "" if address == selected else address[len(selected) + (0 if selected == "&" else 1):]
-        if address != selected and not remainder:
-            self._fail("MOUNT_ADDRESS", "Empty address after mount separator")
-        return selected, instance, remainder
+        return selected, instance, self._relative(selected, address)
 
     def resolve_typed(self, address, required_interface, required_adapter=None):
         """Resolve a logical address against explicit interface requirements.

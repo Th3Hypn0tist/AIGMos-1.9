@@ -105,24 +105,7 @@ class State:
         _, adapter, key = self._key(address)
         self._call(adapter.delete, key)
 
-    def list_entries(self, address):
-        if address in ("$", "#", "&"):
-            if address == "#" and not self._structured:
-                self._fail("STATE_STRUCTURE", "Structured facility not selected")
-            names = {mount[1:].split(":", 1)[0] for mount in self._mounts.names()
-                     if mount.startswith(address) and len(mount) > 1}
-            if address == "&" and self._mounts.match_address("&") == "&":
-                _, adapter, _ = self._mounts.resolve_typed("&", "navigation")
-                names.update(key for key in self._call(adapter.list_entries, "")
-                             if self._mounts.match_address("&" + key) == "&")
-                return sorted(names)
-            if address != "#":
-                _, adapter, _ = self._mounts.resolve_typed(self._basic, "navigation")
-                names.update(key[1:] for key in self._call(adapter.list_entries, "")
-                             if key.startswith(address) and len(key) > 1
-                             and self._mounts.match_address(key) is None)
-            return sorted(names)
-        _, adapter, key = self._route(address, "navigation")
+    def _entries(self, adapter, key):
         result = self._call(adapter.list_entries, key)
         if (type(result) is not list
                 or any(type(item) is not str or not item or ":" in item
@@ -130,6 +113,47 @@ class State:
                        for item in result)
                 or result != sorted(set(result))):
             self._fail("STATE_RESULT", "Invalid navigation result")
+        return result
+
+    def list_entries(self, address):
+        if address in ("$", "#", "&"):
+            if address == "#" and not self._structured:
+                self._fail("STATE_STRUCTURE", "Structured facility not selected")
+            names = {mount[1:].split(":", 1)[0] for mount in self._mounts.names()
+                     if mount.startswith(address) and len(mount) > 1}
+            if address == "#":
+                # Dotted instances are first-level logical references, not
+                # colon children of the shared physical mount.
+                for mount in self._mounts.names():
+                    if (not self._mounts.is_entity_namespace(mount)
+                            or "navigation" not in self._mounts.interfaces(mount)):
+                        continue
+                    adapter = self._mounts.resolve(mount)
+                    for key in self._entries(adapter, ""):
+                        ref = self._mounts.address_for_key(mount, key)
+                        if ref is not None and ref.startswith(mount + "."):
+                            names.add(ref[1:])
+                return sorted(names)
+            if address == "&" and self._mounts.match_address("&") == "&":
+                _, adapter, _ = self._mounts.resolve_typed("&", "navigation")
+                names.update(key for key in self._entries(adapter, "")
+                             if self._mounts.address_for_key("&", key) is not None)
+                return sorted(names)
+            if address != "#":
+                _, adapter, _ = self._mounts.resolve_typed(self._basic, "navigation")
+                names.update(key[1:] for key in self._entries(adapter, "")
+                             if key.startswith(address) and len(key) > 1
+                             and self._mounts.match_address(key) is None)
+            return sorted(names)
+        identity, adapter, key = self._route(address, "navigation")
+        result = self._entries(adapter, key)
+        if address == identity and self._mounts.is_entity_namespace(identity):
+            # Decode physical root entries; dotted instances are exposed
+            # through the bare # root instead of as fictitious colon children.
+            prefix = address + ":"
+            refs = (self._mounts.address_for_key(identity, item) for item in result)
+            result = [ref[len(prefix):] for ref in refs
+                      if ref is not None and ref.startswith(prefix)]
         # Logical children include separately mounted resources, not just
         # entries of the selected physical adapter. DWH/AC still filter each.
         prefix = address + ":"
@@ -163,20 +187,18 @@ class State:
             if "navigation" not in self._mounts.interfaces(mount):
                 continue
             basic = mount == self._basic
-            if not basic and not (mount.startswith(prefix) or prefix.startswith(mount + ":")
-                                  or (mount == "&" and prefix.startswith("&"))
-                                  or prefix == mount):
+            if not basic and not (mount.startswith(prefix) or prefix.startswith(mount)):
                 continue
             adapter = self._mounts.resolve(mount)
             # Only adapters with the existing explicit enumeration operation.
             if not callable(getattr(adapter, "list_symbols", None)):
                 continue
             for key in self._call(adapter.list_symbols):
-                candidates = [mount + ("" if mount == "&" else ":") + key]
+                candidates = [self._mounts.address_for_key(mount, key)]
                 if basic and key.startswith(("$", "&")):
                     candidates.append(key)
                 for ref in candidates:
-                    if not ref.startswith(prefix):
+                    if ref is None or not ref.startswith(prefix):
                         continue
                     try:
                         self._address(ref)
@@ -197,8 +219,9 @@ class State:
         self._address(address)
         if not address.startswith("#") or type(entries) is not dict or not entries:
             self._fail("STATE_TREE", "Invalid tree replacement")
-        if self._mounts.has_descendant_mount(address):
-            self._fail("STATE_TREE", "Tree crosses a declared mount boundary")
+        if (self._mounts.has_descendant_mount(address)
+                or self._mounts.is_entity_namespace(address)):
+            self._fail("STATE_TREE", "Tree crosses a declared or shared mount boundary")
         identity, adapter, prefix = self._route(address, "atomic_tree")
         rows = {}
         for relative, value in entries.items():
