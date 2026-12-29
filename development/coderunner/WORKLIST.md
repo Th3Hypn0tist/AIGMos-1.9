@@ -1,3 +1,36 @@
+# 2026-12-29 — MetaModule clean rebuild (owner decisions)
+
+This section supersedes earlier MetaModule composition plans where they conflict; locked contracts remain authoritative. Reset the current MetaModule layer and rebuild from existing mechanisms, not parallel backends. Audit dependencies before removing old packages, routes, bindings and setup paths. Fresh development instance is acceptable; no legacy compatibility or autonomous testing.
+
+## INSTALL
+- Canonical syntax: `install module foo` selects UserModule; `install metamodule chat`, `install metamodule studio` select MetaModule. Remove untyped legacy syntax.
+- MetaModule installation resolves declared transitive SystemModule, UserModule and MetaModule dependencies, validates canonical dependency rules, installs missing dependencies in dependency order, reuses installed dependencies. One resolver; BOOT retains activation ownership. Audit exact SystemModule provisioning/activation boundary.
+- Installing definitions, consuming a composition and starting Expose services are separate actions.
+
+## Initial packages
+- Rebuild chat, routine_editor and studio first. Rename jeeves_chat to chat without compatibility alias; Jeeves is one selectable role, not an application. Chat owns reusable chat projection and routine composition, role/model selection and context/status projections.
+- Studio composes Chat and Routine Editor; ultimately composes the available development editors. Layout Editor allows placement and binding of ChatViewer, CS and other projections through .tmpl. No duplicate chat backend.
+- Routine Editor is a reusable MetaModule for any module with routine-defined functionality, including REST-bound operations. Its resource binding selects the actual & array; use shared symbol navigation, editing, validation, execution and trace mechanisms. No mandatory Studio dependency.
+- A separate editor/test copy is ordinary symbol copy and rebinding, e.g. cp &MM.chat.send &MM.chat.send_test. No editor-specific version store or synchronization. Copying a routine does not isolate its side effects; resource bindings and authorization still apply.
+- Initial acceptance target: install metamodule studio installs its full dependency closure; chat can also be installed independently.
+
+## Expose and WebEngine
+- A MetaModule may declare zero, one or multiple Expose instances and service dependencies. Studio and public projection use separate Expose instances; Studio REST and public REST select their own operations. No need to start standalone Chat WebEngine merely to consume Chat in Studio.
+- Each WebEngine selects a #SITE root/subtree. Breadcrumbs and expandable #SITE hierarchy are fixed WebEngine navigation, derived from the actual symbol tree, relative to selected root. Content layout is .tmpl composition.
+- Public projection may be interactive; interactivity is distinct from definition editing. Do not select Studio editing mechanisms or unrestricted CS ingress in public Expose. Enforce server-side root and mechanism boundaries including transitive routine effects; hiding UI is insufficient. Shared data and LTP, no publication copy or second engine.
+- HC.EXPOSE resolves declared service dependencies on start (e.g. selected REST before WebEngine), using one generic mechanism. Audit cycles, failures, shared dependencies and stop/restart ownership before locking exact lifecycle semantics. Proposed: retain shared services while another active consumer needs them.
+- No new dependencies, redundant mechanisms, fallback or autonomous tests.
+
+## Work gates (open)
+1. Audit current package/installer/registry/BOOT/Expose/REST/WebEngine dependencies and locked contracts; identify reusable mechanisms and obsolete composition code before deletion.
+2. Implement typed INSTALL and validated transitive dependency resolution; remove obsolete setup paths only after equivalent provisioning exists.
+3. Implement generic Expose dependency lifecycle and per-instance mechanism selection; verify public ingress cannot reach development operations indirectly.
+4. Consolidate fixed SITE navigation and root-scoped projection; reuse existing .tmpl and STATE mechanisms.
+5. Rebuild Chat, Routine Editor and Studio in that order; bind existing mechanisms and routines, no application-specific backend.
+6. Update manifests, documentation and regression fixtures; owner runs acceptance on fresh instance. Back up complete changed MetaModule definitions with exact source provenance to the MetaModule backup repository.
+
+Names/granularity of individual UI projections and exact service declaration schema remain design/audit items, not locked interfaces. No implementation or tests performed by this documentation update.
+
 ## P0 — Historical primitive semantics traced (2026-12-29)
 
 [CS_CRITICAL_PRIMITIVES_AUDIT.md — follow-up](CS_CRITICAL_PRIMITIVES_AUDIT.md#follow-up--historical-runtime-typed-computation-and-map-semantics), evidence HEAD 784c30509d4b2e6c5adac570c30172db143a97c0, audit commit 721e59d6a5100a20b2a8c3e3ea6b998770c94fab. Archive new(4).zip inspected. This supersedes historical assumptions immediately below: loop initially RUN and repeats; cycle initially WAIT and waits again after each full round; autostart=0 is not initial stopped status. Historical # cycle calls undefined _call_first (no definition/import in archive system source), so do not port. Extend selected BOOT/TER mode and existing validated snapshots/scheduler/PendingOutcome; settle $/# expansion and lifecycle/BUSY scope, no new worker or persistence mirror, no INSTALL start. EXP typed slots substitute private symbol addresses; old authored resource handler can persist arbitrary side effects, unsafe for restricted GET. Retain CS/EXP owner boundary, define invocation-local typed args/scratch/result and explicit owner-authorized atomic publication (exact value vs subtree, null/empty, mount/DWH ownership), no second parser/table engine. Math computation returned typed result to old parser for state write, use existing typed Outcome/selected publisher. Maps are one read projection over canonical segment-scoped typed branch/leaf inventory; do not copy old null-as-absent, dict-as-directory, name trimming or nondeterministic sort. Historical comparison tasks now closed for these six commands, implementation decisions/gaps remain open. Next: source-level import/export/code/json/list/table/file, move/rename, binding/trigger comparison and selected registration coverage. No runtime edits/tests, locked contracts unchanged. ONESHOT_READY = FALSE.
