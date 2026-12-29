@@ -49,9 +49,15 @@ def _source(value, kind, module):
             _owned(value, "#" + kind + ":" + module + ":"))
 
 
-def _routine_source(source, module, version):
-    return (_source(source, "R", module) or
-            (version == 2 and type(source) is str and _NATIVE_ROUTINE.fullmatch(source) is not None))
+def _routine_source(source):
+    return (_owned(source, "&system:") or
+            (type(source) is str and _NATIVE_ROUTINE.fullmatch(source) is not None))
+
+
+def _routine_target(module, target):
+    prefix = "&MM." + module + "."
+    return (type(target) is str and target.startswith(prefix)
+            and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)*", target[len(prefix):]) is not None)
 
 
 def _expression_target(module, target):
@@ -98,7 +104,7 @@ def _plan(module, value):
             type(runners) is not dict or len(runners) > 256):
         raise InstallDefinitionError("Invalid module definition collection")
     prefix = module + ":"
-    if (any(not _owned(target, "&" + prefix) or not _routine_source(source, module, version)
+    if (any(not _routine_target(module, target) or not _routine_source(source)
             for target, source in routines.items()) or
             any(not _source(source, "P", module) for source in prompts) or
             len(set(prompts)) != len(prompts) or
@@ -526,6 +532,8 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *,
                     found, routine = state.get_entry(source)
                     if not found or type(routine) is not list:
                         raise InstallDefinitionError("Missing routine library definition")
+                    ter.validate_routine(routine)
+                    routine = ["run " + source]
                 ter.validate_routine(routine)
                 found, existing = state.get_entry(target)
                 if found and existing != routine:

@@ -82,9 +82,8 @@ def base_library_bindings():
     """Definition-library addresses; these are not TER runner admissions."""
     return {
         "&": {"adapter": "lib", "config": {"directory": "library/routines", "mode": "RW", "suffix": ".cs"}},
-        "#R:system": {"adapter": "lib", "config": {"directory": "system/library/routines", "mode": "R"}},
+        "&system": {"adapter": "lib", "config": {"directory": "system/library/routines", "mode": "R", "suffix": ".cs"}},
         "#P:system": {"adapter": "lib", "config": {"directory": "system/library/prompts", "mode": "R", "value_type": "text"}},
-        "#R": {"adapter": "lib", "config": {"directory": "library/routines", "mode": "RW"}},
         "#P": {"adapter": "lib", "config": {"directory": "library/prompts", "mode": "RW", "value_type": "text"}},
     }
 

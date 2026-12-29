@@ -36,7 +36,7 @@ and cannot be used with AC enabled. No separate process is required.
 The `roles/jeeves.role` file is the exact portable provisioning copy of the
 shared System Library role; the chat selects the library reference, not a
 second role identity. `routines/chat.cs` is the package-owned one-command-per-line routine source.
-`install jeeves_chat` publishes `&jeeves_chat:chat` and binds the runner and event
+`install jeeves_chat` publishes `&MM.jeeves_chat.chat` and binds the runner and event
 `jeeves_chat:chat`. An explicit reinstall upgrades the former view-only record
 without replacing its SITE or chat history. To exercise the runner from CS, set
 `$jeeves_chat:input`, run `run.start jeeves_chat:chat`, then

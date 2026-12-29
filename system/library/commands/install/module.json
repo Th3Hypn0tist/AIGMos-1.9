@@ -26,7 +26,7 @@
   "policies": {
     "authority": "Selected ordinary local CP operator; no AC or remote registration; no permission inferred from module data.",
     "registration": "AIGMos.py#build registers only with selected definition-library mounts.",
-    "owned_state": "Existing STATE for installed & arrays and module records with .tmpl snapshots; existing selected EXP LIB adapter for owned expression definitions; existing TER for routine and event publication. No separate runtime registry."
+    "owned_state": "Native LIB-backed STATE & arrays and module records with .tmpl snapshots; existing selected EXP LIB adapter for owned expression definitions; existing TER for routine and event publication. No separate runtime registry."
   },
   "tests": [
     "METAMODULE.install",

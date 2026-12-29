@@ -4,8 +4,9 @@
   "projection": "WebEngine",
   "ownership": {
     "routines": [
-      "routines/coder.json",
-      "routines/coderunner.json"
+      "routines/routine.save.cs",
+      "routines/prompt.save.cs",
+      "routines/jeeves.chat.cs"
     ],
     "prompts": [
       "prompts/coder_prompt.json",
@@ -27,24 +28,24 @@
       "view": "views/routine.tmpl",
       "event": "coder:routine.save",
       "runner": "coder:routine.save",
-      "routine": "&coder:routine.save",
-      "source": "#R:system:coder.routine.save",
+      "routine": "&MM.coder.routine.save",
+      "source": "routines/routine.save.cs",
       "draft": "$coder:routine:draft",
-      "destination": "#R:coder.draft"
+      "destination": "&MM.coder.draft"
     },
     {
       "view": "views/prompt.tmpl",
       "event": "coder:prompt.save",
       "runner": "coder:prompt.save",
-      "routine": "&coder:prompt.save",
-      "source": "#R:system:coder.prompt.save",
+      "routine": "&MM.coder.prompt.save",
+      "source": "routines/prompt.save.cs",
       "draft": "$coder:prompt:draft",
       "destination": "#P:coder.draft"
     }
   ],
   "shared": {
     "execution": "existing CS and TER",
-    "save_primitive": "state.copy",
+    "save_primitive": "cp",
     "projection": "existing WebEngine",
     "policy": "Reuse existing primitives; do not introduce editor-specific runtime or duplicate shared definitions."
   },
@@ -62,10 +63,8 @@
     "authority": "No implicit grants or publication."
   },
   "pending": [
-    "Resolve legacy coderunner.json #REST, #CODERUNNER and &R references against current CS inventory before admission.",
     "Resolve package-owned symbolic memory and chat bindings.",
-    "Consolidate save routines with other editors only after verifying equivalent validation and authority boundaries.",
-    "Resolve package-owned installation versus System Library bootstrap copies."
+    "Consolidate save routines with other editors only after verifying equivalent validation and authority boundaries."
   ],
   "jeeves": {
     "role": "roles/jeeves.role",
@@ -73,7 +72,6 @@
     "chat_alias": "jeeves",
     "history": "$Q:coder:jeeves:ch",
     "routine_source": "routines/jeeves.chat.cs",
-    "current_adapter_source": "routines/jeeves.json",
     "event": "coderunner:jeeves:chat",
     "runner": "coderunner:jeeves:chat",
     "tools": [],

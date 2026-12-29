@@ -2,8 +2,8 @@
   "module": "expose",
   "version": 2,
   "routines": {
-    "&expose:start": "routines/start.cs",
-    "&expose:stop": "routines/stop.cs"
+    "&MM.expose.start": "routines/start.cs",
+    "&MM.expose.stop": "routines/stop.cs"
   },
   "prompts": [],
   "events": {
@@ -11,8 +11,8 @@
     "expose:stop": "expose:stop"
   },
   "runners": {
-    "expose:start": "&expose:start",
-    "expose:stop": "&expose:stop"
+    "expose:start": "&MM.expose.start",
+    "expose:stop": "&MM.expose.stop"
   },
   "views": [
     "index.tmpl"

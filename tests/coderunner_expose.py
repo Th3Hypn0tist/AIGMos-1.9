@@ -180,9 +180,9 @@ def main():
                 assert boot.execute("run.validate "+row["routine"],token).require_success().value==3
             assert boot.execute("set "+PROMPT_DRAFT+" []",token).is_failure()
             assert boot.execute("get "+PROMPT_DRAFT,token).require_success().value==""
-            assert boot.execute("state.copy #REST:editor:draft &R:other.draft",token).is_failure()
-            assert boot.execute("state.copy #REST:unknown &R:coder.draft",token).is_failure()
-            assert boot.execute("state.copy #REST:editor:draft &R:coder.draft","wrong-token").is_failure()
+            assert boot.execute("state.copy #REST:editor:draft &MM.other.draft",token).is_failure()
+            assert boot.execute("state.copy #REST:unknown &MM.coder.draft",token).is_failure()
+            assert boot.execute("state.copy #REST:editor:draft &MM.coder.draft","wrong-token").is_failure()
             # Deliberately granted in the test installation: LIB R must still deny.
             assert boot.execute("set "+ROUTINE+" []",token).is_failure()
             for name in SELECTIONS:
@@ -191,7 +191,7 @@ def main():
             boot.execute("set "+DRAFT+" "+json.dumps(draft),token).require_success()
             assert boot.execute("get "+DRAFT,token).require_success().value==draft
             assert boot.execute("run.validate "+DRAFT,"wrong-token").is_failure()
-            assert boot.execute("run.validate &R:other.draft",token).is_failure()
+            assert boot.execute("run.validate &MM.other.draft",token).is_failure()
             assert boot.execute("run.validate "+DRAFT,token).require_success().value==1
             boot.execute("set "+DRAFT+' ["missing.provider"]',token).require_success()
             assert boot.execute("run.validate "+DRAFT,token).is_failure()

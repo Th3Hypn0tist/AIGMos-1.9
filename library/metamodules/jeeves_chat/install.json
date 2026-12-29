@@ -2,14 +2,14 @@
   "module": "jeeves_chat",
   "version": 2,
   "routines": {
-    "&jeeves_chat:chat": "routines/chat.cs"
+    "&MM.jeeves_chat.chat": "routines/chat.cs"
   },
   "prompts": [],
   "events": {
     "jeeves_chat:chat": "jeeves_chat:chat"
   },
   "runners": {
-    "jeeves_chat:chat": "&jeeves_chat:chat"
+    "jeeves_chat:chat": "&MM.jeeves_chat.chat"
   },
   "views": [
     "index.tmpl",

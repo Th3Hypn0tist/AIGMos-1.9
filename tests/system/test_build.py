@@ -1214,9 +1214,9 @@ def test_metamodule_rest_bindings():
         result_source.write_text("get $rest_demo:result\n", encoding="utf-8")
         echo_source = package / "expressions/echo.cs"
         echo_source.write_text("get #REST:rest_demo:apply\n", encoding="utf-8")
-        full = dict(plan, routines={"&rest_demo:apply": "routines/apply.cs"},
+        full = dict(plan, routines={"&MM.rest_demo.apply": "routines/apply.cs"},
             events={"rest_demo:apply": "rest_demo:apply"},
-            runners={"rest_demo:apply": "&rest_demo:apply"},
+            runners={"rest_demo:apply": "&MM.rest_demo.apply"},
             expressions={"?REST:rest_demo:result": "expressions/result.cs",
                          "?REST:rest_demo:apply": "expressions/echo.cs"},
             rest_events={"/rest/rest_demo/apply": "rest_demo:apply"})
@@ -1232,7 +1232,7 @@ def test_metamodule_rest_bindings():
             result_source.write_text("set $rest_demo:result 0\n", encoding="utf-8")
             check(call("install rest_demo composition").is_failure(), "Write expression admitted")
             check(not (exp_root / "REST/rest_demo/apply.json").exists(), "Partial expression publication")
-            check(call("get &rest_demo:apply").is_failure(), "Partial routine publication")
+            check(call("get &MM.rest_demo.apply").is_failure(), "Partial routine publication")
             result_source.write_text("get $rest_demo:result\n", encoding="utf-8")
             manifest.write_text(json.dumps(dict(full, rest_events={"/rest/other/apply": "rest_demo:apply"})),
                                 encoding="utf-8")
@@ -2276,20 +2276,20 @@ def test_onboarding_system_library():
         boot = build(root)
         try:
             boot.start()
-            check("coderunner.architecture" in boot.execute("ls #R:system").require_success().value,
+            check("coderunner.architecture" in boot.execute("ls &system").require_success().value,
                   "Dotted routine omitted from library navigation")
-            check(boot.execute("ls #R:system:coderunner").require_success().value == [],
+            check(boot.execute("ls &system:coderunner").require_success().value == [],
                   "Library document treated as a directory")
-            check(boot.execute("cat #R:system:coderunner.architecture").require_success().value ==
-                  boot.execute("get #R:system:coderunner.architecture").require_success().value,
+            check(boot.execute("cat &system:coderunner.architecture").require_success().value ==
+                  boot.execute("get &system:coderunner.architecture").require_success().value,
                   "Library routine inspection changed typed payload")
-            routine = boot.execute("get #R:system:coderunner.architecture").require_success().value
+            routine = boot.execute("get &system:coderunner.architecture").require_success().value
             check(type(routine) is list and len(routine) == 3, "System routine definition missing")
             check(type(boot.execute("get #P:system:coder_routine").require_success().value) is str,
                   "System prompt definition missing")
-            check(boot.execute('set #R:system:coderunner.architecture []').is_failure(), "System routine writable")
+            check(boot.execute('set &system:coderunner.architecture []').is_failure(), "System routine writable")
             check(boot.execute('set #P:system:coder_routine "changed"').is_failure(), "System prompt writable")
-            check(boot.execute("get &coder:architecture").is_failure(), "Import created active routine")
+            check(boot.execute("get &MM.coder.architecture").is_failure(), "Import created active routine")
             boot.execute('set &MM.fixture.main ["set $native_fixture true"]').require_success()
             native_file = root / "library/routines/MM.fixture.main.cs"
             check(native_file.read_bytes() == b"set $native_fixture true\n", "Routine not persisted in LIB")
@@ -2303,30 +2303,30 @@ def test_onboarding_system_library():
             check(not native_file.exists(), "Native routine delete left file")
 
             check(boot.execute("run.start coderunner:architecture").is_failure(), "Import admitted runner")
-            check("system" in boot.execute("ls #R").require_success().value,
+            check("system" in boot.execute("ls &").require_success().value,
                   "Nested system mount omitted from logical navigation")
-            boot.execute('set #R:fixture:entry ["get $example"]').require_success()
-            check(boot.execute("ls #R:fixture").require_success().value == ["entry"],
+            boot.execute('set &fixture:entry ["get $example"]').require_success()
+            check(boot.execute("ls &fixture").require_success().value == ["entry"],
                   "Library directory inventory")
-            missing = boot.execute("cat #R:fixture")
+            missing = boot.execute("cat &fixture")
             check(missing.is_failure() and missing.error.record["code"] == "STATE_MISSING",
                   "Library directory treated as a document")
-            check(boot.execute('set #R:fixture []').is_failure(), "Directory replaced by document")
-            check(boot.execute('set #R:fixture:entry:child []').is_failure(),
+            check(boot.execute('set &fixture []').is_failure(), "Directory replaced by document")
+            check(boot.execute('set &fixture:entry:child []').is_failure(),
                   "Document replaced by directory")
-            check("#R:fixture:entry" in boot.execute("ls #R*").require_success().value,
+            check("&fixture:entry" in boot.execute("ls &*").require_success().value,
                   "Nested library definition omitted from prefix inventory")
-            boot.execute("delete #R:fixture:entry").require_success()
-            check(boot.execute("ls #R:fixture").require_success().value == [],
+            boot.execute("delete &fixture:entry").require_success()
+            check(boot.execute("ls &fixture").require_success().value == [],
                   "Empty library directory inventory")
-            boot.execute('set #R:draft ["get $example"]').require_success()
+            boot.execute('set &draft ["get $example"]').require_success()
             boot.execute('set #P:draft "prompt text"').require_success()
-            check(boot.execute("get #R:draft").require_success().value == ["get $example"], "User routine draft")
+            check(boot.execute("get &draft").require_success().value == ["get $example"], "User routine draft")
             check(boot.execute("get #P:draft").require_success().value == "prompt text", "User prompt draft")
         finally:
             boot.close()
         import_system_library(root, SOURCE_ROOT)  # matching retry
-        changed = target / "routines/coderunner.json"
+        changed = target / "routines/coderunner.architecture.cs"
         changed.write_text("changed")
         try:
             import_system_library(root, SOURCE_ROOT)
@@ -2382,7 +2382,7 @@ def test_metamodule_install():
         boot = build(root)
         try:
             boot.start()
-            check(boot.execute("get &coder:routine.save").is_failure(), "Implicit routine install")
+            check(boot.execute("get &MM.coder.routine.save").is_failure(), "Implicit routine install")
             check(boot.execute("install nonexistent").is_failure(), "Unknown module installed")
             rejected = boot.execute("install jeeves_chat")
             check(rejected.is_failure() and "Selected #SITE mount required" in rejected.error.record["message"],
@@ -2390,18 +2390,19 @@ def test_metamodule_install():
             check(boot.execute("get $system.install:modules").is_failure(), "Missing SITE mutated installation records")
             bad = root / "library/metamodules/bad"
             bad.mkdir()
-            plan = {"module":"bad","version":1,"routines":{"&bad:save":"#R:bad.draft"},
+            plan = {"module":"bad","version":1,"routines":{"&MM.bad.save":"routines/save.cs"},
                     "prompts":[],"events":{},"runners":{}}
             (bad / "install.json").write_text(json.dumps(plan))
-            boot.execute('set #R:bad.draft ["missing.command"]').require_success()
+            (bad / "routines").mkdir()
+            (bad / "routines/save.cs").write_text("missing.command\n")
             check(boot.execute("install bad").is_failure(), "Unknown command admitted")
-            check(boot.execute("get &bad:save").is_failure(), "Invalid install mutated STATE")
+            check(boot.execute("get &MM.bad.save").is_failure(), "Invalid install mutated STATE")
             boot.execute("install coder").require_success()
             boot.execute("install coder").require_success()  # exact, idempotent
-            check(boot.execute("get &coder:routine.save").require_success().value ==
-                  boot.execute("get #R:system:coder.routine.save").require_success().value,
+            check(boot.execute("get &MM.coder.routine.save").require_success().value ==
+                  (package / "routines/routine.save.cs").read_text().splitlines(),
                   "Installed array differs from source")
-            check(boot.execute("get #R:coder.draft").is_failure(), "Install executed save")
+            check(boot.execute("get &MM.coder.draft").is_failure(), "Install executed save")
             for name in ("routine", "prompt"):
                 boot.execute("run.start coder:" + name + ".save").require_success()
             boot.execute('set $coder:routine:draft ["get $example"]').require_success()
@@ -2411,11 +2412,11 @@ def test_metamodule_install():
             for _ in range(20):
                 result = boot.step()
                 check(not isinstance(result, Error), "Installed editor routine failed")
-            check(boot.execute("get #R:coder.draft").require_success().value == ["get $example"],
+            check(boot.execute("get &MM.coder.draft").require_success().value == ["get $example"],
                   "Routine save")
             check(boot.execute("get #P:coder.draft").require_success().value == "Prompt draft",
                   "Prompt save")
-            check(boot.execute("run.validate #R:coder.draft").require_success().value == 1,
+            check(boot.execute("run.validate &MM.coder.draft").require_success().value == 1,
                   "Draft validation")
         finally:
             boot.close()
@@ -2423,8 +2424,8 @@ def test_metamodule_install():
         try:
             boot.start()
             boot.execute("run.start coder:routine.save").require_success()
-            check(boot.execute("get &coder:routine.save").require_success().value[1] ==
-                  "state.copy $coder:routine:draft #R:coder.draft", "Installed routine restore")
+            check(boot.execute("get &MM.coder.routine.save").require_success().value[1] ==
+                  "cp $coder:routine:draft &MM.coder.draft", "Installed routine restore")
             check(boot.execute("get #P:coder.draft").require_success().value == "Prompt draft",
                   "Draft restart")
         finally:
@@ -2733,15 +2734,15 @@ def test_definition_editor():
             routine = DefinitionSession(call, "routine", "example")
             routine.text = "missing.command"
             routine.key("\x13")
-            check(call("get #R:example").is_failure(), "Invalid routine saved")
+            check(call("get &example").is_failure(), "Invalid routine saved")
             routine.text = "get $example"
             routine.save()
-            check(call("get #R:example").require_success().value == ["get $example"],
+            check(call("get &example").require_success().value == ["get $example"],
                   "Routine definition not saved")
             check(call("get &example").is_failure(), "Routine implicitly installed")
             routine.text = "missing.command"
             routine.key("\x13")
-            check(call("get #R:example").require_success().value == ["get $example"],
+            check(call("get &example").require_success().value == ["get $example"],
                   "Invalid routine overwrote previous source")
             prompt = DefinitionSession(call, "prompt", "example")
             prompt.text = "Prompt text"
@@ -2837,12 +2838,12 @@ def test_metamodule_views():
                 (root / "library/metamodules/routine_editor/views/view.tmpl").read_text())
             (probe / "install.json").write_text(json.dumps({
                 "module": "batchprobe", "version": 2,
-                "routines": {"&batchprobe:main": "routines/nested/main.cs"},
+                "routines": {"&MM.batchprobe.main": "routines/nested/main.cs"},
                 "prompts": [], "events": {"batchprobe:go": "batchprobe:main"},
-                "runners": {"batchprobe:main": "&batchprobe:main"},
+                "runners": {"batchprobe:main": "&MM.batchprobe.main"},
                 "views": ["view.tmpl"], "components": []}))
             result = call("install all").require_success().value
-            check(call("get &batchprobe:main").require_success().value ==
+            check(call("get &MM.batchprobe.main").require_success().value ==
                   ["set $batchprobe:ran true"], "Batch routine not prepared")
             check(call("get $batchprobe:ran").is_failure(), "Batch executed a routine")
             order = result["modules"]
@@ -2887,7 +2888,7 @@ def test_metamodule_views():
                 check(routine.workspace_active and not layout.workspace_active, "Routine focus")
                 routine.text = "get $example"
                 controller.key(curses.KEY_F2)
-                check(call("get #R:example").require_success().value == ["get $example"],
+                check(call("get &example").require_success().value == ["get $example"],
                       "Composed routine editor save")
                 controller.key(curses.KEY_F6)
                 check(prompt.workspace_active, "Prompt focus")
@@ -2989,7 +2990,7 @@ def test_metamodule_views():
             def item(editor, name):
                 return "/rest/document/" + editor + "/item-" + name.encode("ascii").hex()
             discovery_route = item("mcp_editor", "filesystem:FS") + "/discover"
-            routine_route = item("routine_editor", "#R:studio.example")
+            routine_route = item("routine_editor", "&studio.example")
             prompt_route = item("prompt_editor", "studio.example")
             memory_route = item("symbolic_memory", "architecture")
             status, _ = mapping.handle("GET", discovery_route)
@@ -3004,7 +3005,7 @@ def test_metamodule_views():
             check(status == 200 and json.loads(body) == "", "New routine draft projection")
             status, _ = mapping.handle("POST", routine_route,
                 json.dumps("get $example\n").encode(), "application/json")
-            check(status == 204 and call("get #R:studio.example").require_success().value ==
+            check(status == 204 and call("get &studio.example").require_success().value ==
                   ["get $example"], "Routine line save")
             status, _ = mapping.handle("POST", prompt_route,
                 json.dumps("Draft prompt").encode(), "application/json")
@@ -3019,7 +3020,7 @@ def test_metamodule_views():
             check(status != 204, "Unselected route admitted")
             status, _ = mapping.handle("POST", routine_route,
                 json.dumps("unselected.command").encode(), "application/json")
-            check(status != 204 and call("get #R:studio.example").require_success().value ==
+            check(status != 204 and call("get &studio.example").require_success().value ==
                   ["get $example"], "Invalid routine replaced saved value")
             (root / "library/metamodules/combined/views/view.tmpl").write_text("<layout>")
             check(call("install combined").is_failure(), "Modified original replaced snapshot")
@@ -3388,7 +3389,7 @@ def test_metamodule_chat_composition():
                 check(status == 200 and json.loads(payload) == ["get $fixture"], "Native routine read")
                 installed = [
                     item for item in json.loads(request(routines + "routines")[1])
-                    if item["name"] == "&jeeves_chat:chat"]
+                    if item["name"] == "&MM.jeeves_chat.chat"]
                 check(len(installed) == 1 and installed[0]["read_only"],
                       "Installed runner source not protected in inventory")
                 check(request(routines + "routine_delete", installed[0]["name"])[0] != 204,
@@ -3507,11 +3508,11 @@ def test_metamodule_chat_composition():
                 status, payload = request(cs + "execute", {"command":"get $fixture:human"})
                 check(status == 200 and json.loads(payload) is True, "Human Run did not use ordinary CS")
                 status, payload = request(settings + "routine_selection")
-                check(status == 200 and "&jeeves_chat:chat" in json.loads(payload)["routines"],
+                check(status == 200 and "&MM.jeeves_chat.chat" in json.loads(payload)["routines"],
                       "Chat routine selector missing installed parent")
-                check(request(settings + "routine_selection", "&jeeves_chat:chat")[0] == 204,
+                check(request(settings + "routine_selection", "&MM.jeeves_chat.chat")[0] == 204,
                       "Explicit parent routine selection rejected")
-                check(request(settings + "routine_selection", "#R:system:bot:mcpstage")[0] != 204,
+                check(request(settings + "routine_selection", "&system:bot:mcpstage")[0] != 204,
                       "QC-only routine admitted as parent")
                 check(request(cs + "send", "world")[0] == 204, "Literal Q turn not admitted")
                 try:
@@ -3656,7 +3657,7 @@ def test_metamodule_chat_composition():
             combined_raw = '<layout id="combined" title="Old"><row><monitor id="main" target="$fixture"></row></layout>'
             combined_view.write_text(combined_raw)
             call("install combined_site_upgrade").require_success()
-            combined_plan["routines"] = {"&combined_site_upgrade:run": "routines/run.cs"}
+            combined_plan["routines"] = {"&MM.combined_site_upgrade.run": "routines/run.cs"}
             combined_manifest.write_text(json.dumps(combined_plan))
             (combined / "routines/run.cs").write_text("get $fixture\n")
             combined_view.write_text(combined_raw.replace('title="Old"', 'title="New"'))
@@ -3665,7 +3666,7 @@ def test_metamodule_chat_composition():
                   "Implicit combined SITE migration")
             check(call("install combined_site_upgrade site").require_success().value["routines"] == 1,
                   "Combined SITE/routine upgrade")
-            check(call("get &combined_site_upgrade:run").require_success().value == ["get $fixture"],
+            check(call("get &MM.combined_site_upgrade.run").require_success().value == ["get $fixture"],
                   "Combined routine not published")
             check(call("get #SITE:combined_site_upgrade:index.tmpl").require_success().value == combined_view.read_text(),
                   "Combined SITE not published")
@@ -3684,16 +3685,16 @@ def test_metamodule_chat_composition():
                   "Native routine reinstall was not idempotent")
             # Reinstall does not replace an explicitly edited routine.
             edited_routine = ["get $fixture"]
-            call("set &jeeves_chat:chat " + json.dumps(edited_routine)).require_success()
+            call("set &MM.jeeves_chat.chat " + json.dumps(edited_routine)).require_success()
             rejected = call("install jeeves_chat")
-            check(rejected.is_failure() and "inspect with get &jeeves_chat:chat" in rejected.error.record["message"],
+            check(rejected.is_failure() and "inspect with get &MM.jeeves_chat.chat" in rejected.error.record["message"],
                   "Routine mismatch did not identify explicit migration")
-            check(call("get &jeeves_chat:chat").require_success().value == edited_routine,
+            check(call("get &MM.jeeves_chat.chat").require_success().value == edited_routine,
                   "Install overwrote local routine")
-            call("set &jeeves_chat:chat " + json.dumps(
+            call("set &MM.jeeves_chat.chat " + json.dumps(
                 (package / "routines/chat.cs").read_text().splitlines())).require_success()
             call("install jeeves_chat").require_success()
-            check(call("get &jeeves_chat:chat").require_success().value ==
+            check(call("get &MM.jeeves_chat.chat").require_success().value ==
                   (package / "routines/chat.cs").read_text().splitlines(),
                   "Installed native routine differs from package")
             check(call("get #SITE:jeeves_chat:index.tmpl").require_success().value ==
@@ -3723,11 +3724,11 @@ def test_metamodule_chat_composition():
                 call("mcp.save " + json.dumps({"symbol":"#MCP:setup_fixture:" + name,
                     "definition":{"endpoint":"http://127.0.0.1:" + str(mcp_port) + "/mcp",
                                   "tools":["list_files"]}})).require_success()
-            call('set &setup_fixture:chat ' + json.dumps([
+            call('set &MM.setup_fixture.chat ' + json.dumps([
                 "qc.e4b #BOT:setup_fixture:mcp_result #MCP:setup_fixture $setup_fixture:input",
                 "q #BOT:setup_fixture $setup_fixture:input"])).require_success()
             declaration = call("get #BOT:setup_fixture").require_success().value
-            call("set #BOT:setup_fixture " + json.dumps(dict(declaration, routine="&setup_fixture:chat"))).require_success()
+            call("set #BOT:setup_fixture " + json.dumps(dict(declaration, routine="&MM.setup_fixture.chat"))).require_success()
             call("set #P:bot:systemp:setup_fixture " + json.dumps(
                  "#P:system:bot:systemp:jeeves\nMCP stage result: #BOT:setup_fixture:mcp_result")).require_success()
             call('set #BOT:setup_fixture:system "#P:bot:systemp:setup_fixture"').require_success()
@@ -3812,7 +3813,7 @@ def test_metamodule_chat_composition():
             boot.start()
             check(boot.execute("get #BOT:jeeves_chat:chat").require_success().value["1"]["response"] ==
                   "Hello world", "Chat not persistent across normal BOOT")
-            check(boot.execute("get &jeeves_chat:chat").require_success().value ==
+            check(boot.execute("get &MM.jeeves_chat.chat").require_success().value ==
                   ["q #BOT:jeeves_chat $jeeves_chat:input"], "Native routine not restored")
             boot.execute('set $jeeves_chat:input "runner"').require_success()
             boot.execute("run.start jeeves_chat:chat").require_success()
@@ -4052,7 +4053,7 @@ def test_metamodule_chat_composition():
             # Separate stateless stages via actual system routines and TER.
             # Import must expose both stages and prompts from the declared file selection.
             for stage in ("toolstage", "mcpstage"):
-                routine = call("get #R:system:bot:" + stage).require_success().value
+                routine = call("get &system:bot:" + stage).require_success().value
                 check(routine == ["qc.e4b #BOT:" + stage + ":result #" + ("T" if stage == "toolstage" else "MCP") + ":" + stage + " $" + stage + ":input"],
                       "Imported stage routine mismatch: " + stage)
                 prompt = call("get #P:system:bot:systemp:" + stage).require_success().value
@@ -4066,7 +4067,7 @@ def test_metamodule_chat_composition():
             stage_role = dict(role, role_id="toolstage", tool_grants=[stage_ref])
             call("set #ROLE:toolstage " + json.dumps(stage_role)).require_success()
             call('set $toolstage:input "native stage"').require_success()
-            denied = call("run #R:system:bot:toolstage").require_success()
+            denied = call("run &system:bot:toolstage").require_success()
             deadline = time.monotonic() + 8
             while denied.poll() is None and time.monotonic() < deadline:
                 boot.step()
@@ -4099,7 +4100,7 @@ def test_metamodule_chat_composition():
                 assert method == "tools/call" and params == {"name": "list_files", "arguments": {}}
                 return {"content": [{"type": "text", "text": "port " + str(session.port)}]}
             with patch.object(Session, "rpc", rpc):
-                finish(call("run #R:system:bot:mcpstage").require_success())
+                finish(call("run &system:bot:mcpstage").require_success())
             check([port for port, method in calls if method == "tools/call"] == [9997, 9999],
                   "MCP routine did not invoke both selected endpoints")
             check(call("get #BOT:mcpstage:result").require_success().value == "MCP results received",
@@ -4125,7 +4126,7 @@ def test_metamodule_chat_composition():
                   "MCP stage created chat")
             check(call("get #BOT:mcpstage:result").require_success().value == "MCP results received",
                   "Stateless QC output missing")
-            parent_commands = ["run #R:system:bot:toolstage", "run #R:system:bot:mcpstage",
+            parent_commands = ["run &system:bot:toolstage", "run &system:bot:mcpstage",
                                "q #BOT:parent_fixture $parent_fixture:input"]
             call("set &fixture.parent " + json.dumps(parent_commands)).require_success()
             call("set #BOT:parent_fixture " + json.dumps({"root":"#BOT:parent_fixture",

@@ -15,7 +15,7 @@ from system.library.expose.rest_http_cp import LocalRESTBinding
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*\Z")
 _SEG = r"[A-Za-z0-9_-]+"
 _ADDRESS = {
-    "routine": re.compile(r"#R:(?!system(?:[.:]|$))" + _SEG + r"(?:[.:]" + _SEG + r")*\Z", re.I),
+    "routine": re.compile(r"&(?!system(?:[.:]|$))[A-Za-z0-9_]+(?:[.:][A-Za-z0-9_]+)*\Z", re.I),
     "prompt": re.compile(r"#P:(?!system(?:[.:]|$))" + _SEG + r"(?:[.:]" + _SEG + r")*\Z", re.I),
     "tool": re.compile(r"#T:(?!system:)" + _SEG + ":" + _SEG + r"\Z", re.I),
     "mcp": re.compile(r"#MCP:" + _SEG + ":" + _SEG + r"\Z"),
@@ -26,7 +26,7 @@ _ADDRESS = {
     "layout": re.compile(r"[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\.tmpl\Z"),
 }
 _COLLECTION_ROOTS = {
-    "routine": "#R", "prompt": "#P", "tool": "#T", "mcp": "#MCP",
+    "routine": "&", "prompt": "#P", "tool": "#T", "mcp": "#MCP",
     "memory": "$studio:memory", "chat": "#BOT", "role": "#ROLE", "alias": "Q",
 }
 for _mode, _root in _COLLECTION_ROOTS.items():
@@ -74,19 +74,17 @@ def routine_name(name):
 def routine_inventory(restricted):
     """Existing CS navigation; exact native/library references, not filesystem scans."""
     names = {}
-    for prefix in ("#R", "&"):
-        refs = restricted("ls " + prefix + "*").require_success().value
-        for ref in refs:
-            if type(ref) is not str or not ref.startswith("#R:" if prefix == "#R" else "&"):
-                continue
-            name = ref[3:] if prefix == "#R" else ref[1:]
-            if not all(routine_name(part) for part in name.split(":")):
-                continue
-            result = restricted("cat " + ref)
-            if not result.is_failure() and type(result.value) is list:
-                names[ref] = ref.casefold().startswith("#r:system:")
-                if len(names) > 512:
-                    raise ValueError("Routine inventory exceeds bounds")
+    refs = restricted("ls &*").require_success().value
+    for ref in refs:
+        if type(ref) is not str or not ref.startswith("&"):
+            continue
+        if not all(routine_name(part) for part in ref[1:].split(":")):
+            continue
+        result = restricted("cat " + ref)
+        if not result.is_failure() and type(result.value) is list:
+            names[ref] = ref.startswith("&system:")
+            if len(names) > 512:
+                raise ValueError("Routine inventory exceeds bounds")
     installed = restricted("get $system.install:modules")
     if installed.is_failure():
         if installed.error.record["code"] != "STATE_MISSING":
@@ -270,9 +268,7 @@ class DefinitionProjection:
         if type(name) is not str or len(name) > 256:
             return False
         if mode == "routine":
-            if name.startswith("#R:"):
-                return all(routine_name(part) for part in name[3:].split(":"))
-            return name.startswith("&") and routine_name(name[1:]) and "-" not in name
+            return name.startswith("&") and all(routine_name(part) for part in name[1:].split(":")) and "-" not in name
         leaf = _SEG + (r"(?:\." + _SEG + r")*" if mode == "prompt" else "")
         if not re.fullmatch(_SEG + r"(?::" + _SEG + r")*:" + leaf, name) and not re.fullmatch(leaf, name):
             return False
@@ -284,7 +280,9 @@ class DefinitionProjection:
 
     @staticmethod
     def _readonly(mode, name):
-        return mode in ("role", "routine", "prompt", "tool") and re.split(r"[:.]", name)[0].casefold() == "system"
+        if mode == "routine":
+            return name.startswith("&system:") or name == "&system"
+        return mode in ("role", "prompt", "tool") and re.split(r"[:.]", name)[0].casefold() == "system"
 
     def _root(self, mode):
         if mode == "chat":
@@ -322,6 +320,8 @@ class DefinitionProjection:
     def _item_target(spec, name):
         if spec["mode"] == "memory" and spec["target"] == "#BOT:SM" and name == "#":
             return spec["target"]
+        if spec["mode"] == "routine":
+            return name
         return spec["target"] + ":" + name
 
     def _discover_target(self, address, prefix):

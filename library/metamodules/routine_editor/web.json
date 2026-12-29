@@ -1,6 +1,6 @@
 {
   "title": "Routine Editor",
   "mode": "routine",
-  "target": "#R",
+  "target": "&",
   "body": "routine_body"
 }

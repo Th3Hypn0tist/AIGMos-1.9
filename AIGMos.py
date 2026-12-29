@@ -557,7 +557,7 @@ def local_chat_row(identity, row, roles):
             or row.get("model_selection", "$" + identity + ":model") != "$" + identity + ":model"):
         raise ValueError("Invalid selected chat declaration")
     if "routine" in row and (type(row["routine"]) is not str or len(row["routine"]) > 256
-            or not re.fullmatch(r"(?:&[A-Za-z0-9_.]+|#R:[A-Za-z0-9_.-]+)(?::[A-Za-z0-9_.-]+)*", row["routine"])):
+            or not re.fullmatch(r"&[A-Za-z0-9_.]+(?::[A-Za-z0-9_.]+)*", row["routine"])):
         raise ValueError("Invalid selected chat routine")
     stream_view = row.get("stream_view", {"response": "live", "thinking": "live", "qc": "live",
                                          "thinking_auto_close": True, "qc_auto_close": True})

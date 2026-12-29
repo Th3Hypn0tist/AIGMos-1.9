@@ -19,9 +19,9 @@ set $coder:routine:draft ["get $example"]
 event.emit coder:routine.save
 set $coder:prompt:draft "Prompt draft"
 event.emit coder:prompt.save
-get #R:coder.draft
+get &MM.coder.draft
 get #P:coder.draft
-run.validate #R:coder.draft
+run.validate &MM.coder.draft
 ```
 
 Wait for the appropriate $coder status to reach "saved" before reading its draft.
@@ -42,16 +42,16 @@ standalone runtime. These .tmpl declarations are not claims of a working UI.
 ## Owned definition sources
 
 `routines/`, `prompts/`, `roles/` and `views/` are part of this package.
-The existing v1 install plan admits only its two named save routines and checks the named prompts through the provisioned System Library symbols. The other CodeRunner definitions are retained but are not automatically installed or selected. The matching System Library copies remain required by the existing symbol-based provisioning; keep them byte-identical. No implicit import or grant.
+The existing v1 install plan admits only its two named save routines and checks the named prompts through the provisioned System Library symbols. The other CodeRunner definitions are retained but are not automatically installed or selected. Prompt and role resources continue to use the selected System Library. No implicit import or grant.
 
 ## Declarative composition review
 
 WebEngine is the primary projection. Coder owns its definitions and symbolic memory; Chat binds the selected routine, prompt, role, bot, tools, MCP and memory. Shared operations are existing CS/TER primitives, not editor-specific runtime. See `composition-draft.json` for the machine-readable inventory and unresolved bindings. This is review documentation, not an installer input. The two existing save bindings remain unchanged; legacy routines are not admitted automatically. Shared save orchestration must be consolidated only where validation and authority are equivalent.
 
-## Native routine source candidates
+## Native routine sources
 
-`routines/routine.save.cs` and `routines/prompt.save.cs` express the owner-approved native format, one command per line with `cp`. They are not selected by the legacy install plan. Current BASIC still selects state.copy; native cp and .cs admission require migration. Do not execute these candidates before that migration.
+`routines/routine.save.cs` and `routines/prompt.save.cs` are selected by install.json and published at `&MM.coder.*`.
 
 ## Jeeves offline role
 
-`roles/jeeves.role` is a portable plain-chat role; the existing Q loader pins its exact content. `routines/jeeves.chat.cs` is the native source, `routines/jeeves.json` is the current adapter representation. The optional existing authenticated Coder development composition selects the local Jeeves chat with `--jeeves`. No tools or automatic model actions; history is separate at `$Q:coder:jeeves:ch`. See [Jeeves setup](../../../development/coderunner/JEEVES.md). Normal non-AC Studio chat integration is still pending.
+`roles/jeeves.role` is a portable plain-chat role; the existing Q loader pins its exact content. `routines/jeeves.chat.cs` is the native source. The optional existing authenticated Coder development composition selects the local Jeeves chat with `--jeeves`. No tools or automatic model actions; history is separate at `$Q:coder:jeeves:ch`. See [Jeeves setup](../../../development/coderunner/JEEVES.md). Normal non-AC Studio chat integration is still pending.

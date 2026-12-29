@@ -2,8 +2,8 @@
   "module": "coder",
   "version": 1,
   "routines": {
-    "&coder:routine.save": "#R:system:coder.routine.save",
-    "&coder:prompt.save": "#R:system:coder.prompt.save"
+    "&MM.coder.routine.save": "routines/routine.save.cs",
+    "&MM.coder.prompt.save": "routines/prompt.save.cs"
   },
   "prompts": [
     "#P:system:coder_routine",
@@ -14,7 +14,7 @@
     "coder:prompt.save": "coder:prompt.save"
   },
   "runners": {
-    "coder:routine.save": "&coder:routine.save",
-    "coder:prompt.save": "&coder:prompt.save"
+    "coder:routine.save": "&MM.coder.routine.save",
+    "coder:prompt.save": "&MM.coder.prompt.save"
   }
 }
