@@ -635,17 +635,22 @@ def test_ter_routine_snapshot():
     for bad, code in (("record string", "TER_ROUTINE"),
                       ([], "TER_ROUTINE"),
                       ({"x": "record x"}, "TER_ROUTINE"),
+                      ({"1": "record x", "2": "record y"}, "TER_ROUTINE"),
                       ({"1": "record x", "01": "record y"}, "TER_ROUTINE"),
                       (["unknown"], "TER_COMMAND"),
                       ([None], "TER_COMMAND")):
         rejects(lambda: ter.admit("r", bad), code)
         check(len(runner["queue"]) == 1, "Invalid routine entered queue")
-    ter.admit("r", {"10": "record ten", "2": "record two", "1": "record one"})
+    ter.admit("r", ["record one", "record two", "record ten"])
     for _ in range(5):
         ter.runner_step()
     check(observed == ["first", "second", "one", "two", "ten"],
-          "Numeric order or admission snapshot changed")
-    ter.reload({}, {"e": "r"}, {"r": {"10": "record new10", "2": "record new2"}})
+          "Array order or admission snapshot changed")
+    previous = ter.definitions
+    rejects(lambda: ter.reload({}, {"e": "r"}, {"r": {"0": "record invalid"}}),
+            "TER_ROUTINE")
+    check(ter.definitions is previous, "Rejected map replaced active definitions")
+    ter.reload({}, {"e": "r"}, {"r": ["record new2", "record new10"]})
     ter.emit("e")
     ter.reload({}, {"e": "r"}, {"r": ["record replacement"]})
     ter.event_step()

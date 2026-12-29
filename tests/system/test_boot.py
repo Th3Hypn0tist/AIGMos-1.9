@@ -291,7 +291,7 @@ def test_routine_validate():
         try:
             boot.start()
             for routine in (["set $changed true", "get $changed"],
-                            {"10": "get $changed", "2": "set $changed true"}):
+                            ["get $changed", "set $changed true"]):
                 boot.execute("set $draft " + json.dumps(routine)).require_success()
                 result = boot.execute("run.validate $draft").require_success()
                 check(result.value == 2, "Wrong routine step count")
@@ -301,6 +301,7 @@ def test_routine_validate():
                                   (["unselected.command"], "TER_COMMAND"),
                                   (["ac.activate"], "TER_COMMAND"),
                                   (["get $x\nset $x true"], "TER_COMMAND"),
+                                  ({"0": "get $x", "1": "get $y"}, "TER_ROUTINE"),
                                   ({"1": "get $x", "01": "get $y"}, "TER_ROUTINE")):
                 boot.execute("set $draft " + json.dumps(routine)).require_success()
                 result = boot.execute("run.validate $draft")

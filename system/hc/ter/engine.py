@@ -98,30 +98,10 @@ class TER:
         return self._context.execute(actor, command)
 
     def _snapshot_routine(self, commands):
-        """One ordered immutable CS sequence for definitions and admission.
-
-        A legacy indexed object is accepted only at this routine boundary;
-        the STATE & value domain remains arrays. Numeric aliases must not
-        silently introduce ambiguous ordering.
-        """
-        if type(commands) is dict:
-            indexed = {}
-            for key, command in commands.items():
-                if (type(key) is not str or not key
-                        or any(c not in "0123456789" for c in key)):
-                    self.fail("TER_ROUTINE")
-                try:
-                    index = int(key)
-                except (ValueError, OverflowError):
-                    self.fail("TER_ROUTINE")
-                if index in indexed:
-                    self.fail("TER_ROUTINE")
-                indexed[index] = command
-            commands = tuple(indexed[index] for index in sorted(indexed))
-        elif type(commands) in (tuple, list):
-            commands = tuple(commands)
-        else:
+        """Snapshot an ordered array (or trusted internal tuple), never a map."""
+        if type(commands) not in (tuple, list):
             self.fail("TER_ROUTINE")
+        commands = tuple(commands)
         if not commands:
             self.fail("TER_ROUTINE")
         for command in commands:
