@@ -166,6 +166,33 @@ def existing_exposes(root):
         os.close(fd)
 
 
+def replace_exposes(root, expected, candidate):
+    """Explicit local owner replacement; never rewrite a running binding."""
+    root = Path(root).resolve()
+    directory = root / "config"
+    if existing_exposes(root) != expected:
+        raise ValueError("Expose configuration changed; restart AIGMos")
+    if candidate == expected:
+        return
+    staged = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8",
+                                         dir=directory, prefix=".exposes.",
+                                         delete=False) as stream:
+            staged = Path(stream.name)
+            json.dump(candidate, stream, indent=2, allow_nan=False)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        if existing_exposes(root) != expected:
+            raise ValueError("Expose configuration changed; restart AIGMos")
+        os.replace(staged, directory / "exposes.json")
+        staged = None
+    finally:
+        if staged is not None:
+            staged.unlink(missing_ok=True)
+
+
 def publish(root, config, exposes, validate):
     """Provision two protected documents; system config is the commit marker.
 

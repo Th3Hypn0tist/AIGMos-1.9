@@ -2215,7 +2215,8 @@ def test_local_expose():
         for row in catalog["instances"].values():
             row.update(port=port, bind_ip="127.0.0.1")
         (root / "config/exposes.json").write_text(json.dumps(catalog), encoding="utf-8")
-        boot = build(root, test_enabled=False)
+        info = {}
+        boot = build(root, view_info=info, test_enabled=False)
 
         def request(path, method="GET", headers=None):
             client = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
@@ -2263,6 +2264,63 @@ def test_local_expose():
                   and expected_errno in rejected.error.record["message"],
                   "WebEngine bind diagnostic lost endpoint or OS error")
             check(status()[">static"] == "RUNNING", "Failed WebEngine bind disturbed static owner")
+            # Port edit is a trusted local owner operation; never a CS or
+            # transport mutation in this already-selected BOOT.
+            from system.view.cs_host import ConsoleSession
+            import curses
+            panel = ConsoleSession(boot.execute, boot.step, "fixture",
+                                   edit_expose_port=info["edit_expose_port"])
+            panel.expose_mode = True
+            panel.refresh_expose()
+            panel.expose_key("E")
+            check(panel.expose_port_edit is None and "Stop" in panel.expose_message,
+                  "Active static listener accepted port editing")
+            panel.expose_key(curses.KEY_DOWN)
+            panel.expose_key("E")
+            check(panel.expose_port_edit == (">webengine", port), "Wrong selected port")
+            panel.expose_key("0")
+            panel.expose_key("\n")
+            check(panel.expose_port_edit is not None and "1–65535" in panel.expose_message,
+                  "Invalid zero port admitted")
+            panel.expose_key("\x1b")
+            check(json.loads((root / "config/exposes.json").read_text()) == catalog,
+                  "Rejected or cancelled edit changed owner")
+            with socket.socket() as reserve:
+                reserve.bind(("127.0.0.1", 0))
+                new_port = reserve.getsockname()[1]
+            panel.expose_key("E")
+            for char in str(new_port):
+                panel.expose_key(char)
+            panel.expose_key("\n")
+            candidate = json.loads(json.dumps(catalog))
+            candidate["instances"][">webengine"]["port"] = new_port
+            check(json.loads((root / "config/exposes.json").read_text()) == candidate,
+                  "Port edit did not persist exact owner selection")
+            check(panel.expose_pending_ports == {">webengine": new_port}
+                  and str(new_port) in "\n".join(panel.expose_lines()), "Pending port not projected")
+            panel.expose_key("S")
+            check(status()[">webengine"] == "STOPPED" and "Restart" in panel.expose_message,
+                  "Port edit started old binding")
+            old = next(row["endpoint"]["port"] for row in
+                       boot.execute("expose.status").require_success().value if row["identity"] == ">webengine")
+            check(old == port, "Live BOOT binding mutated")
+            # External owner change is never silently overwritten.
+            external = json.loads(json.dumps(candidate))
+            external["instances"][">static"]["port"] = 8081
+            (root / "config/exposes.json").write_text(json.dumps(external))
+            rejects(lambda: info["edit_expose_port"](">webengine", 8082), "configuration changed")
+            check(json.loads((root / "config/exposes.json").read_text()) == external,
+                  "Stale edit overwrote external owner")
+            (root / "config/exposes.json").write_text(json.dumps(candidate))
+        finally:
+            boot.close()
+        boot = build(root, test_enabled=False)
+        try:
+            boot.start()
+            selected = next(row["endpoint"]["port"] for row in
+                            boot.execute("expose.status").require_success().value if row["identity"] == ">webengine")
+            check(selected == new_port, "Restart did not select edited port")
+            boot.execute("expose.start >webengine").require_success()
         finally:
             boot.close()
 

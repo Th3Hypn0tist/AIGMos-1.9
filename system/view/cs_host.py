@@ -50,8 +50,11 @@ def diagnostic(error):
 
 
 class ConsoleSession:
-    def __init__(self, execute, step, title):
+    def __init__(self, execute, step, title, *, edit_expose_port=None):
         self.execute, self.step, self.title = execute, step, title
+        self.edit_expose_port = edit_expose_port
+        self.expose_port_edit = None
+        self.expose_pending_ports = {}
         self.lines = deque(maxlen=MAX_LINES)
         self.history = deque(maxlen=MAX_HISTORY)
         self.history_index = None
@@ -200,7 +203,14 @@ class ConsoleSession:
             return ("Ports | Up/Down/PgUp/PgDn scroll | F Refresh | P/Esc Back",
                     "OS socket inventory; successful bind is authoritative.",
                     *self.expose_ports[self.expose_port_offset:])
-        lines = ["Expose | Up/Down select | S Start | X Stop | R Restart | V Visibility | K New password | P Ports | F Refresh | Esc Back", ""]
+        if self.expose_port_edit is not None:
+            identity, current = self.expose_port_edit
+            return ("Expose | Edit port | Enter Save | Esc Cancel", "",
+                    identity + "  Current configured port: " + str(current),
+                    "New port: " + self.text,
+                    "Port range: 1–65535. Restart AIGMos to apply.",
+                    "", self.expose_message)
+        lines = ["Expose | Up/Down select | S Start | X Stop | R Restart | E Edit port | V Visibility | K New password | P Ports | F Refresh | Esc Back", ""]
         if not self.expose_rows:
             lines.append("No registered Expose instances.")
         for i, (row, urls) in enumerate(self.expose_rows):
@@ -218,6 +228,9 @@ class ConsoleSession:
             lines.append(("> " if i == self.expose_index else "  ") +
                          row["identity"] + "  " + str(selected.get("service", "-")) + "  " + row["status"] + "  " +
                          str(selected.get("bind_ip", "-")) + ":" + str(selected.get("port", "-")))
+            if row["identity"] in self.expose_pending_ports:
+                lines.append("    Saved port: " + str(self.expose_pending_ports[row["identity"]]) +
+                             " (restart AIGMos to apply)")
             if "sharing_modes" in ep:
                 available = mode == "local" or mode in ep["sharing_modes"]
                 lines.append("    Visibility: " + mode.upper() + (" (TLS owner setup required)" if not available else ""))
@@ -235,6 +248,38 @@ class ConsoleSession:
         return tuple(lines)
 
     def expose_key(self, key, page=10):
+        if self.expose_port_edit is not None:
+            if key == "\x1b":
+                self.expose_port_edit = None
+                self.text, self.cursor, self.expose_message = "", 0, ""
+            elif key in ("\n", "\r", curses.KEY_ENTER):
+                if not self.text or not 1 <= int(self.text) <= 65535:
+                    self.expose_message = "Port must be 1–65535"
+                    return
+                identity, _ = self.expose_port_edit
+                port = int(self.text)
+                try:
+                    self.edit_expose_port(identity, port)
+                except ValueError as error:
+                    self.expose_message = str(error)
+                    return
+                except (OSError, TypeError, KeyError):
+                    self.expose_message = "Expose configuration could not be saved"
+                    return
+                current = (self.expose_rows[self.expose_index][0].get("endpoint") or {}).get("port")
+                if port == current:
+                    self.expose_pending_ports.pop(identity, None)
+                    self.expose_message = "Port unchanged from active BOOT selection"
+                else:
+                    self.expose_pending_ports[identity] = port
+                    self.expose_message = "Saved. Restart AIGMos to apply the selected port."
+                self.expose_port_edit = None
+                self.text, self.cursor = "", 0
+            elif (isinstance(key, str) and key in "0123456789" and len(key) == 1) or key in (
+                    curses.KEY_LEFT, curses.KEY_RIGHT, curses.KEY_HOME, curses.KEY_END,
+                    curses.KEY_BACKSPACE, "\b", "\x7f", curses.KEY_DC):
+                self.edit_text(key, limit=5)
+            return
         if self.expose_ports is not None:
             if key in ("p", "P", "\x1b", "q", "Q"):
                 self.expose_ports = None
@@ -266,7 +311,7 @@ class ConsoleSession:
         elif key in ("f", "F"):
             self.expose_message = ""
             self.refresh_expose()
-        elif isinstance(key, str) and key.lower() in ("s", "x", "r", "v", "k") and self.expose_rows:
+        elif isinstance(key, str) and key.lower() in ("s", "x", "r", "v", "k", "e") and self.expose_rows:
             row = self.expose_rows[self.expose_index][0]
             identity = row["identity"]
             ep = row.get("endpoint") or {}
@@ -275,6 +320,20 @@ class ConsoleSession:
                 self.expose_message = "Unsupported Expose identity"
                 return
             mode = self.expose_visibility.get(identity, ep.get("visibility", "local"))
+            if key == "e":
+                if not callable(self.edit_expose_port):
+                    self.expose_message = "Port editing unavailable for this composition"
+                elif row["status"] != "STOPPED":
+                    self.expose_message = "Stop the instance before changing its port"
+                elif type(ep.get("port")) is not int:
+                    self.expose_message = "Selected instance has no editable port"
+                else:
+                    self.expose_port_edit = (identity, self.expose_pending_ports.get(identity, ep["port"]))
+                    self.text, self.cursor, self.expose_message = "", 0, ""
+                return
+            if identity in self.expose_pending_ports and key in ("s", "r", "k"):
+                self.expose_message = "Restart AIGMos before starting this changed endpoint"
+                return
             if key == "v":
                 self.expose_message = ""
                 if "sharing_modes" not in ep:
@@ -337,7 +396,11 @@ class ConsoleSession:
                     self.history_index = None
             self.text = self.draft if self.history_index is None else history[self.history_index]
             self.cursor = len(self.text)
-        elif key == curses.KEY_LEFT:
+        else:
+            self.edit_text(key)
+
+    def edit_text(self, key, limit=MAX_INPUT):
+        if key == curses.KEY_LEFT:
             self.cursor = max(0, self.cursor - 1)
         elif key == curses.KEY_RIGHT:
             self.cursor = min(len(self.text), self.cursor + 1)
@@ -353,7 +416,7 @@ class ConsoleSession:
             self.text = self.text[:self.cursor] + self.text[self.cursor+1:]
         elif isinstance(key, str) and key.isprintable():
             candidate = self.text[:self.cursor] + key + self.text[self.cursor:]
-            if len(candidate.encode("utf-8")) <= MAX_INPUT:
+            if len(candidate.encode("utf-8")) <= limit:
                 self.text = candidate
                 self.cursor += len(key)
 
@@ -506,7 +569,14 @@ def run_console(view, session, load_site=None, load_studio=None, load_definition
                         kind = active.panel(identity).kind if identity is not None else "text"
                         if kind == "cs":
                             if session.expose_mode:
-                                draw(y+h-1, x, "Esc: return to CS", w)
+                                if session.expose_port_edit is not None:
+                                    prompt = clip("Port> ", max(0, w-1))
+                                    draw(y+h-1, x, prompt, w, curses.A_BOLD)
+                                    text, cursor = session.viewport(max(1, w-cells(prompt)))
+                                    draw(y+h-1, x+cells(prompt), text, max(0, w-cells(prompt)))
+                                    cursor_position = (y+h-1, min(x+w-1, x+cells(prompt)+cursor))
+                                else:
+                                    draw(y+h-1, x, "Esc: return to CS", w)
                                 continue
                             prompt = clip("CS> ", max(0, w-1))
                             draw(y+h-1, x, prompt, w, curses.A_BOLD)

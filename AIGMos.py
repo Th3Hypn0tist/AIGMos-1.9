@@ -194,6 +194,40 @@ def expose_options(expose, network_ip=None):
     return {name: (kinds[name], *endpoint) for name, endpoint in endpoints.items()}
 
 
+def local_expose_port_editor(root, config, catalog, expose):
+    """Trusted local console owner action; BOOT bindings stay sealed."""
+    from system.lib.onboarding import replace_exposes
+    expected = json.loads(json.dumps(catalog))
+    selected_config = json.loads(json.dumps(config))
+
+    def save(identity, port):
+        nonlocal expected
+        if type(port) is not int or not 1 <= port <= 65535:
+            raise ValueError("Port must be 1–65535")
+        rows = expected.get("instances", {})
+        if identity not in rows:
+            raise ValueError("Select a configured Expose instance")
+        if not any(row["identity"] == identity and row["status"] == "STOPPED"
+                   for row in expose.report()):
+            raise ValueError("Stop the instance before changing its port")
+        path = root / "config/config.json"
+        if path.parent.is_symlink() or path.is_symlink() or json.loads(
+                path.read_text(encoding="utf-8")) != selected_config:
+            raise ValueError("System configuration changed; restart AIGMos")
+        candidate = json.loads(json.dumps(expected))
+        candidate["instances"][identity]["port"] = port
+        # The same selected endpoint and dependency checks as normal BOOT.
+        expose_options(candidate, selected_config.get("ip", "127.0.0.1"))
+        failure = _local_dependency_failure(root, selected_config, {"exposes": candidate})
+        if failure is not None:
+            raise ValueError(failure)
+        replace_exposes(root, expected, candidate)
+        expected = candidate
+        return port
+
+    return save
+
+
 def _local_config_failure(config, components):
     """Return one safe rejection reason; no raw configuration values."""
     if set(components) != {"exposes"} or set(config) - {"instance_name", "ip", "group",
@@ -1637,6 +1671,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
             register_native(registry, errors, progress=test_progress)
         if view_info is not None:
             view_info["name"] = config.get("instance_name", "AIGMos")
+            view_info["edit_expose_port"] = local_expose_port_editor(root, config, components["exposes"], expose)
         setup_enabled = "#SETUPS" in config["state"]["bindings"]
         install_enabled = set(base_library_bindings()).issubset(config["state"]["bindings"])
         if install_enabled:
@@ -2228,7 +2263,8 @@ def main(argv=None):
             from system.view.layout_edit import LayoutDraft
             from system.view.studio_host import StudioSession, compose_studio
             session = ConsoleSession(boot.execute, boot.step,
-                                     view_info["name"] + " | AIGMos 1.9 | CS")
+                                     view_info["name"] + " | AIGMos 1.9 | CS",
+                                     edit_expose_port=view_info["edit_expose_port"])
             while startup_output:
                 session.append(startup_output.popleft())
             template = (SOURCE_ROOT / "system/library/views/cs/view.tmpl").read_text(
