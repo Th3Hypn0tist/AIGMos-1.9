@@ -1,0 +1,58 @@
+{
+  "id": "AIGMOS19_REST_OPERATION_PRIMITIVES",
+  "version": "0.1.0",
+  "status": "unlocked",
+  "authority": "Owner development decision 2026-12-29; not a locked CW contract",
+  "clarifies": "AIGMOS19_NATIVE_EDITOR_OPERATIONS v0.1.0",
+  "operation_families": {
+    "navigation": {
+      "list": "List admitted targets",
+      "browse": "Navigate admitted hierarchy",
+      "open": "Read selected target"
+    },
+    "editing": {
+      "new": "Prepare new target",
+      "edit": "Prepare editable projection",
+      "save": "Validate and persist selected target",
+      "delete": "Remove selected target"
+    },
+    "transformation": {
+      "copy": "Copy selected target",
+      "move": "Move selected target",
+      "rename": "Rename selected target",
+      "reorder": "Change order where supported"
+    },
+    "retrieval": {
+      "search": "Search admitted names/content",
+      "replace": "Replace selected content through validated save"
+    },
+    "integrity": {
+      "validate": "Validate without publishing"
+    },
+    "synchronization": {
+      "refresh": "Refresh admitted projection"
+    },
+    "exchange": {
+      "import": "Import through selected owner and validation",
+      "export": "Export admitted data"
+    },
+    "transport": {
+      "play": "Start or resume supported execution",
+      "pause": "Pause only where genuinely supported",
+      "stop": "Stop supported execution"
+    }
+  },
+  "requirements": [
+    "These 20 primitives are native REST operations, not new CS commands or a mandatory operation set for every module.",
+    "Each MetaModule explicitly registers only its selected operations during INSTALL. Unregistered operations are unavailable. INSTALL prepares definitions only; REST then WebEngine start separately.",
+    "The admitted caller/panel and installed binding select the module, target scope and implementation. Use the shared native implementation or an explicitly declared module override; no native retry on override failure. Overrides may reference &MM.<module>.* routines through existing admitted composition.",
+    "Validation is independent and reusable; native and overridden operations retain owner, adapter, effect and authorization boundaries. Registration grants no access. Unsupported operations must not be emulated.",
+    "Preserve existing deterministic REST mapping, read-only GET, selected $/# modes, trusted POST event bindings and event admission versus completion distinction. No arbitrary payload-selected CS, dynamic endpoint framework, parallel dispatcher, legacy or fallback.",
+    "WebEngine and WebGUI provide generic presentation and operation invocation, not module-specific backend semantics. Local draft editing/search may remain presentation behavior; REST registration defines the admitted server operation surface."
+  ],
+  "open": [
+    "Exact manifest field grammar, route/method and payload mapping, native implementation inventory and override wiring require reconciliation with existing REST contracts and source.",
+    "Transport support must be verified per owner; pause is not assumed for OneShot routines or Q.",
+    "Owner local acceptance; no autonomous tests."
+  ]
+}
