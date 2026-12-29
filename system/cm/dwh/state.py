@@ -79,6 +79,18 @@ class DWHState:
         self._resolve(address, "storage", "delete")
         self._state.delete(address)
 
+    def replace_tree(self, address, entries, authorize=None):
+        if authorize is not None and not callable(authorize):
+            self._fail()
+        self._resolve(address, "navigation", "read")
+
+        def admit(action, ref):
+            self._resolve(ref, "storage", action)
+            if authorize is not None:
+                authorize(action, ref)
+
+        self._state.replace_tree(address, entries, admit)
+
     def _navigation_root(self, address):
         if address not in ("$", "#", "&"):
             self._resolve(address, "navigation", "read")

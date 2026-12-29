@@ -174,28 +174,35 @@ class SQLiteAdapter:
                 children.add(symbol[len(prefix):].split(":", 1)[0])
         return sorted(children)
 
-    def replace_tree(self, prefix, rows):
-        """One SQLite transaction; exact colon boundary, no LIKE wildcard."""
+    def replace_tree(self, prefix, rows, admit):
+        """Validate, lock, admit and mutate in one SQLite transaction."""
         conn = self._connection()
         if (type(prefix) is not str or "\x00" in prefix
-                or type(rows) is not dict or not rows):
+                or type(rows) is not dict or not callable(admit)):
             raise ValueError("Invalid tree replacement")
         boundary = prefix + ":" if prefix else ""
-        prepared = []
+        prepared = {}
         for key, value in rows.items():
             self._check(key)
-            if not key.startswith(boundary) or key == prefix:
+            if key != prefix and not key.startswith(boundary):
                 raise ValueError("Tree key outside scope")
             _validate(value)
-            prepared.append((key, json.dumps(value, ensure_ascii=True,
-                                             allow_nan=False, separators=(",", ":"))))
+            prepared[key] = json.dumps(value, ensure_ascii=True,
+                                       allow_nan=False, separators=(",", ":"))
+        clause = " WHERE symbol = ? OR substr(symbol, 1, ?) = ?" if prefix else ""
+        params = (prefix, len(boundary), boundary) if prefix else ()
+        if conn.in_transaction:
+            raise RuntimeError("Unexpected active SQLite transaction")
         with conn:
-            if prefix:
-                conn.execute("DELETE FROM kv WHERE symbol = ? OR substr(symbol, 1, ?) = ?",
-                             (prefix, len(boundary), boundary))
-            else:
-                conn.execute("DELETE FROM kv")
-            conn.executemany("INSERT INTO kv(symbol, value) VALUES(?, ?)", prepared)
+            # Acquire the write lock before reading the deletion set; no
+            # external SQLite writer can insert an unchecked descendant.
+            conn.execute("BEGIN IMMEDIATE")
+            affected = {row[0] for row in conn.execute(
+                "SELECT symbol FROM kv" + clause, params)}
+            admit(tuple(sorted(affected - set(prepared))), tuple(sorted(prepared)))
+            conn.execute("DELETE FROM kv" + clause, params)
+            conn.executemany("INSERT INTO kv(symbol, value) VALUES(?, ?)",
+                             prepared.items())
 
     def close(self):
         if self._conn is not None:

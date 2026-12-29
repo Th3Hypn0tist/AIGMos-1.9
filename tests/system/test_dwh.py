@@ -1,9 +1,10 @@
-# deps: ["BOOT", "HC.STATE", "DWH", "AC", "MEM"]
+# deps: ["BOOT", "HC.STATE", "HC.CS", "DWH", "AC", "MEM"]
 # libs: ["ERROR"]
 # target: CP
 """Native local DWH admission and actual CS/AC integration."""
 import json
 from system.boot import Boot
+from system.hc.cs.outcome import success
 from system.cm.dwh.state import DWHState
 from system.cm.accesscore.boundary import AccessBoundary
 from system.cm.accesscore.engine import AccessCore
@@ -29,7 +30,7 @@ class Tracked(MemAdapter):
         return True
 
 
-def fixture(ac=False, selected=True):
+def fixture(ac=False, selected=True, hidden_tree=False):
     mounts = ("$MEM", "#PSQL:index:chats", "#PSQL:knowledge:chats",
               "#PSQL:index:chats:private", "#PSQL:index:chats:unbound")
     index, knowledge, private, unbound = mounts[1:]
@@ -64,7 +65,7 @@ def fixture(ac=False, selected=True):
 
     def access_setup(root, components, state, errors):
         policy = {"commands": {name: {"execute": {"all": True}}
-                   for name in ("get", "set", "ls", "delete")},
+                   for name in ("get", "set", "ls", "delete", "test.tree")},
                   "resources": {name: {"read": {"all": True}, "write": {"all": True}}
                    for name in ("#IDX", "#IDX:0001", "#KNOW", "#KNOW:0001", "$value",
                                 "#PRIVATE:secret", "#IDX:unknown")}}
@@ -80,20 +81,26 @@ def fixture(ac=False, selected=True):
         state.set(index + ":0002", 2)
         state.set(index + ":unknown", "not declared")
         state.set(knowledge + ":0001", 0)
+        if hidden_tree:
+            state.set(knowledge + ":hidden", 99)
         state.set(private + ":secret", "private")
         return {}, {}, {}
 
     def contextual(registry, state, ter, expose, root, components, errors, execute, authorize):
+        def tree(raw, context):
+            state.replace_tree(knowledge, json.loads(raw))
+            return success()
+        registry.register("test.tree", tree, effect="write")
         return register(registry, errors, state, ter, expose)
 
     boot = Boot("CP", ".", mounts, (), "$MEM",
                 {"mem": (create_adapter, ("storage", "navigation")),
-                 "tracked": (factory, ("storage", "navigation", "probe"))},
+                 "tracked": (factory, ("storage", "navigation", "probe", "atomic_tree"))},
                 None, restore, lambda *args: True,
                 reader=lambda path: json.dumps(config), script_reader=lambda root: None,
                 contextual_command_setup=contextual,
                 state_setup=state_setup if selected else None,
-                adapter_interfaces={"probe": ("probe",)},
+                adapter_interfaces={"probe": ("probe",), "atomic_tree": ("replace_tree",)},
                 access_setup=access_setup if ac else None)
     boot.start()
     return boot, instances, authority, rows
@@ -181,6 +188,37 @@ def test_provider_failure():
         boot.close()
 
 
+def test_tree_admission():
+    boot, _, _, rows = fixture(hidden_tree=True)
+    knowledge = "#PSQL:knowledge:chats"
+    try:
+        # Undeclared descendant must prevent even an otherwise admitted write.
+        assert boot.execute('test.tree {"0001":7}').error.record["code"] == "DWH_DENIED"
+        assert boot.execute("get " + knowledge + ":0001").value == 0
+        rows[(knowledge, "hidden")] = ("#KNOW:hidden", ("storage",), ("read", "delete"))
+        assert boot.execute("get " + knowledge + ":hidden").value == 99
+        boot.execute('test.tree {"0001":7}').require_success()
+        assert boot.execute("get " + knowledge + ":0001").value == 7
+        assert boot.execute("get " + knowledge + ":hidden").error.record["code"] == "STATE_MISSING"
+        rows[(knowledge, "0001")] = ("#KNOW:0001", ("storage", "navigation"),
+                                      ("read", "write", "delete"))
+        boot.execute("test.tree {}").require_success()
+        assert boot.execute("ls " + knowledge).value == []
+    finally:
+        boot.close()
+
+    boot, _, _, rows = fixture(ac=True)
+    try:
+        boot.execute('test.tree {"0001":7}', "valid").require_success()
+        rows[(knowledge, "0001")] = ("#KNOW:0001", ("storage", "navigation"),
+                                      ("read", "write", "delete"))
+        # DWH delete permission cannot override the active AC delete denial.
+        assert boot.execute("test.tree {}", "valid").error.record["code"] == "AC_DENIED"
+        assert boot.execute("get " + knowledge + ":0001", "valid").value == 7
+    finally:
+        boot.close()
+
+
 def test_unselected_and_basic():
     for selected in (True, False):
         boot, _, _, _ = fixture(selected=selected)
@@ -199,4 +237,5 @@ def test_unselected_and_basic():
 DWH_CASES = (("DWH.exact_admission", test_exact_admission),
              ("DWH.ac_intersection", test_ac_intersection),
              ("DWH.provider_failure", test_provider_failure),
+             ("DWH.tree_admission", test_tree_admission),
              ("DWH.unselected_and_basic", test_unselected_and_basic))

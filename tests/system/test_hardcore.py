@@ -361,6 +361,61 @@ def test_atomic_tree():
         mounts.close()
 
 
+def test_atomic_tree_shapes():
+    with tempfile.TemporaryDirectory() as root:
+        for name, factory, config in (
+                ("mem", mem_factory, {}),
+                ("sqlite", sqlite_factory, {"path": os.path.join(root, "tree.db")})):
+            errors = ErrorSystem()
+            adapters = AdapterRegistry(errors)
+            adapters.register_interface("atomic_tree", ("replace_tree",))
+            adapters.register("mem", mem_factory,
+                              interfaces=("storage", "navigation", "atomic_tree"))
+            if name == "sqlite":
+                adapters.register(name, factory,
+                                  interfaces=("storage", "navigation", "atomic_tree"),
+                                  binding_keys=sqlite_binding_keys)
+            adapters.seal()
+            mounts = MountRegistry(errors, adapters, ("$MEM", "#A"))
+            mounts.configure({"$MEM": {"adapter": "mem", "config": {}},
+                              "#A": {"adapter": name, "config": config}})
+            state = State(errors, mounts, "$MEM", True)
+            try:
+                state.set("#A:scope", False)
+                state.set("#A:scope:old", 1)
+                state.set("#A:scope2:keep", 2)
+                seen = []
+
+                def deny(action, address):
+                    seen.append((action, address))
+                    if address == "#A:scope:old":
+                        errors.fail("TEST_DENIED", "Denied", "TEST")
+
+                rejects(lambda: state.replace_tree("#A:scope", {"": None}, deny),
+                        "TEST_DENIED")
+                check(state.get_entry("#A:scope") == (True, False)
+                      and state.get_entry("#A:scope:old") == (True, 1),
+                      "Denied mutation changed tree")
+                check(seen == [("delete", "#A:scope:old")], "Incorrect affected set")
+                state.replace_tree("#A:scope", {"": None})
+                check(state.get_entry("#A:scope") == (True, None)
+                      and state.get_entry("#A:scope:old") == (False, None),
+                      "Exact null replacement")
+                for value in ({}, []):
+                    state.replace_tree("#A:scope", {"": value})
+                    check(state.get_entry("#A:scope") == (True, value),
+                          "Empty exact value lost")
+                state.replace_tree("#A:scope", {})
+                check(state.get_entry("#A:scope") == (False, None)
+                      and state.get_entry("#A:scope2:keep") == (True, 2),
+                      "Clear crossed scope")
+                rejects(lambda: state.replace_tree("#A", {"": None}), "STATE_TREE")
+                state.replace_tree("#A", {})
+                check(state.list_entries("#A") == [], "Mount clear")
+            finally:
+                mounts.close()
+
+
 def test_state_symbol_structure():
     _, mounts, state = fixture()
     try:
@@ -492,6 +547,7 @@ STATE_CASES = (
     ("HC.STATE.symbol_structure", test_state_symbol_structure),
     ("HC.STATE.typed_navigation", test_state_typed_navigation),
     ("HC.STATE.atomic_tree", test_atomic_tree),
+    ("HC.STATE.atomic_tree_shapes", test_atomic_tree_shapes),
     ("HC.STATE.sqlite", test_state_sqlite),
     ("HC.STATE.sqlite_mount_aliases", test_sqlite_mount_aliases),
     ("HC.STATE.minimal", test_state_minimal),

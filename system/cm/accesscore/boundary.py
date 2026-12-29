@@ -471,6 +471,19 @@ class _GuardedState:
         # Active delete authorization semantics remain unresolved.
         self._boundary._errors.fail("AC_DENIED", "Access denied", "AC")
 
+    def replace_tree(self, address, entries):
+        if self._boundary.restricted():
+            self._boundary._errors.fail("CS_EFFECT", "Storage mutation not permitted", "AC")
+        self._require("read", address, "navigation")
+
+        def admit(action, ref):
+            if action == "delete" and self._boundary._enabled:
+                # Match ordinary delete: no active AC delete grant yet.
+                self._boundary._errors.fail("AC_DENIED", "Access denied", "AC")
+            self._require(action, ref, "storage")
+
+        self._state.replace_tree(address, entries, admit)
+
     def _navigation_root(self, address):
         if address not in ("$", "#", "&"):
             self._require("read", address, "navigation")

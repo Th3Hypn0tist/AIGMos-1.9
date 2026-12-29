@@ -273,15 +273,20 @@ class State:
                         refs.add(ref)
         return sorted(refs)
 
-    def replace_tree(self, address, entries):
-        """Explicit atomic_tree capability; selected local composition only.
+    def replace_tree(self, address, entries, authorize=None):
+        """One selected atomic subtree mutation, with optional trusted admission.
 
-        entries maps relative colon-delimited file keys to values. No fallback
-        to individual writes. Protected facades must separately implement
-        authorization of every affected resource before exposing this method.
+        {} removes the exact entry and its colon descendants; {"": value}
+        replaces that whole scope with an exact value. A mount root cannot
+        hold an exact value. Other keys are relative colon-delimited leaves.
+        File-tree collisions remain invalid. No per-entry write fallback.
+        The adapter calls admission on the actual affected set before mutation;
+        callers may only narrow admission, never change the selected scope.
         """
         self._address(address)
-        if not address.startswith("#") or type(entries) is not dict or not entries:
+        if (not address.startswith("#") or type(entries) is not dict
+                or (authorize is not None and not callable(authorize))
+                or ("" in entries and len(entries) != 1)):
             self._fail("STATE_TREE", "Invalid tree replacement")
         if (self._mounts.has_descendant_mount(address)
                 or self._mounts.is_entity_namespace(address)):
@@ -289,19 +294,38 @@ class State:
         identity, adapter, prefix = self._route(address, "atomic_tree")
         rows = {}
         for relative, value in entries.items():
-            if (type(relative) is not str or not relative
-                    or any(c.isspace() or c in "\x00$#/\\" for c in relative)
-                    or any(not part or part in (".", "..")
-                           for part in relative.split(":"))):
-                self._fail("STATE_TREE", "Invalid relative tree key")
-            parts = relative.split(":")
-            if any(":".join(parts[:i]) in entries for i in range(1, len(parts))):
-                self._fail("STATE_TREE", "Tree entry collision")
-            actual, _, key = self._route(child_reference(address, relative), "atomic_tree")
+            if relative == "":
+                if not prefix:
+                    self._fail("STATE_TREE", "Mount root cannot hold an exact value")
+                ref = address
+            else:
+                if (type(relative) is not str
+                        or any(c.isspace() or c in "\x00$#/\\" for c in relative)
+                        or any(not part or part in (".", "..")
+                               for part in relative.split(":"))):
+                    self._fail("STATE_TREE", "Invalid relative tree key")
+                parts = relative.split(":")
+                if any(":".join(parts[:i]) in entries for i in range(1, len(parts))):
+                    self._fail("STATE_TREE", "Tree entry collision")
+                ref = child_reference(address, relative)
+            actual, _, key = self._route(ref, "atomic_tree")
             if actual != identity or not key or key in rows:
                 self._fail("STATE_TREE", "Tree entry crosses mount boundary")
             rows[key] = value
-        self._call(adapter.replace_tree, prefix, rows)
+
+        def admit(removed, written):
+            # Invert every actual physical key before authorizing it. Hidden,
+            # malformed or shadowed rows cannot be erased through a bulk call.
+            for action, keys in (("delete", removed), ("write", written)):
+                for key in keys:
+                    ref = self._mounts.address_for_key(identity, key)
+                    if (not ref or (ref != address and not ref.startswith(address + ":"))
+                            or self.resource_identity(ref, "storage") != (identity, key)):
+                        self._fail("STATE_TREE", "Tree entry crosses mount boundary")
+                    if authorize is not None:
+                        authorize(action, ref)
+
+        self._call(adapter.replace_tree, prefix, rows, admit)
 
     def input_writer(self, root):
         """Trusted composition only; returns a write-only scoped callable.
