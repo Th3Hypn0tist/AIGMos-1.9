@@ -1,5 +1,8 @@
 # AIGMos 1.9 — Development
 
+**Active coderunner target:** [architecture and mechanism catalogue](../README.md), [WORKLIST](coderunner/WORKLIST.md), [HANDOVER](coderunner/HANDOVER.md). Reuse system mechanisms before adding new ones. The older dated foundation roadmap below is historical where superseded by current owner decisions; locked contracts remain authoritative.
+
+
 ## Backend/common manifest integration (2026-12-18)
 
 See [integration checkpoint](BACKEND_MANIFEST_INTEGRATION.md). Runtime baseline `a087d9f6`; 0.6.10 CW model, checkpoint 0.1.3 eight actual selected primitive manifests with native registry correspondence; production admission still open. Existing foundation queue remains active; prior dated baseline counts are historical.

@@ -1,0 +1,124 @@
+# AIGMos 1.9
+
+A modular reference implementation of the AIGM architecture. AIGMos composes functionality from explicit, reusable system mechanisms rather than building a separate application runtime for every use case.
+
+> **Reuse the system's mechanisms whenever possible. Compose first; extend only when an existing mechanism cannot satisfy a documented requirement.**
+
+This README describes the **target architecture** of the active coderunner branch, not a claim that every target capability is implemented or accepted.
+
+## Mechanism catalogue
+
+| Mechanism | Responsibility | Reuse for |
+|---|---|---|
+| INPUT / CS | Admitted input and command parsing/execution | Interactive control, commands, routine steps |
+| STATE | Symbolic data access through selected adapters | Configuration, application data, results, histories |
+| TER | Trigger → Event → Runner; execution lifecycle | Automation, ordered work, asynchronous operations |
+| EXPOSE | Selected external interface lifecycle | REST, WebEngine and other explicitly selected transports |
+| EXP | Restricted result-producing CS expression | Read-only projections, REST GET |
+| Q / QC | Conversational / stateless inference | Chat, decisions, AI stages |
+| System Library | Reusable native commands, routines, prompts and components | Shared behavior rather than copied implementation |
+| INSTALL | Validate and publish selected package definitions | Reinstallable MetaModules, operation registration |
+| IAM / AccessCore | Process separation / authorization respectively | Explicit isolation and access checks |
+| DWH / adapters | Selected structural and persistence boundaries | Storage and relational models |
+| WebGUI / Style | Reusable presentation components and styling | Editors, selectors, panels, chat rendering |
+| WebEngine | Host and project #SITE and STATE | Generic UI hosting without application-specific backend |
+| MetaModule | Declarative composition of existing mechanisms | Applications, editors, automation, chat |
+| Studio | Composition of editor MetaModules | Edit, customize and export compositions |
+
+Hardcore contains INPUT, STATE, CS, TER and EXPOSE. Other facilities are selected according to build and configuration. No implicit dependency on optional components.
+
+### Symbols and routines
+
+| Symbol | Role |
+|---|---|
+| `#` | Hierarchical structured data |
+| `$` | Flat named values |
+| `&` | Ordered CS routines; extensionless LIB references to .cs files |
+| `?` | Restricted expressions |
+| `!`, `@`, `%` | TER definitions (see Model contracts for exact roles) |
+| `>` | Expose identity |
+
+Routines are OneShot sequences, one CS command per line, with nested routine calls. Use existing commands such as `get`, `set`, `cp`, `delete`, `ls`, `run` and `dispatch`; use the selected runtime's `help` for the actual admitted command inventory. System Library routines are reusable read-only definitions. MetaModule-owned routines use the target prefix `&MM.<module>.`.
+
+```cs
+dispatch $selection #actions
+```
+
+Dispatch selects a single admitted CS line from an owner-controlled map. It is not a new workflow engine.
+
+### Storage and integration catalogue
+
+Select existing adapters according to the resource contract: MEM (volatile), SQLite (persistent key/value), FILE and LIB (file/library resources), PSQL (relational key/value), PSQL CW (typed canonical models). Inference and integration adapters include Ollama, OpenAI-compatible and compatible SSE, IAM HTTP and AC MAC. Selection and availability depend on build/configuration; adapter presence in source does not imply runtime admission. Do not bypass STATE, DWH, owner validation or authorization with direct storage access.
+
+## REST operation catalogue (target)
+
+These are REST operations, **not additional CS commands**. Each MetaModule registers only the operations it uses. Native behavior is shared; explicit custom behavior can select an owned routine. Validation is independent and reusable.
+
+| Family | Operations |
+|---|---|
+| Navigation | list, browse, open |
+| Editing | new, edit, save, delete |
+| Transformation | copy, move, rename, reorder |
+| Retrieval | search, replace |
+| Integrity | validate |
+| Synchronization | refresh |
+| Exchange | import, export |
+| Transport | play, pause, stop |
+
+One owner-controlled JSON is both the REST registration source and dispatch action map:
+
+```json
+{
+  "open": "get $example:document",
+  "save": "run &MM.example.save",
+  "delete": "run &MM.example.delete"
+}
+```
+
+Target address: `#MM.<instanceid>:operations` or `#MM.<iamid>.<instanceid>:operations`. INSTALL validates keys, CS lines, ownership and effects. GET remains restricted EXP; POST uses existing event/TER admission and dispatch. No payload-selected arbitrary CS. A resource reservation spans POST admission through terminal execution; conflicting POST returns HTTP 409 before writing. No new scheduler or automatic retry.
+
+## MetaModule and Studio
+
+A MetaModule selects existing commands, owned routines, operations, symbolic bindings, panels and optional schema with relations. Presentation uses .tmpl, WebGUI and optional style overrides. It does not introduce its own backend merely to implement application behavior.
+
+Studio is itself a composition of editor MetaModules. The Symbol Editor/Viewer projects existing STATE data; specialized editors reuse the same native mechanisms. Routine Editor projects actual CS lines and nested routine calls, not a second executable graph. Users may customize instances, export their mechanism as a reinstallable package, and reinstall the original library package. User-data export is separate.
+
+Chat composes CS controller and ChatViewer. CS controls one or more selected chats with distinct histories; ChatViewer renders history, Markdown, tables, copyable code, streaming and thinking. Q executes inference. BOT stores scope references, not copied tool collections:
+
+```text
+#BOT:jeeves:T   = #T:jeeves
+#BOT:jeeves:MCP = #MCP:jeeves
+```
+
+```cs
+q #BOT:jeeves $input
+```
+
+Q resolves current scopes per invocation under existing access boundaries. Target custom instance naming includes `#BOT.<instanceid>` and `#BOT.<iamid>.<instanceid>`; IAM ID is process separation, not a grant or ownership hierarchy.
+
+## Runtime lifecycle
+
+1. Select and provision the required system mechanisms and mounts.
+2. `install all` prepares package definitions, routines and bindings; it does not activate Exposes.
+3. Start required runners explicitly according to the selected composition.
+4. Start REST Expose, then WebEngine Expose.
+5. Compose and customize through Studio; export mechanisms separately from user data.
+
+This is the target sequence; consult current runtime documentation for supported setup and commands.
+
+## Engineering rules
+
+- Reuse existing native mechanisms and their owner boundaries before adding functionality.
+- One definition, one owner, multiple consumers; no redundant registries, parallel dispatchers or copied scope collections.
+- No legacy or fallback paths in the target implementation. Unsupported operations fail explicitly.
+- No new dependencies merely for composition. Preserve locked contracts and declared dependency boundaries.
+- Keep authorization separate from addressing and presentation.
+- Verify actual code and contracts; documentation is not implementation evidence. Tests are run by the owner, not autonomously.
+
+## Status and source of truth
+
+Active implementation queue: [WORKLIST](development/coderunner/WORKLIST.md) and [HANDOVER](development/coderunner/HANDOVER.md). Normative boundaries: [Model](Model/README.md), [development contracts](developer/contracts/), [REST primitives](developer/contracts/AIGMos_1.9_REST_Operation_Primitives_v0.1.0.json), [BOT composition](developer/contracts/AIGMos_1.9_BOT_Chat_Composition_v0.1.0.json).
+
+Open implementation gates include dynamic instance mount provisioning (current registry requires restart), resource reservation wiring and alias/input-slot isolation, shared operation-map consolidation, remaining native operations, BOT/ChatViewer consolidation, MetaModule export and Studio composition. See [resource admission audit](development/coderunner/REST_RESOURCE_ADMISSION_AUDIT.md). Do not treat target examples as verified runtime syntax or completed features.
+
+Current setup: [LOCAL_RUNTIME](development/LOCAL_RUNTIME.md). Historical foundation and platform roadmap: [development](development/README.md).
