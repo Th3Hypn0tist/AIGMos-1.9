@@ -26,13 +26,13 @@ from system.library.commands.run.validate import bind as bind_run_validate
 from system.library.commands.event.emit import bind as bind_event_emit
 
 
-def register(registry, errors, state, ter, expose, expressions=None, *, writers=None, scoped_publish=None):
+def register(registry, errors, state, ter, expose, expressions=None, *, writers=None, scoped_publish=None, before_delete=None):
     owners = dict(writers or {})
 
     def publish(address, value, context):
         if scoped_publish is not None and scoped_publish(address, value):
             return
-        owner = owners.get(address.split(":", 1)[0])
+        owner = owners.get("&" if address.startswith("&") else address.split(":", 1)[0])
         if owner is not None:
             owner(address, value, context).require_success()
         else:
@@ -57,7 +57,7 @@ def register(registry, errors, state, ter, expose, expressions=None, *, writers=
     registry.register_source("/system/library/commands/add.py",
                              bind_add(errors, state, fail, publish), effect="write")
     registry.register_source("/system/library/commands/delete.py",
-                             bind_delete(state, one), effect="write")
+                             bind_delete(state, one, before_delete), effect="write")
     registry.register_source("/system/library/commands/ls.py",
                              bind_ls(errors, state, expose, one, ter), effect="read")
     registry.register_source("/system/library/commands/cat.py",

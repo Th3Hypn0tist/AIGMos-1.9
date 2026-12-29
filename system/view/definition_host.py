@@ -5,7 +5,6 @@
 import curses
 import json
 import re
-import secrets
 from system.lib.panel.model import ViewFrame
 from system.lib.contracts.errors import Error
 
@@ -99,22 +98,13 @@ class DefinitionSession:
         if self.readonly:
             raise ValueError("System definitions are read only")
         data = self.value()
-        # Validate a detached draft through the existing TER command.
-        # This is local single-editor scope, not an installed/admitted routine.
         encoded = json.dumps(data, ensure_ascii=True, allow_nan=False)
         if len(encoded.encode("utf-8")) > 60000:
             raise ValueError("Definition exceeds CS input limit")
-        if self.mode == "routine":
-            temporary = "$definition_editor:routine:" + secrets.token_hex(16)
-            self.execute("set " + temporary + " " + encoded).require_success()
-            try:
-                self.execute("run.validate " + temporary).require_success()
-            finally:
-                self.execute("delete " + temporary).require_success()
         self.execute("set " + self.address + " " + encoded).require_success()
         self.saved = self.text
         self.status = ("Saved project memory" if self.mode == "memory" else
-                       "Saved definition; not installed or executed")
+                       "Saved definition")
 
     def key(self, key):
         self.version += 1

@@ -2850,6 +2850,23 @@ def test_metamodule_views():
             check(result["installed"] and order.index("routine_editor") < order.index("combined")
                   and order.index("chat_editor") < order.index("studio"), "Batch component order")
             check(call("install all").require_success().value == result, "Batch reinstall differs")
+            call("run.start batchprobe:main").require_success()
+            call("event.emit batchprobe:go").require_success()
+            call('set &MM.batchprobe.main ["set $batchprobe:new true"]').require_success()
+            check(call('set &MM.batchprobe.main ["missing.command"]').is_failure(),
+                  "Invalid installed edit admitted")
+            check(call("get &MM.batchprobe.main").require_success().value ==
+                  ["set $batchprobe:new true"], "Rejected routine edit modified source")
+            call("event.emit batchprobe:go").require_success()
+            for _ in range(20):
+                boot.step()
+            check(call("get $batchprobe:ran").require_success().value is True
+                  and call("get $batchprobe:new").require_success().value is True,
+                  "TER did not retain old snapshot and admit edited snapshot")
+            check(call("delete &MM.batchprobe.main").is_failure(), "Referenced routine deleted")
+            call("install all").require_success()
+            check(call("get &MM.batchprobe.main").require_success().value ==
+                  ["set $batchprobe:new true"], "Reinstall overwrote edited routine")
             for module in ("routine_editor", "prompt_editor", "layout_editor", "tool_editor",
                            "mcp_editor", "symbolic_memory", "alias_editor", "role_editor",
                            "chat_editor"):
@@ -3379,26 +3396,36 @@ def test_metamodule_chat_composition():
                 check(request(export_route + "history", {})[0] != 204, "Export acquired write authority")
                 check(request(settings + "prompts")[0] != 200, "Run settings acquired prompt editor")
                 check(request(settings + "tools")[0] != 200, "Run settings acquired tool editor")
-                status, payload = request(routines + "routine_save", {"name":"&fixture.task", "text":"get $fixture"})
+                status, payload = request(routines + "routine_save", {"name":"&MM.jeeves_chat.fixture.task", "text":"get $fixture"})
                 check(status == 204, "Native routine save: HTTP " + str(status) + " " + repr(payload))
                 status, payload = request(routines + "routines")
                 check(status == 200, "Native routine inventory: HTTP " + str(status) + " " + repr(payload))
-                rows = [item for item in json.loads(payload) if item["name"] == "&fixture.task"]
+                rows = [item for item in json.loads(payload) if item["name"] == "&MM.jeeves_chat.fixture.task"]
                 check(len(rows) == 1, "Saved native routine missing or duplicated")
                 status, payload = request(routines + "routine-" + rows[0]["key"])
                 check(status == 200 and json.loads(payload) == ["get $fixture"], "Native routine read")
                 installed = [
                     item for item in json.loads(request(routines + "routines")[1])
                     if item["name"] == "&MM.jeeves_chat.chat"]
-                check(len(installed) == 1 and installed[0]["read_only"],
-                      "Installed runner source not protected in inventory")
+                check(len(installed) == 1 and not installed[0]["read_only"],
+                      "Installed runner source not editable")
+                original_routine = json.loads(request(routines + "routine-" + installed[0]["key"])[1])
+                edited = ["get $fixture", *original_routine]
+                check(request(routines + "routine_save", {"name":installed[0]["name"], "text":"\n".join(edited)})[0] == 204,
+                      "Installed routine save failed")
+                check(json.loads(request(routines + "routine-" + installed[0]["key"])[1]) == edited,
+                      "Installed routine edit not published")
+                check(request(routines + "routine_save", {"name":installed[0]["name"], "text":"\n".join(original_routine)})[0] == 204,
+                      "Restore installed fixture routine")
+                check(request(routines + "routine_save", {"name":"&MM.other.foreign", "text":"get $fixture"})[0] != 204,
+                      "Foreign entity routine write admitted")
                 check(request(routines + "routine_delete", installed[0]["name"])[0] != 204,
                       "Installed runner source deleted")
                 check(request(routines + "routine-" + installed[0]["key"])[0] == 200,
                       "Rejected delete lost installed routine")
-                check(request(routines + "routine_delete", "&fixture.task")[0] == 204,
+                check(request(routines + "routine_delete", "&MM.jeeves_chat.fixture.task")[0] == 204,
                       "Owned native routine delete")
-                check(not any(item["name"] == "&fixture.task" for item in
+                check(not any(item["name"] == "&MM.jeeves_chat.fixture.task" for item in
                               json.loads(request(routines + "routines")[1])), "Deleted routine still listed")
 
                 check(request("/rest/panel/999/send", "bad")[0] == 404, "Unknown panel admitted")
@@ -3686,9 +3713,7 @@ def test_metamodule_chat_composition():
             # Reinstall does not replace an explicitly edited routine.
             edited_routine = ["get $fixture"]
             call("set &MM.jeeves_chat.chat " + json.dumps(edited_routine)).require_success()
-            rejected = call("install jeeves_chat")
-            check(rejected.is_failure() and "inspect with get &MM.jeeves_chat.chat" in rejected.error.record["message"],
-                  "Routine mismatch did not identify explicit migration")
+            call("install jeeves_chat").require_success()
             check(call("get &MM.jeeves_chat.chat").require_success().value == edited_routine,
                   "Install overwrote local routine")
             call("set &MM.jeeves_chat.chat " + json.dumps(

@@ -6,7 +6,6 @@ import json
 import os
 import stat
 import re
-import secrets
 from pathlib import Path
 from system.hc.cs.outcome import success
 from system.library.expose.rest import Rest
@@ -85,30 +84,15 @@ def routine_inventory(restricted):
             names[ref] = ref.startswith("&system:")
             if len(names) > 512:
                 raise ValueError("Routine inventory exceeds bounds")
-    installed = restricted("get $system.install:modules")
-    if installed.is_failure():
-        if installed.error.record["code"] != "STATE_MISSING":
-            installed.require_success()
-    else:
-        for record in installed.value.values():
-            for ref in (*record.get("runners", {}).values(), *record.get("routines", {})):
-                if ref in names:
-                    names[ref] = True
     return names
 
 
-def routine_value(execute, raw):
+def routine_value(raw):
     if type(raw) is not str or len(raw.encode("utf-8")) > _LIMIT:
         raise ValueError("Invalid routine text")
     lines = raw.splitlines()
     if not lines or any(not line.strip() or "\x00" in line for line in lines):
         raise ValueError("One command per line required")
-    temp = "$definition_editor:routine:" + secrets.token_hex(16)
-    execute("set " + temp + " " + _encode(lines)).require_success()
-    try:
-        execute("run.validate " + temp).require_success()
-    finally:
-        execute("delete " + temp).require_success()
     return lines
 
 
@@ -343,7 +327,7 @@ class DefinitionProjection:
         return False
 
     def _routine_value(self, value):
-        return routine_value(self.execute, value)
+        return routine_value(value)
 
     def read(self, address):
         if address == "?REST:diagnostics:errors":
@@ -466,8 +450,8 @@ class DefinitionProjection:
             target = self._item_target(spec, name)
             if mode == "routine":
                 inventory = routine_inventory(self.restricted)
-                if inventory.get(name, False) or name.casefold().startswith("#r:system:"):
-                    raise ValueError("Read-only installed routine")
+                if inventory.get(name, False) or name.startswith("&system:"):
+                    raise ValueError("Read-only System routine")
                 if removing and name not in inventory:
                     raise ValueError("Unselected routine")
                 target = name

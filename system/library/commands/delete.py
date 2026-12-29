@@ -5,8 +5,11 @@
 from system.hc.cs.outcome import success
 
 
-def bind(state, one):
+def bind(state, one, before_delete=None):
     def handle(raw, context):
-        state.delete(one(raw))
+        address = one(raw)
+        if before_delete is not None:
+            before_delete(address, context)
+        state.delete(address)
         return success()
     return handle

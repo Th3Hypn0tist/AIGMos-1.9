@@ -423,6 +423,57 @@ def installed_definitions(state, *, expression_store=None, expression_effect=Non
             store.close()
 
 
+def publish_routine(errors, state, ter, target, value, context, *, validate_parent=None):
+    """Existing CS publication for native routines; refresh admitted snapshots."""
+    if type(value) is not list:
+        errors.fail("CS_ARGUMENT", "Routine requires an array", "CS.BASIC", cs=context)
+    records = _records(state)
+    admitted = any(target in record["routines"] for record in records.values())
+    if value or admitted:
+        ter.validate_routine(value)
+    if validate_parent is not None:
+        validate_parent(target, value)
+    if not admitted:
+        state.set(target, value)
+        return success()
+    definitions = _definitions(state, records, {target: value})
+    for routine in definitions[2].values():
+        ter.validate_routine(routine)
+    present, previous = state.get_entry(target)
+    state.set(target, value)
+    try:
+        # TER takes an atomic new snapshot; already admitted work is untouched.
+        ter.reload(*definitions)
+    except Exception:
+        if present:
+            state.set(target, previous)
+        else:
+            state.delete(target)
+        raise
+    return success()
+
+
+def guard_routine_delete(errors, state, target, context):
+    """Prevent dangling installed or explicitly nested routine references."""
+    if any(target in record["routines"] for record in _records(state).values()):
+        errors.fail("INSTALL_DEFINITION", "Routine is selected by an installed MetaModule: " + target,
+                    "INSTALL", cs=context)
+    for ref in state.list_references("&"):
+        if ref == target:
+            continue
+        present, lines = state.get_entry(ref)
+        if not present or type(lines) is not list:
+            continue
+        for line in lines:
+            try:
+                head, raw = parse_line(line)
+            except (TypeError, ValueError):
+                continue
+            if head == "run" and raw.strip() == target:
+                errors.fail("INSTALL_DEFINITION", "Routine is referenced by " + ref,
+                            "INSTALL", cs=context)
+
+
 def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *,
          prepare_chat=None, expression_store=None, expression_effect=None, native_library=None):
     def handle(raw, context, selected_plan=None):
@@ -537,9 +588,12 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *,
                 ter.validate_routine(routine)
                 found, existing = state.get_entry(target)
                 if found and existing != routine:
-                    raise InstallDefinitionError(
-                        "Existing routine differs; inspect with get " + target +
-                        " and migrate explicitly using set before reinstalling")
+                    if previous.get(module, {}).get("routines", {}).get(target) != source:
+                        raise InstallDefinitionError("Existing unowned routine differs: " + target)
+                    # Installed files belong to the editor after admission.
+                    # Reinstall prepares missing definitions, never replaces edits.
+                    ter.validate_routine(existing)
+                    routine = existing
                 if not found:
                     missing.append(target)
                 staged[target] = routine

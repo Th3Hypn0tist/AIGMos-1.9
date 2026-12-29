@@ -358,10 +358,10 @@ function renderMessage(host,value){
   }
 }
 
-function mountRoutineEditor(slot,request){
+function mountRoutineEditor(slot,request,prefix){
   mountDefinitionEditor(slot,{
-    title:'Routine Editor',maxName:512,newName:'&',hierarchy:true,
-    validateName:name=>/^&[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/.test(name),
+    title:'Routine Editor',maxName:129,newName:prefix,hierarchy:true,
+    validateName:name=>!!prefix&&name.startsWith(prefix)&&/^&[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/.test(name),
     array:true,
     list:()=>request('routines'),
     read:(name,row)=>row?request('routine-'+row.key):[],
@@ -488,7 +488,10 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
   if(spec.kind==='chat_export'){mountChatExport(slot,request);return true;}
   if(spec.kind==='provider_alias'){mountProviderEditor(slot,request).open=true;if(spec.queue_aliases)mountQueueAliases(slot,request);return true;}
   if(spec.kind==='prompt_editor'){mountPromptEditor(slot,request);return true;}
-  if(spec.kind==='routine_editor'){mountRoutineEditor(slot,request);return true;}
+  if(spec.kind==='routine_editor'){
+    const prefix=spec.instance_selection&&selected?(/^[A-Za-z0-9_]{1,64}$/.test(selected)?'&MM.'+selected+'.':''):spec.routine_prefix;
+    mountRoutineEditor(slot,request,prefix);return true;
+  }
   if(spec.kind==='chat_navigation'){
     const title=document.createElement('h3'),list=document.createElement('nav'),note=document.createElement('p');
     title.textContent='Chats';slot.classList.add('wg-panel');list.className='wg-nav-stack';slot.append(title,list,note);

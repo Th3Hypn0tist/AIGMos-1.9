@@ -606,9 +606,15 @@ def local_chat_row(identity, row, roles):
 
 def local_parent_routine(state, row):
     """One owner admission for the selected parent, reused at publication/run."""
-    from system.hc.cs.parser import parse_line
     present, routine = state.get_entry(row["routine"])
-    if not present or type(routine) is not list or not routine:
+    if not present:
+        raise ValueError("Selected chat routine missing")
+    return local_parent_commands(row, routine)
+
+
+def local_parent_commands(row, routine):
+    from system.hc.cs.parser import parse_line
+    if type(routine) is not list or not routine:
         raise ValueError("Selected chat routine missing")
     head, raw = parse_line(routine[-1])
     if head not in ("q", "q." + row["alias"]) or raw.split(None, 1) != [row["root"], row["input"]]:
@@ -1433,7 +1439,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
     rest_event_selection = None
     from system.library.commands.install import (bind as bind_install, installed_definitions,
                                                  installed_views, installed_rest_events,
-                                                 InstallDefinitionError)
+                                                 InstallDefinitionError, publish_routine, guard_routine_delete)
 
     def dependencies(config, components):
         bindings = config["state"]["bindings"]
@@ -1616,8 +1622,41 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
             definition_lookup = lookup
             expressions = Expressions(config["exp"], {"lib": lambda path: definition_lookup},
                                       execute, authorize, lambda address: address, errors)
+        def selected_parents(ref):
+            if scope is not None:
+                for identity in state.list_entries("#BOT"):
+                    if identity == "SM":
+                        continue
+                    present, row = state.get_entry("#BOT:" + identity)
+                    if present and type(row) is dict and row.get("routine") == ref:
+                        yield row
+
+        def validate_parent(ref, value):
+            for row in selected_parents(ref):
+                try:
+                    local_parent_commands(row, value)
+                except (ValueError, KeyError, TypeError):
+                    errors.fail("Q_CONFIG", "Selected chat routine must end with its selected Q input", "Q")
+
+        def before_delete(ref, context):
+            if not ref.startswith("&"):
+                return
+            # A scoped BOT cannot obtain a routine deletion grant or inventory
+            # through the ordinary human owner callback.
+            if scope is not None:
+                scope._destination(ref)
+            if "&" not in config["state"]["bindings"]:
+                return
+            if any(True for _ in selected_parents(ref)):
+                errors.fail("Q_CONFIG", "Routine is selected by a BOT: " + ref, "Q", cs=context)
+            guard_routine_delete(errors, state, ref, context)
+
+        if "&" in config["state"]["bindings"]:
+            writers["&"] = lambda ref, value, context: publish_routine(
+                errors, state, ter, ref, value, context, validate_parent=validate_parent)
         names = register(registry, errors, scope if scope is not None else state, ter, expose, expressions, writers=writers,
-                         scoped_publish=scope.publish if scope is not None else None)
+                         scoped_publish=scope.publish if scope is not None else None,
+                         before_delete=before_delete)
         register_expose(registry, errors, expose, execute)
         register_help(registry, errors)
         if test_enabled:

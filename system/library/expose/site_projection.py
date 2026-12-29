@@ -148,6 +148,8 @@ class SiteProjection:
                         continue
                     projectors[page][panel] = {"kind":kind, "route":target,
                                                "role":self.chats[alias]["label"]}
+                    if kind == "routine_editor":
+                        projectors[page][panel]["routine_prefix"] = self._routine_prefix(alias)
                     continue
                 if kind == "provider_alias":
                     if self.binding.declared_endpoint().get("visibility") not in ("local", "lan"):
@@ -427,15 +429,26 @@ class SiteProjection:
     def _models(self, provider):
         return [row["name"] for row in self._model_catalog(provider)]
 
-    def _routine_inventory(self):
-        return routine_inventory(self.restricted)
+    @staticmethod
+    def _routine_prefix(alias):
+        if (type(alias) is not str or not 1 <= len(alias) <= 64
+                or any(not c.isascii() or not (c.isalnum() or c == "_") for c in alias)):
+            return ""
+        return "&MM." + alias + "."
+
+    def _routine_inventory(self, alias):
+        prefix = self._routine_prefix(alias)
+        active = self.chats[alias].get("routine")
+        return {ref: readonly or not (prefix and ref.startswith(prefix))
+                for ref, readonly in routine_inventory(self.restricted).items()
+                if (prefix and ref.startswith(prefix)) or ref == active}
 
     @staticmethod
     def _routine_name(name):
         return routine_name(name)
 
-    def _routine_read(self, operation):
-        inventory = self._routine_inventory()
+    def _routine_read(self, alias, operation):
+        inventory = self._routine_inventory(alias)
         if operation == "routines":
             return success([{"name": ref, "read_only": readonly, "key": ref.encode("ascii").hex()}
                             for ref, readonly in sorted(inventory.items())])
@@ -446,27 +459,28 @@ class SiteProjection:
             raise ValueError("Unselected routine")
         return self.restricted("cat " + ref)
 
-    def _routine_write(self, value):
+    def _routine_write(self, alias, value):
         if type(value) is not dict or set(value) != {"name", "text"} or type(value["text"]) is not str:
             raise ValueError("Invalid routine document")
         name, raw = value["name"], value["text"]
-        inventory = self._routine_inventory()
+        inventory = self._routine_inventory(alias)
         if type(name) is not str:
             raise ValueError("Invalid routine name")
         if name in inventory:
             if inventory[name]:
-                raise ValueError("System or admitted runner source is read-only; explicit migration required")
+                raise ValueError("Routine belongs to another or read-only entity")
             ref = name
-        elif (name.startswith("&") and len(name) <= 129 and "-" not in name
-              and all(self._routine_name(part) for part in name[1:].split(":"))):
+        elif (self._routine_prefix(alias) and name.startswith(self._routine_prefix(alias))
+              and len(name) <= 129 and "-" not in name
+              and self._routine_name(name[1:])):
             ref = name
         else:
-            raise ValueError("New routine requires &name")
-        lines = routine_value(self.execute, raw)
+            raise ValueError("New routine requires the selected entity prefix")
+        lines = routine_value(raw)
         return self.execute("set " + ref + " " + json.dumps(lines))
 
-    def _routine_delete(self, name):
-        inventory = self._routine_inventory()
+    def _routine_delete(self, alias, name):
+        inventory = self._routine_inventory(alias)
         if type(name) is not str or name not in inventory or inventory[name]:
             raise ValueError("Unselected or read-only routine")
         return self.execute("delete " + name)
@@ -487,11 +501,11 @@ class SiteProjection:
         if root.startswith("#"):
             return (root == "#BOT:SM" or root.startswith("#BOT:SM:")
                     or head not in ("#bot", "#chat", "#role", "#roles", "#t", "#mcp", "#p",
-                                    "#r", "#site", "#setups", "#system", "#config", "#iam", "#ac"))
+                                    "#site", "#setups", "#system", "#config", "#iam", "#ac"))
         if root.startswith("$"):
             return (head not in ("$q", "$sqlite", "$mem", "$studio", "$definition_editor", "$system")
                     and not head.startswith("$system."))
-        return True
+        return not (root == "&system" or root.startswith("&system:"))
 
     @classmethod
     def _symbol_writable_ref(cls, ref):
@@ -507,17 +521,6 @@ class SiteProjection:
         if (not self._symbol_writable_scope(root) or not self._symbol_writable_ref(ref)
                 or not (ref == root or not root.startswith("&") and ref.startswith(root + ":"))):
             raise ValueError("Unselected writable symbol")
-        # Model/input and installed routine references retain their existing
-        # dedicated owners; generic data selection is not a grant to replace them.
-        if ref.startswith("&"):
-            installed = self.restricted("get $system.install:modules")
-            if installed.is_failure():
-                if installed.error.record["code"] != "STATE_MISSING":
-                    installed.require_success()
-            else:
-                for record in installed.value.values():
-                    if ref in (*record.get("runners", {}).values(), *record.get("routines", {})):
-                        raise ValueError("Read-only installed routine")
         existing = self.restricted("get " + ref)
         if existing.is_failure():
             if existing.error.record["code"] != "STATE_MISSING":
@@ -577,11 +580,11 @@ class SiteProjection:
             return success([{"label": self.chats[alias]["label"], "active": True}])
         if operation == "routines" or operation.startswith("routine-"):
             alias, _ = self._select(address, "?REST:panel:", (operation,))
-            return self._routine_read(operation)
+            return self._routine_read(alias, operation)
         if operation == "routine_selection":
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             return success({"active": self.chats[alias].get("routine", ""),
-                            "routines": sorted(self._routine_inventory())})
+                            "routines": sorted(self._routine_inventory(alias))})
         if operation == "stream_settings":
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             return success(self.chats[alias]["stream_view"])
@@ -819,14 +822,14 @@ class SiteProjection:
             self._cs_response = ("?" + address[1:], result.cso())
             return success()
         if operation == "routine_save":
-            return self._routine_write(value)
+            return self._routine_write(alias, value)
         if operation == "routine_delete":
-            return self._routine_delete(value)
+            return self._routine_delete(alias, value)
         if operation.startswith(("tool_", "mcp_")):
             mode, verb = operation.split("_", 1)
             return self._definition_write(alias, mode, verb, value)
         if operation == "routine_selection":
-            if type(value) is not str or (value and value not in self._routine_inventory()):
+            if type(value) is not str or (value and value not in self._routine_inventory(alias)):
                 raise ValueError("Unselected parent routine")
             root = self.chats[alias]["root"]
             declaration = dict(self.restricted("get " + root).require_success().value)
