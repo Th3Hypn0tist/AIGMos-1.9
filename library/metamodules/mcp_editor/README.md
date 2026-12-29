@@ -1,6 +1,6 @@
 # MCP Editor
 
-Independent MetaModule. `install mcp_editor`, then
+Independent MetaModule. `install metamodule mcp_editor`, then
 `/mcp filesystem:FS`. F2 saves the selected definition under
 `#MCP:filesystem:FS` → `MCP/filesystem/FS.json`.
 Existing FS-MCP-compatible JSON: endpoint plus explicit tools list.

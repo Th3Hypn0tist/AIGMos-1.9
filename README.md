@@ -119,7 +119,7 @@ One common mount mechanism for all symbol families. Mounts select storage, not u
 ## Runtime lifecycle
 
 1. Select and provision the required system mechanisms and mounts.
-2. `install all` prepares package definitions, routines and bindings; it does not activate Exposes.
+2. `install metamodule <identity>` prepares the named package and its declared component closure in dependency order; `install all` explicitly selects the complete local catalog. Neither command activates Exposes. Named installation requires the `metamodule` selector; the old untyped syntax is not admitted. `install module <identity>` requires the executable UserModule owner, which is not yet available.
 3. Start required runners explicitly according to the selected composition.
 4. Start a dependent Expose; declared prerequisites start first. Without a declaration, start REST Expose before WebEngine Expose.
 5. Compose and customize through Studio; export mechanisms separately from user data.

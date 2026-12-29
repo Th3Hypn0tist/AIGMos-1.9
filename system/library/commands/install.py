@@ -243,8 +243,38 @@ def read_plan(root, module):
 
 
 
+def _component_order(roots, lookup):
+    """One bounded component DAG for named and catalog installation."""
+    plans, ordered, visiting = {}, [], set()
+
+    def visit(name, depth, component=False):
+        if name in visiting or depth >= 32:
+            raise InstallDefinitionError("Invalid MetaModule component cycle/depth: " + name)
+        if name in plans:
+            if component and plans[name]["version"] != 2:
+                raise InstallDefinitionError("Missing selected view component: " + name)
+            return
+        if not _module(name) or name in ("all", "module", "metamodule"):
+            raise InstallDefinitionError("Invalid MetaModule package identity: " + name)
+        if len(plans) + len(visiting) >= 256:
+            raise InstallDefinitionError("MetaModule component closure exceeds bounds")
+        visiting.add(name)
+        plan = lookup(name)
+        if component and plan["version"] != 2:
+            raise InstallDefinitionError("Missing selected view component: " + name)
+        for child in plan.get("components", ()):
+            visit(child, depth + 1, component=True)
+        visiting.remove(name)
+        plans[name] = plan
+        ordered.append((name, plan))
+
+    for name in roots:
+        visit(name, 0)
+    return ordered
+
+
 def _all_plans(root):
-    """Select the local package catalog explicitly and order its component DAG."""
+    """Select the local catalog explicitly; use the ordinary component DAG."""
     directory = Path(root).resolve()
     for part in ("library", "metamodules"):
         directory = directory / part
@@ -257,32 +287,24 @@ def _all_plans(root):
         if not entry.is_dir() or not os.path.lexists(entry / "install.json"):
             continue
         name = entry.name
-        if name == "all" or not _module(name):
+        if name in ("all", "module", "metamodule") or not _module(name):
             raise InstallDefinitionError("Invalid MetaModule catalog identity")
         if len(plans) >= 256:
             raise InstallDefinitionError("MetaModule catalog exceeds bounds")
         plans[name] = read_plan(root, name)
     if not plans:
         raise InstallDefinitionError("No MetaModule packages selected")
-    ordered, visited = [], set()
 
-    def visit(name, stack):
-        if name in stack or len(stack) >= 32:
-            raise InstallDefinitionError("Invalid MetaModule component cycle/depth: " + name)
-        if name in visited:
-            return
+    def lookup(name):
         if name not in plans:
             raise InstallDefinitionError("Missing selected MetaModule component: " + name)
-        for child in plans[name].get("components", ()):
-            if child not in plans or plans[child]["version"] != 2:
-                raise InstallDefinitionError("Missing selected view component: " + child)
-            visit(child, stack + (name,))
-        ordered.append(name)
-        visited.add(name)
+        return plans[name]
 
-    for name in sorted(plans):
-        visit(name, ())
-    return [(name, plans[name]) for name in ordered]
+    return _component_order(sorted(plans), lookup)
+
+
+def _selected_plans(root, module):
+    return _component_order((module,), lambda name: read_plan(root, name))
 
 
 def _record_plan(module, record):
@@ -320,32 +342,22 @@ def _records(state):
 
 
 def _view_selection(records, module):
-    """Only explicit installed component closure; never discover providers."""
-    templates, visited = {}, set()
-    total = 0
-
-    def visit(name, stack):
-        nonlocal total
-        if name in stack or len(stack) >= 32:
-            raise InstallDefinitionError("Invalid MetaModule component cycle/depth")
-        if name in visited:
-            return
+    """Project only the installed component closure into a View selection."""
+    def lookup(name):
         if name not in records:
-            raise InstallDefinitionError("Component must be installed explicitly first")
-        record = records[name]
-        plan = _record_plan(name, record)
+            raise InstallDefinitionError("Missing installed MetaModule component: " + name)
+        plan = _record_plan(name, records[name])
         if plan["version"] != 2:
             raise InstallDefinitionError("Component has no installed view contract")
-        for child in plan["components"]:
-            visit(child, stack + (name,))
-        for path, raw in record["view_snapshots"].items():
+        return plan
+
+    templates, total = {}, 0
+    for name, _ in _component_order((module,), lookup):
+        for path, raw in records[name]["view_snapshots"].items():
             total += len(raw.encode("utf-8"))
             if len(templates) >= _MAX_VIEWS or total > _MAX_VIEW_BYTES:
                 raise InstallDefinitionError("Installed view selection exceeds bounds")
             templates[name + "/" + path] = raw
-        visited.add(name)
-
-    visit(module, ())
     return templates
 
 
@@ -599,33 +611,51 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *,
         created_expressions = {}
         phase = "installation arguments"
         try:
-            args = parse_arguments(raw, min_args=1, max_args=2)
+            args = parse_arguments(raw, min_args=1, max_args=3)
+            if args[0] == "module":
+                raise InstallDefinitionError("UserModule installation requires the selected executable module owner")
+            if args[0] == "metamodule":
+                args = args[1:]
+                if not args or args[0] == "all":
+                    raise InstallDefinitionError("Exact MetaModule identity required")
+            elif args[0] != "all":
+                raise InstallDefinitionError("Use install metamodule <identity> or install all")
             module = args[0]
             upgrade = len(args) == 2 and args[1] == "site"
             compose = len(args) == 2 and args[1] == "composition"
-            if len(args) == 2 and not (upgrade or compose):
+            if len(args) > 2 or (len(args) == 2 and not (upgrade or compose)):
                 raise InstallDefinitionError("Invalid installation migration")
-            if module == "all":
-                if len(args) != 1:
-                    raise InstallDefinitionError("install all does not perform migrations")
-                phase = "MetaModule catalog admission"
-                plans = _all_plans(root)
+            if selected_plan is None:
+                phase = "MetaModule component admission"
+                if module == "all":
+                    if len(args) != 1:
+                        raise InstallDefinitionError("install all does not perform migrations")
+                    plans = _all_plans(root)
+                else:
+                    plans = _selected_plans(root, module)
+                    if (upgrade or compose) and module not in _records(state):
+                        raise InstallDefinitionError("No installed MetaModule selected for migration")
                 if not site_enabled and any("site" in plan for _, plan in plans):
-                    raise InstallDefinitionError("Selected #SITE mount required for install all")
+                    raise InstallDefinitionError("Selected #SITE mount required for MetaModule installation")
                 installed = []
                 routine_count = 0
-                # Every package uses the exact ordinary installation path.
-                # Fail-fast: earlier successful packages remain installed;
-                # no cross-package transaction or lifecycle action is implied.
+                # Resolve the full graph before writes. Each package uses the
+                # same publication path. Earlier successful packages remain
+                # installed if later publication fails.
                 for name, plan in plans:
-                    phase = "install all: " + name
-                    result = handle(name, context, selected_plan=plan).require_success().value
+                    phase = "install component: " + name
+                    invocation = "metamodule " + name
+                    if name == module and (upgrade or compose):
+                        invocation += " " + args[1]
+                    result = handle(invocation, context, selected_plan=plan).require_success().value
                     installed.append(name)
                     routine_count += result["routines"]
-                return success({"module": "all", "modules": installed,
-                                "routines": routine_count, "installed": True})
+                if module == "all":
+                    return success({"module": "all", "modules": installed,
+                                    "routines": routine_count, "installed": True})
+                return success(dict(result, modules=installed))
             phase = "module installation definition"
-            plan = read_plan(root, module) if selected_plan is None else selected_plan
+            plan = selected_plan
             if "site" in plan and not site_enabled:
                 errors.fail("INSTALL_DEFINITION",
                     "Selected #SITE mount required; provision the SITE owner configuration and restart AIGMos",
@@ -664,7 +694,7 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *,
                     and all(record["view_snapshots"].get(k) == v for k,v in old["view_snapshots"].items()))
                 if not site_upgrade and not composition_upgrade and not _view_only_routine_upgrade(old, record):
                     if not upgrade and site_change:
-                        raise InstallDefinitionError("Existing SITE changed; use install " + module + " site")
+                        raise InstallDefinitionError("Existing SITE changed; use install metamodule " + module + " site")
                     if upgrade:
                         raise InstallDefinitionError("Installed plan changed outside permitted SITE view upgrade")
                     raise InstallDefinitionError("An explicit migration is required")

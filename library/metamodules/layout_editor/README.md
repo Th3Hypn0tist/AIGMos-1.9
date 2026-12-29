@@ -1,7 +1,7 @@
 # Layout Editor
 
 Independent System Library original: `views/view.tmpl`.
-The same existing installer supports `install layout_editor`, using the
+The same existing installer supports `install metamodule layout_editor`, using the
 explicit v2 plan. This selects the view snapshot, not new runtime code.
 The existing /layout host selects the installed snapshot when available.
 The explicit published studio.tmpl override and pre-install bootstrap

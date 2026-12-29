@@ -12,7 +12,7 @@ migration; do not delete or overwrite its config or existing data.
 The module owns install.json. Use existing CS to install its two save services:
 
 ```text
-install coder
+install metamodule coder
 run.start coder:routine.save
 run.start coder:prompt.save
 set $coder:routine:draft ["get $example"]

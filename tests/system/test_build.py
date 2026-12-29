@@ -1250,24 +1250,24 @@ def test_metamodule_rest_bindings():
                 for _ in range(4 * len(boot._scheduler.steps)):
                     check(not isinstance(boot.step(), Error), label)
             check(call("expose.start >rest").is_failure(), "Uninstalled REST package admitted")
-            call("install rest_demo").require_success()
+            call("install metamodule rest_demo").require_success()
             manifest.write_text(json.dumps(full), encoding="utf-8")
-            check(call("install rest_demo").is_failure(), "Implicit binding migration admitted")
+            check(call("install metamodule rest_demo").is_failure(), "Implicit binding migration admitted")
             # Verify restrictions before any files or routines are published.
             result_source.write_text("set $rest_demo:result 0\n", encoding="utf-8")
-            check(call("install rest_demo composition").is_failure(), "Write expression admitted")
+            check(call("install metamodule rest_demo composition").is_failure(), "Write expression admitted")
             check(not (exp_root / "REST/rest_demo/apply.json").exists(), "Partial expression publication")
             check(call("get &MM.rest_demo.apply").is_failure(), "Partial routine publication")
             result_source.write_text("get $rest_demo:result\n", encoding="utf-8")
             manifest.write_text(json.dumps(dict(full, rest_events={"/rest/other/apply": "rest_demo:apply"})),
                                 encoding="utf-8")
-            check(call("install rest_demo composition").is_failure(), "Foreign REST namespace admitted")
+            check(call("install metamodule rest_demo composition").is_failure(), "Foreign REST namespace admitted")
             manifest.write_text(json.dumps(dict(full, rest_operations={"pause": {"native": []}})),
                                 encoding="utf-8")
-            check(call("install rest_demo composition").is_failure(), "Unsupported native pause admitted")
+            check(call("install metamodule rest_demo composition").is_failure(), "Unsupported native pause admitted")
             manifest.write_text(json.dumps(full), encoding="utf-8")
-            call("install rest_demo composition").require_success()
-            call("install rest_demo").require_success()
+            call("install metamodule rest_demo composition").require_success()
+            call("install metamodule rest_demo").require_success()
             installed = call("get $system.install:modules").require_success().value
             call("set $install_guard_fixture {}").require_success()
             for ref in ("$system.install:modules", "$system.install:modules:rest_demo",
@@ -1320,7 +1320,7 @@ def test_metamodule_rest_bindings():
 
 
             result_source.write_text("get $different\n", encoding="utf-8")
-            check(call("install rest_demo").is_failure(), "Existing expression overwritten")
+            check(call("install metamodule rest_demo").is_failure(), "Existing expression overwritten")
             check(mapping.handle("GET", "/rest/rest_demo/result") == (200, payload),
                   "Rejected source modification changed live EXP")
         finally:
@@ -1383,7 +1383,7 @@ def test_metamodule_expose_projection():
         try:
             boot.start()
             call = boot.execute
-            call("install expose").require_success()
+            call("install metamodule expose").require_success()
             call("run.start expose:start").require_success()
             call("run.start expose:stop").require_success()
             call("expose.start >manager").require_success()
@@ -2541,8 +2541,8 @@ def test_metamodule_install():
         try:
             boot.start()
             check(boot.execute("get &MM.coder.routine.save").is_failure(), "Implicit routine install")
-            check(boot.execute("install nonexistent").is_failure(), "Unknown module installed")
-            rejected = boot.execute("install jeeves_chat")
+            check(boot.execute("install metamodule nonexistent").is_failure(), "Unknown module installed")
+            rejected = boot.execute("install metamodule jeeves_chat")
             check(rejected.is_failure() and "Selected #SITE mount required" in rejected.error.record["message"],
                   "Missing SITE prerequisite not diagnosed")
             check(boot.execute("get $system.install:modules").is_failure(), "Missing SITE mutated installation records")
@@ -2553,10 +2553,10 @@ def test_metamodule_install():
             (bad / "install.json").write_text(json.dumps(plan))
             (bad / "routines").mkdir()
             (bad / "routines/save.cs").write_text("missing.command\n")
-            check(boot.execute("install bad").is_failure(), "Unknown command admitted")
+            check(boot.execute("install metamodule bad").is_failure(), "Unknown command admitted")
             check(boot.execute("get &MM.bad.save").is_failure(), "Invalid install mutated STATE")
-            boot.execute("install coder").require_success()
-            boot.execute("install coder").require_success()  # exact, idempotent
+            boot.execute("install metamodule coder").require_success()
+            boot.execute("install metamodule coder").require_success()  # exact, idempotent
             check(boot.execute("get &MM.coder.routine.save").require_success().value ==
                   (package / "routines/routine.save.cs").read_text().splitlines(),
                   "Installed array differs from source")
@@ -2969,6 +2969,10 @@ def test_metamodule_views():
         package("combined", ["routine_editor", "prompt_editor"], combined)
         package("undeclared", [], combined)
         package("bad_cycle", ["bad_cycle"], combined)
+        package("cycle_a", ["routine_editor", "cycle_b"], combined)
+        package("cycle_b", ["cycle_a"], combined)
+        package("missing_child", ["routine_editor", "not_installed"], combined)
+        package("diamond", ["combined", "routine_editor"], combined)
         package("missing_owned", [], (root / "library/metamodules/routine_editor/views/view.tmpl").read_text())
         owned = root / "library/metamodules/missing_owned/views/view.tmpl"
         mirror = root / "system/library/views/missing_owned"
@@ -2985,17 +2989,29 @@ def test_metamodule_views():
         try:
             boot.start()
             call = boot.execute
-            check(call("install combined").is_failure(), "Implicit component install")
-            check(call("install studio").is_failure(), "Implicit Studio component install")
-            check(call("get $system.install:modules").is_failure(), "Failed install mutated records")
+            check(call("install metamodule cycle_a").is_failure(), "Indirect component cycle admitted")
+            check(call("install metamodule missing_child").is_failure(), "Missing dependency admitted")
+            check(call("install routine_editor").is_failure(), "Untyped named installation admitted")
+            check(call("install module routine_editor").is_failure(), "UserModule treated as MetaModule")
+            check(call("get $system.install:modules").is_failure(), "Invalid component graph mutated records")
             check(call("install all site").is_failure(), "Implicit batch migration admitted")
             check(call("install all").is_failure(), "Batch admitted a component cycle")
             check(call("get $system.install:modules").is_failure(), "Invalid batch graph mutated records")
-            check(call("install undeclared").is_failure(), "Undeclared include admitted")
-            check(call("install bad_cycle").is_failure(), "Cycle admitted")
-            check(call("install missing_owned").is_failure(), "Global view substituted for missing package source")
-            for invalid in ("bad_cycle", "undeclared", "missing_owned"):
+            check(call("install metamodule undeclared").is_failure(), "Undeclared include admitted")
+            check(call("install metamodule bad_cycle").is_failure(), "Cycle admitted")
+            check(call("install metamodule missing_owned").is_failure(), "Global view substituted for missing package source")
+            for invalid in ("bad_cycle", "undeclared", "missing_owned", "cycle_a", "cycle_b", "missing_child"):
                 shutil.rmtree(root / "library/metamodules" / invalid)
+            result = call("install metamodule diamond").require_success().value
+            check(result["modules"] == ["routine_editor", "prompt_editor", "combined", "diamond"],
+                  "Named dependency DAG order or shared component deduplication")
+            records = call("get $system.install:modules").require_success().value
+            check(set(records) == set(result["modules"]), "Named install selected unrelated packages")
+            check(call("install metamodule diamond").require_success().value == result,
+                  "Named install not idempotent")
+            studio = call("install metamodule studio").require_success().value
+            check(studio["modules"][-1] == "studio" and "chat_editor" in studio["modules"],
+                  "Named Studio install did not include its selected components")
             probe = root / "library/metamodules/batchprobe"
             (probe / "routines/nested").mkdir(parents=True)
             (probe / "routines/nested/main.cs").write_text("set $batchprobe:ran true\n")
@@ -3036,10 +3052,10 @@ def test_metamodule_views():
             for module in ("routine_editor", "prompt_editor", "layout_editor", "tool_editor",
                            "mcp_editor", "symbolic_memory", "alias_editor", "role_editor",
                            "chat_editor"):
-                call("install " + module).require_success()
-            call("install combined").require_success()
-            call("install combined").require_success()
-            call("install studio").require_success()
+                call("install metamodule " + module).require_success()
+            call("install metamodule combined").require_success()
+            call("install metamodule combined").require_success()
+            call("install metamodule studio").require_success()
             records = call("get $system.install:modules").require_success().value
             templates = installed_views(records, "combined")
             check(set(templates) == {"combined/view.tmpl", "routine_editor/view.tmpl",
@@ -3220,7 +3236,7 @@ def test_metamodule_views():
             check(status != 204 and call("get #R:studio.example").require_success().value ==
                   ["get $example"], "Invalid routine replaced saved value")
             (root / "library/metamodules/combined/views/view.tmpl").write_text("<layout>")
-            check(call("install combined").is_failure(), "Modified original replaced snapshot")
+            check(call("install metamodule combined").is_failure(), "Modified original replaced snapshot")
             check(call("get $system.install:modules").require_success().value == records,
                   "Rejected source changed installed snapshots")
         finally:
@@ -3869,15 +3885,15 @@ def test_metamodule_chat_composition():
             combined_view = combined / "views/index.tmpl"
             combined_raw = '<layout id="combined" title="Old"><row><monitor id="main" target="$fixture"></row></layout>'
             combined_view.write_text(combined_raw)
-            call("install combined_site_upgrade").require_success()
+            call("install metamodule combined_site_upgrade").require_success()
             combined_plan["routines"] = {"&MM.combined_site_upgrade.run": "routines/run.cs"}
             combined_manifest.write_text(json.dumps(combined_plan))
             (combined / "routines/run.cs").write_text("get $fixture\n")
             combined_view.write_text(combined_raw.replace('title="Old"', 'title="New"'))
-            rejected = call("install combined_site_upgrade")
-            check(rejected.is_failure() and "use install combined_site_upgrade site" in rejected.error.record["message"],
+            rejected = call("install metamodule combined_site_upgrade")
+            check(rejected.is_failure() and "use install metamodule combined_site_upgrade site" in rejected.error.record["message"],
                   "Implicit combined SITE migration")
-            check(call("install combined_site_upgrade site").require_success().value["routines"] == 1,
+            check(call("install metamodule combined_site_upgrade site").require_success().value["routines"] == 1,
                   "Combined SITE/routine upgrade")
             check(call("get &MM.combined_site_upgrade.run").require_success().value == ["get $fixture"],
                   "Combined routine not published")
@@ -3889,22 +3905,22 @@ def test_metamodule_chat_composition():
             for key in ("routines", "events", "runners"):
                 legacy[key] = {}
             manifest.write_text(json.dumps(legacy))
-            check(call("install jeeves_chat").require_success().value["routines"] == 0,
+            check(call("install metamodule jeeves_chat").require_success().value["routines"] == 0,
                   "View-only fixture failed")
             manifest.write_text(current)
-            check(call("install jeeves_chat").require_success().value["routines"] == 1,
+            check(call("install metamodule jeeves_chat").require_success().value["routines"] == 1,
                   "View-only upgrade omitted native routine")
-            check(call("install jeeves_chat").require_success().value["routines"] == 1,
+            check(call("install metamodule jeeves_chat").require_success().value["routines"] == 1,
                   "Native routine reinstall was not idempotent")
             # Reinstall does not replace an explicitly edited routine.
             edited_routine = ["get $fixture"]
             call("set &MM.jeeves_chat.chat " + json.dumps(edited_routine)).require_success()
-            call("install jeeves_chat").require_success()
+            call("install metamodule jeeves_chat").require_success()
             check(call("get &MM.jeeves_chat.chat").require_success().value == edited_routine,
                   "Install overwrote local routine")
             call("set &MM.jeeves_chat.chat " + json.dumps(
                 (package / "routines/chat.cs").read_text().splitlines())).require_success()
-            call("install jeeves_chat").require_success()
+            call("install metamodule jeeves_chat").require_success()
             check(call("get &MM.jeeves_chat.chat").require_success().value ==
                   (package / "routines/chat.cs").read_text().splitlines(),
                   "Installed native routine differs from package")
@@ -3913,19 +3929,19 @@ def test_metamodule_chat_composition():
             # Reinstall does not overwrite local edits, even with explicit SITE upgrade.
             raw = (package / "views/index.tmpl").read_text()
             (package / "views/index.tmpl").write_text(raw.replace('title="Jeeves"', 'title="Fixture chat"'))
-            rejected = call("install jeeves_chat")
-            check(rejected.is_failure() and "use install jeeves_chat site" in rejected.error.record["message"],
+            rejected = call("install metamodule jeeves_chat")
+            check(rejected.is_failure() and "use install metamodule jeeves_chat site" in rejected.error.record["message"],
                   "Implicit SITE view migration")
             call("set #SITE:jeeves_chat:index.tmpl " + json.dumps(raw.replace('title="Jeeves"', 'title="Local edit"'))).require_success()
-            rejected = call("install jeeves_chat site")
+            rejected = call("install metamodule jeeves_chat site")
             check(rejected.is_failure() and "Published SITE has local edits" in rejected.error.record["message"],
                   "Local SITE edit overwritten")
             call("set #SITE:jeeves_chat:index.tmpl " + json.dumps(raw)).require_success()
-            check(call("install jeeves_chat site").require_success().value["installed"], "Explicit SITE migration")
+            check(call("install metamodule jeeves_chat site").require_success().value["installed"], "Explicit SITE migration")
             check("Fixture chat" in call("get #SITE:jeeves_chat:index.tmpl").require_success().value,
                   "SITE migration not published")
             (package / "views/index.tmpl").write_text(raw)
-            call("install jeeves_chat site").require_success()
+            call("install metamodule jeeves_chat site").require_success()
             call('set #BOT:SM:note "shared"').require_success()
             call('set #BOT.SMother:note "private sibling"').require_success()
             call("set #BOT.setup_fixture " + json.dumps({"root":"#BOT.setup_fixture",

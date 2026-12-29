@@ -6,12 +6,12 @@
       "operation_id": "install",
       "inputs": [
         {
-          "name": "module",
-          "type_ref": "exact module package identity or all (explicit local catalog, component order)"
+          "name": "selection",
+          "type_ref": "metamodule <identity> or all; explicit package and declared component closure"
         },
         {
           "name": "migration",
-          "type_ref": "optional site or composition for one module only; explicit unmodified SITE or additive component, routine or owned binding update"
+          "type_ref": "optional site or composition for one named MetaModule only; explicit unmodified SITE or additive component, routine or owned binding update"
         }
       ],
       "outputs": [

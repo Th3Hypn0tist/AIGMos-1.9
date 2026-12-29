@@ -4,14 +4,14 @@ New installs require the selected SQLite `#BOT` mount via existing chat setup. T
 
 ## Current OneShot composition
 
-The primary SITE selects chat navigation, actual context, the completed history SymbolViewer, compact prompt selection, literal Send and explicit human Run CS. Model settings are a separate optional page using the generic Chat Settings projector; shared memory is a native BOT-only SymbolViewer of `#BOT:SM`. Existing structural editor pages remain until operator acceptance of the Studio replacements. New installations explicitly bind `#P:system:system_definition` and `#P:system:roles:jeeves`; existing owner-admitted definitions are not silently replaced (use Chat Editor to select these refs). New prompt files must be present in the selected System Library. For existing installed SITE snapshots stop Expose and run `install jeeves_chat site`; local edits are protected.
+The primary SITE selects chat navigation, actual context, the completed history SymbolViewer, compact prompt selection, literal Send and explicit human Run CS. Model settings are a separate optional page using the generic Chat Settings projector; shared memory is a native BOT-only SymbolViewer of `#BOT:SM`. Existing structural editor pages remain until operator acceptance of the Studio replacements. New installations explicitly bind `#P:system:system_definition` and `#P:system:roles:jeeves`; existing owner-admitted definitions are not silently replaced (use Chat Editor to select these refs). New prompt files must be present in the selected System Library. For existing installed SITE snapshots stop Expose and run `install metamodule jeeves_chat site`; local edits are protected.
 
 ## Current workspace update — 2026-12-26
 
 Three-column .tmpl with selected chat navigation, independent Context Meter,
 SymbolViewer and CS Panel, and active model settings. Editor pages are separate
 SITE pages. Existing clean published SITE snapshots update only via explicit
-`install jeeves_chat site` with Expose stopped; local modifications are not
+`install metamodule jeeves_chat site` with Expose stopped; local modifications are not
 overwritten. The previous chat history and role binding remain unchanged.
 See development/coderunner/ONESHOT_IMPLEMENTATION.md in AIGMos SSOT.
 
@@ -27,7 +27,7 @@ selection `$jeeves_chat:model`. No tool/MCP grants are selected. The package ins
 runner and event; the current web chat projector still uses the direct Q turn.
 Tools and routine loops remain explicit bindings, not implicit permissions.
 
-Install via `install jeeves_chat` in normal AIGMos. The named loopback
+Install via `install metamodule jeeves_chat` in normal AIGMos. The named loopback
 interactive WebEngine instance `>jeeves_chat` must select this SITE root
 in the existing Expose owner. Select it in /expose and start it. The active
 AC implementation is unchanged; this initial local projection is AC-free
@@ -36,7 +36,7 @@ and cannot be used with AC enabled. No separate process is required.
 The `roles/jeeves.role` file is the exact portable provisioning copy of the
 shared System Library role; the chat selects the library reference, not a
 second role identity. `routines/chat.cs` is the package-owned one-command-per-line routine source.
-`install jeeves_chat` publishes `&MM.jeeves_chat.chat` and binds the runner and event
+`install metamodule jeeves_chat` publishes `&MM.jeeves_chat.chat` and binds the runner and event
 `jeeves_chat:chat`. An explicit reinstall upgrades the former view-only record
 without replacing its SITE or chat history. To exercise the runner from CS, set
 `$jeeves_chat:input`, run `run.start jeeves_chat:chat`, then
@@ -119,4 +119,4 @@ Jeeves is the first consumer, not a dependency for other chats. It links only to
 the selected instance's actual projected panels. Optional `export="true"` enables
 local JSONL, CSV, Markdown and HTML downloads of its completed history. Omit the
 attribute to disable export. No new tool grants. Existing SITE installations use
-the normal explicit `install jeeves_chat site` migration; local edits are protected.
+the normal explicit `install metamodule jeeves_chat site` migration; local edits are protected.

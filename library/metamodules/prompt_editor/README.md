@@ -2,7 +2,7 @@
 
 Independent local View composition selected by the ordinary CS host.
 Original view: `views/view.tmpl`.
-After explicit System Library provisioning, use `install prompt_editor`,
+After explicit System Library provisioning, use `install metamodule prompt_editor`,
 then `/prompt <exact library name>`. For a system original, use
 `/prompt system:<name>` (read-only). List via `ls #P` or
 `ls #P:system`. F2 / Ctrl-S saves a user definition, not an

@@ -4,7 +4,7 @@
   "version": 1,
   "type": "command",
   "module_id": "INSTALL",
-  "summary": "Explicit local CP single-package or all-package definition, EXP and view snapshot installation; no module code loading or automatic activation.",
+  "summary": "Explicit local CP MetaModule component-closure definition, EXP and view snapshot installation; no module code loading or automatic activation.",
   "entrypoints": {
     "commands": {
       "install": {
@@ -45,9 +45,9 @@
         "binding_ref": "trusted install binder root",
         "scope": "library/metamodules/<selected module>/install.json"
       },
-      "purpose": "Read explicit module-owned definition plan; all selects the bounded local package catalog and validates component order",
+      "purpose": "Read exact selected MetaModule and its declared component DAG, or the explicitly selected bounded all-package catalog",
       "data_out": [
-        "selected module identity or explicit all catalog selection"
+        "selected MetaModule identity and declared components, or explicit all catalog selection"
       ],
       "data_in": [
         "bounded JSON installation plan or error"

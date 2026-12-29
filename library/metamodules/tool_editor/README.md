@@ -1,7 +1,7 @@
 # Tool Editor
 
 Independent MetaModule using the existing Tool V1 descriptor validator.
-`install tool_editor`, then `/tool <name>` (e.g. analysis:compare).
+`install metamodule tool_editor`, then `/tool <name>` (e.g. analysis:compare).
 F2 saves a validated user descriptor in library/tools, through the
 selected `tool.save` CS command. `ls #T` lists existing definitions.
 `/tool system:<name>` opens a protected original read-only.

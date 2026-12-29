@@ -16,7 +16,7 @@ Use the existing base definition mounts, #SITE and #REST SQLite mounts with dist
 With explicit boot_order:[] (or keep the other owner-selected instances), run from local CS or boot.cs:
 
 ```text
-install expose
+install metamodule expose
 run.start expose:start
 run.start expose:stop
 expose.start >expose_manager

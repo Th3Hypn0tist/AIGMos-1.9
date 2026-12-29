@@ -6,7 +6,7 @@ from system.hc.cs.parser import parse_arguments
 from system.hc.cs.outcome import success
 
 HELP = {
-    "install": ("install <module> [site]", "Install selected module; site explicitly updates unmodified published templates."),
+    "install": ("install metamodule <identity> [site|composition] | install all", "Install declared MetaModule component closure; explicit migration only."),
     "run": ("run <command|symbol>", "Execute existing CS or ordered symbolic routine."),
     "cp": ("cp <source> <target>", "Copy a selected STATE entry."),
     "get": ("get <address>", "Read a STATE entry."),

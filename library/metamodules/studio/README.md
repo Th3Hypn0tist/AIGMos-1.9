@@ -76,16 +76,10 @@ The old `site/` package templates are historical migration sources, not selected
 
 ## Development workbench (not the finished Studio)
 
-With matching System Library provisioned, explicitly install in this order:
+With matching System Library provisioned, install the declared editor component closure:
 
 ```text
-install layout_editor
-install routine_editor
-install prompt_editor
-install tool_editor
-install mcp_editor
-install symbolic_memory
-install studio
+install metamodule studio
 /workbench index.tmpl example example
 ```
 
@@ -128,7 +122,7 @@ protected browser integration remain pending. No owner tests run here.
 
 ## Package boundary
 
-Copy the complete `studio/` directory, not just install.json. Its selected `views/` files are package-owned; `site/` and `web/` retain the existing migration/projector assets. The six other editor packages must be installed individually. System Library view copies remain provisioned bootstrap/compatibility originals, not the source read by `install`. No new package runtime or implicit imports.
+Copy the complete `studio/` directory, not just install.json. Its selected `views/` files are package-owned; `site/` and `web/` retain the existing migration/projector assets. The selected editor packages are installed in dependency order by the same INSTALL owner. System Library view copies remain provisioned bootstrap/compatibility originals, not the source read by `install`. No new package runtime or implicit imports.
 
 ## Web-first local authoring
 

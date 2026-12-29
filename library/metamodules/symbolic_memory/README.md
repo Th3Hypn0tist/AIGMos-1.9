@@ -1,6 +1,6 @@
 # Symbolic Memory
 
-Independent MetaModule. `install symbolic_memory`, then
+Independent MetaModule. `install metamodule symbolic_memory`, then
 `/memory <project>:<key>` (e.g. demo:architecture).
 F2 writes an explicit JSON value using ordinary CS and persistent STATE.
 No separate store or KE dependency. Exact address:
