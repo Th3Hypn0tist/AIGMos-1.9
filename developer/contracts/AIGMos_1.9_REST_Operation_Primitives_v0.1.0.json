@@ -48,13 +48,15 @@
     "The admitted caller/panel and installed binding select the module, target scope and implementation. Use the shared native implementation or an explicitly declared module override; no native retry on override failure. Overrides may reference &MM.<module>.* routines through existing admitted composition.",
     "Validation is independent and reusable; native and overridden operations retain owner, adapter, effect and authorization boundaries. Registration grants no access. Unsupported operations must not be emulated.",
     "Preserve existing deterministic REST mapping, read-only GET, selected $/# modes, trusted POST event bindings and event admission versus completion distinction. No arbitrary payload-selected CS, dynamic endpoint framework, parallel dispatcher, legacy or fallback.",
-    "WebEngine and WebGUI provide generic presentation and operation invocation, not module-specific backend semantics. Local draft editing/search may remain presentation behavior; REST registration defines the admitted server operation surface."
+    "WebEngine and WebGUI provide generic presentation and operation invocation, not module-specific backend semantics. Local draft editing/search may remain presentation behavior; REST registration defines the admitted server operation surface.",
+    "One owner-controlled JSON object is both the REST operation registration source and the existing CS dispatch action map. Keys are selected operation names; values are single admitted CS lines, normally run &MM.<module>.<operation> or a shared native routine reference. INSTALL validates names, references, effects and ownership, and registers exactly the keys. Native versus custom is resolved at installation, not at runtime. No separate override registry or duplicate REST binding source. Request data cannot alter the map or select arbitrary CS. Preserve GET restricted read-only EXP semantics; do not execute unrestricted dispatch on GET. Method/effect selection must derive from existing trusted contracts, not a second operation map."
   ],
   "open": [
     "Owner local acceptance; no autonomous tests.",
     "Five operations require actual owner implementations or an explicit override; no generic native mechanism currently selected.",
     "Async POST uses existing route-input state and event admission; overlapping submissions to one path require an explicit serialization/snapshot contract before concurrent use.",
-    "MetaModule composition migration and WebGUI operation surfaces are deferred."
+    "MetaModule composition migration and WebGUI operation surfaces are deferred.",
+    "Audit exact map storage, file naming, GET/EXP effect compatibility, and concurrent selection/input isolation before implementation."
   ],
   "implementation": {
     "manifest_field": "rest_operations",
@@ -105,6 +107,18 @@
     "dispatch": "Explicit write override selects the existing owned event/routine; that routine may use the existing dispatch CS command with an owner-controlled selection and action map. REST never interprets the dispatch table.",
     "native_write_runner": "<module>:rest_<operation>; explicitly start through existing run.start before submitting. INSTALL does not start runners or exposes.",
     "publication": "Existing EXP/TER/STATE installation, guarded native definitions, no fallback.",
-    "scope": "Each fixed operand is trusted package composition, never chosen by HTTP payload. Existing CS/STATE authorization and validation still apply."
+    "scope": "Each fixed operand is trusted package composition, never chosen by HTTP payload. Existing CS/STATE authorization and validation still apply.",
+    "status": "Existing implementation snapshot; superseded as target by shared operation JSON. Remove old manifest shape when replacement is implemented; no compatibility fallback."
+  },
+  "target": {
+    "operation_map": {
+      "save": "run &MM.example.save",
+      "delete": "run &MM.example.delete",
+      "validate": "run &MM.example.validate",
+      "export": "run &MM.example.export"
+    },
+    "registration": "INSTALL consumes the same map that dispatch reads; no independent mutable copy.",
+    "selection": "Existing dispatch $selection #actions for admitted execution. Request-local selection and input isolation required.",
+    "read_boundary": "Reconcile GET with existing restricted EXP; never route GET through unrestricted TER execution."
   }
 }

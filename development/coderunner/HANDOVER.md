@@ -1,3 +1,18 @@
+## P0 — shared REST registration / dispatch definition (owner decision 2026-12-29)
+
+SSOT: `developer/contracts/AIGMos_1.9_REST_Operation_Primitives_v0.1.0.json`. One JSON operation -> single CS line map serves both INSTALL REST registration (keys) and existing dispatch (values). Resolve native/custom at install; no separate override registry, duplicated binding format, runtime resolver or fallback. Existing implementation is transitional, not target.
+
+Implementation order:
+1. Audit INSTALL, REST/EXP, dispatch, TER and regression dependencies; verify read-only GET and actor/effect boundaries. Choose exact file and symbol address using existing mechanisms.
+2. Finish native primitives (search, move, rename, reorder, pause only where genuinely supported); keep validation independent.
+3. Replace rest_operations native/override shape with shared map; validate routine references, operation keys, effects and ownership. Register only selected keys; retain existing event admission and completion distinction. Resolve request-local selection/input isolation before concurrent use; no payload-selected CS or mutable public action maps.
+4. Remove superseded registration/override paths and tests; preserve locked contracts. INSTALL prepares definitions only, REST starts before WebEngine.
+5. Consolidate BOT scope references and CS/ChatViewer; audit instance naming readiness (#BOT.<instanceid> and #BOT.<iamid>.<instanceid>, IAM only process separation, not ownership or authorization). Verify parser separators before changing grammar.
+6. Only after primitives and shared binding mechanism are complete, compose MetaModules and Studio. Export mechanism as reinstallable package, user data separately. Original library packages remain reinstallable.
+7. Update regression coverage and handover; owner runs tests. No autonomous testing, no legacy/fallback, no new dependencies.
+
+Earlier conflicting implementation plans below are historical, superseded by this decision. Documentation only.
+
 ## Owner clarification — BOT scope references (2026-12-29)
 
 `#BOT:jeeves:T = #T:jeeves` and `#BOT:jeeves:MCP = #MCP:jeeves`. BOT stores symbolic scope references only; Q resolves current collections on every invocation under existing authorization. Shared scopes and explicit rebinding are supported; no copied collections or fallback. This resolves the binding value question in BOT-005. Implementation audit remains pending; no tests run.
