@@ -909,11 +909,83 @@ def test_expose_runtime_control():
     check(not binding.open, "Dynamically started service leaked")
 
 
+def test_expose_dependency_closure():
+    expose = Expose(ErrorSystem())
+    seen = []
+
+    class Traced(Binding):
+        def __init__(self, name, fail=False):
+            super().__init__(fail)
+            self.name = name
+
+        def start(self):
+            seen.append(("start", self.name))
+            super().start()
+
+        def close(self):
+            seen.append(("close", self.name))
+            super().close()
+
+        def step(self):
+            seen.append(("step", self.name))
+
+        def prepare_share(self, visibility):
+            seen.append(("share", self.name, visibility))
+
+        def take_invitation(self):
+            return "fixture invitation"
+
+    for name in (">rest", ">studio", ">public", ">broken", ">aux", ">shared"):
+        expose.register(name, Traced(name, name == ">broken"))
+    rejects(lambda: expose.configure_dependencies({">studio": [">missing"]}), "EXPOSE_CONFIG")
+    rejects(lambda: expose.configure_dependencies({">studio": [">rest"], ">rest": [">studio"]}),
+            "EXPOSE_CONFIG")
+    rejects(lambda: expose.configure_dependencies({">aux": [">aux"]}), "EXPOSE_CONFIG")
+    graph = {">studio": [">rest"], ">public": [">rest"], ">shared": [">rest"],
+             ">broken": [">rest", ">aux"]}
+    expose.configure_dependencies(graph)
+    graph[">studio"].clear()
+    rejects(lambda: expose.configure_dependencies({}), "EXPOSE_CONFIG")
+    expose.configure_order([">studio", ">public"])
+    steps = expose.poll_steps()
+    expose.start()
+    check(seen == [("start", ">rest"), ("start", ">studio"), ("start", ">public")],
+          "Prerequisites not started exactly once in order")
+    for step in steps:
+        step()
+    check(seen[-3:] == [("step", ">rest"), ("step", ">studio"), ("step", ">public")],
+          "Polling ignored dependency order")
+    rejects(lambda: expose.stop_service(">rest"), "EXPOSE_DEPENDENCY")
+    expose.stop_service(">studio")
+    check(">rest" in expose.active and ">public" in expose.active, "Shared prerequisite stopped")
+    try:
+        expose.start_service(">broken")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Failed dependent started")
+    check(">rest" in expose.active and ">public" in expose.active
+          and ">aux" not in expose.active and ">broken" not in expose.active,
+          "Rollback closed an existing dependency or leaked a new binding")
+    check(seen[-4:] == [("start", ">aux"), ("start", ">broken"),
+                        ("close", ">broken"), ("close", ">aux")], "Rollback order wrong")
+    expose.stop_service(">public")
+    expose.stop_service(">rest")
+    check(expose.start_shared_service(">shared", "lan") == "fixture invitation",
+          "Shared startup failed")
+    check(seen[-3:] == [("start", ">rest"), ("share", ">shared", "lan"), ("start", ">shared")],
+          "Shared startup bypassed prerequisite closure")
+    expose.stop_service(">shared")
+    check(">rest" in expose.active, "Independent prerequisite was stopped")
+    expose.close()
+
+
 EXPOSE_CASES = (
     ("HC.EXPOSE.lifecycle", test_expose_lifecycle),
     ("HC.EXPOSE.rollback", test_expose_rollback),
     ("HC.EXPOSE.order", test_expose_order),
     ("HC.EXPOSE.runtime_control", test_expose_runtime_control),
+    ("HC.EXPOSE.dependency_closure", test_expose_dependency_closure),
 )
 
 HC_CASES = STATE_CASES + INPUT_CASES + TER_CASES + EXPOSE_CASES + (

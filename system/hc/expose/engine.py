@@ -2,6 +2,52 @@
 # libs: ["ERROR"]
 # target: MP
 """HC.EXPOSE binding lifecycle; no transport dependencies. UNLOCKED."""
+from system.lib.contracts.errors import Error
+
+
+def dependency_order(registered, dependencies, selected):
+    """Validate the declared DAG and return the selected prerequisite closure.
+
+    The caller chooses roots; dependencies never discover or register bindings.
+    Preserve declaration order, deduplicate shared prerequisites, reject cycles
+    even outside the selected boot closure.
+    """
+    names = set(registered)
+    if (type(dependencies) is not dict or type(selected) not in (tuple, list)
+            or any(type(name) is not str or name not in names for name in selected)
+            or len(set(selected)) != len(selected)
+            or any(type(name) is not str or name not in names
+                   or type(required) not in (tuple, list)
+                   or any(type(item) is not str or item not in names for item in required)
+                   or len(set(required)) != len(required)
+                   for name, required in dependencies.items())):
+        raise ValueError("Invalid Expose dependency graph")
+    order, visited, visiting = [], set(), set()
+
+    def visit(root):
+        stack = [(root, False)]
+        while stack:
+            name, complete = stack.pop()
+            if complete:
+                visiting.remove(name)
+                visited.add(name)
+                order.append(name)
+            elif name in visiting:
+                raise ValueError("Cyclic Expose dependency graph")
+            elif name not in visited:
+                visiting.add(name)
+                stack.append((name, True))
+                for required in reversed(dependencies.get(name, ())):
+                    stack.append((required, False))
+
+    for name in selected:
+        visit(name)
+    closure = tuple(order)
+    for name in sorted(names):
+        visit(name)
+    return closure
+
+
 class Expose:
     def __init__(self, errors, clock=None):
         self.errors = errors
@@ -12,13 +58,16 @@ class Expose:
         self.active = {}
         self._active_order = []
         self._order = None
+        self._dependencies = None
         self.state = "new"
 
     def fail(self, code):
         self.errors.fail(code, "EXPOSE operation rejected", "HC.EXPOSE")
 
     def register(self, name, binding):
-        if self.state != "new" or type(name) is not str or not name.startswith(">") or len(name) < 2 or name in self.bindings:
+        if (self.state != "new" or self._dependencies is not None
+                or type(name) is not str or not name.startswith(">") or len(name) < 2
+                or name in self.bindings):
             self.fail("EXPOSE_CONFIG")
         if not all(callable(getattr(binding, method, None)) for method in ("start", "close", "endpoint")):
             self.fail("EXPOSE_CONFIG")
@@ -32,6 +81,28 @@ class Expose:
                 or len(set(names)) != len(names)):
             self.fail("EXPOSE_CONFIG")
         self._order = tuple(names)
+
+    def configure_dependencies(self, dependencies):
+        """Seal exact prerequisites before activating any transport."""
+        if self.state != "new" or self._dependencies is not None:
+            self.fail("EXPOSE_CONFIG")
+        try:
+            dependency_order(self.bindings, dependencies, ())
+        except ValueError:
+            self.fail("EXPOSE_CONFIG")
+        self._dependencies = {name: tuple(required) for name, required in dependencies.items()}
+
+    def _closure(self, names):
+        try:
+            return dependency_order(self.bindings, self._dependencies or {}, names)
+        except ValueError:
+            self.fail("EXPOSE_CONFIG")
+
+    def start_closure(self, name):
+        """Trusted authorization projection of the complete start operation."""
+        if self.state != "active" or name not in self.bindings:
+            self.fail("EXPOSE_LIFECYCLE")
+        return self._closure((name,))
 
     def _selected(self):
         return tuple(sorted(self.bindings)) if self._order is None else self._order
@@ -82,13 +153,44 @@ class Expose:
         self._started.pop(name, None)
         self._faulted.discard(name)
 
+    def _has_active_dependents(self, name):
+        return any(other != name and name in self._closure((other,))
+                   for other in self.active)
+
+    def _start_order(self, order, prepare=None, complete=None):
+        # Preflight the full selection before opening or modifying anything.
+        for name in order:
+            if name in self._faulted:
+                self.fail("EXPOSE_LIFECYCLE")
+            if name in self.active and self.active[name].endpoint() is None:
+                self.fail("EXPOSE_ENDPOINT")
+        opened = []
+        try:
+            for name in order:
+                if name in self.active:
+                    continue
+                if prepare is not None and name == order[-1]:
+                    prepare()
+                self._open(name)
+                opened.append(name)
+            return complete() if complete is not None else None
+        except BaseException:
+            failed = False
+            for name in reversed(opened):
+                # If a dependent failed to close, retain its prerequisites
+                # and faulted owner, rather than tearing out a live resource.
+                if self._has_active_dependents(name):
+                    continue
+                try:
+                    self._close_one(name)
+                except Exception:
+                    failed = True
+            if failed:
+                self.fail("EXPOSE_CLOSE")
+            raise
+
     def start_service(self, name):
-        if self.state != "active" or name not in self.bindings or name in self._faulted:
-            self.fail("EXPOSE_LIFECYCLE")
-        if name not in self.active:
-            self._open(name)
-        elif self.active[name].endpoint() is None:
-            self.fail("EXPOSE_ENDPOINT")
+        self._start_order(self.start_closure(name))
 
     def start_shared_service(self, name, visibility):
         """Explicit transient transport selection, never an autostart policy."""
@@ -100,19 +202,23 @@ class Expose:
         take = getattr(binding, "take_invitation", None)
         if not callable(prepare) or not callable(take):
             self.fail("EXPOSE_SHARE")
-        try:
-            prepare(visibility)
-        except ValueError:
-            self.errors.fail("EXPOSE_SHARE", "Sharing unavailable; choose LAN for local testing, provision TLS for PUBLIC", "HC.EXPOSE")
-        try:
-            self._open(name)
+        def prepare_target():
+            try:
+                prepare(visibility)
+            except ValueError:
+                self.errors.fail("EXPOSE_SHARE", "Sharing unavailable; choose LAN for local testing, provision TLS for PUBLIC", "HC.EXPOSE")
+
+        def complete():
             invitation = take()
             if not invitation:
                 self.fail("EXPOSE_SHARE")
             return invitation
+
+        try:
+            return self._start_order(self.start_closure(name), prepare_target, complete)
+        except Error:
+            raise
         except Exception as error:
-            if name in self.active:
-                self._close_one(name)
             message = "Shared listener rejected"
             diagnose = getattr(binding, "startup_diagnostic", None)
             if callable(diagnose):
@@ -124,6 +230,8 @@ class Expose:
     def stop_service(self, name):
         if self.state != "active" or name not in self.bindings:
             self.fail("EXPOSE_LIFECYCLE")
+        if self._has_active_dependents(name):
+            self.fail("EXPOSE_DEPENDENCY")
         if name in self.active:
             try:
                 self._close_one(name)
@@ -159,7 +267,8 @@ class Expose:
                     return self.active[name].step()
             return step
         selected = self._selected()
-        names = selected + tuple(n for n in sorted(self.bindings) if n not in selected)
+        roots = selected + tuple(n for n in sorted(self.bindings) if n not in selected)
+        names = self._closure(roots)
         return tuple(slot(name) for name in names
                      if callable(getattr(self.bindings[name], "step", None)))
 

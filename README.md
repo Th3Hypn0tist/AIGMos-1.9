@@ -121,10 +121,21 @@ One common mount mechanism for all symbol families. Mounts select storage, not u
 1. Select and provision the required system mechanisms and mounts.
 2. `install all` prepares package definitions, routines and bindings; it does not activate Exposes.
 3. Start required runners explicitly according to the selected composition.
-4. Start REST Expose, then WebEngine Expose.
+4. Start a dependent Expose; declared prerequisites start first. Without a declaration, start REST Expose before WebEngine Expose.
 5. Compose and customize through Studio; export mechanisms separately from user data.
 
 This is the target sequence; consult current runtime documentation for supported setup and commands.
+
+The Expose owner accepts an explicit dependency graph in `config/exposes.json`. For example, with both bindings already registered in `instances`:
+
+```json
+"dependencies": {
+  ">studio": [">studio_rest"],
+  ">public": [">public_rest"]
+}
+```
+
+Starting a dependent starts its declared prerequisites in order, without restarting active bindings. An active prerequisite cannot be stopped while a dependent is running. Stopping a dependent does not stop its prerequisite. The graph does not install modules or infer REST bindings, and the complete Studio/public composition remains in development.
 
 ## Engineering rules
 

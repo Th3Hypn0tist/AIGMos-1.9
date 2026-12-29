@@ -15,7 +15,7 @@ from system.library.expose.rest_http_cp import LocalRESTBinding, AuthenticatedRE
 from system.lib.contracts.errors import Error
 
 
-def fixture(enabled=True, control=False, event=False, studio=False):
+def fixture(enabled=True, control=False, event=False, studio=False, dependencies=False):
     config = {"state": {"bindings": {"$MEM": {"adapter": "mem", "config": {}},
                                      "#REST": {"adapter": "mem", "config": {}}},
                         "backend": "mem", "structured": True},
@@ -125,11 +125,14 @@ def fixture(enabled=True, control=False, event=False, studio=False):
         state.set("$private", "secret-marker")
         return ({}, {"direct":"direct"}, {"direct":["set $value = #REST:action"]}) if event else ({}, {}, {})
 
+    expose_config = {"boot_order": []}
+    if dependencies:
+        expose_config["dependencies"] = {">front": [">hidden"]}
     boot = Boot("CP", ".", ("$MEM", "#REST", "#SITE") if studio else ("$MEM", "#REST"), (), "$MEM",
                 {"mem": (mem, ("storage", "navigation"))}, None,
                 restore, lambda *args: True,
-                reader=lambda path: json.dumps({"boot_order": []} if path.endswith("/exposes.json") else config),
-                owners={"exposes": lambda value: value == {"boot_order": []}} if control else None,
+                reader=lambda path: json.dumps(expose_config if path.endswith("/exposes.json") else config),
+                owners={"exposes": lambda value: value == expose_config} if control else None,
                 script_reader=lambda root: None,
                 access_setup=access_setup, persist_activation=lambda *args: True,
                 contextual_command_setup=contextual,
@@ -257,6 +260,28 @@ def test_guarded_local_control():
         boot.close()
 
 
+def test_guarded_dependency_control():
+    boot, result, _ = fixture(control=True, dependencies=True)
+    try:
+        rejected = boot.execute("expose.start >front", "token-a")
+        assert rejected.is_failure() and rejected.error.record["code"] == "AC_DENIED"
+        assert not boot._expose.active
+        policy = result["ac"].snapshot()
+        policy["resources"][">hidden"] = {"start": {"user": ["a"]}, "stop": {"user": ["a"]}}
+        result["ac"].replace_policy(policy)
+        boot.execute("expose.start >front", "token-a").require_success()
+        assert tuple(boot._expose._active_order) == (">hidden", ">front")
+        assert [row["identity"] for row in boot.execute("expose.status", "token-a").value] == [">front"]
+        stopped = boot.execute("expose.stop >hidden", "token-a")
+        assert stopped.is_failure() and stopped.error.record["code"] == "EXPOSE_DEPENDENCY"
+        boot.execute("expose.stop >front", "token-a").require_success()
+        assert ">hidden" in boot._expose.active
+        boot.execute("expose.stop >hidden", "token-a").require_success()
+        assert not boot._expose.active
+    finally:
+        boot.close()
+
+
 def test_authoring_action_bridge():
     boot, result, sessions = fixture(studio=True)
     service = result["studio"]
@@ -303,4 +328,5 @@ AUTH_EXPOSE_CASES = (("EXPOSE.auth_admission", test_admission),
                      ("EXPOSE.auth_post_event", test_post_event_authority),
                      ("EXPOSE.auth_disabled_tls", test_disabled_and_tls_selection),
                      ("EXPOSE.guarded_local_control", test_guarded_local_control),
+                     ("EXPOSE.guarded_dependency_control", test_guarded_dependency_control),
                      ("SITE.authoring_action_bridge", test_authoring_action_bridge))

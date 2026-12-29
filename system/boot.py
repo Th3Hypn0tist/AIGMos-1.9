@@ -402,6 +402,7 @@ class Boot:
         expose_config = components.get("exposes", {})
         if type(expose_config) is not dict:
             self._fail("BOOT_EXPOSE", "Invalid Expose configuration")
+        self._expose.configure_dependencies(expose_config.get("dependencies", {}))
         if "boot_order" in expose_config:
             self._expose.configure_order(expose_config["boot_order"])
         definitions = self._restore(state, components)

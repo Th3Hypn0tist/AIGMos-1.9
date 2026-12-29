@@ -323,6 +323,9 @@ class _GuardedExpose:
 
     def start_service(self, name):
         self._require("start", name)
+        for required in self._owner.start_closure(name):
+            if required != name:
+                self._require("start", required)
         self._owner.start_service(name)
 
     def stop_service(self, name):

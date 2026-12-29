@@ -2197,6 +2197,20 @@ def test_local_expose():
     check(selected[">static"] == ("static", "192.0.2.10", 80), "Static default endpoint")
     rejects(lambda: expose_options(dict(default_exposes(), boot_order=[">static", ">webengine"]),
                                    "127.0.0.1"), "Conflicting Expose boot endpoints")
+    catalog = default_exposes()
+    catalog["instances"][">rest"] = {"type": "rest", "mode": "$", "port": 8765}
+    catalog["dependencies"] = {">webengine": [">rest"]}
+    catalog["boot_order"] = [">webengine"]
+    check(expose_options(catalog, "127.0.0.1")[">rest"] == ("rest", "127.0.0.1", 8765),
+          "Explicit prerequisite changed endpoint")
+    check(chat_expose_catalog(catalog, "127.0.0.1")["dependencies"] == catalog["dependencies"],
+          "Owner catalog update dropped dependencies")
+    invalid = json.loads(json.dumps(catalog))
+    invalid["dependencies"][">rest"] = [">webengine"]
+    rejects(lambda: expose_options(invalid, "127.0.0.1"), "Cyclic Expose dependency")
+    invalid = json.loads(json.dumps(catalog))
+    invalid["instances"][">rest"]["port"] = 80
+    rejects(lambda: expose_options(invalid, "127.0.0.1"), "Conflicting Expose boot endpoints")
     snap = real_snapshot()
     closure = selection(snap, "CP", LOCAL_CP_ROOTS + STATIC_CP_ROOTS + WEBENGINE_CP_ROOTS)
     check("system/library/expose/webengine.py" in closure["selected"], "WebEngine closure")

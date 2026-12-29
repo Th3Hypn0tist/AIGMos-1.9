@@ -1,4 +1,4 @@
-# deps: ["TEST", "BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "HELP", "CS_VIEW", "STATIC_HTML", "WEBENGINE", "WEB_AUTHORING", "EXPOSE_CONTROL", "LIB", "INSTALL", "SITE", "EDITOR_DEFINITIONS"]
+# deps: ["TEST", "BOOT", "BASIC", "MEM", "SQLITE", "IMPORT.CODE", "SETUP", "MENUPANEL", "DIALOG", "VIEW_ENGINE", "VIEW_MENU_HOST", "HELP", "CS_VIEW", "STATIC_HTML", "WEBENGINE", "WEB_AUTHORING", "EXPOSE_CONTROL", "HC.EXPOSE", "LIB", "INSTALL", "SITE", "EDITOR_DEFINITIONS"]
 # libs: ["ERROR", "DEPENDENCY_VALIDATOR", "SOURCE_SNAPSHOT", "LOCAL_PROFILE", "PANEL_LIB", "ONBOARD_CONFIG"]
 # target: CP
 """AIGMos 1.9 selected local CP checkout entrypoint (POSIX console).
@@ -22,6 +22,7 @@ import sys
 import time
 
 from system.boot import Boot, DependencyRejected, _root_valid, _boot_script
+from system.hc.expose.engine import dependency_order
 from system.lib.contracts.errors import Error
 from system.lib.build.snapshot import Snapshot
 from system.lib.build.dependency_validator import ValidationError
@@ -110,7 +111,7 @@ def expose_options(expose, network_ip=None):
         return {name: ("static", *endpoint)
                 for name, endpoint in static_options(expose).items()}
     instances = expose["instances"]
-    if type(instances) is not dict or set(expose) - {"instances", "boot_order"}:
+    if type(instances) is not dict or set(expose) - {"instances", "boot_order", "dependencies"}:
         raise ValueError("Invalid Expose catalog")
     normalized, kinds = {}, {}
     mixed = any(type(row) is dict and row.get("type") == "webengine"
@@ -170,7 +171,8 @@ def expose_options(expose, network_ip=None):
             raise ValueError("WebEngine requires explicit boot_order")
         if "rest" in kinds.values():
             raise ValueError("REST requires explicit boot_order")
-    checked = dict(expose, instances=normalized)
+    checked = {key: value for key, value in expose.items() if key != "dependencies"}
+    checked["instances"] = normalized
     endpoints = static_options(checked)
     for name, row in instances.items():
         if row.get("authoring") is True and (kinds[name] != "webengine" or endpoints[name][0] != "127.0.0.1"):
@@ -181,16 +183,20 @@ def expose_options(expose, network_ip=None):
             address = ipaddress.ip_address(endpoints[name][0])
             if address.is_unspecified or not address.is_private:
                 raise ValueError("Selected SITE requires a local/LAN bind address")
-    order = expose.get("boot_order", sorted(endpoints))
-    # Do not silently reassign ports or stop the service that owns one.
-    # A configured autostart collision is invalid; live bind is authoritative.
-    if network_ip is not None and any(kind in ("webengine", "rest") for kind in kinds.values()):
-        for i, name in enumerate(order):
-            bind, port = endpoints[name]
-            for previous in order[:i]:
-                other, other_port = endpoints[previous]
-                if port == other_port and (bind == other or "0.0.0.0" in (bind, other)):
-                    raise ValueError("Conflicting Expose boot endpoints")
+    dependencies = expose.get("dependencies", {})
+    order = dependency_order(endpoints, dependencies, expose.get("boot_order", sorted(endpoints)))
+    # Independent services may share a configured port, but a selected
+    # startup closure must be able to coexist. Never reassign endpoints.
+    if network_ip is not None and (dependencies or any(kind in ("webengine", "rest") for kind in kinds.values())):
+        closures = [order] + [dependency_order(endpoints, dependencies, [name])
+                              for name in dependencies]
+        for closure in closures:
+            for i, name in enumerate(closure):
+                bind, port = endpoints[name]
+                for previous in closure[:i]:
+                    other, other_port = endpoints[previous]
+                    if port == other_port and (bind == other or "0.0.0.0" in (bind, other)):
+                        raise ValueError("Conflicting Expose boot endpoints")
     return {name: (kinds[name], *endpoint) for name, endpoint in endpoints.items()}
 
 
@@ -2008,7 +2014,10 @@ def chat_expose_catalog(expose, network_ip):
             for name, (_, bind, port) in endpoints.items():
                 instances[name].setdefault("bind_ip", bind)
                 instances[name].setdefault("port", port)
-    return {"instances": instances, "boot_order": order}
+    result = {"instances": instances, "boot_order": order}
+    if "dependencies" in expose:
+        result["dependencies"] = {name: list(required) for name, required in expose["dependencies"].items()}
+    return result
 
 
 def chat_expose_entry(module, existing, port=None):
