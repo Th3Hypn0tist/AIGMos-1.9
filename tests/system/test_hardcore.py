@@ -694,7 +694,7 @@ def deferred_ter_fixture():
             return execute(command)
 
     ter = TER(errors, execute, 4, 4, lambda command, read_only: True,
-              execution_context=Context())
+              execution_context=Context(), validate_reserved_command=lambda line: True)
     ter.reload({}, {"e": "r"}, {"r": ["hold", "runner tail"]})
     return ter, observed, held, authority
 
@@ -870,6 +870,95 @@ def test_ter_reserved_failure_release():
     check(observed == ["old"] and not ter._reservations, "Reload changed admitted snapshot")
 
 
+def test_ter_shared_mutation_admission():
+    errors = ErrorSystem()
+    adapters = AdapterRegistry(errors)
+    adapters.register_interface("atomic_tree", ("replace_tree",))
+    adapters.register("mem", mem_factory,
+                      interfaces=("storage", "navigation", "atomic_tree"))
+    adapters.seal()
+    mounts = MountRegistry(errors, adapters, ("$MEM", "#A", "#I"))
+    mounts.configure({name: {"adapter": "mem", "config": {}}
+                      for name in ("$MEM", "#A", "#I")})
+    state = State(errors, mounts, "$MEM", True)
+    slots = []
+
+    def execute(line):
+        if line == "nested":
+            return ter.run_once("&child", state.get_entry)
+        if line == "hold":
+            slot = {"done": False}
+            slots.append(slot)
+            def poll():
+                if not slot["done"]:
+                    return None
+                state.set("#A:scope:held", 7)
+                return success()
+            return PendingOutcome({"status": "pending"}, poll, lambda: True)
+        if line == "invalid":
+            state.set("$outside", 99)
+        else:
+            state.set("#A:scope:held", 8)
+        return success()
+
+    ter = TER(errors, execute, 4, 4, lambda line, readonly: True,
+              validate_reserved_command=lambda line: line != "unselected")
+    state.bind_mutation_admission(ter.admit_mutation)
+    try:
+        state.set("&child", ["hold", "finish"])
+        state.set("#A:scope:held", 1)
+        state.set("#A:scope:other", 2)
+        state.set("#I:receipt", 0)
+        target = state.resource_identity("#A:scope:held", "storage")
+        input_slot = state.resource_identity("#I:receipt", "storage")
+        resources = (input_slot, target)
+        ter.reload({}, {"e": "r"}, {"r": ["nested"]})
+        ter.start("r")
+        writer = state.input_writer("#I")
+
+        def publish():
+            writer("receipt", 1)
+            return success()
+
+        check(ter.emit_reserved("e", resources, publish), "Owner publication denied")
+        for mutation in (lambda: state.set("#A:scope:held", 9),
+                         lambda: state.delete("#A:scope:held"),
+                         lambda: writer("receipt", 2),
+                         lambda: state.replace_tree("#A:scope", {"other": 3})):
+            rejects(mutation, "TER_RESOURCE_BUSY")
+        check(state.get_entry("#A:scope:held") == (True, 1)
+              and state.get_entry("#A:scope:other") == (True, 2),
+              "Conflicting tree or exact mutation changed STATE")
+        state.set("$outside", 4)
+        ter.event_step()
+        ter.runner_step()
+        check(len(slots) == 1, "Nested deferred routine not admitted")
+        rejects(lambda: writer("receipt", 3), "TER_RESOURCE_BUSY")
+        slots[0]["done"] = True
+        for _ in range(8):
+            ter.runner_step()
+        check(state.get_entry("#A:scope:held") == (True, 8)
+              and not ter._reservations, "Nested completion lost lease or leaked it")
+        writer("receipt", 4)
+        state.set("#A:scope:held", 5)
+
+        ter.reload({}, {"e": "r"}, {"r": ["invalid"]})
+        check(ter.emit_reserved("e", resources, publish), "Second admission failed")
+        ter.event_step()
+        rejects(ter.runner_step, "TER_RESOURCE_SCOPE")
+        check(state.get_entry("$outside") == (True, 4)
+              and not ter._reservations, "Out-of-scope write or leaked lease")
+        state.set("$outside", 6)
+
+        writer("receipt", 6)
+        ter.reload({}, {"e": "r"}, {"r": ["unselected"]})
+        rejects(lambda: ter.emit_reserved("e", resources, publish), "TER_RESOURCE_EFFECT")
+        check(not ter.events and not ter._reservations, "Rejected command admitted")
+        check(state.get_entry("#I:receipt") == (True, 6), "Rejected selection published input")
+    finally:
+        mounts.close()
+
+
 TER_CASES = (
     ("HC.TER.chain", test_ter_chain),
     ("HC.TER.symbol_names", test_ter_symbol_names),
@@ -881,6 +970,7 @@ TER_CASES = (
     ("HC.TER.revoked_drain", test_ter_revoked_drain),
     ("HC.TER.nested_once_drain", test_ter_nested_once_drain),
     ("HC.TER.resource_reservation", test_ter_resource_reservation),
+    ("HC.TER.shared_mutation_admission", test_ter_shared_mutation_admission),
     ("HC.TER.reserved_failure_release", test_ter_reserved_failure_release),
     ("HC.TER.round_robin", test_ter_round_robin),
 )

@@ -24,12 +24,24 @@ class State:
         self._mounts = mounts
         self._basic = basic_mount
         self._structured = structured
+        self._mutation_admission = None
         mounts.resolve_typed(basic_mount, "storage")
         if basic_mount not in mounts.names():
             self._fail("STATE_CONFIG", "Basic storage must be an exact mount")
 
     def _fail(self, code, message):
         self._errors.fail(code, message, "HC.STATE")
+
+    def bind_mutation_admission(self, admit):
+        """One trusted BOOT binding; accepts resolved storage identity only."""
+        if self._mutation_admission is not None or not callable(admit):
+            self._fail("STATE_CONFIG", "Invalid mutation admission binding")
+        self._mutation_admission = admit
+
+    def _admit_mutation(self, identity, key):
+        if self._mutation_admission is not None:
+            if self._mutation_admission((identity, key)) is not True:
+                self._fail("STATE_ADMISSION", "STATE mutation rejected")
 
     def _address(self, address):
         try:
@@ -101,13 +113,15 @@ class State:
         return result
 
     def set(self, address, value):
-        _, adapter, key = self._key(address)
+        identity, adapter, key = self._key(address)
         if address.startswith("&") and type(value) is not list:
             self._fail("STATE_LIST", "Ordered list requires an array")
+        self._admit_mutation(identity, key)
         self._call(adapter.set, key, value)
 
     def delete(self, address):
-        _, adapter, key = self._key(address)
+        identity, adapter, key = self._key(address)
+        self._admit_mutation(identity, key)
         self._call(adapter.delete, key)
 
     def _entries(self, adapter, key):
@@ -323,6 +337,7 @@ class State:
         def admit(removed, written):
             # Invert every actual physical key before authorizing it. Hidden,
             # malformed or shadowed rows cannot be erased through a bulk call.
+            affected = []
             for action, keys in (("delete", removed), ("write", written)):
                 for key in keys:
                     ref = self._mounts.address_for_key(identity, key)
@@ -331,6 +346,11 @@ class State:
                         self._fail("STATE_TREE", "Tree entry crosses mount boundary")
                     if authorize is not None:
                         authorize(action, ref)
+                    affected.append(key)
+            # All affected keys have passed owner/AC admission before any
+            # reservation conflict is reported, and before adapter mutation.
+            for key in affected:
+                self._admit_mutation(identity, key)
 
         self._call(adapter.replace_tree, prefix, rows, admit)
 
@@ -354,6 +374,7 @@ class State:
             actual, adapter, key = self._key(address)
             if actual != identity:
                 self._fail("STATE_INPUT", "INPUT mount boundary exceeded")
+            self._admit_mutation(actual, key)
             self._call(adapter.set, key, value)
 
         return write

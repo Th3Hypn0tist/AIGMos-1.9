@@ -58,7 +58,7 @@
     "Five operations require actual owner implementations or an explicit override; no generic native mechanism currently selected.",
     "MetaModule composition migration and WebGUI operation surfaces are deferred.",
     "Audit central dotted namespace resolution and locked mount contracts, key preservation, nested boundaries and BUSY identity; dynamic instance mount provisioning is superseded.",
-    "Owner-run verify fixed-target reservation; custom routine declaration authority and nested routine snapshot semantics, non-storage lifecycle targets, input slot protection from other writers, and authenticated production map selection remain open."
+    "Owner-run verify exact resource reservation, dynamic target selection, nested snapshot semantics, non-storage lifecycle targets, external/deferred owner effect admission, authenticated production map selection and hierarchical overlap policy."
   ],
   "implementation": {
     "manifest_field": "rest_operations",
@@ -81,9 +81,9 @@
     "method": "Existing operation vocabulary selects GET or POST; GET must have read/compute/result effect.",
     "projection": "INSTALL derives existing EXP and TER definitions from the single owner-controlled map; its installed record is an integrity snapshot, not an independent editable action source. EXP lookup rejects a differing projection. TER captures the selected CS line in its runner snapshot, not a mutable HTTP-selected dispatch key.",
     "native_write_scope": "Fixed cp and delete mutations matching declared exact storage targets, or explicit owned routine reference. Other capability effects require an admitted owned routine and trusted resource declaration; arbitrary routine effects are not inferred.",
-    "resource_admission": "AIGMos selects trusted per-operation target declarations at listener start. BOOT checks and reserves input and target storage identities using TER; no write on conflict.",
+    "resource_admission": "BOOT checks exact declared targets and input storage identity, then TER reserves before writing. BOOT binds the same TER reservation admission to underlying STATE exact set/delete, INPUT and atomic tree actual affected keys. The admitted invocation carries the private lease through nested TER execution, poll/cancel/drain. Unlisted writes in that context and independent writes to held keys fail. Existing actor/effect checks remain independent.",
     "direct_event_selection": "The separately declared direct-event delta remains selected only for an explicitly direct binding, including the existing expose package. Mixing map POST and direct-event POST on the same listener is rejected, not a fallback. Dynamic service identities are not yet storage resources.",
-    "status": "Shared fixed-target package operation-map path implemented; owner-run acceptance, custom routine scope enforcement and dynamic non-storage resource admission remain open."
+    "status": "Shared fixed-target package map and exact canonical STATE mutation reservation implemented in source; selected native STATE mutations and run/dispatch compose through existing TER. Unsupported reserved write/control owners fail closed. Owner-run acceptance, dynamic scope selection, lease-aware asynchronous publication and other direct adapter effects remain open."
   },
   "target": {
     "operation_map": {

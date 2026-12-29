@@ -30,11 +30,14 @@ def _valid_name(root, name):
 
 class TER:
     def __init__(self, errors, execute, event_capacity, runner_capacity, validate_command,
-                 execution_context=None):
+                 execution_context=None, *, validate_reserved_command=None):
         self.errors = errors
         self.execute = execute
         self.validate_command = validate_command
         self._context = execution_context
+        self._validate_reserved_command = validate_reserved_command
+        if validate_reserved_command is not None and not callable(validate_reserved_command):
+            self.fail("TER_CONFIG")
         if execution_context is not None and not all(callable(getattr(execution_context, n, None))
                 for n in ("current", "trigger", "authorize", "execute")):
             self.fail("TER_CONTEXT")
@@ -47,6 +50,8 @@ class TER:
         self.runners = {}
         # Only admitted, live exact STATE resources; no independent queue.
         self._reservations = {}
+        # Private cooperative execution context, not an actor or a grant.
+        self._active_lease = None
         self.definitions = ({}, {}, {})
         self.previous = {}
         self.cursor = 0
@@ -94,7 +99,39 @@ class TER:
         return {"name": address, "commands": list(definitions[name]),
                 "started": self.runners[name]["started"]}
 
+    def _within_lease(self, lease, operation, *args):
+        previous = self._active_lease
+        if previous is not None and previous is not lease:
+            self.fail("TER_RESOURCE_SCOPE")
+        self._active_lease = lease
+        try:
+            return operation(*args)
+        finally:
+            self._active_lease = previous
+
+    def admit_mutation(self, resource):
+        """Private STATE admission against the same live reservation table.
+
+        Ordinary writers may use unreserved keys. A reserved job may mutate
+        exactly its held keys, not another job's lease or unlisted resources.
+        Actor/effect authorization remains with the existing command boundary.
+        """
+        token = self._reservations.get(resource)
+        if self._active_lease is None:
+            if token is not None:
+                self.fail("TER_RESOURCE_BUSY")
+        elif token is not self._active_lease[0]:
+            self.fail("TER_RESOURCE_SCOPE")
+        return True
+
+    def _check_reserved_command(self, command):
+        if (self._validate_reserved_command is None
+                or self._validate_reserved_command(command) is not True):
+            self.fail("TER_RESOURCE_EFFECT")
+
     def _execute(self, command, actor):
+        if self._active_lease is not None:
+            self._check_reserved_command(command)
         if self._context is None:
             return self.execute(command)
         return self._context.execute(actor, command)
@@ -179,6 +216,9 @@ class TER:
         return name, runner, routines[runner], actor
 
     def _emit(self, name, actor):
+        if self._active_lease is not None:
+            # Independent events do not join the parent lease's lifetime.
+            self.fail("TER_RESOURCE_EFFECT")
         event = self._event_snapshot(name, actor)
         if len(self.events) >= self.event_capacity:
             self.fail("TER_EVENT_FULL")
@@ -192,6 +232,8 @@ class TER:
         no raw request, dynamic command or subtree reservation is admitted here.
         False means an existing reservation, with no write or event admission.
         """
+        if self._active_lease is not None:
+            self.fail("TER_RESOURCE_SCOPE")
         event = self._event_snapshot(name, self._actor())
         if (type(resources) not in (tuple, list) or not resources
                 or any(type(key) is not tuple or len(key) != 2
@@ -199,6 +241,8 @@ class TER:
                        for key in resources)
                 or not callable(publish)):
             self.fail("TER_RESERVATION")
+        for command in event[2]:
+            self._check_reserved_command(command)
         keys = tuple(dict.fromkeys(resources))
         if any(key in self._reservations for key in keys):
             return False
@@ -214,7 +258,7 @@ class TER:
         for key in keys:
             self._reservations[key] = token
         try:
-            result = publish().require_success()
+            result = self._within_lease(lease, publish).require_success()
             if isinstance(result, PendingOutcome):
                 self.fail("TER_RESERVATION")
             # The trusted write cannot change the captured event definition
@@ -268,7 +312,8 @@ class TER:
                "trace": trace, "invocation": invocation if invocation is not None else (
                    self._once_invocation[0] if self._once_invocation is not None else None),
                "invocation_root": invocation is not None,
-               "pending": None, "result": success(), "terminal": None, "cancelling": False}
+               "pending": None, "result": success(), "terminal": None, "cancelling": False,
+               "lease": self._active_lease}
         # Reserve capacity even across nested synchronous calls.
         if sum(1 for row in self.runners.values() if "once" in row) >= self.runner_capacity:
             self.fail("TER_RUNNER_FULL")
@@ -286,7 +331,7 @@ class TER:
             job["terminal"].routine_trace = trace
             return job["terminal"]
 
-        def cancel():
+        def cancel_job():
             if job["terminal"] is not None:
                 return False
             if job["cancelling"]:
@@ -300,7 +345,8 @@ class TER:
             return True
 
         outcome = PendingOutcome({"status": "pending", "routine": raw if symbolic else "run"},
-                                 lambda: job["terminal"], cancel)
+                                 lambda: job["terminal"],
+                                 lambda: self._within_lease(job["lease"], cancel_job))
         outcome.routine_trace = trace
         def active_pending():
             child = job['pending']
@@ -310,6 +356,9 @@ class TER:
         return outcome
 
     def _advance_once(self, job):
+        return self._within_lease(job["lease"], self._advance_once_job, job)
+
+    def _advance_once_job(self, job):
         previous, self._once_stack = self._once_stack, job["stack"]
         previous_trace, self._once_trace = self._once_trace, job["trace"]
         previous_invocation = self._once_invocation
@@ -365,6 +414,8 @@ class TER:
                 self._emit(event, actor)
 
     def start(self, name):
+        if self._active_lease is not None:
+            self.fail("TER_RESOURCE_EFFECT")
         self._authorize(self._actor(), "runner", name)
         if name not in self.definitions[2]:
             self.fail("TER_RUNNER")
@@ -379,6 +430,10 @@ class TER:
         runner["drain"] = None
 
     def _discard_runner(self, runner, *, failed=False):
+        lease = runner["job"][3] if runner["job"] is not None else None
+        return self._within_lease(lease, self._discard_runner_job, runner, failed)
+
+    def _discard_runner_job(self, runner, failed):
         """Fence once, retain live work in its existing runner until terminal.
 
         A refused explicit stop leaves the runner untouched. A failed
@@ -400,6 +455,8 @@ class TER:
         return False
 
     def stop(self, name, flush=False):
+        if self._active_lease is not None:
+            self.fail("TER_RESOURCE_EFFECT")
         self._authorize(self._actor(), "runner", name)
         if name not in self.runners:
             self.fail("TER_RUNNER")
@@ -413,6 +470,8 @@ class TER:
             runner["queue"][:] = []
 
     def admit(self, name, routine):
+        if self._active_lease is not None:
+            self.fail("TER_RESOURCE_EFFECT")
         self._admit(name, routine, self._actor(), None)
 
     def _admit(self, name, routine, actor, event, lease=None):
@@ -455,7 +514,8 @@ class TER:
         if runner["drain"] is not None:
             # Drain even a stopped runner, without reauthorizing or running
             # another command. Restart may not overtake this completion.
-            if runner["pending"].poll() is not None:
+            lease = runner["job"][3]
+            if self._within_lease(lease, runner["pending"].poll) is not None:
                 self._finish_runner(runner)
             return
         if not runner["started"]:
@@ -465,6 +525,9 @@ class TER:
                 return
             runner["job"] = runner["queue"].pop(0)
             runner["index"] = 0
+        self._within_lease(runner["job"][3], self._advance_runner, name, runner)
+
+    def _advance_runner(self, name, runner):
         try:
             routine, actor, event, _ = runner["job"]
             if event is not None:

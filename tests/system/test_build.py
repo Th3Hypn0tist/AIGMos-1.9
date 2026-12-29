@@ -1295,6 +1295,15 @@ def test_metamodule_rest_bindings():
             check(call("get #REST:rest_demo:replace").is_failure(), "Conflicting operation wrote input")
             check(call("get #REST:rest_demo:save").value == json.loads(payload), "Accepted input overwritten")
             check(call("get $rest_demo:result").value == 0, "Admission executed before TER")
+            for line in ("set #REST:rest_demo:save 3", "set $rest_demo:result 3",
+                         "cp $install_guard_fixture #REST:rest_demo:save",
+                         "delete $rest_demo:result"):
+                denied = call(line)
+                check(denied.is_failure() and denied.error.record["code"] == "TER_RESOURCE_BUSY",
+                      "Ordinary CS bypassed reserved mutation: " + line)
+            call("set $free_fixture 1").require_success()
+            check(call("get #REST:rest_demo:save").value == json.loads(payload)
+                  and call("get $rest_demo:result").value == 0, "Held resources changed")
             advance_rest_event("Reserved save failed")
             check(mapping.handle("GET", "/rest/rest_demo/open") == (200, payload),
                   "Map GET did not resolve through EXP")
@@ -1312,6 +1321,22 @@ def test_metamodule_rest_bindings():
             advance_rest_event("Owned routine operation failed")
             check(mapping.handle("GET", "/rest/rest_demo/open") == (200, b"2"),
                   "Owned routine operation did not execute")
+            # A dynamically reached routine still cannot write an undeclared
+            # canonical resource. The existing runner releases on hard fail.
+            call("set &MM.rest_demo.replace " + json.dumps(["set $free_fixture 99"])).require_success()
+            check(mapping.handle("POST", "/rest/rest_demo/replace", b"4", "application/json")[0] == 204,
+                  "Operation admission failed")
+            failures = []
+            for _ in range(5 * len(boot._scheduler.steps)):
+                outcome = boot.step()
+                if isinstance(outcome, Error):
+                    failures.append(outcome.record["code"])
+            check(failures == ["TER_RESOURCE_SCOPE"] and call("get $free_fixture").value == 1,
+                  "Undeclared nested write was not stopped")
+            call("set &MM.rest_demo.replace " + json.dumps(["cp #REST:rest_demo:replace $rest_demo:result"])).require_success()
+            check(mapping.handle("POST", "/rest/rest_demo/replace", b"2", "application/json")[0] == 204,
+                  "Hard fail leaked reserved resources")
+            advance_rest_event("Restored owned routine operation failed")
             # Existing operation keys and effects are sealed; no implicit remap.
             manifest.write_text(json.dumps(dict(full, rest_operations=dict(operations, open="get $different"))),
                                 encoding="utf-8")

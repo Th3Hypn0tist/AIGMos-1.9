@@ -230,6 +230,9 @@ def test_reserved_post_authority():
         assert post("conflict", "token-a") == 409
         assert boot.execute("get #REST:action", "token-a").value == "first"
         assert boot.execute("get $value", "token-a").value is False
+        assert boot.execute("set $value 9", "token-b").error.record["code"] == "AC_DENIED"
+        assert boot.execute("set $value 9", "token-a").error.record["code"] == "TER_RESOURCE_BUSY"
+        assert boot.execute("set #REST:action 9", "token-a").error.record["code"] == "TER_RESOURCE_BUSY"
         for _ in range(10):
             boot.step()
         assert boot.execute("get $value", "token-a").value == "first"

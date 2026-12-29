@@ -306,8 +306,35 @@ class Boot:
             ter_context = self._ter_context_setup(self._cs, root, components)
             if ter_context is None:
                 self._fail("BOOT_AC_TER", "Missing TER actor binding")
+        def validate_reserved_command(command):
+            """Select only effects with a supported reserved execution path.
+
+            Read/compute/result retain their existing effect contract. Native
+            STATE mutations re-enter shared admission; run/dispatch re-enter
+            TER for every selected line. Other control, external and deferred
+            write owners require an explicit lease-aware composition first.
+            """
+            try:
+                name, _ = parse_line(command)
+            except ValueError:
+                return False
+            effect = registry.effect(name)
+            if effect in ("read", "compute", "result"):
+                return True
+            path = registry.source_path(name)
+            if effect == "write":
+                return path in ("/system/library/commands/set.py",
+                                "/system/library/commands/add.py",
+                                "/system/library/commands/delete.py",
+                                "/system/library/commands/cp.py")
+            return effect == "control" and path in (
+                "/system/library/commands/run/__init__.py",
+                "/system/library/commands/dispatch.py")
+
         ter = TER(self._errors, self._cs.execute, root["event"]["capacity"],
-                  root["runner"]["capacity"], validate_command, ter_context)
+                  root["runner"]["capacity"], validate_command, ter_context,
+                  validate_reserved_command=validate_reserved_command)
+        state.bind_mutation_admission(ter.admit_mutation)
         self._expose = Expose(self._errors, self._expose_clock)
         inputs = Input(self._errors, state.input_writer(root.get("input", {}).get("root", "$I")))
         for name in sorted(self._input_sources):
