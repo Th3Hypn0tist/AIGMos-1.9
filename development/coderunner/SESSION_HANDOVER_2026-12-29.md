@@ -1,3 +1,9 @@
+# Latest owner clarification — foundation before node editor (2026-12-29)
+
+Read [ROUTINE_EDITOR_FOUNDATION_AUDIT_2026-12-29.md](ROUTINE_EDITOR_FOUNDATION_AUDIT_2026-12-29.md) before resuming. Verified source baseline bb3519c4f0b567212aaf92464be98f7148256402. Routine Editor is independent; Chat consumes it. Use ordinary & array editing and actual native owner. Defer node editor, dispatch fan-out and debugger until shared symbol mutations, dynamic REST target admission and initial module compositions work. Existing dispatch selects one line, not fan-out; TER scheduler step is not manual step. No tests run. Follow updated WORKLIST and preserve locked contracts.
+
+---
+
 # Current continuation — implementation sequence (2026-12-29)
 
 SSOT AIGMos-1.9/coderunner. Verify HEAD. Read [P0_IMPLEMENTATION_SEQUENCE_2026-12-29.md](P0_IMPLEMENTATION_SEQUENCE_2026-12-29.md) and current [WORKLIST.md](WORKLIST.md) first; they supersede stale resolver-gap descriptions below. Source baseline 5d120a76d981a5847661d0d70471e5c52f3d40a0.
