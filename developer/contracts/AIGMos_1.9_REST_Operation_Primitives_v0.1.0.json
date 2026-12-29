@@ -49,14 +49,16 @@
     "Validation is independent and reusable; native and overridden operations retain owner, adapter, effect and authorization boundaries. Registration grants no access. Unsupported operations must not be emulated.",
     "Preserve existing deterministic REST mapping, read-only GET, selected $/# modes, trusted POST event bindings and event admission versus completion distinction. No arbitrary payload-selected CS, dynamic endpoint framework, parallel dispatcher, legacy or fallback.",
     "WebEngine and WebGUI provide generic presentation and operation invocation, not module-specific backend semantics. Local draft editing/search may remain presentation behavior; REST registration defines the admitted server operation surface.",
-    "One owner-controlled JSON object is both the REST operation registration source and the existing CS dispatch action map. Keys are selected operation names; values are single admitted CS lines, normally run &MM.<module>.<operation> or a shared native routine reference. INSTALL validates names, references, effects and ownership, and registers exactly the keys. Native versus custom is resolved at installation, not at runtime. No separate override registry or duplicate REST binding source. Request data cannot alter the map or select arbitrary CS. Preserve GET restricted read-only EXP semantics; do not execute unrestricted dispatch on GET. Method/effect selection must derive from existing trusted contracts, not a second operation map."
+    "One owner-controlled JSON object is both the REST operation registration source and the existing CS dispatch action map. Keys are selected operation names; values are single admitted CS lines, normally run &MM.<module>.<operation> or a shared native routine reference. INSTALL validates names, references, effects and ownership, and registers exactly the keys. Native versus custom is resolved at installation, not at runtime. No separate override registry or duplicate REST binding source. Request data cannot alter the map or select arbitrary CS. Preserve GET restricted read-only EXP semantics; do not execute unrestricted dispatch on GET. Method/effect selection must derive from existing trusted contracts, not a second operation map.",
+    "Owner-approved resource BUSY lifecycle: reserve the trusted canonical target resource before POST writes STATE; reject another POST targeting that resource with HTTP 409 before any write or event admission. Reservation spans event queue, runner queue, active execution and deferred completion. Release on terminal success or failure, failed admission, confirmed cancellation or discarded queued work; never release while work remains live. Distinct resources may proceed independently. Different operations targeting the same resource share the reservation. IAM ID separates processes only, not ownership or authorization. No additional scheduler, queue, automatic retry or fallback."
   ],
   "open": [
     "Owner local acceptance; no autonomous tests.",
     "Five operations require actual owner implementations or an explicit override; no generic native mechanism currently selected.",
     "Async POST uses existing route-input state and event admission; overlapping submissions to one path require an explicit serialization/snapshot contract before concurrent use.",
     "MetaModule composition migration and WebGUI operation surfaces are deferred.",
-    "Audit exact map storage, file naming, GET/EXP effect compatibility, and concurrent selection/input isolation before implementation."
+    "Audit exact map storage, file naming, GET/EXP effect compatibility, and concurrent selection/input isolation before implementation.",
+    "Audit canonical resource identity derivation, shared reservation ownership across REST instances, composition wiring and all TER terminal paths. Verify parser and STATE support for approved operations addresses. Existing cooperative HTTP execution simplifies but does not prove atomic admission; preserve authorization and completed-write semantics."
   ],
   "implementation": {
     "manifest_field": "rest_operations",
@@ -119,6 +121,10 @@
     },
     "registration": "INSTALL consumes the same map that dispatch reads; no independent mutable copy.",
     "selection": "Existing dispatch $selection #actions for admitted execution. Request-local selection and input isolation required.",
-    "read_boundary": "Reconcile GET with existing restricted EXP; never route GET through unrestricted TER execution."
+    "read_boundary": "Reconcile GET with existing restricted EXP; never route GET through unrestricted TER execution.",
+    "symbol_addresses": [
+      "#MM.<instanceid>:operations",
+      "#MM.<iamid>.<instanceid>:operations"
+    ]
   }
 }

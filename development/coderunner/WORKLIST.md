@@ -1,3 +1,11 @@
+## P0 — resource BUSY lifecycle and operations address (owner approved 2026-12-29)
+
+Canonical operations map: `#MM.<instanceid>:operations` or `#MM.<iamid>.<instanceid>:operations`. IAM is process separation only. Same JSON for INSTALL registration and dispatch.
+
+Reserve the canonical target resource before POST STATE write. BUSY => HTTP 409, no write or event. Hold across existing TER event queue, runner queue, active job and PendingOutcome; release on terminal success/failure, failed admission, confirmed cancellation or discarded queue entries. Do not release live work. Save/delete of same resource conflict; different resources may proceed independently. No extra queue, scheduler, retries or fallback. Preserve REST-DIRECT-003 completed-write semantics.
+
+Audit evidence at ce78dab: rest.py _busy ends at HTTP return; TER engine.py queues routine and actor but not request input; runner_step, event_step and stop expose lifecycle points; rest_http_cp.py uses cooperative HTTPServer. Refactor estimate 115–240 changed source lines including shared operation JSON, excluding tests/docs; not measured. Audit composition wiring, canonical target derivation (including overlapping targets and shared route input slots), atomic reservation and all terminal paths before coding. Verify parser/STATE address compatibility. Existing dispatch unchanged unless audit proves otherwise. Add owner-run regressions for conflict before write, distinct resources, deferred completion, admission failure, stop/flush, authorization failure and multiple REST bindings. No autonomous tests.
+
 ## P0 — shared REST registration / dispatch definition (owner decision 2026-12-29)
 
 SSOT: `developer/contracts/AIGMos_1.9_REST_Operation_Primitives_v0.1.0.json`. One JSON operation -> single CS line map serves both INSTALL REST registration (keys) and existing dispatch (values). Resolve native/custom at install; no separate override registry, duplicated binding format, runtime resolver or fallback. Existing implementation is transitional, not target.
