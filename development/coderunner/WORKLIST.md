@@ -1,3 +1,14 @@
+# 2026-12-29 — INSTALL and locked-source continuation
+
+Evidence: [INSTALL_DEPENDENCY_LOCKED_AUDIT_2026-12-29.md](INSTALL_DEPENDENCY_LOCKED_AUDIT_2026-12-29.md); audited baseline b113e23c2682d0f320985855b5bc319ea3010800. Static audit only.
+
+- [ ] Reuse existing MetaModule component DAG and ordinary package publication for typed named dependency closure; single install currently requires preinstalled components. Replace old untyped and migration paths on explicit clean cutover.
+- [ ] Reuse Snapshot.select / DependencyRegistry / ManifestSpec build validation for code providers; current manifest preflight is explicitly partial and cannot emit a manifest-selected package. No complete UserModule load/enable admission identified. Resolve prerequisites via existing owners and BOOT, no new runtime registry or dynamic mounts. Declare typed required providers, not MetaModule code class.
+- [ ] Preserve pinned locked upstream lifecycle, manifest, UserCommand, Routine, WEB_REST and Port Editor contracts; document versioned 1.9 divergences. Specifically settle um.* vs u.* namespace and activation boundary; reconcile Expose dependency autostart with historical REST boot ownership, generic service identity and canonical port operations.
+- [ ] Shared operations JSON: GET direct admitted read/compute/result CS via EXP (run is control, cannot serve GET); POST trusted selected routine/CS via existing TER. Snapshot map/selection and resources through admission; reject conflicts prior to write. Replace every native/override compiler consumer, not parallel registry. Preserve actual authenticated REST and deterministic #REST/?REST mapping.
+- [ ] HC.EXPOSE dependency lifecycle, common port owner binding, STOPPED edit and subsequent BOOT semantics. Settle shared prerequisite stop/restart/failure ownership; proposal in audit not yet approved.
+- [ ] Keep P0 shared address/resource/TER gates open. Recompose four initial packages only after owner gates, update manifests/fixtures, owner-run acceptance.
+
 # 2026-12-29 — BOT owner and EXP continuation
 
 Evidence: [BOT_OWNER_EXP_AUDIT_2026-12-29.md](BOT_OWNER_EXP_AUDIT_2026-12-29.md); audited baseline 1bbfcb1dc1be59f535fae3e9896852ab0f20baf2. No runtime changes/tests.
