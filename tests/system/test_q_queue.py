@@ -100,6 +100,9 @@ def test_cancel_close_and_validation():
                        ("q.local.more $out input", "Q_COMMAND"),
                        ("get $out", "Q_COMMAND"),
                        ("qt $out input", "Q_COMMAND"),
+                       ("qt.default $out input", "Q_COMMAND"),
+                       ("qt.local $out input", "Q_COMMAND"),
+                       ("qt.unknown $out input", "Q_COMMAND"),
                        ("qc $out x\nget $out", "Q_COMMAND")):
         fails(lambda: queue.enqueue(line), code)
     first = queue.enqueue("qc $out one")

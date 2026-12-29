@@ -26,7 +26,7 @@ Previous baseline: 8276991d6023f588fe737d2f68d33955ddbdbc04; 206/206, 623.753 ms
 
 Restore prior functionality across the union of selected 1.9 builds.
 Feature pruning occurs at build time, not by deleting supported features
-from the full source system. Preserve existing Q/QC/QT and associated
+from the full source system. Preserve existing Q/QC and associated
 mechanisms; Q-system enhancement follows KE needs separately. No Q-specific
 view expansion, KE integration or KE repository changes in this work.
 Five HC mechanisms only: CS, STATE, INPUT, TER, EXPOSE. HC stays MP-compatible.
@@ -53,7 +53,7 @@ execution boundary; AC owns live authorization. Model remains UNLOCKED.
 | F12 | Complete snapshot, selected target resource closure, physical CodeMarkup pruning | OPEN |
 | F13 | Power-loss and adapter durability acceptance, live foundation interfaces and target MP device validation | OPEN |
 | F14 | Feature/implementation/test correspondence and pinned official CW validation | OPEN |
-| Q | Q/QC/QT enhancements and KE integration | DEFERRED / out of scope |
+| Q | Q/QC enhancements and KE integration | DEFERRED / out of scope |
 
 F01 native owner test gate passed; F02 is the active workstream. F02-F14 are proposed execution
 order, not a canonical dependency graph. Complete one coherent increment

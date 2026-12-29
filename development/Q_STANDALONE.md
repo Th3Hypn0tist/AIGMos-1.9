@@ -69,8 +69,7 @@ trusted domain compilers without requiring a second runtime.
 
 For optional stateful Q, select `chats={"alias": Chat(root, role, digest)}`
 with a compatible provider and explicitly initialized chat history.
-For QT select ToolTask bindings in tool_tasks. For Q/QC tool loops
-select chat_tools/qc_tools, together with the trusted tool_setup factory.
+For Q/QC tool loops select chat_tools/qc_tools, together with the trusted tool_setup factory. The shared ToolTask flow is not an independent command family.
 These choices never generate grants or authorize tools.
 For concurrency, choose parallelism=1..32 and explicit backend_groups /
 backend_limits when provider bindings share hardware. Default per-group
@@ -108,7 +107,7 @@ overlay is transient, read-only and not a storage API.
 |---|---|---|
 | QC | Native Ollama, compatible structured, System1 noul | Live model/schema quality, provider support |
 | Q | Compatible completed history and plain SSE | Native Ollama chat parity, full historical role/sampler/overlay ABI |
-| QT and selected Q/QC tools | Compatible read-only single call per round, three rounds max | Multi-call and streaming tool variants, effectful/confirmation policy |
+| Selected Q/QC tools | Compatible read-only single call per round, three rounds max | Multi-call and streaming tool variants, effectful/confirmation policy |
 | Role registry | Exact inert pinned definitions | Historical overlay/reload, inline prompt and full role-field semantics |
 | Cancellation | Local fence and drain | No confirmed remote/GPU abort |
 | Build | Explicit Q owner, Q-free boot | Physical target closure, canonical validation |

@@ -1,5 +1,7 @@
 ## Owner decision — native routine LIB and MetaModule namespace (2026-12-28)
 
+**Current Q/QC-only source closure:** the separate retired inference family is absent from runtime. Earlier dated pending-removal notes are historical. See the latest source-closure section below.
+
 See `developer/contracts/AIGMos_1.9_Routine_LIB_MetaModule_v0.1.0.json` (UNLOCKED). `&` routines use existing LIB, hierarchical directories and terminal `.cs` files, one CS command per line; omit `.cs` from symbolic addresses. Routine body is a zero-based ordered array. MetaModule-owned routines use `&MM.<module>.` prefix, e.g. `&MM.chat.main`; Studio generates it and scopes the inventory. No parallel persistent routine store. `install all` prepares definitions only; explicitly start REST, then WebEngine. Exact path grammar and migration remain audit gates; no runtime changes or tests. This supersedes conflicting older development naming/storage examples, not locked contracts.
 
 ## Latest entity composition and persistence direction — 2026-12-28
@@ -205,7 +207,7 @@ Source commit 1fc92cdf3e1219b834a50d20497658b47ce12f1d. Local runtime rejects #C
 
 Jeeves package now declares #BOT:jeeves_chat and #ROLE:system:jeeves; native routine selects #BOT root. Chat Editor package target #BOT; Q-free Studio omits chat editor, retaining its existing independent memory/editor behavior. Existing separate installation roots need updated package sources before ordinary explicit install/upgrade. Native regression source now starts with BOT SQLite, uses canonical Q history and current system-prompt names; historical migration fixture constructed offline from exact data instead of starting removed runtime. AST syntax checked, no runtime tests executed.
 
-B1/B2/B4/B5/B6 remain partially complete: old basic-store model overrides and earlier history keys still exist (not used as chat-history fallback), protected/static Chat/service routes and development/coderunner/expose.py remain, QT is still active pending coordinated removal. Source review and operator acceptance pending. Historical contracts unchanged.
+B1/B2/B4/B5/B6 remain partially complete: old basic-store model overrides and earlier history keys still exist (not used as chat-history fallback), protected/static Chat/service routes and development/coderunner/expose.py remain, the retired family was still active at that historical checkpoint. Source review and operator acceptance pending. Historical contracts unchanged.
 
 Package backup: complete changed package source identities at 1fc92cdf3e1219b834a50d20497658b47ce12f1d; target Th3Hypn0tist/AIGMos-metamodules main. Attempt to synchronize complete Jeeves Chat and Chat Editor package directories plus provenance was rejected by approval enforcement for cross-repository disclosure; no backup write performed. Requires explicit operator approval. SSOT remains this repo, backup is not runtime dependency.
 
@@ -226,7 +228,7 @@ Owner acceptance: stop runtime; pull; run migration on a backup installation fir
 
 ## 2026-12-27 — implementation checkpoint
 
-Scoped source audit CLOSED (f4796c406273e1d9287e6035e2aa3f3ca38ca21f); implementation started. [Implementation checkpoint](IMPLEMENTATION_CHECKPOINT.md) records 3f84c7592ef9438eb9e5d63b4e9e5ed5d021c994 (canonical local /clear and queue owner fence) and 0572e29929ea86d2526e74bc6480759c7174f3e1 (shared Q tool regression transfer). B5/B6 PARTIAL; B1–B4 and coordinated QT applicability activation remain open, B7/B8 pending. Historical open-audit wording below is superseded by the scoped closure. AST syntax only; operator runtime tests not executed. No new dependencies or locked-contract edits.
+Scoped source audit CLOSED (f4796c406273e1d9287e6035e2aa3f3ca38ca21f); implementation started. [Implementation checkpoint](IMPLEMENTATION_CHECKPOINT.md) records 3f84c7592ef9438eb9e5d63b4e9e5ed5d021c994 (canonical local /clear and queue owner fence) and 0572e29929ea86d2526e74bc6480759c7174f3e1 (shared Q tool regression transfer). B5/B6 PARTIAL; B1–B4 and coordinated historical applicability activation remained open at that checkpoint, B7/B8 pending. Historical open-audit wording below is superseded by the scoped closure. AST syntax only; operator runtime tests not executed. No new dependencies or locked-contract edits.
 
 ## 2026-12-27 — legacy-removal implementation gate CLOSED
 
@@ -1782,7 +1784,7 @@ Operator runtime evidence was `Round 1 - request tools: none`, not an Ollama/MCP
 - [x] Each package uses the same ordinary INSTALL admission/publication path, with its selected plan. No automatic migration or overwrite, no CS routine execution, no Expose start. Stop at first rejection; packages successfully installed before a later package-level failure remain installed (no cross-package transaction). All selected SITE packages require the SITE mount. Chat prerequisites and existing per-package validation remain authoritative.
 - [x] Extend the existing METAMODULE.views acceptance fixture for invalid graph, no writes on graph rejection, component order, idempotence and routine preparation without execution. Source only; no autonomous testing.
 - [ ] Native `&` LIB migration is NOT implemented by this commit. Current `#R` JSON mounts and basic-store `&` arrays are still active; do not claim ROUTINE-LIB-001–004 complete. Next implement native .cs in existing LIB, one exact reversible address grammar, explicit preserve-data migration of existing mounts/arrays and all package/runner/BOT/editor references, then remove old storage routes together. No duplicate adapter or transparent fallback.
-- [ ] Owner accepts with `install all` only after local SITE/Q/EXP prerequisites are selected. Run tests locally; then explicitly start REST and WebEngine in that order. Remaining REST projection conversion, QT removal, and CW/KE composition are still open.
+- [ ] Owner accepts with `install all` only after local SITE/Q/EXP prerequisites are selected. Run tests locally; then explicitly start REST and WebEngine in that order. Remaining REST projection conversion and CW/KE composition are still open.
 
 ## Native CS LIB format — implemented source-side (2026-12-28)
 
@@ -1804,10 +1806,15 @@ Operator runtime evidence was `Round 1 - request tools: none`, not an Ollama/MCP
 ## Native routine namespace cutover (2026-12-29)
 - [x] CP & RW and &system RO both use native LIB .cs; removed #R JSON mounts and corresponding editor/BOT selection branches. Converted retained system routine arrays to .cs, removed duplicate Coder JSON routine sources, switched selected Coder routines to package-native files and updated the system library manifest.
 - [x] INSTALL requires exact &MM.<module>.<routine> targets; reusable &system sources are referenced by a normal run line, never copied. Updated Coder, Jeeves and Expose plans, routine editor target, source fixtures. Fresh installation only; no migration or runtime tests.
-- [ ] Remaining: entity-scoped Studio inventory and automatically generated names, admitted runner source editing/reload, remaining direct REST callbacks and QT removal. Existing independent system routine examples still require command-head review before admission.
+- [ ] Remaining: entity-scoped Studio inventory and automatically generated names, admitted runner source editing/reload, remaining direct REST callbacks. Existing independent system routine examples still require command-head review before admission.
 
 ## Editable installed routines and chat entity scope (2026-12-29)
 - [x] Ordinary selected CP BASIC set/add/cp/state.copy & publication validates registered CS heads through TER. Installed changes use the existing TER atomic reload with detached admitted snapshots; failure restores the previous native file. Reinstall retains already-installed edited bodies instead of replacing them. Empty unreferenced arrays remain authorable. Selected BOT parent admission reuses the final-Q check; deletion protects explicit installed/BOT/subroutine references and native RO mount authority.
 - [x] Removed temporary routine-validation STATE drafts from web/TUI editors and the installed-read-only UI branch. Generic Symbol Editor uses the same CS publication. Chat Routine Editor lists the selected &MM.<identity>. scope and explicitly bound external parent (read only); new names use the entity prefix, other entity writes rejected. Entity names outside native symbol alphabet cannot create a named routine through this panel. Chat settings routine selection uses the same filtered inventory.
 - [x] Source regression fixtures cover editing, existing runner snapshot versus new admission, no overwrite on reinstall, invalid edit, referenced deletion and foreign entity refusal. Not executed.
-- [ ] Studio-wide entity selector and semantic nested routine-node projection, remaining declarative REST cutover and QT removal still open. No MetaModule source package changed in this slice.
+- [ ] Studio-wide entity selector and semantic nested routine-node projection, remaining declarative REST cutover still open. No MetaModule source package changed in this slice.
+
+## Q/QC-only source closure (2026-12-29)
+- [x] Active source family selection, command registration, queue, worker dispatch and native test catalog contain no separate tool-inference command implementation, alias/remapping, configuration owner, fallback or runtime contract loader. Existing Q/QC share ToolTask/ToolDispatch. The active queue header cites only the scoped Q/QC delta; its locked historical provenance remains in the contract's historical_sources.
+- [x] Checked tracked Python, JS, JSON, CW, CS, role, template and other textual source paths at 5ff8034c5d1ce9dd235c69fd998b7491239676be. Only negative regression assertions and historical provenance mentioned the retired family in executable source. One historical audit document could not be fetched in full; no runtime source was unavailable. Negative registry fixtures now require CS_UNKNOWN and an untouched queue for all tested variants, and queue ingress fixtures reject default/named variants explicitly.
+- [ ] Owner runs existing Q/QC and shared-tool acceptance tests locally. No autonomous test execution, locked source changes, fallback or new dependencies. Prior dated audit/checkpoint statements about the former family being active or pending removal are superseded; remaining Q/QC tool acceptance and REST/Studio tasks are separate.

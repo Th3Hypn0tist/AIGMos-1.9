@@ -3,9 +3,8 @@
 # target: MP
 """Private shared Q/QC alias queue, UNLOCKED 1.9 implementation.
 
-Source: AIGMos_docs runtime/queue/00_Q_QC_QT_Queue_Profiles.json
-and 01_Q_QC_QT_Runtime_Queue.json (locked historical contracts).
-Active family applicability: developer/contracts/AIGMos_1.9_Q_QC_Queue_Applicability_Delta_v0.1.0.json.
+Active contract applicability: developer/contracts/AIGMos_1.9_Q_QC_Queue_Applicability_Delta_v0.1.0.json.
+Only q and qc are runtime families. Historical provenance belongs to that delta.
 One alias, one active slot. No parser duplication, provider invocation,
 symbol expansion, credentials, STATE writes, tool dispatch or scheduler.
 Only trusted worker composition may hold a job or complete it.

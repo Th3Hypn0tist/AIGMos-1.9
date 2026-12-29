@@ -26,7 +26,7 @@ A19-022/023: command/input/output/adapter/panel, View is composition.
 | Templates | cs,help,q,qcs,qcue,qmon,xx .tmpl | no .tmpl tree | F09 preserve Q fixtures, defer enhancements |
 | Persistence | legacy layout persistence/state/store, runner_store, trigger/store | SQLite and CP FILE, MEM volatile; TER restore callback; no execution journal | F06/F13 |
 | Build | source header / CodeMarkup contracts | bounded ordinary-source selected closure; 214/214 native owner tests passed | F11/F12 |
-| Q/QC/QT | legacy Q/QC, newer Q stack | existing current mechanisms | deferred enhancement |
+| Q/QC | legacy Q/QC, newer Q stack | existing current mechanisms | deferred enhancement |
 | IAM/AC/DWH | current platform scope | existing foundation code, live tests pending | F13/F14 |
 
 Legacy command list confirmed from system/library/help/command_surface.md:

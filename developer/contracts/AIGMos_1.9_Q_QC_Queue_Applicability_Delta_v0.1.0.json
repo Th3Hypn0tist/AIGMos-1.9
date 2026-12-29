@@ -34,8 +34,8 @@
     }
   ],
   "applicability": {
-    "before": "Historical source contracts remain authoritative for their original release and historical evidence. Existing coderunner queue.py explicitly references them as historical contracts, not as dynamic runtime configuration.",
-    "activation": "Only when the audited coherent Q/QC-only OneShot is committed on coderunner; do not activate by standalone QT removal, and do not claim new locked CW status.",
+    "before": "Historical source contracts remain authoritative for their original release and historical evidence, not the current runtime configuration.",
+    "activation": "Active source applicability on coderunner: only q and qc. Owner reconfirmed removal on 2026-12-29; source closure at 5ff8034c5d1ce9dd235c69fd998b7491239676be verified. No runtime test or locked CW conformance claim.",
     "after": "This explicit scoped 1.9 delta supersedes ONLY the active family enumeration, QT-specific scheduling comparisons/examples and QT-specific named/default ingress. All invariant queue, ownership, authorization, payload and bounded-loop semantics carry forward. Historical files and their identifiers remain unchanged.",
     "implementation_owner": [
       "system/cm/q/composition.py",
@@ -44,7 +44,7 @@
       "system/cm/q/worker.py",
       "system/cm/q/tool_task.py"
     ],
-    "source_binding": "Reference this version in the existing queue.py source contract header on coordinated activation; retain historical provenance. No runtime contract loader or new registry. Canonical CW model correspondence is separate and must not be fabricated."
+    "source_binding": "queue.py cites this active delta only. Historical locked provenance is recorded in historical_sources. No runtime contract loader or new registry."
   },
   "requirements": [
     {
@@ -65,7 +65,7 @@
     },
     {
       "id": "QQC-005",
-      "rule": "Existing shared ToolTask.flow/ToolDispatch mechanism for Q/QC, default max three complete model-tool rounds, explicit bounded override only. Core authorization, validation and exact selected #T/#MCP dispatch each round; no implicit grant. Map positive former QT tests before retiring active QT."
+      "rule": "Existing shared ToolTask.flow/ToolDispatch mechanism for Q/QC, default max three complete model-tool rounds, explicit bounded override only. Core authorization, validation and exact selected #T/#MCP dispatch each round; no implicit grant. Shared Q/QC tool acceptance coverage remains selected."
     },
     {
       "id": "QQC-006",
@@ -82,5 +82,5 @@
     "Former QT positive/failure tool cases moved to shared Q/QC coverage; structured QC remains typed.",
     "Historical sources unchanged; source header cites delta and historical provenance."
   ],
-  "limitations": "No new CCF/CW conformance or locked status claimed. Runtime applicability not activated until audit closure and coherent implementation. Owner runs tests manually."
+  "limitations": "Active source applicability verified; no new CCF/CW conformance or locked status claimed. Runtime acceptance remains the owner's manual test task."
 }

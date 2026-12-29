@@ -1,5 +1,7 @@
 # AIGMos 1.9 — Q/QC development build
 
+**Current applicability (2026-12-29):** only Q and QC are active. Dated entries below are historical development checkpoints, not current command or configuration instructions. The active queue contract is `developer/contracts/AIGMos_1.9_Q_QC_Queue_Applicability_Delta_v0.1.0.json`.
+
 Status: UNLOCKED / implementation worklist, not a canonical contract or release.
 Base: c8fcff4b5be6f589c4b08b28178b5622d95f7a32; Model 0.6.4.
 Canonical authority remains Model/model.cw and its pinned CW_CORE 1.6.0

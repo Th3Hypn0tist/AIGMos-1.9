@@ -265,8 +265,11 @@ def test_local_ordered_qc():
                 local_deferred_setup=local_setup)
     try:
         boot.start()
-        for removed in ("qt", "qt.default", "qt.coder"):
-            assert boot.execute(removed + " $out $first").is_failure()
+        before = service.queue.inventory()
+        for removed in ("qt", "qt.default", "qt.coder", "qt.unknown"):
+            rejected = boot.execute(removed + " $out $first")
+            assert rejected.is_failure() and rejected.error.record["code"] == "CS_UNKNOWN"
+        assert service.queue.inventory() == before and not trace
         assert boot.execute("qc.coder $out #MCP:fixture $first").require_success().poll() is None
         advance(boot)
         assert not trace and boot.execute("get $out").value == "original"

@@ -99,14 +99,14 @@ Select the highest native score if it meets the configured threshold. Multiple q
 - Symbol names use singular form. The canonical role namespace is `#ROLE`, not `#ROLES`.
 - Role references use `#ROLE:<id>` (including hierarchical IDs), without a `.role` suffix. The owner does not require the .role suffix anywhere.
 - Migrate legacy role references across source, configuration, authorization, contracts and tests. Inspect physical role file discovery before changing it; do not assume a replacement file format.
-- Retire the separate executable `qt` command: tool calling is part of QC through the existing #T scope mechanism. Preserve applicable tool functionality and authorization restrictions.
+- Only Q and QC are executable inference families; shared tool calling uses the existing #T/#MCP scopes. Preserve authorization restrictions.
 - The inference command families are QC, QS and deferred QCM. The executable q command remains deferred; conversation functionality remains available through the existing panel.
-- Inspect existing q/qt consumers and auxiliary queue/catalog/live commands before changing registrations; no silent feature loss.
+- Use existing Q/QC consumers and auxiliary queue/catalog/live commands; no silent feature loss.
 
 ### Source inspection findings
 
 - `system/cm/q/roles.py` and `chat.py` currently require legacy #ROLES references and .role suffixes; chat roots currently use $Q.
-- `system/cm/q/service.py` currently accepts only $ and # addresses and registers q, qc and qt families. Its command registration and argument binding must be separated from Backend execution in accordance with BEM-004.
+- `system/cm/q/service.py` registers only q/qc inference families. Its command registration and argument binding must remain separate from Backend execution in accordance with BEM-004.
 - `system/lib/tools.py` already implements scope expansion; `system/library/tool_dispatch.py` implements authorized read-only dispatch. Reuse these without widening authority.
 - Backend contract v0.1.0 examples and BEM-T10 contain superseded Q assumptions. Prepare an explicit versioned delta rather than silently rewriting historical contracts.
 - Dependency classification, exact 1.8 serialization contract, panel bindings and complete dependency closure remain to be verified.
