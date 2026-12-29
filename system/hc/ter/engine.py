@@ -45,6 +45,8 @@ class TER:
         self.runner_capacity = runner_capacity
         self.events = []
         self.runners = {}
+        # Only admitted, live exact STATE resources; no independent queue.
+        self._reservations = {}
         self.definitions = ({}, {}, {})
         self.previous = {}
         self.cursor = 0
@@ -167,16 +169,70 @@ class TER:
         else:
             self._emit(name[1:] if name.startswith("@") else name, actor)
 
-    def _emit(self, name, actor):
+    def _event_snapshot(self, name, actor):
         self._authorize(actor, "event", name)
         _, events, routines = self.definitions
         if name not in events:
             self.fail("TER_EVENT")
-        if len(self.events) >= self.event_capacity:
-            self.fail("TER_EVENT_FULL")
         runner = events[name]
         self._authorize(actor, "runner", runner)
-        self.events.append((name, runner, routines[runner], actor))
+        return name, runner, routines[runner], actor
+
+    def _emit(self, name, actor):
+        event = self._event_snapshot(name, actor)
+        if len(self.events) >= self.event_capacity:
+            self.fail("TER_EVENT_FULL")
+        self.events.append(event + (None,))
+
+    def emit_reserved(self, name, resources, publish):
+        """Private trusted admission of exact resolved storage identities.
+
+        The caller must authorize every resource before entering this method.
+        Only the trusted composition may supply the synchronous input writer;
+        no raw request, dynamic command or subtree reservation is admitted here.
+        False means an existing reservation, with no write or event admission.
+        """
+        event = self._event_snapshot(name, self._actor())
+        if (type(resources) not in (tuple, list) or not resources
+                or any(type(key) is not tuple or len(key) != 2
+                       or any(type(part) is not str or not part for part in key)
+                       for key in resources)
+                or not callable(publish)):
+            self.fail("TER_RESERVATION")
+        keys = tuple(dict.fromkeys(resources))
+        if any(key in self._reservations for key in keys):
+            return False
+        runner = self.runners[event[1]]
+        if not runner["started"]:
+            self.fail("TER_STOPPED")
+        if len(self.events) >= self.event_capacity:
+            self.fail("TER_EVENT_FULL")
+        if len(runner["queue"]) >= self.runner_capacity:
+            self.fail("TER_RUNNER_FULL")
+        token = object()
+        lease = (token, keys)
+        for key in keys:
+            self._reservations[key] = token
+        try:
+            result = publish().require_success()
+            if isinstance(result, PendingOutcome):
+                self.fail("TER_RESERVATION")
+            # The trusted write cannot change the captured event definition
+            # or silently overflow the existing queue on reentrant admission.
+            if len(self.events) >= self.event_capacity:
+                self.fail("TER_EVENT_FULL")
+            self.events.append(event + (lease,))
+        except BaseException:
+            self._release(lease)
+            raise
+        return True
+
+    def _release(self, lease):
+        if lease is not None:
+            token, keys = lease
+            for key in keys:
+                if self._reservations.get(key) is token:
+                    del self._reservations[key]
 
     def routine_context(self):
         return self._once_invocation
@@ -314,8 +370,9 @@ class TER:
             self.fail("TER_RUNNER")
         self.runners[name]["started"] = True
 
-    @staticmethod
-    def _finish_runner(runner):
+    def _finish_runner(self, runner):
+        if runner["job"] is not None:
+            self._release(runner["job"][3])
         runner["pending"] = None
         runner["job"] = None
         runner["index"] = 0
@@ -351,12 +408,14 @@ class TER:
             self.fail("TER_INFLIGHT")
         runner["started"] = False
         if flush:
+            for job in runner["queue"]:
+                self._release(job[3])
             runner["queue"][:] = []
 
     def admit(self, name, routine):
         self._admit(name, routine, self._actor(), None)
 
-    def _admit(self, name, routine, actor, event):
+    def _admit(self, name, routine, actor, event, lease=None):
         self._authorize(actor, "runner", name)
         runner = self.runners.get(name)
         if runner is None or not runner["started"]:
@@ -368,13 +427,17 @@ class TER:
         # validate the same routine representation before mutating the queue.
         if event is None:
             routine = self._snapshot_routine(routine)
-        runner["queue"].append((routine, actor, event))
+        runner["queue"].append((routine, actor, event, lease))
 
     def event_step(self):
         if self.events:
-            event, name, routine, actor = self.events.pop(0)
-            self._authorize(actor, "event", event)
-            self._admit(name, routine, actor, event)
+            event, name, routine, actor, lease = self.events.pop(0)
+            try:
+                self._authorize(actor, "event", event)
+                self._admit(name, routine, actor, event, lease)
+            except BaseException:
+                self._release(lease)
+                raise
 
     def runner_step(self):
         names = sorted(self.runners)
@@ -403,7 +466,7 @@ class TER:
             runner["job"] = runner["queue"].pop(0)
             runner["index"] = 0
         try:
-            routine, actor, event = runner["job"]
+            routine, actor, event, _ = runner["job"]
             if event is not None:
                 self._authorize(actor, "event", event)
             self._authorize(actor, "runner", name)

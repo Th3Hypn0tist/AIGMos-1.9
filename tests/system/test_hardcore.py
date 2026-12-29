@@ -787,6 +787,89 @@ def test_ter_nested_once_drain():
     check(not any("once" in row for row in ter.runners.values()), "Nested receipt leaked")
 
 
+def test_ter_resource_reservation():
+    ter, observed, held, authority = deferred_ter_fixture()
+    ter.reload({}, {"e": "r", "other": "r"}, {"r": ["hold", "runner tail"]})
+    ter.start("r")
+    target = ("#BOT", ".tenant.bot:data")
+    input_slot = ("#REST", "first")
+    other_input = ("#REST", "second")
+    other_target = ("#BOT", ".tenant.other:data")
+    writes = []
+
+    def publish():
+        writes.append("write")
+        return success()
+
+    # Two distinct operations cannot race on either the target or input.
+    check(ter.emit_reserved("e", (target, input_slot), publish), "First admission failed")
+    check(ter.emit_reserved("other", (target, other_input), publish) is False,
+          "Shared target was not reserved")
+    check(ter.emit_reserved("other", (other_target, input_slot), publish) is False,
+          "Shared input was not reserved")
+    authority[0] = False
+    rejects(lambda: ter.emit_reserved("other", (target, other_input), publish), "TER_AUTHORITY")
+    authority[0] = True
+    check(writes == ["write"] and len(ter.events) == 1, "Rejected admission wrote input")
+    check(ter.emit_reserved("other", (other_target, other_input), publish),
+          "Distinct resource admission blocked")
+    ter.event_step()
+    ter.event_step()
+    ter.runner_step()
+    check(len(held) == 1, "Reserved event did not reach runner")
+    ter.stop("r", flush=True)
+    check(ter.emit_reserved("e", (target, input_slot), publish) is False,
+          "Cancellation fence released active resources")
+    ter.start("r")
+    check(ter.emit_reserved("other", (other_target, other_input), publish),
+          "Flushed job leaked resources")
+    ter.event_step()
+    ter.runner_step()
+    check(len(held) == 1, "New reserved job overtook draining receipt")
+    held[0]["terminal"] = success()
+    ter.runner_step()
+    check(ter.emit_reserved("e", (target, input_slot), publish),
+          "Terminal drain did not release resources")
+    ter.event_step()
+    ter.runner_step()
+    held[1]["terminal"] = success()
+    ter.runner_step()
+    ter.runner_step()
+    check(observed == ["runner tail"], "Cancelled routine resumed or successful tail lost")
+    ter.runner_step()
+    held[2]["terminal"] = success()
+    ter.runner_step()
+    ter.runner_step()
+    check(observed == ["runner tail", "runner tail"] and not ter._reservations,
+          "Completed routines leaked reservation")
+
+
+def test_ter_reserved_failure_release():
+    ter, observed, _, authority = deferred_ter_fixture()
+    ter.start("r")
+    resources = (("#BOT", ".bot:data"), ("#REST", "input"))
+    def failing_write():
+        ter.fail("FIXTURE_WRITE")
+    rejects(lambda: ter.emit_reserved("e", resources, failing_write), "FIXTURE_WRITE")
+    check(not ter.events and not ter._reservations, "Failed write leaked admission")
+    check(ter.emit_reserved("e", resources, success), "Retry after failed write blocked")
+    ter.stop("r")
+    rejects(ter.event_step, "TER_STOPPED")
+    check(not ter._reservations, "Stopped handoff leaked reservation")
+    ter.start("r")
+    check(ter.emit_reserved("e", resources, success), "Retry after stopped handoff blocked")
+    authority[0] = False
+    rejects(ter.event_step, "TER_AUTHORITY")
+    check(not ter._reservations, "Revoked handoff leaked reservation")
+    authority[0] = True
+    ter.reload({}, {"e": "r"}, {"r": ["old"]})
+    check(ter.emit_reserved("e", resources, success), "Snapshot admission failed")
+    ter.reload({}, {"e": "r"}, {"r": ["new"]})
+    ter.event_step()
+    ter.runner_step()
+    check(observed == ["old"] and not ter._reservations, "Reload changed admitted snapshot")
+
+
 TER_CASES = (
     ("HC.TER.chain", test_ter_chain),
     ("HC.TER.symbol_names", test_ter_symbol_names),
@@ -797,6 +880,8 @@ TER_CASES = (
     ("HC.TER.stop_drain", test_ter_stop_drain),
     ("HC.TER.revoked_drain", test_ter_revoked_drain),
     ("HC.TER.nested_once_drain", test_ter_nested_once_drain),
+    ("HC.TER.resource_reservation", test_ter_resource_reservation),
+    ("HC.TER.reserved_failure_release", test_ter_reserved_failure_release),
     ("HC.TER.round_robin", test_ter_round_robin),
 )
 
