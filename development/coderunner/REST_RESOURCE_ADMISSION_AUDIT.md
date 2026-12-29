@@ -1,3 +1,15 @@
+## P0 — Mandatory routine composition (owner decision 2026-12-29)
+
+MCB-009 makes routines mandatory for every functional MetaModule, including editor packages and Studio. A template or panel alone is not a functional package. Use existing dispatch for admitted operation selection; keep read operations within restricted EXP and execution within TER. Shared System Library behavior is referenced, not copied; module-specific compositions use `&MM.<module>.` and are editable in Studio within the entity's scope.
+
+Implementation gates (pending):
+
+- Map each of the 14 packages' UI actions and REST primitives to actual existing CS/EXP and routine ownership; identify missing native mechanisms separately from missing compositions.
+- Complete the ten view-only packages and verify Studio's composed routine closure; wire all package operations to shared registration/dispatch instead of panel-specific application handlers.
+- Expose actual owned routines and referenced subroutines through the existing Routine Editor and FlowChart projection. A one-command operation may use a one-line .cs routine; do not manufacture redundant wrappers for every native mechanism.
+- Retain authoritative validation, permitted effects, EXP restrictions, TER lifecycle and AccessCore boundaries. Remove replaced code rather than keeping fallback or parallel execution.
+- Update tracked package definitions and fixtures; back up changed complete MetaModule packages with source commit/blob identifiers after implementation. No autonomous testing.
+
 ## P0 — TER lifecycle, package inventory and live projection (2026-12-29)
 
 Evidence: 4653369ab2d6768d121b82841db026ad8fae2269. Source audit only.
