@@ -1,3 +1,7 @@
+## P0 — Critical CS composition primitive audit (2026-12-29)
+
+Read [CS_CRITICAL_PRIMITIVES_AUDIT.md](CS_CRITICAL_PRIMITIVES_AUDIT.md). Source comparison at 5255f31019bd493ff4cf5ccd838d1b39177d3a09; owner confirmed eval, math, loop, cycle, map.structure and map.files are critical. Current EXP only supports one parameterless CS line; BASIC compute has state.eq but no math family; BOOT accepts only runner.modes=once and TER ends jobs after last step. A19-067 already specifies CP repeat modes and MP once. STATE/DWH navigation is reuse foundation, not complete map semantics. Keep restricted EXP, use explicit guarded write materialization outside GET, extend existing TER (not another scheduler), common reversible navigation for maps. Historical actual loop/cycle tick distinction, EXP scratch/typed slots, math output publication and map helpers remain to verify; do not mechanically restore legacy. Ordered implementation gates and source fixture anchors recorded in the audit. No tests or runtime changes.
+
 # Current priority — 2026-12-29 session consolidation
 
 Read [SESSION_HANDOVER_2026-12-29.md](SESSION_HANDOVER_2026-12-29.md) first. It supersedes conflicting historical development instructions, not locked contracts. MCB-009 mandatory routine composition and all remaining gates are included there. Detailed evidence: REST_RESOURCE_ADMISSION_AUDIT.md.
