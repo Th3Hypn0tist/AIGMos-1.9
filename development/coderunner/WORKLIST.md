@@ -1,3 +1,7 @@
+## Owner decision — BOT and chat composition (2026-12-29)
+
+See `developer/contracts/AIGMos_1.9_BOT_Chat_Composition_v0.1.0.json`. Q receives #BOT:<id>; tool and MCP bindings are #BOT:<id>:T and #BOT:<id>:MCP. CS controller owns its associated chat histories and can select multiple admitted chats via Settings/Select; ChatViewer is a reusable projection. Use existing routine registration and dispatch, no parallel binding registry or chat router. Audit existing Q/BOT contracts and implementation before consolidation; exact binding value schema remains open. Documentation only, no tests run.
+
 ## REST primitive implementation — 2026-12-29
 
 - [x] Explicit v2 `rest_operations` registration, native fixed operands or an owned EXP/event override, compiled by INSTALL into the existing EXP/TER resources.

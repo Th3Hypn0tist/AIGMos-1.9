@@ -1,0 +1,29 @@
+{
+  "id": "AIGMOS19_BOT_CHAT_COMPOSITION",
+  "version": "0.1.0",
+  "status": "unlocked",
+  "authority": "Owner decision 2026-12-29",
+  "requirements": [
+    {
+      "id": "BOT-001",
+      "text": "Q receives the selected BOT entity by its canonical #BOT:<id> symbol. Example: q #BOT:jeeves $input. BOT-local tool bindings reside at #BOT:<id>:T and MCP bindings at #BOT:<id>:MCP. Do not introduce extra Q scope arguments or parallel binding registries for these BOT bindings."
+    },
+    {
+      "id": "BOT-002",
+      "text": "Chat is a composition of reusable CS controller and ChatViewer components. CS owns chat control and its associated histories; STATE owns persistence. A CS instance may control multiple distinct chats. Settings selects the admitted chat inventory, Select selects the active chat and its history and routine binding. Histories remain distinct."
+    },
+    {
+      "id": "BOT-003",
+      "text": "ChatViewer projects the selected history, including streaming, thinking, Markdown, tables and copyable code blocks. It does not own inference, history persistence or tool selection."
+    },
+    {
+      "id": "BOT-004",
+      "text": "Use existing INSTALL routine registration, naming and dispatch for routine selection. No separate chat router, legacy or fallback. BOT bindings do not grant authorization; resolve only admitted resources under existing owner and access boundaries."
+    }
+  ],
+  "open": [
+    "Audit current Q and BOT implementation and reconcile older scope-binding definitions before implementation.",
+    "Exact T/MCP value schema, history addresses and CS settings representation remain to be verified; no new storage mechanism implied.",
+    "This decision does not change QC contracts."
+  ]
+}

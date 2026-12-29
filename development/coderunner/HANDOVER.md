@@ -1,3 +1,7 @@
+## Owner decision — BOT and chat composition (2026-12-29)
+
+See `developer/contracts/AIGMos_1.9_BOT_Chat_Composition_v0.1.0.json`. Q receives #BOT:<id>; tool and MCP bindings are #BOT:<id>:T and #BOT:<id>:MCP. CS controller owns its associated chat histories and can select multiple admitted chats via Settings/Select; ChatViewer is a reusable projection. Use existing routine registration and dispatch, no parallel binding registry or chat router. Audit existing Q/BOT contracts and implementation before consolidation; exact binding value schema remains open. Documentation only, no tests run.
+
 ## Owner decision — native REST operation primitives (2026-12-29)
 
 See `developer/contracts/AIGMos_1.9_REST_Operation_Primitives_v0.1.0.json` (UNLOCKED). The 20 primitives are REST operations, not CS commands: list, browse, open, new, edit, save, delete, search, replace, copy, move, rename, reorder, validate, refresh, import, export, play, pause, stop. Each MetaModule registers only the operations it uses; shared native implementation or explicit override through admitted composition, never fallback. Independent validation and existing authorization/owner boundaries apply. Transport only where supported. Reconcile manifest grammar and native bindings with existing REST contracts; no parallel dispatcher. This is a documentation decision, not a claim that all primitives are implemented. No tests run.
