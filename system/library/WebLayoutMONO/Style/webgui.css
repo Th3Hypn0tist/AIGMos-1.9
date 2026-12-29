@@ -357,3 +357,10 @@
 .wg-rest-actions .wg-button {
   margin: 0 var(--space-2) var(--space-2) 0;
 }
+
+/* Ordered flow presentation for array elements and nested details. */
+.wg-array-flow .wg-array-row,.wg-flow-node{border:1px solid var(--border-color);border-radius:.35rem;padding:.45rem;background:var(--surface-bg)}
+.wg-array-flow .wg-array-row+.wg-array-row{margin-top:.3rem;position:relative}
+.wg-array-flow .wg-array-row+.wg-array-row::before{content:"";position:absolute;top:-.8rem;left:1.55rem;height:.8rem;border-left:1px solid var(--border-color)}
+.wg-array-extra{grid-column:2/-1;min-width:0}.wg-flow-children{display:grid;gap:.35rem;padding:.45rem 0 .1rem .7rem;border-left:1px solid var(--border-color)}
+.wg-flow-node code{white-space:pre-wrap;overflow-wrap:anywhere}.wg-flow-call>summary{cursor:pointer;overflow-wrap:anywhere}

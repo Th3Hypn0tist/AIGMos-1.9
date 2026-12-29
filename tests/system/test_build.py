@@ -3019,11 +3019,24 @@ def test_metamodule_views():
                   and methods == ["initialize","notifications/initialized","tools/list"],
                   "Studio did not share MCP discovery boundary")
             status, body = mapping.handle("GET", routine_route)
-            check(status == 200 and json.loads(body) == "", "New routine draft projection")
+            check(status == 200 and json.loads(body) == {"lines": [], "calls": {}}, "New routine draft projection")
             status, _ = mapping.handle("POST", routine_route,
                 json.dumps("get $example\n").encode(), "application/json")
             check(status == 204 and call("get &studio.example").require_success().value ==
                   ["get $example"], "Routine line save")
+            scoped_route = item("routine_editor", "&MM.studio.fixture")
+            status, _ = mapping.handle("POST", scoped_route,
+                json.dumps("run &studio.example").encode(), "application/json")
+            check(status == 204, "Entity routine save")
+            status, body = mapping.handle("GET", "/rest/document/routine_editor/list")
+            listing = json.loads(body)
+            check(status == 200 and {"name":"studio","prefix":"&MM.studio."} in listing["entities"]
+                  and {"name":"&MM.studio.fixture","read_only":False} in listing["items"],
+                  "Entity routine inventory")
+            status, body = mapping.handle("GET", scoped_route)
+            check(status == 200 and json.loads(body) == {"lines":["run &studio.example"], "calls":{
+                  "run &studio.example":{"target":"&studio.example","document":{"lines":["get $example"],"calls":{}}}}},
+                  "Native literal subroutine projection")
             status, _ = mapping.handle("POST", prompt_route,
                 json.dumps("Draft prompt").encode(), "application/json")
             check(status == 204 and call("get #P:studio.example").require_success().value ==
@@ -3403,17 +3416,17 @@ def test_metamodule_chat_composition():
                 rows = [item for item in json.loads(payload) if item["name"] == "&MM.jeeves_chat.fixture.task"]
                 check(len(rows) == 1, "Saved native routine missing or duplicated")
                 status, payload = request(routines + "routine-" + rows[0]["key"])
-                check(status == 200 and json.loads(payload) == ["get $fixture"], "Native routine read")
+                check(status == 200 and json.loads(payload) == {"lines":["get $fixture"],"calls":{}}, "Native routine read")
                 installed = [
                     item for item in json.loads(request(routines + "routines")[1])
                     if item["name"] == "&MM.jeeves_chat.chat"]
                 check(len(installed) == 1 and not installed[0]["read_only"],
                       "Installed runner source not editable")
-                original_routine = json.loads(request(routines + "routine-" + installed[0]["key"])[1])
+                original_routine = json.loads(request(routines + "routine-" + installed[0]["key"])[1])["lines"]
                 edited = ["get $fixture", *original_routine]
                 check(request(routines + "routine_save", {"name":installed[0]["name"], "text":"\n".join(edited)})[0] == 204,
                       "Installed routine save failed")
-                check(json.loads(request(routines + "routine-" + installed[0]["key"])[1]) == edited,
+                check(json.loads(request(routines + "routine-" + installed[0]["key"])[1])["lines"] == edited,
                       "Installed routine edit not published")
                 check(request(routines + "routine_save", {"name":installed[0]["name"], "text":"\n".join(original_routine)})[0] == 204,
                       "Restore installed fixture routine")

@@ -13,7 +13,7 @@ import json
 import hashlib
 from system.hc.cs.outcome import PendingOutcome, success
 from system.hc.cs.parser import is_hierarchical_name
-from system.library.expose.definition_projection import routine_inventory, routine_name, routine_value, tool_template, prompt_inventory, error_report
+from system.library.expose.definition_projection import routine_inventory, routine_name, routine_value, routine_document, tool_template, prompt_inventory, error_report
 from system.library.expose.rest import Rest
 from system.library.expose.rest_http_cp import ShareableRESTBinding
 
@@ -457,7 +457,8 @@ class SiteProjection:
         ref = next((name for name in inventory if name.encode("ascii").hex() == encoded), None)
         if ref is None:
             raise ValueError("Unselected routine")
-        return self.restricted("cat " + ref)
+        return success(routine_document(self.restricted, ref,
+                       allowed=lambda target: target in inventory or target.startswith("&system:")))
 
     def _routine_write(self, alias, value):
         if type(value) is not dict or set(value) != {"name", "text"} or type(value["text"]) is not str:

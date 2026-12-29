@@ -161,7 +161,7 @@ class DOMStructure {
     return popup;
   }
   // Generic navigation of a detached inventory; IDs remain opaque to WebGUI.
-  arrayEditor({ onChange, format = value => String(value), parse = value => value, empty = () => '' } = {}) {
+  arrayEditor({ onChange, format = value => String(value), parse = value => value, empty = () => '', renderExtra = null } = {}) {
     const root = this.h('div', { className: 'wg-array-editor' });
     const rows = this.h('div', { className: 'wg-array-rows' });
     const add = this.button('Add item', { className: 'wg-button' });
@@ -173,9 +173,17 @@ class DOMStructure {
       values.forEach((value, index) => {
         const input = this.h('input', { className: 'wg-input', value: format(value), disabled, readOnly, attrs: { 'aria-label': 'Item ' + index } });
         const remove = this.button('Delete', { className: 'wg-button', disabled: disabled || readOnly, hidden: readOnly });
-        input.oninput = () => { values[index] = parse(input.value); change(); };
+        const row = this.h('div', { className: 'wg-array-row' }, [this.h('span', { text: String(index) }), input, remove]);
+        const extra = renderExtra ? this.h('div', { className: 'wg-array-extra' }) : null;
+        const decorate = () => {
+          if (!extra) return;
+          const child = renderExtra(values[index], index);
+          extra.replaceChildren(...(child ? [child] : [])); extra.hidden = !child;
+        };
+        if (extra) { row.append(extra); decorate(); }
+        input.oninput = () => { values[index] = parse(input.value); decorate(); change(); };
         remove.onclick = () => { if (!disabled && !readOnly) { values.splice(index, 1); render(); change(); } };
-        rows.append(this.h('div', { className: 'wg-array-row' }, [this.h('span', { text: String(index) }), input, remove]));
+        rows.append(row);
       });
       add.disabled = disabled || readOnly;
       add.hidden = readOnly;

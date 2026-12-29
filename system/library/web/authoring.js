@@ -70,7 +70,7 @@ function open(page) {
     }else if(page.mode==='tool'){
       options.mapping=commandArguments;
     }
-    if(page.mode==='routine')options.array=true;
+    if(page.mode==='routine'){options.array=true;options.routine=true;options.entityScopes=page.target==='&';}
     if(page.mode==='chat'&&page.target==='#BOT'){
       options.deleteMessage=name=>'Delete #BOT:'+name+' from the chat inventory? History, prompts, routines and MCP definitions are retained. Active or dependent bindings must be resolved first.';
       const panel=caption, label=make('label','System prompt');

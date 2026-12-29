@@ -362,9 +362,9 @@ function mountRoutineEditor(slot,request,prefix){
   mountDefinitionEditor(slot,{
     title:'Routine Editor',maxName:129,newName:prefix,hierarchy:true,
     validateName:name=>!!prefix&&name.startsWith(prefix)&&/^&[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/.test(name),
-    array:true,
+    array:true,routine:true,
     list:()=>request('routines'),
-    read:(name,row)=>row?request('routine-'+row.key):[],
+    read:(name,row)=>row?request('routine-'+row.key):{lines:[],calls:{}},
     save:(name,text)=>request('routine_save',{name,text}),
     remove:name=>request('routine_delete',name)
   });

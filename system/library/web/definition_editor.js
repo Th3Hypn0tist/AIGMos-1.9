@@ -103,6 +103,25 @@ function mountBindings(host, spec, read, write) {
   return {load,disable(on){if(disabled===on)return;disabled=on;count.disabled=on;renderHead();render();}};
 }
 
+function routineCall(line, documentValue){
+  if(!documentValue||!Object.hasOwn(documentValue.calls,line))return null;
+  const call=documentValue.calls[line];
+  const details=make('details');details.className='wg-flow-call';
+  details.append(make('summary',call.target));
+  if(call.status){details.append(make('p',call.status));return details;}
+  details.addEventListener('toggle',()=>{
+    if(!details.open||details.childElementCount>1)return;
+    const children=make('div');children.className='wg-flow-children';
+    for(const command of call.document.lines){
+      const node=make('div');node.className='wg-flow-node';node.append(make('code',command));
+      const nested=routineCall(command,call.document);if(nested)node.append(nested);
+      children.append(node);
+    }
+    details.append(children);
+  });
+  return details;
+}
+
 export function mountDefinitionEditor(host, options) {
   const fixed=options.fixed??null, dynamic=typeof options.list==='function';
   const controls=make('div'), status=make('p'), editor=control('textarea'), result=make('div');
@@ -115,7 +134,11 @@ export function mountDefinitionEditor(host, options) {
   name.setAttribute('aria-label','Definition name');name.maxLength=options.maxName??64;
   name.placeholder=options.placeholder??'Definition name';
   let entries=new Map(), current=null, loaded=false, dirty=false, busy=false, original=null;
-  const readOnly=()=>entries.get(current)?.read_only===true||options.readOnly===true;
+  let routineSource=null, scopeRows=[], selectedScope='';
+  const scope=options.entityScopes?control('select'):null;
+  if(scope){scope.setAttribute('aria-label','Routine entity');host.append(field('Entity',scope));}
+  const scoped=()=>scope?.value??'';
+  const readOnly=()=>entries.get(current)?.read_only===true||options.readOnly===true||scoped()==='&system:';
   const exists=()=>entries.has(current);
   const format=options.format??(value=>JSON.stringify(value,null,2));
   let array=null;
@@ -141,7 +164,10 @@ export function mountDefinitionEditor(host, options) {
   }):null;
   const details=bindings?make('details'):null;
   if(options.array){
-    array=createWebGUI({document,theme:null}).arrayEditor({empty:()=>options.arrayJSON?'null':'',onChange:()=>{dirty=true;status.textContent='Unsaved';state();}});
+    array=createWebGUI({document,theme:null}).arrayEditor({empty:()=>options.arrayJSON?'null':'',
+      renderExtra:options.routine?line=>routineCall(line,routineSource):null,
+      onChange:()=>{dirty=true;status.textContent='Unsaved';state();}});
+    if(options.routine)array.root.classList.add('wg-array-flow');
     body.append(array.root);
   }else if(details){details.append(make('summary','Definition JSON'),editor);body.append(details);}
   else body.append(editor);
@@ -154,7 +180,8 @@ export function mountDefinitionEditor(host, options) {
   body.append(controls,status,result);
   function state(){
     const same=!dynamic||name.value===current, mutable=loaded&&same&&!readOnly();
-    load.disabled=busy;save.disabled=busy||!mutable;
+    load.disabled=busy||!!scope&&!scoped();save.disabled=busy||!mutable;
+    if(scope)scope.disabled=busy;
     remove.disabled=busy||!mutable||!exists();
     discover.disabled=busy||!loaded||dirty||!same||(dynamic&&!exists());
     chooseModel.disabled=busy||!mutable||!exists();
@@ -171,7 +198,17 @@ export function mountDefinitionEditor(host, options) {
   function clean(){return !dirty||confirm('Discard unsaved changes?');}
   async function inventory(){
     if(!dynamic)return;
-    const rows=await options.list();
+    let rows=await options.list();
+    if(scope){
+      const previous=scoped();scopeRows=rows.items;
+      scope.replaceChildren(new Option('Select entity',''),...rows.entities.map(row=>new Option(row.name,row.prefix)));
+      if(rows.entities.some(row=>row.prefix===previous))scope.value=previous;
+      selectedScope=scoped();
+      rows=scopeRows.filter(row=>scoped()&&row.name.startsWith(scoped()));
+    }
+    showRows(rows);
+  }
+  function showRows(rows){
     entries=new Map(rows.map(row=>typeof row==='string'?[row,{name:row}]:[row.name,row]));
     navigation.setItems([...entries].map(([id,row])=>{
       const path=options.hierarchy&&!id.startsWith('&')&&!id.startsWith('$')?id.split(':'):[id];
@@ -182,6 +219,8 @@ export function mountDefinitionEditor(host, options) {
   function checkedName(){
     const raw=dynamic?name.value.trim():fixed;
     const value=dynamic&&options.normalizeName?options.normalizeName(raw):raw;
+    if(scope&&(!scoped()||!value.startsWith(scoped())||(!entries.has(value)&&(scoped()==='&system:'||value===scoped()))))
+      throw Error('Select a routine in the chosen entity');
     if(dynamic&&!entries.has(value)&&!(options.validateName??(id=>/^[A-Za-z0-9_-]{1,64}$/.test(id)))(value))
       throw Error(options.invalidName??'Invalid definition name');
     return value;
@@ -190,7 +229,10 @@ export function mountDefinitionEditor(host, options) {
     const id=checkedName(),value=await options.read(id,entries.get(id));
     current=id;if(dynamic){name.value=id;navigation.select(exists()?id:null);}
     original=value;
-    if(array&&options.arrayJSON){
+    if(options.routine){
+      if(!Array.isArray(value.lines)||!object(value.calls))throw Error('Routine document required');
+      routineSource=value;array.set(value.lines);
+    }else if(array&&options.arrayJSON){
       if(!Array.isArray(value))throw Error('Ordered array required');
       array.set(value.map(item=>JSON.stringify(item)));
     }else if(array){
@@ -202,14 +244,21 @@ export function mountDefinitionEditor(host, options) {
     status.textContent=readOnly()?'Read only':dynamic&&!exists()?'New draft':'Loaded';
   }
   function reset(){
-    current=null;loaded=false;dirty=false;original=null;editor.value='';array?.set([]);name.value=typeof options.newName==='function'?options.newName():options.newName??'';
+    current=null;loaded=false;dirty=false;original=null;routineSource=null;editor.value='';array?.set([]);name.value=scope?scoped():typeof options.newName==='function'?options.newName():options.newName??'';
     navigation?.select(null);result.replaceChildren();bindings?.load();status.textContent='Name a definition, then Load';state();
+  }
+  if(scope){
+    scope.onchange=()=>{
+      if(!clean()){scope.value=selectedScope;return;}
+      selectedScope=scoped();showRows(scopeRows.filter(row=>scoped()&&row.name.startsWith(scoped())));reset();
+    };
   }
   editor.oninput=()=>{dirty=true;status.textContent='Unsaved';bindings?.load();state();};
   name.oninput=state;
   load.onclick=()=>{if(clean())run(open);};
   save.onclick=()=>run(async()=>{
     const value=parse();await options.save(current,value,original,exists());original=value;dirty=false;await inventory();
+    if(options.routine)await open();
     result.replaceChildren();status.textContent='Saved';
   });
   if(options.remove)bindDefinitionRemoval(remove,body,{

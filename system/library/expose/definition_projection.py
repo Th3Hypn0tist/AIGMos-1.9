@@ -8,6 +8,7 @@ import stat
 import re
 from pathlib import Path
 from system.hc.cs.outcome import success
+from system.hc.cs.parser import parse_line
 from system.library.expose.rest import Rest
 from system.library.expose.rest_http_cp import LocalRESTBinding
 
@@ -31,7 +32,7 @@ _COLLECTION_ROOTS = {
 for _mode, _root in _COLLECTION_ROOTS.items():
     _ADDRESS[_mode] = re.compile("(?:" + _ADDRESS[_mode].pattern + ")|" + re.escape(_root) + r"\Z")
 _LIMIT = 32768
-_DEFAULTS = {"routine": "", "prompt": "", "tool": {}, "mcp": {"endpoint":"http://127.0.0.1:9999/mcp","tools":[]}, "memory": None}
+_DEFAULTS = {"routine": {"lines": [], "calls": {}}, "prompt": "", "tool": {}, "mcp": {"endpoint":"http://127.0.0.1:9999/mcp","tools":[]}, "memory": None}
 _HTML = b"""<!doctype html><html lang="en" data-theme="dark"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AIGMos Studio</title><link rel="stylesheet" href="/style/style.css">
@@ -85,6 +86,60 @@ def routine_inventory(restricted):
             if len(names) > 512:
                 raise ValueError("Routine inventory exceeds bounds")
     return names
+
+
+def routine_document(restricted, ref, allowed=None):
+    """Project exact native CS lines and their literal run references; never execute."""
+    remaining = [512, _LIMIT]
+
+    def document(lines, ancestors):
+        calls = {}
+        for line in lines:
+            head, raw = parse_line(line)
+            if head != "run" or not raw.startswith("&") or any(c.isspace() for c in raw):
+                continue
+            if not all(routine_name(part) for part in raw[1:].split(":")) or line in calls:
+                continue
+            child = {"target": raw}
+            calls[line] = child
+            if allowed is not None and not allowed(raw):
+                child["status"] = "Outside entity scope"
+                continue
+            if raw in ancestors:
+                child["status"] = "Cycle"
+                continue
+            if len(ancestors) >= 32 or min(remaining) <= 0:
+                child["status"] = "Projection limit"
+                continue
+            result = restricted("cat " + raw)
+            if result.is_failure() or type(result.value) is not list:
+                child["status"] = "Unavailable"
+                continue
+            size = len(json.dumps(result.value, ensure_ascii=False).encode("utf-8"))
+            if len(result.value) > remaining[0] or size > remaining[1]:
+                child["status"] = "Projection limit"
+                continue
+            remaining[0] -= len(result.value)
+            remaining[1] -= size
+            child["document"] = document(result.value, ancestors + (raw,))
+        return {"lines": lines, "calls": calls}
+
+    lines = restricted("cat " + ref).require_success().value
+    if type(lines) is not list:
+        raise ValueError("Routine list required")
+    return document(lines, (ref,))
+
+
+def routine_entities(restricted, inventory):
+    """Installed entity names and native namespaces; no separate registry."""
+    records = restricted("get $system.install:modules").require_success().value
+    names = {name for name in records if re.fullmatch(r"[A-Za-z0-9_]+", name)}
+    for ref in inventory:
+        match = re.match(r"&MM\.([A-Za-z0-9_]+)\.", ref)
+        if match:
+            names.add(match[1])
+    return [{"name": name, "prefix": "&MM." + name + "."} for name in sorted(names)] + [
+        {"name": "System", "prefix": "&system:"}]
 
 
 def routine_value(raw):
@@ -376,10 +431,15 @@ class DefinitionProjection:
             if mode == "routine":
                 inventory = routine_inventory(self.restricted)
                 if name is None:
-                    return success([{"name": ref, "read_only": readonly} for ref, readonly in sorted(inventory.items())])
+                    entities = routine_entities(self.restricted, inventory)
+                    prefixes = tuple(row["prefix"] for row in entities)
+                    return success({"entities": entities,
+                                    "items": [{"name": ref, "read_only": readonly}
+                                              for ref, readonly in sorted(inventory.items())
+                                              if ref.startswith(prefixes)]})
                 if name not in inventory:
-                    return success("")
-                return success("\n".join(self.restricted("cat " + name).require_success().value) + "\n")
+                    return success({"lines": [], "calls": {}})
+                return success(routine_document(self.restricted, name))
             if name is None:
                 refs = self.restricted("ls " + target + "*").require_success().value
                 prefix = target + ":"
@@ -401,10 +461,6 @@ class DefinitionProjection:
                 if mode == "tool":
                     return success(tool_template(target + ":" + name, "$studio:memory:architecture"))
                 return success(_DEFAULTS[mode])
-            if mode == "routine" and not result.is_failure():
-                if type(result.value) is not list:
-                    raise ValueError("Routine list required")
-                return success("\n".join(result.value) + "\n")
             return result
         spec = self._doc(address, "?REST:document:")
         mode, target = spec["mode"], spec["target"]
@@ -421,7 +477,7 @@ class DefinitionProjection:
         if result.is_failure() and result.error.record["code"] == "STATE_MISSING":
             return success(_DEFAULTS[mode])
         if mode == "routine" and not result.is_failure():
-            return success("\n".join(result.value) + "\n")
+            return success(routine_document(self.restricted, target))
         return result
 
     def write(self, address, value):
