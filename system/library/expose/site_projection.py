@@ -451,7 +451,7 @@ class SiteProjection:
         if name not in inventory:
             raise ValueError("Unselected routine")
         return success(routine_document(self.restricted, name,
-                       allowed=lambda target: target in inventory or target.startswith("&system:")))
+                       allowed=lambda target: target in inventory))
 
     def _routine_target(self, alias, name, deleting):
         inventory = self._routine_inventory(alias)
@@ -483,11 +483,11 @@ class SiteProjection:
         if root.startswith("#"):
             return (root == "#BOT:SM" or root.startswith("#BOT:SM:")
                     or head not in ("#bot", "#chat", "#role", "#roles", "#t", "#mcp", "#p",
-                                    "#site", "#setups", "#system", "#config", "#iam", "#ac"))
+                                    "#site", "#setups", "#system", "#config", "#iam", "#ac", "#r"))
         if root.startswith("$"):
             return (head not in ("$q", "$sqlite", "$mem", "$studio", "$definition_editor", "$system")
                     and not head.startswith("$system."))
-        return not (root == "&system" or root.startswith("&system:"))
+        return True
 
     @classmethod
     def _symbol_writable_ref(cls, ref):

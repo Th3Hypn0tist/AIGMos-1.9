@@ -10,7 +10,7 @@ from system.lib.contracts.errors import Error
 
 _NAME = re.compile(r"[A-Za-z0-9_-]+(?:[.:][A-Za-z0-9_-]+)*\Z")
 _LIMIT = 32768
-_MODES = {"routine": "&", "prompt": "#P", "tool": "#T", "mcp": "#MCP", "memory": "$project"}
+_MODES = {"routine": "#R", "prompt": "#P", "tool": "#T", "mcp": "#MCP", "memory": "$project"}
 
 
 def _unique_pairs(pairs):
@@ -38,7 +38,7 @@ class DefinitionSession:
                 raise ValueError("Select project:key")
             self.address = "$project:" + parts[0] + ":memory:" + parts[1]
         else:
-            self.address = _MODES[mode] + ("" if mode == "routine" else ":") + name
+            self.address = _MODES[mode] + ":" + name
         self.readonly = mode in ("routine", "prompt", "tool") and (
             name == "system" or name.startswith("system:"))
         if mode in ("routine", "prompt", "tool") and name == "system":

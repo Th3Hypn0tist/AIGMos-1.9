@@ -140,7 +140,10 @@ export function mountDefinitionEditor(host, options) {
   const scope=options.entityScopes?control('select'):null;
   if(scope){scope.setAttribute('aria-label','Routine entity');host.append(field('Entity',scope));}
   const scoped=()=>scope?.value??'';
-  const readOnly=()=>entries.get(current)?.read_only===true||options.readOnly===true||scoped()==='&system:';
+  // One longest-prefix entity selection; library and active namespaces can overlap by prefix.
+  const scopeOwns=value=>!!scoped()&&[...scope.options].map(row=>row.value)
+    .filter(prefix=>prefix&&value.startsWith(prefix)).sort((a,b)=>b.length-a.length)[0]===scoped();
+  const readOnly=()=>entries.get(current)?.read_only===true||options.readOnly===true||scoped()==='#R:system:';
   const exists=()=>entries.has(current);
   const format=options.format??(value=>JSON.stringify(value,null,2));
   let array=null;
@@ -218,7 +221,7 @@ export function mountDefinitionEditor(host, options) {
       scope.replaceChildren(new Option('Select entity',''),...rows.entities.map(row=>new Option(row.name,row.prefix)));
       if(rows.entities.some(row=>row.prefix===previous))scope.value=previous;
       selectedScope=scoped();
-      rows=scopeRows.filter(row=>scoped()&&row.name.startsWith(scoped()));
+      rows=scopeRows.filter(row=>scopeOwns(row.name));
     }
     showRows(rows);
   }
@@ -233,7 +236,7 @@ export function mountDefinitionEditor(host, options) {
   function checkedName(){
     const raw=dynamic?name.value.trim():fixed;
     const value=dynamic&&options.normalizeName?options.normalizeName(raw):raw;
-    if(scope&&(!scoped()||!value.startsWith(scoped())||(!entries.has(value)&&(scoped()==='&system:'||value===scoped()))))
+    if(scope&&(!scopeOwns(value)||(!entries.has(value)&&(scoped()==='#R:system:'||value===scoped()))))
       throw Error('Select a routine in the chosen entity');
     if(dynamic&&!entries.has(value)&&!(options.validateName??(id=>/^[A-Za-z0-9_-]{1,64}$/.test(id)))(value))
       throw Error(options.invalidName??'Invalid definition name');
@@ -264,7 +267,7 @@ export function mountDefinitionEditor(host, options) {
   if(scope){
     scope.onchange=()=>{
       if(!clean()){scope.value=selectedScope;return;}
-      selectedScope=scoped();showRows(scopeRows.filter(row=>scoped()&&row.name.startsWith(scoped())));reset();
+      selectedScope=scoped();showRows(scopeRows.filter(row=>scopeOwns(row.name)));reset();
     };
   }
   editor.oninput=()=>{dirty=true;status.textContent='Unsaved';bindings?.load();state();};

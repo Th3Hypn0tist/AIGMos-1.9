@@ -49,7 +49,7 @@ function open(page) {
       options.validateName=name=>{
         if(sharedMemory)return name==='#'||(/^[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*$/.test(name)&&name.split(':').every(part=>part.length<=64));
         if(page.mode==='alias'||/^system(?:[:.]|$)/i.test(name))return false;
-        if(page.mode==='routine')return /^&[A-Za-z0-9_]+(?:[.:][A-Za-z0-9_]+)*$/.test(name);
+        if(page.mode==='routine')return /^(?:&|#R:)[A-Za-z0-9_]+(?:[.:][A-Za-z0-9_]+)*$/.test(name);
         if(['chat','memory'].includes(page.mode))return /^[A-Za-z0-9_-]{1,64}$/.test(name);
         if(page.mode==='mcp')return /^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$/.test(name);
         if(page.mode==='tool')return /^[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*$/.test(name);

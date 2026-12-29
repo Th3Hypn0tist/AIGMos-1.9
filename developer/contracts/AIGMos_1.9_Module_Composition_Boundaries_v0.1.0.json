@@ -44,7 +44,7 @@
     },
     {
       "id": "MCB-009",
-      "requirement": "Every MetaModule requires routine-defined behavior. Operations select admitted routines through existing dispatch; compose native CS and shared System Library routines by reference, with owned routines under &MM.<module>. A view-only package is not a complete functional composition. Studio edits the entity-scoped routine composition, including subroutine references. A single CS command may form a one-line routine. Preserve restricted EXP read/compute/result and TER execution boundaries; do not broaden GET into unrestricted routine execution. Remove superseded application-specific handlers without duplicating native mechanisms or bypassing owner validation."
+      "requirement": "Every MetaModule requires routine-defined behavior. Operations select admitted routines through existing dispatch; compose native CS and shared System Library routines loaded explicitly from #R into active arrays; reference active routines under &MM.<module>. A view-only package is not a complete functional composition. Studio edits the entity-scoped routine composition, including subroutine references. A single CS command may form a one-line routine. Preserve restricted EXP read/compute/result and TER execution boundaries; do not broaden GET into unrestricted routine execution. Remove superseded application-specific handlers without duplicating native mechanisms or bypassing owner validation."
     }
   ],
   "open": [

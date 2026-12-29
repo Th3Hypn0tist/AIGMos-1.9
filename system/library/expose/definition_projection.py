@@ -15,7 +15,7 @@ from system.library.expose.rest_http_cp import LocalRESTBinding
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*\Z")
 _SEG = r"[A-Za-z0-9_-]+"
 _ADDRESS = {
-    "routine": re.compile(r"&(?!system(?:[.:]|$))[A-Za-z0-9_]+(?:[.:][A-Za-z0-9_]+)*\Z", re.I),
+    "routine": re.compile(r"(?:&|#R:(?!system(?:[.:]|$)))[A-Za-z0-9_]+(?:[.:][A-Za-z0-9_]+)*\Z", re.I),
     "prompt": re.compile(r"#P:(?!system(?:[.:]|$))" + _SEG + r"(?:[.:]" + _SEG + r")*\Z", re.I),
     "tool": re.compile(r"#T:(?!system:)" + _SEG + ":" + _SEG + r"\Z", re.I),
     "mcp": re.compile(r"#MCP:" + _SEG + ":" + _SEG + r"\Z"),
@@ -72,17 +72,25 @@ def routine_name(name):
 
 
 def routine_inventory(restricted):
-    """Existing CS navigation; exact native/library references, not filesystem scans."""
+    """Project active arrays and native library definitions separately."""
     names = {}
-    refs = restricted("ls &*").require_success().value
+    refs = (restricted("ls &*").require_success().value +
+            restricted("ls #R*").require_success().value)
     for ref in refs:
-        if type(ref) is not str or not ref.startswith("&"):
+        if type(ref) is not str:
             continue
-        if not all(routine_name(part) for part in ref[1:].split(":")):
+        if ref.startswith("&"):
+            name = ref[1:]
+        elif ref.startswith("#R:"):
+            name = ref[3:]
+        else:
+            continue
+        if not all(routine_name(part) for part in name.split(":")):
             continue
         result = restricted("cat " + ref)
-        if not result.is_failure() and type(result.value) is list:
-            names[ref] = ref.startswith("&system:")
+        if (not result.is_failure() and type(result.value) is list
+                and all(type(line) is str and line.strip() for line in result.value)):
+            names[ref] = ref.startswith("#R:system:")
             if len(names) > 512:
                 raise ValueError("Routine inventory exceeds bounds")
     return names
@@ -132,14 +140,16 @@ def routine_document(restricted, ref, allowed=None):
 
 def routine_entities(restricted, inventory):
     """Installed entity names and native namespaces; no separate registry."""
-    records = restricted("get $system.install:modules").require_success().value
+    result = restricted("get $system.install:modules")
+    records = {} if result.is_failure() and result.error.record["code"] == "STATE_MISSING" else result.require_success().value
     names = {name for name in records if re.fullmatch(r"[A-Za-z0-9_]+", name)}
     for ref in inventory:
         match = re.match(r"&MM\.([A-Za-z0-9_]+)\.", ref)
         if match:
             names.add(match[1])
     return [{"name": name, "prefix": "&MM." + name + "."} for name in sorted(names)] + [
-        {"name": "System", "prefix": "&system:"}]
+        {"name": "Active arrays", "prefix": "&"},
+        {"name": "Library", "prefix": "#R:"}, {"name": "System", "prefix": "#R:system:"}]
 
 
 def routine_value(raw):
@@ -307,7 +317,9 @@ class DefinitionProjection:
         if type(name) is not str or len(name) > 256:
             return False
         if mode == "routine":
-            return name.startswith("&") and all(routine_name(part) for part in name[1:].split(":")) and "-" not in name
+            return ((name.startswith("&") or name.startswith("#R:"))
+                    and all(routine_name(part) for part in (name[1:] if name.startswith("&") else name[3:]).split(":"))
+                    and "-" not in name)
         leaf = _SEG + (r"(?:\." + _SEG + r")*" if mode == "prompt" else "")
         if not re.fullmatch(_SEG + r"(?::" + _SEG + r")*:" + leaf, name) and not re.fullmatch(leaf, name):
             return False
@@ -320,7 +332,7 @@ class DefinitionProjection:
     @staticmethod
     def _readonly(mode, name):
         if mode == "routine":
-            return name.startswith("&system:") or name == "&system"
+            return name.startswith("#R:system:") or name == "#R:system"
         return mode in ("role", "prompt", "tool") and re.split(r"[:.]", name)[0].casefold() == "system"
 
     def _root(self, mode):
@@ -506,7 +518,7 @@ class DefinitionProjection:
             target = self._item_target(spec, name)
             if mode == "routine":
                 inventory = routine_inventory(self.restricted)
-                if inventory.get(name, False) or name.startswith("&system:"):
+                if inventory.get(name, False) or name.startswith("#R:system:"):
                     raise ValueError("Read-only System routine")
                 if removing and name not in inventory:
                     raise ValueError("Unselected routine")

@@ -1,16 +1,16 @@
 {
   "id": "AIGMOS19_ROUTINE_LIB_METAMODULE",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "status": "unlocked",
-  "authority": "owner development decision 2026-12-28; not a locked CW contract",
+  "authority": "Owner development decision 2026-12-29; supersedes 2026-12-28 conflation of library and active arrays; not a locked CW contract",
   "requirements": [
     {
       "id": "ROUTINE-LIB-001",
-      "requirement": "Use the existing LIB mechanism for & routines. Native persistence is hierarchical directories and terminal .cs files, one CS command per line in execution order. The symbolic address omits .cs."
+      "requirement": "Use existing LIB for #R (RW user library) and #R:system (RO System Library). Native persistence is hierarchical directories and terminal .cs files, one CS command per line in execution order; symbolic library address omits .cs. No & LIB mount."
     },
     {
       "id": "ROUTINE-LIB-002",
-      "requirement": "A routine projects its ordered commands as a zero-based array. Directory hierarchy addresses routines, not array elements. Editing and deletion/reindexing use the existing array and LIB mechanisms; respect selected RO/RW authority."
+      "requirement": "& is the independent ordinary STATE ordered array. Load a library routine into an active & array using existing cp #R:<name> &<name>. Library read returns an ordered array; direct run of a #R library address is not selected. Editing and deletion of either symbol affect only that symbol; no implicit save or reload between library and active array."
     },
     {
       "id": "ROUTINE-LIB-003",
@@ -18,7 +18,7 @@
     },
     {
       "id": "ROUTINE-LIB-004",
-      "requirement": "System Library routines remain reusable references. No parallel persistent routine registry, JSON copy or SQLite copy of native routine bodies. Owner permits a clean development-instance cutover: existing runtime user data and installed definition records need not be preserved or migrated. Update all tracked source definitions and references together; no legacy reader, converter, fallback or automatic destructive startup operation."
+      "requirement": "System Library routines remain reusable definitions, not active runner admissions. INSTALL validates and copies selected library or package source into owned active &MM.<module>. arrays; TER consumes the active snapshot. No implicit duplicate library stores, legacy reader, converter, fallback or destructive startup. Owner permits fresh development-instance cutover."
     },
     {
       "id": "ROUTINE-LIB-005",
@@ -26,8 +26,7 @@
     }
   ],
   "open_reconciliation": [
-    "Exact mapping of dotted MetaModule prefix and hierarchical address segments to LIB paths; use the existing grammar rather than introducing a second resolver.",
-    "Native .cs LIB format and INSTALL source-side support implemented. Remaining ordinary & mount, TER, INSTALL ownership, tracked reference and editor cutover; fresh development instance acceptance only. Preserve locked contracts and authorization.",
-    "No autonomous test execution."
+    "Complete tracked source and installed definition reference closure including explicit cp of reusable #R routines before run.",
+    "Owner-run acceptance only; no autonomous testing."
   ]
 }

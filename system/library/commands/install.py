@@ -50,7 +50,7 @@ def _source(value, kind, module):
 
 
 def _routine_source(source):
-    return (_owned(source, "&system:") or
+    return (_owned(source, "#R:system:") or
             (type(source) is str and _NATIVE_ROUTINE.fullmatch(source) is not None))
 
 
@@ -523,7 +523,7 @@ def installed_definitions(state, *, expression_store=None, expression_effect=Non
 
 
 def publish_routine(errors, state, ter, target, value, context, *, validate_parent=None):
-    """Existing CS publication for native routines; refresh admitted snapshots."""
+    """Publish active STATE arrays; refresh selected routine snapshots."""
     if type(value) is not list:
         errors.fail("CS_ARGUMENT", "Routine requires an array", "CS.BASIC", cs=context)
     records = _records(state)
@@ -531,7 +531,7 @@ def publish_routine(errors, state, ter, target, value, context, *, validate_pare
                    for module, record in records.items())
     if any(target in _operation_resources(module, record)[1] for module, record in records.items()):
         errors.fail("INSTALL_DEFINITION", "Native REST routine requires an explicit override", "INSTALL", cs=context)
-    if value or admitted:
+    if admitted or (target.startswith("&MM.") and value):
         ter.validate_routine(value)
     if validate_parent is not None:
         validate_parent(target, value)
@@ -689,8 +689,8 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *,
                     found, routine = state.get_entry(source)
                     if not found or type(routine) is not list:
                         raise InstallDefinitionError("Missing routine library definition")
-                    ter.validate_routine(routine)
-                    routine = ["run " + source]
+                    # Explicit library source is copied into the active array.
+                    # No execution through the library address.
                 ter.validate_routine(routine)
                 found, existing = state.get_entry(target)
                 if found and existing != routine:

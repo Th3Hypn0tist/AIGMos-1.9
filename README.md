@@ -33,12 +33,13 @@ Hardcore contains INPUT, STATE, CS, TER and EXPOSE. Other facilities are selecte
 |---|---|
 | `#` | Hierarchical structured data |
 | `$` | Flat named values |
-| `&` | Ordered CS routines; extensionless LIB references to .cs files |
+| `&` | Independent ordered STATE arrays, including executable routines |
+| `#R` / `#R:system` | Native `.cs` routine library (user RW / System RO) |
 | `?` | Restricted expressions |
 | `!`, `@`, `%` | TER definitions (see Model contracts for exact roles) |
 | `>` | Expose identity |
 
-Routines are OneShot sequences, one CS command per line, with nested routine calls. Use existing commands such as `get`, `set`, `cp`, `delete`, `ls`, `run` and `dispatch`; use the selected runtime's `help` for the actual admitted command inventory. System Library routines are reusable read-only definitions. MetaModule-owned routines use the target prefix `&MM.<module>.`.
+Routines are OneShot sequences, one CS command per line, with nested routine calls. Use existing commands such as `get`, `set`, `cp`, `delete`, `ls`, `run` and `dispatch`; use the selected runtime's `help` for the actual admitted command inventory. System Library routines are reusable read-only definitions. Load the selected library routine into an active array with `cp #R:system:<name> &<name>`, then run `&<name>`. Library and active array are independent. MetaModule-owned active routines use the target prefix `&MM.<module>.`.
 
 ```cs
 dispatch $selection #actions

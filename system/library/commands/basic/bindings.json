@@ -193,7 +193,7 @@
       "inputs": [
         {
           "name": "source",
-          "type_ref": "raw CS command or $/#/& symbol reference"
+          "type_ref": "raw CS command or $/#/& symbol reference; #R library must be loaded into & via cp"
         }
       ],
       "outputs": [],

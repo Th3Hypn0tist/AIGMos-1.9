@@ -280,7 +280,7 @@ def _local_config_failure(config, components):
             return "Invalid selected adapter options"
         if name in libraries:
             if binding != libraries[name]:
-                return "Library mount does not match its selected owner binding"
+                return "Library mount does not match its selected owner binding: " + name
         elif name == "$MEM":
             if binding["adapter"] != "mem" or options:
                 return "Invalid selected $MEM binding"
@@ -1604,15 +1604,22 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
             # through the ordinary human owner callback.
             if scope is not None:
                 scope._destination(ref)
-            if "&" not in config["state"]["bindings"]:
-                return
             if any(True for _ in selected_parents(ref)):
                 errors.fail("Q_CONFIG", "Routine is selected by a BOT: " + ref, "Q", cs=context)
             guard_routine_delete(errors, state, ref, context)
 
-        if "&" in config["state"]["bindings"]:
-            writers["&"] = lambda ref, value, context: publish_routine(
-                errors, state, ter, ref, value, context, validate_parent=validate_parent)
+        # & is the ordinary selected STATE array store, not a LIB mount.
+        # Installed and BOT-bound routine publication still owns its snapshots.
+        writers["&"] = lambda ref, value, context: publish_routine(
+            errors, state, ter, ref, value, context, validate_parent=validate_parent)
+        if "#R" in config["state"]["bindings"]:
+            def validate_library_routine(ref, value, context):
+                if type(value) is not list:
+                    errors.fail("CS_ARGUMENT", "Routine library requires a CS array", "CS.BASIC", cs=context)
+                if value:
+                    ter.validate_routine(value)
+                return value
+            validators["#R"] = validate_library_routine
         if "#SITE" in config["state"]["bindings"]:
             from system.library.commands.site.support import validate_draft
             from system.view.engine import declared_site

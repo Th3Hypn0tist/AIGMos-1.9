@@ -2325,23 +2325,26 @@ def test_onboarding_system_library():
         boot = build(root)
         try:
             boot.start()
-            check("coderunner.architecture" in boot.execute("ls &system").require_success().value,
+            check("coderunner.architecture" in boot.execute("ls #R:system").require_success().value,
                   "Dotted routine omitted from library navigation")
-            check(boot.execute("ls &system:coderunner").require_success().value == [],
+            check(boot.execute("ls #R:system:coderunner").require_success().value == [],
                   "Library document treated as a directory")
-            check(boot.execute("cat &system:coderunner.architecture").require_success().value ==
-                  boot.execute("get &system:coderunner.architecture").require_success().value,
+            check(boot.execute("cat #R:system:coderunner.architecture").require_success().value ==
+                  boot.execute("get #R:system:coderunner.architecture").require_success().value,
                   "Library routine inspection changed typed payload")
-            routine = boot.execute("get &system:coderunner.architecture").require_success().value
+            routine = boot.execute("get #R:system:coderunner.architecture").require_success().value
             check(type(routine) is list and len(routine) == 3, "System routine definition missing")
             check(type(boot.execute("get #P:system:coder_routine").require_success().value) is str,
                   "System prompt definition missing")
-            check(boot.execute('set &system:coderunner.architecture []').is_failure(), "System routine writable")
+            check(boot.execute('set #R:system:coderunner.architecture []').is_failure(), "System routine writable")
             check(boot.execute('set #P:system:coder_routine "changed"').is_failure(), "System prompt writable")
             check(boot.execute("get &MM.coder.architecture").is_failure(), "Import created active routine")
-            boot.execute('set &MM.fixture.main ["set $native_fixture true"]').require_success()
+            boot.execute('set #R:MM.fixture.main ["set $native_fixture true"]').require_success()
             native_file = root / "library/routines/MM.fixture.main.cs"
             check(native_file.read_bytes() == b"set $native_fixture true\n", "Routine not persisted in LIB")
+            check(boot.execute("get &MM.fixture.main").is_failure(), "Library write implicitly loaded active array")
+            check(boot.execute("run #R:MM.fixture.main").is_failure(), "Library directly executable")
+            boot.execute("cp #R:MM.fixture.main &MM.fixture.main").require_success()
             check("MM.fixture.main" in boot.execute("ls &").require_success().value,
                   "Native routine omitted from root")
             check("&MM.fixture.main" in boot.execute("ls &MM.fixture*").require_success().value,
@@ -2349,28 +2352,30 @@ def test_onboarding_system_library():
             boot.execute("run &MM.fixture.main").require_success()
             check(boot.execute("get $native_fixture").require_success().value is True, "Native routine execution")
             boot.execute("delete &MM.fixture.main").require_success()
-            check(not native_file.exists(), "Native routine delete left file")
+            check(native_file.exists(), "Active array deletion removed library source")
+            boot.execute("delete #R:MM.fixture.main").require_success()
+            check(not native_file.exists(), "Library deletion left file")
 
             check(boot.execute("run.start coderunner:architecture").is_failure(), "Import admitted runner")
-            check("system" in boot.execute("ls &").require_success().value,
+            check("system" in boot.execute("ls #R").require_success().value,
                   "Nested system mount omitted from logical navigation")
-            boot.execute('set &fixture:entry ["get $example"]').require_success()
-            check(boot.execute("ls &fixture").require_success().value == ["entry"],
+            boot.execute('set #R:fixture:entry ["get $example"]').require_success()
+            check(boot.execute("ls #R:fixture").require_success().value == ["entry"],
                   "Library directory inventory")
-            missing = boot.execute("cat &fixture")
+            missing = boot.execute("cat #R:fixture")
             check(missing.is_failure() and missing.error.record["code"] == "STATE_MISSING",
                   "Library directory treated as a document")
-            check(boot.execute('set &fixture []').is_failure(), "Directory replaced by document")
-            check(boot.execute('set &fixture:entry:child []').is_failure(),
+            check(boot.execute('set #R:fixture []').is_failure(), "Directory replaced by document")
+            check(boot.execute('set #R:fixture:entry:child []').is_failure(),
                   "Document replaced by directory")
-            check("&fixture:entry" in boot.execute("ls &*").require_success().value,
+            check("#R:fixture:entry" in boot.execute("ls #R*").require_success().value,
                   "Nested library definition omitted from prefix inventory")
-            boot.execute("delete &fixture:entry").require_success()
-            check(boot.execute("ls &fixture").require_success().value == [],
+            boot.execute("delete #R:fixture:entry").require_success()
+            check(boot.execute("ls #R:fixture").require_success().value == [],
                   "Empty library directory inventory")
-            boot.execute('set &draft ["get $example"]').require_success()
+            boot.execute('set #R:draft ["get $example"]').require_success()
             boot.execute('set #P:draft "prompt text"').require_success()
-            check(boot.execute("get &draft").require_success().value == ["get $example"], "User routine draft")
+            check(boot.execute("get #R:draft").require_success().value == ["get $example"], "User routine draft")
             check(boot.execute("get #P:draft").require_success().value == "prompt text", "User prompt draft")
         finally:
             boot.close()
@@ -2783,22 +2788,22 @@ def test_definition_editor():
             routine = DefinitionSession(call, "routine", "example")
             routine.text = "missing.command"
             routine.key("\x13")
-            check(call("get &example").is_failure(), "Invalid routine saved")
+            check(call("get #R:example").is_failure(), "Invalid routine saved")
             routine.text = "get $example"
             routine.save()
-            check(call("get &example").require_success().value == ["get $example"],
+            check(call("get #R:example").require_success().value == ["get $example"],
                   "Routine definition not saved")
             check(call("get &example").is_failure(), "Routine implicitly installed")
             routine.text = "missing.command"
             routine.key("\x13")
-            check(call("get &example").require_success().value == ["get $example"],
+            check(call("get #R:example").require_success().value == ["get $example"],
                   "Invalid routine overwrote previous source")
             prompt = DefinitionSession(call, "prompt", "example")
             prompt.text = "Prompt text"
             prompt.save()
             check(call("get #P:example").require_success().value == "Prompt text",
                   "Prompt definition not saved")
-            original = DefinitionSession(call, "routine", "system:coder.routine.save")
+            original = DefinitionSession(call, "routine", "system:coderunner.architecture")
             rejects(original.save, "read only")
             for session in (routine, prompt):
                 template = (SOURCE_ROOT / "system/library/views" /
@@ -2954,7 +2959,7 @@ def test_metamodule_views():
                 check(routine.workspace_active and not layout.workspace_active, "Routine focus")
                 routine.text = "get $example"
                 controller.key(curses.KEY_F2)
-                check(call("get &example").require_success().value == ["get $example"],
+                check(call("get #R:example").require_success().value == ["get $example"],
                       "Composed routine editor save")
                 controller.key(curses.KEY_F6)
                 check(prompt.workspace_active, "Prompt focus")
@@ -3056,7 +3061,7 @@ def test_metamodule_views():
             def item(editor, name):
                 return "/rest/document/" + editor + "/item-" + name.encode("ascii").hex()
             discovery_route = item("mcp_editor", "filesystem:FS") + "/discover"
-            routine_route = item("routine_editor", "&studio.example")
+            routine_route = item("routine_editor", "#R:studio.example")
             prompt_route = item("prompt_editor", "studio.example")
             memory_route = item("symbolic_memory", "architecture")
             status, _ = mapping.handle("GET", discovery_route)
@@ -3071,8 +3076,9 @@ def test_metamodule_views():
             check(status == 200 and json.loads(body) == {"lines": [], "calls": {}}, "New routine draft projection")
             status, _ = mapping.handle("POST", routine_route,
                 json.dumps("get $example\n").encode(), "application/json")
-            check(status == 204 and call("get &studio.example").require_success().value ==
+            check(status == 204 and call("get #R:studio.example").require_success().value ==
                   ["get $example"], "Routine line save")
+            call("cp #R:studio.example &studio.example").require_success()
             scoped_route = item("routine_editor", "&MM.studio.fixture")
             status, _ = mapping.handle("POST", scoped_route,
                 json.dumps("run &studio.example").encode(), "application/json")
@@ -3099,7 +3105,7 @@ def test_metamodule_views():
             check(status != 204, "Unselected route admitted")
             status, _ = mapping.handle("POST", routine_route,
                 json.dumps("unselected.command").encode(), "application/json")
-            check(status != 204 and call("get &studio.example").require_success().value ==
+            check(status != 204 and call("get #R:studio.example").require_success().value ==
                   ["get $example"], "Invalid routine replaced saved value")
             (root / "library/metamodules/combined/views/view.tmpl").write_text("<layout>")
             check(call("install combined").is_failure(), "Modified original replaced snapshot")
@@ -4102,7 +4108,8 @@ def test_metamodule_chat_composition():
             # Separate stateless stages via actual system routines and TER.
             # Import must expose both stages and prompts from the declared file selection.
             for stage in ("toolstage", "mcpstage"):
-                routine = call("get &system:bot:" + stage).require_success().value
+                routine = call("get #R:system:bot:" + stage).require_success().value
+                call("cp #R:system:bot:" + stage + " &system:bot:" + stage).require_success()
                 check(routine == ["qc.e4b #BOT." + stage + ":result #" + ("T" if stage == "toolstage" else "MCP") + ":" + stage + " $" + stage + ":input"],
                       "Imported stage routine mismatch: " + stage)
                 prompt = call("get #P:system:bot:systemp:" + stage).require_success().value
