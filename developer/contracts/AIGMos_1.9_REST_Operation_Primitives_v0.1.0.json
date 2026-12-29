@@ -51,8 +51,60 @@
     "WebEngine and WebGUI provide generic presentation and operation invocation, not module-specific backend semantics. Local draft editing/search may remain presentation behavior; REST registration defines the admitted server operation surface."
   ],
   "open": [
-    "Exact manifest field grammar, route/method and payload mapping, native implementation inventory and override wiring require reconciliation with existing REST contracts and source.",
-    "Transport support must be verified per owner; pause is not assumed for OneShot routines or Q.",
-    "Owner local acceptance; no autonomous tests."
-  ]
+    "Owner local acceptance; no autonomous tests.",
+    "Five operations require actual owner implementations or an explicit override; no generic native mechanism currently selected.",
+    "Async POST uses existing route-input state and event admission; overlapping submissions to one path require an explicit serialization/snapshot contract before concurrent use.",
+    "MetaModule composition migration and WebGUI operation surfaces are deferred."
+  ],
+  "implementation": {
+    "manifest_field": "rest_operations",
+    "shape": {
+      "open": {
+        "native": [
+          "$module:document"
+        ]
+      },
+      "save": {
+        "native": [
+          "$module:document"
+        ]
+      },
+      "replace": {
+        "override": "module:replace"
+      }
+    },
+    "route": "/rest/<module>/<operation>",
+    "native_defaults": {
+      "GET": {
+        "list": "ls",
+        "browse": "ls",
+        "open": "get",
+        "new": "get explicit draft template",
+        "edit": "get",
+        "validate": "run.validate (existing routine draft)",
+        "refresh": "get",
+        "export": "get"
+      },
+      "POST": {
+        "save": "cp route input to fixed target",
+        "delete": "delete fixed target",
+        "copy": "cp fixed source to fixed target",
+        "replace": "cp complete replacement to fixed target",
+        "import": "cp structured JSON input to fixed target",
+        "play": "run.start selected owned runner",
+        "stop": "run.stop selected owned runner"
+      }
+    },
+    "override_only": [
+      "search",
+      "move",
+      "rename",
+      "reorder",
+      "pause"
+    ],
+    "dispatch": "Explicit write override selects the existing owned event/routine; that routine may use the existing dispatch CS command with an owner-controlled selection and action map. REST never interprets the dispatch table.",
+    "native_write_runner": "<module>:rest_<operation>; explicitly start through existing run.start before submitting. INSTALL does not start runners or exposes.",
+    "publication": "Existing EXP/TER/STATE installation, guarded native definitions, no fallback.",
+    "scope": "Each fixed operand is trusted package composition, never chosen by HTTP payload. Existing CS/STATE authorization and validation still apply."
+  }
 }

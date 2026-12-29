@@ -1,3 +1,14 @@
+## REST primitive implementation — 2026-12-29
+
+- [x] Explicit v2 `rest_operations` registration, native fixed operands or an owned EXP/event override, compiled by INSTALL into the existing EXP/TER resources.
+- [x] Exact package-selected GET and POST route admission in canonical REST, same selection used for REST SITE panels.
+- [x] Native defaults for 15 operations (see the unlocked REST primitive contract); explicit overrides may use existing `dispatch`. No new CS commands.
+- [ ] Native search, move, rename, reorder and pause require actual owner capabilities; override-only until then.
+- [ ] Owner local acceptance of native save, EXP read, dispatch override, rejected unsupported pause and unregistered routes. Test source updated; no tests executed.
+- [ ] Native event runner activation remains explicit (`run.start <module>:rest_<operation>`). INSTALL does not start anything; do not mistake event admission for completion.
+- [ ] Concurrent same-route submissions need explicit snapshot/serialization design under the existing REST direct-event contract.
+- [ ] MetaModule compositions and WebGUI operation migration deferred.
+
 ## Owner decision — native REST operation primitives (2026-12-29)
 
 See `developer/contracts/AIGMos_1.9_REST_Operation_Primitives_v0.1.0.json` (UNLOCKED). The 20 primitives are REST operations, not CS commands: list, browse, open, new, edit, save, delete, search, replace, copy, move, rename, reorder, validate, refresh, import, export, play, pause, stop. Each MetaModule registers only the operations it uses; shared native implementation or explicit override through admitted composition, never fallback. Independent validation and existing authorization/owner boundaries apply. Transport only where supported. Reconcile manifest grammar and native bindings with existing REST contracts; no parallel dispatcher. This is a documentation decision, not a claim that all primitives are implemented. No tests run.

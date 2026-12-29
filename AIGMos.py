@@ -1436,9 +1436,9 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
     definition_lookup = None
     expression_store = None
     expression_effect = None
-    rest_event_selection = None
+    rest_binding_selection = None
     from system.library.commands.install import (bind as bind_install, installed_definitions,
-                                                 installed_views, installed_rest_events,
+                                                 installed_views, installed_rest_bindings,
                                                  InstallDefinitionError, publish_routine, guard_routine_delete)
 
     def dependencies(config, components):
@@ -1470,7 +1470,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
     def commands(registry, state, ter, expose, config, components,
                  errors, execute, authorize):
         nonlocal setup_enabled, install_enabled, tool_commands, chat_restore, definition_lookup
-        nonlocal expression_store, expression_effect, rest_event_selection
+        nonlocal expression_store, expression_effect, rest_binding_selection
         from system.library.commands.help import register as register_help
         editors_enabled = set(library_bindings()).issubset(config["state"]["bindings"])
         validators, writers = {}, {}
@@ -1669,7 +1669,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
         setup_enabled = "#SETUPS" in config["state"]["bindings"]
         install_enabled = set(base_library_bindings()).issubset(config["state"]["bindings"])
         if install_enabled:
-            rest_event_selection = lambda modules: installed_rest_events(state, modules)
+            rest_binding_selection = lambda modules: installed_rest_bindings(state, modules)
             from system.view.engine import resolve_template
             def prepare_package_chat(module):
                 seed = local_chat_seed(root, module)
@@ -1734,26 +1734,29 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
             return result.value
 
         def rest_binding(row, port):
-            from system.library.expose.rest import from_cs, route_suffix
+            from system.library.expose.rest import from_cs
             from system.library.expose.rest_http_cp import LocalRESTBinding
             if row["mode"] == "$":
                 return LocalRESTBinding(from_cs("$", restricted, errors), port)
             bindings = None
+            reads = None
 
             def mapping_factory():
-                nonlocal bindings
+                nonlocal bindings, reads
                 if "rest_modules" in row:
-                    if rest_event_selection is None:
+                    if rest_binding_selection is None:
                         errors.fail("REST_CONFIG", "REST package installation capability not selected", "REST")
                     try:
-                        bindings = rest_event_selection(row["rest_modules"])
+                        reads, bindings = rest_binding_selection(row["rest_modules"])
                     except InstallDefinitionError as error:
                         errors.fail("REST_CONFIG", str(error), "REST")
                 else:
                     bindings = row.get("post_events")
                 return from_cs("#", restricted, errors, execute,
-                               lambda address: definition_lookup(address[1:]) is not None,
-                               post_events=bindings)
+                               lambda address: (reads is None or
+                                                "/rest/" + address[len("?REST:"):].replace(":", "/") in reads)
+                                               and definition_lookup(address[1:]) is not None,
+                               post_events=bindings, admitted_reads=reads)
 
             def assets():
                 from system.library.expose.webengine import public_assets, project_rest_panels
@@ -1765,14 +1768,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 site, specs = selected_site(restricted, target)
                 # The actual selected binding snapshot is the action authority.
                 # A template cannot grant an event or select raw CS.
-                def admitted_read(path):
-                    suffix = route_suffix(path)
-                    prefix = suffix.split(":", 1)[0]
-                    owner = records.get(prefix, {})
-                    return (prefix in row["rest_modules"]
-                            and "?REST:" + suffix in owner.get("expressions", {})
-                            and definition_lookup("REST:" + suffix) is not None)
-                projectors = project_rest_panels(specs, admitted_read,
+                projectors = project_rest_panels(specs, lambda path: path in reads,
                                                 lambda path: path in bindings)
                 return public_assets(SOURCE_ROOT, site=site, projectors=projectors)
 

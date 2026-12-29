@@ -71,7 +71,7 @@ def _event_bindings(post_events):
 
 class Rest:
     def __init__(self, mode, read, errors, write=None, responds=None,
-                 max_body_bytes=1048576, post_events=None, emit=None):
+                 max_body_bytes=1048576, post_events=None, emit=None, *, admitted_reads=None):
         if (mode not in ("$", "#") or not callable(read)
                 or type(max_body_bytes) is not int or max_body_bytes <= 0
                 or (mode == "$" and (write is not None or responds is not None))
@@ -82,6 +82,17 @@ class Rest:
                 or (self._post_events and not callable(emit))
                 or (emit is not None and not callable(emit))):
             raise ValueError("Invalid REST event composition")
+        # Package-selected REST is closed over its installed EXP/event surface.
+        # None retains the canonical owner-configured symbol transport, not a
+        # retry or alternative implementation for an unregistered package route.
+        if admitted_reads is not None:
+            if type(admitted_reads) not in (set, frozenset):
+                raise ValueError("Invalid REST read selection")
+            if mode != "#" or post_events is None:
+                raise ValueError("Package REST requires explicit structured bindings")
+            self._admitted_reads = frozenset(route_suffix(path) for path in admitted_reads)
+        else:
+            self._admitted_reads = None
         self._emit = emit
         self.mode = mode
         self.max_body_bytes = max_body_bytes
@@ -131,6 +142,11 @@ class Rest:
                 suffix = route_suffix(path)
             except ValueError:
                 return self.reject(400, "REST_PATH")
+            if self._admitted_reads is not None:
+                admitted = (suffix in self._admitted_reads if method == "GET"
+                            else suffix in self._post_events)
+                if not admitted:
+                    return self.reject(404, "REST_OPERATION_NOT_REGISTERED")
             if type(body) is not bytes:
                 return self.reject(400, "REST_BODY")
             if len(body) > self.max_body_bytes:
@@ -171,7 +187,7 @@ class Rest:
 
 
 def from_cs(mode, execute_restricted, errors, execute=None, responds=None,
-            max_body_bytes=1048576, post_events=None):
+            max_body_bytes=1048576, post_events=None, *, admitted_reads=None):
     """Trusted composition only; no raw executor is exposed to HTTP callers.
 
     Both command heads and roots are fixed by the mapping. JSON is encoded
@@ -184,7 +200,7 @@ def from_cs(mode, execute_restricted, errors, execute=None, responds=None,
         return execute_restricted("get " + address)
 
     if mode == "$":
-        if execute is not None or responds is not None or post_events is not None:
+        if execute is not None or responds is not None or post_events is not None or admitted_reads is not None:
             raise ValueError("Read-only REST cannot receive write capability")
         return Rest(mode, read, errors, max_body_bytes=max_body_bytes)
     if mode != "#" or not callable(execute):
@@ -194,7 +210,8 @@ def from_cs(mode, execute_restricted, errors, execute=None, responds=None,
         return execute("set " + address + " " + _json(value).decode("ascii"))
 
     return Rest(mode, read, errors, write, responds, max_body_bytes,
-                post_events, (lambda name: execute("event.emit " + name)) if post_events is not None else None)
+                post_events, (lambda name: execute("event.emit " + name)) if post_events is not None else None,
+                admitted_reads=admitted_reads)
 
 
 def _valid_credential(credential):
@@ -212,7 +229,7 @@ class AuthenticatedRest(Rest):
     """
 
     def __init__(self, mode, execute_restricted, errors, authenticated,
-                 execute=None, responds=None, max_body_bytes=1048576, post_events=None):
+                 execute=None, responds=None, max_body_bytes=1048576, post_events=None, *, admitted_reads=None):
         if not callable(authenticated) or not callable(execute_restricted):
             raise ValueError("Authenticated REST requires explicit ingress")
         if (mode == "$" and execute is not None
@@ -226,7 +243,8 @@ class AuthenticatedRest(Rest):
         super().__init__(mode, self._unavailable, errors,
                          self._unavailable if mode == "#" else None,
                          responds, max_body_bytes, post_events,
-                         self._unavailable if post_events is not None else None)
+                         self._unavailable if post_events is not None else None,
+                         admitted_reads=admitted_reads)
 
     def _unavailable(self, *args):
         self._fail("AC_DENIED", "Access denied")

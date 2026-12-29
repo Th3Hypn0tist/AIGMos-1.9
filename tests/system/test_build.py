@@ -1210,16 +1210,22 @@ def test_metamodule_rest_bindings():
         manifest.write_text(json.dumps(plan), encoding="utf-8")
         (package / "routines/apply.cs").write_text(
             "cp #REST:rest_demo:apply $rest_demo:result\n", encoding="utf-8")
+        (package / "routines/replace.cs").write_text(
+            "dispatch $rest_demo:choice #REST:rest_demo:actions\n", encoding="utf-8")
         result_source = package / "expressions/result.cs"
         result_source.write_text("get $rest_demo:result\n", encoding="utf-8")
         echo_source = package / "expressions/echo.cs"
         echo_source.write_text("get #REST:rest_demo:apply\n", encoding="utf-8")
-        full = dict(plan, routines={"&MM.rest_demo.apply": "routines/apply.cs"},
-            events={"rest_demo:apply": "rest_demo:apply"},
-            runners={"rest_demo:apply": "&MM.rest_demo.apply"},
+        full = dict(plan, routines={"&MM.rest_demo.apply": "routines/apply.cs",
+                                    "&MM.rest_demo.replace": "routines/replace.cs"},
+            events={"rest_demo:apply": "rest_demo:apply", "rest_demo:replace": "rest_demo:replace"},
+            runners={"rest_demo:apply": "&MM.rest_demo.apply", "rest_demo:replace": "&MM.rest_demo.replace"},
             expressions={"?REST:rest_demo:result": "expressions/result.cs",
                          "?REST:rest_demo:apply": "expressions/echo.cs"},
-            rest_events={"/rest/rest_demo/apply": "rest_demo:apply"})
+            rest_events={"/rest/rest_demo/apply": "rest_demo:apply"},
+            rest_operations={"open": {"native": ["$rest_demo:result"]},
+                             "save": {"native": ["$rest_demo:result"]},
+                             "replace": {"override": "rest_demo:replace"}})
         boot = build(root, test_enabled=False)
         try:
             boot.start()
@@ -1237,6 +1243,9 @@ def test_metamodule_rest_bindings():
             manifest.write_text(json.dumps(dict(full, rest_events={"/rest/other/apply": "rest_demo:apply"})),
                                 encoding="utf-8")
             check(call("install rest_demo composition").is_failure(), "Foreign REST namespace admitted")
+            manifest.write_text(json.dumps(dict(full, rest_operations={"pause": {"native": []}})),
+                                encoding="utf-8")
+            check(call("install rest_demo composition").is_failure(), "Unsupported native pause admitted")
             manifest.write_text(json.dumps(full), encoding="utf-8")
             call("install rest_demo composition").require_success()
             call("install rest_demo").require_success()
@@ -1251,6 +1260,38 @@ def test_metamodule_rest_bindings():
             check(mapping.handle("GET", "/rest/rest_demo/result") == (200, payload),
                   "REST event did not reach installed CS routine")
             check(call("get $unrelated").is_failure(), "HTTP payload executed as command")
+            check(mapping.handle("GET", "/rest/rest_demo/open") == (200, payload),
+                  "Native operation did not resolve through EXP")
+            check(mapping.handle("POST", "/rest/rest_demo/open", b"0", "application/json")[0] == 404,
+                  "Read operation accepted a write")
+            check(mapping.handle("POST", "/rest/rest_demo/unknown", b"0", "application/json")[0] == 404,
+                  "Unregistered operation admitted")
+            check(call("get #REST:rest_demo:unknown").is_failure(), "Unregistered operation wrote STATE")
+            check(mapping.handle("GET", "/rest/rest_demo/save")[0] == 404,
+                  "Write operation accepted a read")
+            call("set $rest_demo:result 0").require_success()
+            call("run.start rest_demo:rest_save").require_success()
+            check(mapping.handle("POST", "/rest/rest_demo/save", payload, "application/json") == (204, b""),
+                  "Native save event not admitted")
+            for _ in range(12):
+                check(not isinstance(boot.step(), Error), "Native REST event runner failed")
+            check(call("get $rest_demo:result").value == json.loads(payload), "Native save did not use CS copy")
+            check(call("set &MM.rest_demo.rest_save " + json.dumps(["set $unrelated 9"])).is_failure(),
+                  "Native operation silently overridden")
+            call('set $rest_demo:choice "replace"').require_success()
+            call("set #REST:rest_demo:actions " + json.dumps({
+                "replace": "cp #REST:rest_demo:replace $rest_demo:result"})).require_success()
+            call("run.start rest_demo:replace").require_success()
+            check(mapping.handle("POST", "/rest/rest_demo/actions", b"{}", "application/json")[0] == 404,
+                  "HTTP can modify the dispatch table")
+            call("set $rest_demo:result 0").require_success()
+            check(mapping.handle("POST", "/rest/rest_demo/replace", payload, "application/json") == (204, b""),
+                  "Explicit dispatch override not admitted")
+            for _ in range(12):
+                check(not isinstance(boot.step(), Error), "Dispatch override failed")
+            check(call("get $rest_demo:result").value == json.loads(payload), "Dispatch override did not execute")
+
+
             result_source.write_text("get $different\n", encoding="utf-8")
             check(call("install rest_demo").is_failure(), "Existing expression overwritten")
             check(mapping.handle("GET", "/rest/rest_demo/result") == (200, payload),
