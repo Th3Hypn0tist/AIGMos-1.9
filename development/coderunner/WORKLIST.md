@@ -1,3 +1,14 @@
+# 2026-12-29 — Native MetaModule command audit continuation
+
+Evidence: [METAMODULE_COMMAND_AUDIT_2026-12-29.md](METAMODULE_COMMAND_AUDIT_2026-12-29.md), source baseline f41369528c85d963dd9039afbf27e169e8b60fb9. Routine Editor, Chat and Studio native owners audited; no runtime changes/tests.
+
+- [ ] Shared STATE/TER admission and restricted EXP selection; preserve expected snapshot/presence validation, selected resource limits and actual trace receipts while replacing panel-specific routes.
+- [ ] Routine Editor: reuse get/set/add/cp/delete/run/run.validate/dispatch and runner/event controls. Finish generic receipt, cancellation scope, dependency/FlowChart projection; no editor-specific storage. Verify atomic move/rename and indexed-edit owner semantics where required.
+- [ ] Chat: reuse literal q.send, selected parent q/QC routine, qc.status/cancel and q.live, selected Q alias commands; Q owns tools, history and usage. Complete BOT owner creation/deletion/profile/binding validation and parent cancellation/context projections; no duplicate chat pipeline.
+- [ ] Studio: reuse site.edit insert/attribute/remove/reorder/move and site.open/preview/publish/tree. Remove old seed fallback, make root and draft scoping consistent with common #SITE/STATE; audit selected panel bindings and public closure.
+- [ ] HC.EXPOSE: generic declared service dependencies (REST before dependent transport, shared once), configuration/port CS path, settle stop/restart/failure ownership. Keep Studio and public REST/Expose separately admitted.
+- [ ] INSTALL: complete transitive dependency resolver and locked contract reconciliation; clean initial package set symbol_editor, routine_editor, chat, studio. No standalone expose required merely to compose Chat. Update tracked definitions/fixtures; owner-run acceptance; complete changed package backup after source changes.
+
 # 2026-12-29 — MetaModule clean rebuild (owner decisions)
 
 This section supersedes earlier MetaModule composition plans where they conflict; locked contracts remain authoritative. Reset the current MetaModule layer and rebuild from existing mechanisms, not parallel backends. Audit dependencies before removing old packages, routes, bindings and setup paths. Fresh development instance is acceptable; no legacy compatibility or autonomous testing.
