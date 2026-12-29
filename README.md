@@ -96,6 +96,10 @@ q #BOT:jeeves $input
 
 Q resolves current scopes per invocation under existing access boundaries. Target custom instance naming includes `#BOT.<instanceid>` and `#BOT.<iamid>.<instanceid>`; IAM ID is process separation, not a grant or ownership hierarchy.
 
+## Owner decision — shared mount resolution (2026-12-29)
+
+One common mount mechanism for all symbol families. Mounts select storage, not users, processes or instances. `#BOT.<instanceid>` / `#BOT.<iamid>.<instanceid>` and `#MM.<instanceid>:operations` / `#MM.<iamid>.<instanceid>:operations` distinguish logical instances within shared storage. IAM ID separates processes only; AccessCore remains authorization. No per-instance or per-IAM mounts/adapters, no dynamic mount provisioning by INSTALL, no restart solely to create an instance. Preserve explicit BOOT mount selection and sealed configuration. Refactor existing central resolver to support dotted instance namespaces consistently; no parallel routing or fallback. Verify full instance-qualified storage keys, exact segment boundaries, nested mount precedence, canonical resource identity and BUSY isolation, including aliases. Exact resolver grammar and compatibility with locked contracts require source audit before implementation. This supersedes the earlier dynamic mount provisioning question.
+
 ## Runtime lifecycle
 
 1. Select and provision the required system mechanisms and mounts.
@@ -119,6 +123,6 @@ This is the target sequence; consult current runtime documentation for supported
 
 Active implementation queue: [WORKLIST](development/coderunner/WORKLIST.md) and [HANDOVER](development/coderunner/HANDOVER.md). Normative boundaries: [Model](Model/README.md), [development contracts](developer/contracts/), [REST primitives](developer/contracts/AIGMos_1.9_REST_Operation_Primitives_v0.1.0.json), [BOT composition](developer/contracts/AIGMos_1.9_BOT_Chat_Composition_v0.1.0.json).
 
-Open implementation gates include dynamic instance mount provisioning (current registry requires restart), resource reservation wiring and alias/input-slot isolation, shared operation-map consolidation, remaining native operations, BOT/ChatViewer consolidation, MetaModule export and Studio composition. See [resource admission audit](development/coderunner/REST_RESOURCE_ADMISSION_AUDIT.md). Do not treat target examples as verified runtime syntax or completed features.
+Open implementation gates include central shared mount resolution for dotted instance namespaces (no per-instance mounts), resource reservation wiring and alias/input-slot isolation, shared operation-map consolidation, remaining native operations, BOT/ChatViewer consolidation, MetaModule export and Studio composition. See [resource admission audit](development/coderunner/REST_RESOURCE_ADMISSION_AUDIT.md). Do not treat target examples as verified runtime syntax or completed features.
 
 Current setup: [LOCAL_RUNTIME](development/LOCAL_RUNTIME.md). Historical foundation and platform roadmap: [development](development/README.md).

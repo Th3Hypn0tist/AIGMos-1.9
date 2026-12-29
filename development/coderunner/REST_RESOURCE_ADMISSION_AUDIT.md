@@ -1,3 +1,7 @@
+## Owner decision — shared mount resolution (2026-12-29)
+
+One common mount mechanism for all symbol families. Mounts select storage, not users, processes or instances. `#BOT.<instanceid>` / `#BOT.<iamid>.<instanceid>` and `#MM.<instanceid>:operations` / `#MM.<iamid>.<instanceid>:operations` distinguish logical instances within shared storage. IAM ID separates processes only; AccessCore remains authorization. No per-instance or per-IAM mounts/adapters, no dynamic mount provisioning by INSTALL, no restart solely to create an instance. Preserve explicit BOOT mount selection and sealed configuration. Refactor existing central resolver to support dotted instance namespaces consistently; no parallel routing or fallback. Verify full instance-qualified storage keys, exact segment boundaries, nested mount precedence, canonical resource identity and BUSY isolation, including aliases. Exact resolver grammar and compatibility with locked contracts require source audit before implementation. This supersedes the earlier dynamic mount provisioning question.
+
 # REST resource admission audit
 
 Evidence baseline: e9d1cb6bcb512fcf3cbb8b9e9d02c66574bd890d. Owner-approved operations addresses: #MM.<instanceid>:operations and #MM.<iamid>.<instanceid>:operations. IAM separates processes only.
