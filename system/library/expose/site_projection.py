@@ -224,12 +224,13 @@ class SiteProjection:
                 if kind == "symbolviewer" and prefix == "?REST:panel:" and self.binding.declared_endpoint().get("visibility") in ("local", "lan"):
                     if parts[1] == "symbol" or parts[1] == "live" and self.runtime_chats and alias is not None:
                         return alias, parts[1]
-                    if alias is None and (parts[1] == "symbol_items" or parts[1].startswith("symbol_read-")):
+                    if alias is None and (parts[1] == "list" or parts[1].startswith("item-")):
                         return alias, parts[1]
                 local = self.binding.declared_endpoint().get("visibility") in ("local", "lan")
                 operation = parts[1]
+                collection_read = prefix == "?REST:panel:" and (operation == "list" or operation.startswith("item-"))
                 if local and kind == "symboleditor" and alias is None and (
-                        prefix == "?REST:panel:" and (operation == "symbol_items" or operation.startswith("symbol_read-"))
+                        collection_read
                         or prefix == "#REST:panel:" and operation in ("save", "delete")):
                     return alias, operation
                 if (local and kind == "provider_alias" and prefix == "?REST:panel:"
@@ -255,11 +256,11 @@ class SiteProjection:
                         or self.runtime_chats and prefix == "#REST:panel:" and operation == "delete"):
                     return alias, operation
                 if local and kind == "prompt_editor" and (
-                        prefix == "?REST:panel:" and (operation == "prompts" or operation.startswith("prompt_read-"))
+                        collection_read
                         or prefix == "#REST:panel:" and operation in ("save", "delete", "prompt_bind", "prompt_collection")):
                     return alias, operation
                 if local and kind == "routine_editor" and self.definitions_enabled and (
-                        prefix == "?REST:panel:" and (operation == "routines" or operation.startswith("routine-"))
+                        collection_read
                         or prefix == "#REST:panel:" and operation in ("save", "delete")):
                     return alias, operation
                 if (kind == "chat" and (local or operation in ("history", "status", "context", "model", "send")) and operation not in ("execute", "symbol")) or (local and kind == "provider_alias" and prefix == "?REST:panel:" and parts[1] == "providers"):
@@ -269,9 +270,9 @@ class SiteProjection:
                     if (self._definition_allowed(alias, mode)
                             and (prefix == "#REST:panel:" and (operation in ("save", "delete")
                                     or mode == "mcp" and operation == "mcp_discover")
-                                 or prefix == "?REST:panel:" and (operation in (mode + "s",
-                                    "mcp_discover" if mode == "mcp" else "tool_commands")
-                                    or operation.startswith(mode + "-")))):
+                                 or collection_read
+                                 or prefix == "?REST:panel:" and operation == (
+                                     "mcp_discover" if mode == "mcp" else "tool_commands"))):
                         return alias, parts[1]
         self.errors.fail("EXP_MISSING", "Unselected SITE panel route", "WEBENGINE")
 
@@ -441,17 +442,14 @@ class SiteProjection:
     def _routine_name(name):
         return routine_name(name)
 
-    def _routine_read(self, alias, operation):
+    def _routine_read(self, alias, name):
         inventory = self._routine_inventory(alias)
-        if operation == "routines":
-            return success([{"name": ref, "read_only": readonly, "key": ref.encode("ascii").hex()}
+        if name is None:
+            return success([{"name": ref, "read_only": readonly}
                             for ref, readonly in sorted(inventory.items())])
-        # Resolve only a current selected inventory entry; never raw browser CS.
-        encoded = operation[len("routine-"):]
-        ref = next((name for name in inventory if name.encode("ascii").hex() == encoded), None)
-        if ref is None:
+        if name not in inventory:
             raise ValueError("Unselected routine")
-        return success(routine_document(self.restricted, ref,
+        return success(routine_document(self.restricted, name,
                        allowed=lambda target: target in inventory or target.startswith("&system:")))
 
     def _routine_target(self, alias, name, deleting):
@@ -529,27 +527,78 @@ class SiteProjection:
                 result.append(ref)
         return result
 
+    def _prompt_list(self, alias):
+        chat = self.chats[alias]
+        if not chat.get("prompt_scope") and not self._bot_prompt(alias):
+            raise ValueError("Unselected prompt editor")
+        selection = self.restricted("get " + chat["prompt_selection"])
+        active = ("" if self._bot_prompt(alias) and selection.is_failure()
+                  and selection.error.record["code"] == "STATE_MISSING"
+                  else selection.require_success().value)
+        names = self._prompt_names(alias)
+        if not self._bot_prompt(alias):
+            system = self.restricted("get #P:system:development")
+            if not system.is_failure():
+                names.insert(0, "#P:system:development")
+        roots = self._prompt_roots(alias)
+        collection = chat.get("prompt_collection")
+        default = collection or ("#P:bot:systemp" if self._bot_prompt(alias) else roots[0])
+        return success({"names": names, "active": active if active in names else "",
+                        "collection": collection, "roots": list(roots),
+                        "write_root": default if self._prompt_writable(alias, default + ":entry") else None,
+                        "writable_roots": [root for root in roots if self._prompt_writable(alias, root + ":entry")],
+                        "read_only": [name for name in names if not self._prompt_writable(alias, name)]})
+
+    def _symbol_read(self, alias, name, route):
+        root = self.symbols[route]
+        items = self._symbol_items(root)
+        if self.routes[route][1] == "symboleditor" and root.startswith("&"):
+            items = [ref for ref in items if ref == root]
+        if name is None:
+            return success(items)
+        if name not in items:
+            raise ValueError("Unselected symbol")
+        return self.restricted("cat " + name)
+
+    def _collection_read(self, address, alias, operation):
+        """One selected collection read; the caller owns the projection."""
+        route = address.split(":")[-2].partition(".")[0]
+        _, kind = self.routes[route]
+        name = None
+        if operation != "list":
+            key = operation[len("item-"):]
+            if not key or len(key) > 1024:
+                raise ValueError("Invalid item selection")
+            name = bytes.fromhex(key).decode("ascii")
+            if name.encode("ascii").hex() != key:
+                raise ValueError("Noncanonical item selection")
+        handler = {
+            "symbolviewer": self._symbol_read,
+            "symboleditor": self._symbol_read,
+            "routine_editor": lambda alias, name, route: self._routine_read(alias, name),
+            "prompt_editor": lambda alias, name, route: self._prompt_list(alias) if name is None else
+                self.restricted("cat " + self._prompt_ref(alias, name)),
+            "tool_editor": self._object_read,
+            "mcp_editor": self._object_read,
+        }.get(kind)
+        if handler is None:
+            raise ValueError("Unselected collection operation")
+        return handler(alias, name, route)
+
+    def _object_read(self, alias, name, route):
+        mode = self.routes[route][1].split("_", 1)[0]
+        return (success(self._definition_names(alias, mode)) if name is None
+                else self._definition_read(alias, mode, name))
+
     def read(self, address):
         if address == "?REST:diagnostics:errors":
             if self.binding.declared_endpoint().get("visibility") not in ("local", "lan"):
                 self.errors.fail("EXP_MISSING", "Unselected diagnostic projection", "WEBENGINE")
             return error_report(self.errors)
         operation = address.rsplit(":", 1)[-1]
-        if operation == "symbol_items" or operation.startswith("symbol_read-"):
-            self._select(address, "?REST:panel:", (operation,))
-            root = self.symbols[address.split(":")[-2]]
-            items = self._symbol_items(root)
-            if self.routes[address.split(":")[-2]][1] == "symboleditor" and root.startswith("&"):
-                items = [ref for ref in items if ref == root]
-            if operation == "symbol_items":
-                return success(items)
-            key = operation[len("symbol_read-"):]
-            if not key or len(key) > 1024:
-                raise ValueError("Invalid symbol selection")
-            ref = bytes.fromhex(key).decode("ascii")
-            if ref.encode("ascii").hex() != key or ref not in items:
-                raise ValueError("Unselected symbol")
-            return self.restricted("cat " + ref)
+        if operation == "list" or operation.startswith("item-"):
+            alias, _ = self._select(address, "?REST:panel:", (operation,))
+            return self._collection_read(address, alias, operation)
         if operation == "chats":
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             if self.runtime_chats:
@@ -557,9 +606,6 @@ class SiteProjection:
                                  "deletable": identity != self.site_identity}
                                 for identity in sorted(self.chats)])
             return success([{"label": self.chats[alias]["label"], "active": True}])
-        if operation == "routines" or operation.startswith("routine-"):
-            alias, _ = self._select(address, "?REST:panel:", (operation,))
-            return self._routine_read(alias, operation)
         if operation == "routine_selection":
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             return success({"active": self.chats[alias].get("routine", ""),
@@ -645,17 +691,6 @@ class SiteProjection:
             if not self._definition_allowed(alias, "tool") or not callable(self.tool_commands):
                 raise ValueError("Unselected tool command inventory")
             return success(self.tool_commands())
-        for mode in ("tool", "mcp"):
-            if operation == mode + "s":
-                alias, _ = self._select(address, "?REST:panel:", (operation,))
-                return success(self._definition_names(alias, mode))
-            if operation.startswith(mode + "-"):
-                alias, _ = self._select(address, "?REST:panel:", (operation,))
-                name = operation[len(mode) + 1:]
-                # Dots are transport separators only; Tool V1 segments forbid dots.
-                if mode == "tool":
-                    name = name.replace(".", ":")
-                return self._definition_read(alias, mode, name)
         if operation == "queue_aliases":
             self._select(address, "?REST:panel:", (operation,))
             profiles = self.queue_profiles()
@@ -678,16 +713,6 @@ class SiteProjection:
             if not self.provider_specs or provider not in self.provider_specs:
                 raise ValueError("Unselected provider alias")
             return success(self._model_catalog(provider) if operation.startswith("catalog-") else self._models(provider))
-        if operation.startswith("prompt_read-"):
-            alias, _ = self._select(address, "?REST:panel:", (operation,))
-            try:
-                key = operation[len("prompt_read-"):]
-                name = bytes.fromhex(key).decode("ascii")
-                if name.encode("ascii").hex() != key:
-                    raise ValueError("Noncanonical prompt key")
-            except (ValueError, UnicodeError):
-                self.errors.fail("PROMPT_NAME", "Invalid prompt symbol encoding", "WEBENGINE")
-            return self.restricted("cat " + self._prompt_ref(alias, name))
         alias, operation = self._select(address, "?REST:panel:", ("history", "status", "context", "prompts", "model", "providers"))
         if operation == "providers":
             if not self.provider_specs:
@@ -714,26 +739,7 @@ class SiteProjection:
                             "stream": profile.get("stream", False), "think": profile.get("think", False),
                             "view_thinking": profile.get("view_thinking", False)})
         if operation == "prompts":
-            chat = self.chats[alias]
-            if not chat.get("prompt_scope") and not self._bot_prompt(alias):
-                raise ValueError("Unselected prompt editor")
-            selection = self.restricted("get " + chat["prompt_selection"])
-            active = ("" if self._bot_prompt(alias) and selection.is_failure()
-                      and selection.error.record["code"] == "STATE_MISSING"
-                      else selection.require_success().value)
-            names = self._prompt_names(alias)
-            if not self._bot_prompt(alias):
-                system = self.restricted("get #P:system:development")
-                if not system.is_failure():
-                    names.insert(0, "#P:system:development")
-            roots = self._prompt_roots(alias)
-            collection = chat.get("prompt_collection")
-            default = collection or ("#P:bot:systemp" if self._bot_prompt(alias) else roots[0])
-            return success({"names": names, "active": active if active in names else "",
-                            "collection": collection, "roots": list(roots),
-                            "write_root": default if self._prompt_writable(alias, default + ":entry") else None,
-                            "writable_roots": [root for root in roots if self._prompt_writable(alias, root + ":entry")],
-                            "read_only": [name for name in names if not self._prompt_writable(alias, name)]})
+            return self._prompt_list(alias)
         if operation == "status":
             return success(self._status(alias))
         if operation == "context":

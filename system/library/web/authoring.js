@@ -34,16 +34,16 @@ function open(page) {
     const geometry=make('div','','authoring-geometry');
     root.append(geometry);
     const slots=mountPanelLayout(document,geometry,normalizePanelLayout(page.layout,page.panels.map(id=>({id}))));
-    const options={title:page.title,fixed:page.target,read:()=>request(page),
-                   save:(_name,value)=>request(page,value,true)};
+    const options={title:page.title,fixed:page.target,operations:{
+      edit:()=>request(page),save:(_name,value)=>request(page,value,true)}};
     const roots={chat:'#BOT',role:'#ROLE',alias:'Q',routine:'&',prompt:'#P',tool:'#T',mcp:'#MCP',memory:'$studio:memory'};
     const sharedMemory=page.mode==='memory'&&page.target==='#BOT:SM';
     if(page.target===roots[page.mode]||sharedMemory){
       const item=name=>'/item-'+Array.from(name,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
       delete options.fixed;
-      options.list=()=>request(page,undefined,false,'/list');
-      options.read=name=>request(page,undefined,false,item(name));
-      options.save=(name,value)=>request(page,value,true,item(name));
+      options.operations.list=()=>request(page,undefined,false,'/list');
+      options.operations.edit=name=>request(page,undefined,false,item(name));
+      options.operations.save=(name,value)=>request(page,value,true,item(name));
       options.hierarchy=sharedMemory||!['chat','alias','memory'].includes(page.mode);
       options.maxName=256;
       options.validateName=name=>{
@@ -55,7 +55,7 @@ function open(page) {
         if(page.mode==='tool')return /^[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*$/.test(name);
         return /^[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*(?:\.[A-Za-z0-9_-]+)*$/.test(name);
       };
-      if(page.mode!=='alias')options.remove=name=>request(page,{},true,item(name)+'/delete');
+      if(page.mode!=='alias')options.operations.delete=name=>request(page,{},true,item(name)+'/delete');
       else options.modelChoices=(name,draft)=>{if(!/^[A-Za-z0-9_-]+$/.test(draft.provider??''))throw Error('Select a provider alias in the draft');return request(page,undefined,false,item(name)+'/models-'+draft.provider);};
       if(['routine','prompt'].includes(page.mode)){options.format=value=>value;options.parse=text=>text;}
       if(page.mode==='memory')options.parse=text=>JSON.parse(text);
@@ -100,9 +100,9 @@ function open(page) {
       bot.onchange=loadPrompts;
       picker.onchange=async()=>{picker.disabled=true;try{await request(page,picker.value,true,suffix());}
         catch(error){capture(error,'Studio');status.textContent=error.message;}finally{await loadPrompts();}};
-      const save=options.save, remove=options.remove;
-      options.save=async(...args)=>{await save(...args);await refreshBots();};
-      options.remove=async(...args)=>{await remove(...args);await refreshBots();};
+      const save=options.operations.save, remove=options.operations.delete;
+      options.operations.save=async(...args)=>{await save(...args);await refreshBots();};
+      options.operations.delete=async(...args)=>{await remove(...args);await refreshBots();};
       refreshBots();
     }
     mountDefinitionEditor(slots.get(page.body),options);

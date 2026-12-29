@@ -194,7 +194,58 @@ class DOMStructure {
       value() { return values.slice(); },
       setState(nextDisabled, nextReadOnly) { if (nextDisabled === disabled && nextReadOnly === readOnly) return; disabled = nextDisabled; readOnly = nextReadOnly; render(); } };
   }
-  collectionNavigator({ title, onSelect, onNew, onFolder } = {}) {
+  findReplace(trigger, {host, read, write, writable, onError,
+    search = (parts, query) => {
+      const matches = [];
+      let count = 0;
+      parts.forEach((value, index) => {
+        for (let at = value.indexOf(query); at !== -1; at = value.indexOf(query, at + query.length)) {
+          count++;
+          if (matches.length < 80) matches.push({index, start:at,
+            preview:value.slice(Math.max(0,at-35),Math.min(value.length,at+query.length+35))});
+        }
+      });
+      return {count, matches};
+    },
+    replace = (parts, query, replacement) => parts.map(value => value.split(query).join(replacement))
+  } = {}) {
+    let query, replacement, summary, matches, apply, replaceRow;
+    const run = fn => {try {fn();} catch (error) {summary.textContent=error.message;onError?.(error);}};
+    const evaluate = () => {
+      matches.replaceChildren();
+      const canWrite = !!write && writable();
+      replaceRow.hidden = !canWrite;apply.hidden = !canWrite;
+      apply.disabled = !canWrite || !query.value;
+      if (!query.value) {summary.textContent='';return;}
+      const found = search(read(), query.value);
+      summary.textContent = found.count + ' matches' + (found.count>found.matches.length?' (first '+found.matches.length+' shown)':'');
+      for(const row of found.matches){
+        const item=this.h('li',{text:row.preview,attrs:{title:'Item '+row.index+', offset '+row.start}});
+        matches.append(item);
+      }
+    };
+    return this.bindPopup(trigger,{host,title:'Find / Replace',onError,
+      onOpen:()=>run(evaluate),mount:content=>{
+        query=this.h('input',{className:'wg-input',attrs:{'aria-label':'Find text',placeholder:'Find text',maxlength:'512'}});
+        replacement=this.h('input',{className:'wg-input',attrs:{'aria-label':'Replacement text',placeholder:'Replacement text'}});
+        replaceRow=this.h('div',{className:'wg-field'},[replacement]);
+        apply=this.button('Replace all in draft',{className:'wg-button'});
+        summary=this.h('p',{attrs:{role:'status'}});
+        matches=this.h('ul',{className:'wg-find-results'});
+        query.oninput=()=>run(evaluate);
+        apply.onclick=()=>run(()=>{
+          if(!query.value||!write||!writable())return;
+          const before=read(), after=replace(before,query.value,replacement.value);
+          if(!Array.isArray(after)||after.length!==before.length||after.some(part=>typeof part!=='string'))
+            throw Error('Replacement must preserve the projected items');
+          if(after.some((part,index)=>part!==before[index]))write(after);
+          evaluate();
+        });
+        content.append(query,replaceRow,apply,summary,matches);
+      }});
+  }
+  collectionNavigator({ title, onSelect, onNew, onFolder,
+    search = (items, query) => items.filter(item => item.id.toLowerCase().includes(query.toLowerCase())) } = {}) {
     const d = this.document;
     const root = this.h('div', { className: 'wg-collection' });
     const tree = this.h('nav', { className: 'wg-collection-tree', attrs: { 'aria-label': title || 'Items' } });
@@ -202,8 +253,12 @@ class DOMStructure {
     const crumbs = this.h('nav', { className: 'wg-collection-crumbs', attrs: { 'aria-label': 'Location' } });
     const contents = this.h('div', { className: 'wg-collection-contents' });
     const content = this.h('div', { className: 'wg-collection-editor' });
+    const searchBox = this.h('input',{className:'wg-input',attrs:{'aria-label':'Search items',placeholder:'Search items',type:'search'}});
+    const treeItems = this.h('div',{className:'wg-collection-tree-items'});
+    tree.append(searchBox,treeItems);
     root.append(tree, right); right.append(crumbs, contents, content);
     let items = [], selected = null, folder = [], disabled = false;
+    searchBox.oninput = () => render();
     const expanded = new Set();
     const key = path => JSON.stringify(path);
     const isPrefix = (path, full) => path.every((part, i) => full[i] === part);
@@ -268,14 +323,21 @@ class DOMStructure {
       for (const item of leaves) host.append(button(itemLabel(item), () => chooseItem(item), 'item', item.id === selected));
     }
     function render() {
-      tree.replaceChildren(); crumbs.replaceChildren(); contents.replaceChildren();
-      if (onNew) tree.append(button('New definition', () => onNew(folder.slice())));
-      renderTree(tree, []);
+      treeItems.replaceChildren(); crumbs.replaceChildren(); contents.replaceChildren();
+      searchBox.disabled=disabled;
+      const query=searchBox.value.trim();
+      if (onNew) treeItems.append(button('New definition', () => onNew(folder.slice())));
+      if(query){
+        // A custom search can only select from this already admitted collection.
+        const matched = new Set(search(items.slice(),query).map(row=>row.id));
+        const found=items.filter(row=>matched.has(row.id));
+        for(const item of found)treeItems.append(button(item.id,()=>chooseItem(item),'item',item.id===selected));
+      }else renderTree(treeItems, []);
       crumbs.append(button(title || 'Items', () => chooseFolder([]), 'folder', !folder.length));
       for (let i = 0; i < folder.length; i++) crumbs.append(button(folder[i], () => chooseFolder(folder.slice(0, i + 1)), 'folder', i === folder.length - 1));
       const [folders, leaves] = children(folder);
       // A flat inventory already fits in the left pane; do not duplicate it.
-      if (items.some(item => item.path.length > 1)) {
+      if (!query && items.some(item => item.path.length > 1)) {
         for (const [label, path] of folders) contents.append(button(label, () => chooseFolder(path), 'folder'));
         for (const item of leaves) contents.append(button(itemLabel(item), () => chooseItem(item), 'item', item.id === selected));
       }

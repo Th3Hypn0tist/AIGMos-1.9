@@ -165,12 +165,14 @@ _SITE_PROJECTORS = br"""import { mountDefinitionEditor, commandArguments, bindDe
 import { createWebGUI } from '/lib/webgui/webgui.js';
 import { capture, requestJSON } from './diagnostics.js';
 
+const definitionItem=name=>'item-'+Array.from(name,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
+
 function mountScopedEditor(slot,request,mode,commandChoices=false){
   const title=mode==='tool'?'Tool Editor':'MCP Editor';
-  const options={title,list:()=>request(mode+'s'),
-    read:name=>request(mode+'-'+(mode==='tool'?name.replaceAll(':','.'):name)),
+  const options={title,operations:{
+    list:()=>request('list'),edit:name=>request(definitionItem(name)),
     save:(name,definition)=>request('save',{name,value:definition}),
-    remove:name=>request('delete',{name})};
+    delete:name=>request('delete',{name})}};
   if(mode==='mcp')options.discover=name=>request('mcp_discover',name);
   else {
     options.mapping=commandChoices?{...commandArguments,choices:()=>request('tool_commands')}:commandArguments;
@@ -295,13 +297,14 @@ function mountPromptEditor(slot,request){
     validateName:name=>writableRoots.some(root=>validLeaf(root,name))&&!/^#P:system(?::|$)/i.test(name)
       &&!(name.startsWith('$')&&['model','input'].includes(name.split(':').at(-1))),
     invalidName:'Use a text symbol in the selected writable collection (one name for a $ list).',
-    list:async()=>{const data=await request('prompts');active=data.active;collection=data.collection??'';
+    initial:()=>active,operations:{
+    list:async()=>{const data=await request('list');active=data.active;collection=data.collection??'';
       writeRoot=data.write_root;writableRoots=data.writable_roots;scope.value=collection;
       activeLabel.textContent='Active: '+(active||'none');
       return data.names.map(name=>({name,read_only:data.read_only.includes(name)}));},
-    initial:()=>active,read:(name,row)=>row?request('prompt_read-'+Array.from(name,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('')):'',
+    edit:(name,row)=>row?request(definitionItem(name)):'',
     save:(name,text)=>change('save',{name,value:text}),
-    remove:name=>change('delete',{name}),
+    delete:name=>change('delete',{name})},
     actions:[{label:'Bind to chat',run:name=>change('prompt_bind',name)},
              {label:'Unbind',global:true,run:()=>change('prompt_bind','')}]
   });
@@ -362,11 +365,11 @@ function mountRoutineEditor(slot,request,prefix){
   mountDefinitionEditor(slot,{
     title:'Routine Editor',maxName:129,newName:prefix,hierarchy:true,
     validateName:name=>!!prefix&&name.startsWith(prefix)&&/^&[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/.test(name),
-    array:true,routine:true,
-    list:()=>request('routines'),
-    read:(name,row)=>row?request('routine-'+row.key):{lines:[],calls:{}},
+    array:true,routine:true,operations:{
+    list:()=>request('list'),
+    edit:(name,row)=>row?request(definitionItem(name)):{lines:[],calls:{}},
     save:(name,text)=>request('save',{name,value:text}),
-    remove:name=>request('delete',{name})
+    delete:name=>request('delete',{name})}
   });
 }
 
@@ -535,19 +538,18 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
   }
   if((spec.kind==='symbolviewer'&&!spec.chat)||spec.kind==='symboleditor'){
     const viewer=spec.kind==='symbolviewer',root=spec.scope,array=spec.array;
-    const hex=name=>Array.from(name,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
     const options={title:viewer?'Symbol Viewer':'Symbol Editor',hierarchy:spec.hierarchy,
       readOnly:viewer,viewer,refreshMs:viewer?1000:0,maxName:512,array,arrayJSON:array,
       newName:()=>root?(array?root:root+':'):'',
       validateName:name=>!viewer&&(name===root||!array&&name.startsWith(root+':')),
-      list:()=>request('symbol_items'),
-      read:(name,row)=>row?request('symbol_read-'+hex(name)):array?[]:null,
+      operations:{list:()=>request('list'),
+      edit:(name,row)=>row?request(definitionItem(name)):array?[]:null},
       format:value=>viewer&&typeof value==='string'?value:JSON.stringify(value,null,2),
       parse:text=>JSON.parse(text)
     };
     if(!viewer){
-      options.save=(name,value,expected,present)=>request('save',{name,value,expected,present});
-      options.remove=(name,expected,present)=>request('delete',{name,expected,present});
+      options.operations.save=(name,value,expected,present)=>request('save',{name,value,expected,present});
+      options.operations.delete=(name,expected,present)=>request('delete',{name,expected,present});
     }
     mountDefinitionEditor(slot,options);return true;
   }

@@ -1,0 +1,32 @@
+{
+  "id": "AIGMOS19_NATIVE_EDITOR_OPERATIONS",
+  "version": "0.1.0",
+  "status": "unlocked",
+  "authority": "owner development decision 2026-12-29; not a locked CW contract",
+  "requirements": [
+    {
+      "id": "EDITOR-OPS-001",
+      "requirement": "Every ordinary editor composition uses the shared native operations: list, edit, save, delete, search and replace. A module may explicitly override operation callbacks in its selected composition. Do not retry native behavior after an override fails."
+    },
+    {
+      "id": "EDITOR-OPS-002",
+      "requirement": "The admitted caller/panel selects its module and validator; a request cannot select another authority or arbitrary CS. Module-specific actions use declared REST event/routine bindings. Generic defaults do not grant any additional capability."
+    },
+    {
+      "id": "EDITOR-OPS-003",
+      "requirement": "Use existing CS and STATE: list via ls, edit via cat/get, save and persisted replacement via set, delete via delete. Validation and normalization are separate from writes. No duplicate command, writer, or fallback route."
+    },
+    {
+      "id": "EDITOR-OPS-004",
+      "requirement": "Native WebGUI name search operates on already admitted inventory. Find and literal replace operate on selected draft text or array items, with no automatic persistence, no cross-scope search and no modification of read-only projections. Save validates through the ordinary selected module and STATE path."
+    },
+    {
+      "id": "EDITOR-OPS-005",
+      "requirement": "Use one selected editor operations composition with list/edit/save/delete and optional explicit searchItems/search/replace override callbacks. SITE selected collection transport uses list and item-<hex canonical name> reads, save/delete writes. Specialized actions such as publishing, binding, inference, and discovery are not synonyms for save."
+    }
+  ],
+  "open_reconciliation": [
+    "Declarative overrides for built-in editor operations remain to be connected to the existing installed REST event/routine action declarations; current shared editor supports explicit trusted composition callbacks and existing custom REST actions.",
+    "Owner local acceptance only; no autonomous testing."
+  ]
+}

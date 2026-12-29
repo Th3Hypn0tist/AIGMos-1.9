@@ -364,3 +364,6 @@
 .wg-array-flow .wg-array-row+.wg-array-row::before{content:"";position:absolute;top:-.8rem;left:1.55rem;height:.8rem;border-left:1px solid var(--border-color)}
 .wg-array-extra{grid-column:2/-1;min-width:0}.wg-flow-children{display:grid;gap:.35rem;padding:.45rem 0 .1rem .7rem;border-left:1px solid var(--border-color)}
 .wg-flow-node code{white-space:pre-wrap;overflow-wrap:anywhere}.wg-flow-call>summary{cursor:pointer;overflow-wrap:anywhere}
+
+.wg-collection-tree-items{display:grid;gap:var(--space-1);min-width:0}
+.wg-find-results{max-height:16rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding-inline-start:1.5rem}

@@ -123,9 +123,11 @@ function routineCall(line, documentValue){
 }
 
 export function mountDefinitionEditor(host, options) {
-  const fixed=options.fixed??null, dynamic=typeof options.list==='function';
+  const operations=options.operations;
+  const fixed=options.fixed??null, dynamic=typeof operations.list==='function';
   const controls=make('div'), status=make('p'), editor=control('textarea'), result=make('div');
-  const load=control('button','Load'), save=control('button','Save'), remove=control('button','Delete');
+  const load=control('button',options.viewer?'View':'Edit'), save=control('button','Save'), remove=control('button','Delete');
+  const find=control('button',options.viewer?'Find':'Find / Replace');
   const discover=control('button','Discover tools'), name=control('input');
   const chooseModel=control('button','Choose installed model');
   host.classList.add('wg-editor-panel');controls.className='wg-definition-controls';
@@ -150,7 +152,7 @@ export function mountDefinitionEditor(host, options) {
     return value;
   }
   const navigation=dynamic?createWebGUI({document,theme:null}).collectionNavigator({
-    title:options.title,
+    title:options.title,search:operations.searchItems,
     onSelect:id=>{if(clean()){name.value=id;run(open);}},
     onNew:options.readOnly?null:()=>{if(clean())reset();},
     onFolder:()=>{if(!clean())return false;reset();return true;}
@@ -171,16 +173,28 @@ export function mountDefinitionEditor(host, options) {
     body.append(array.root);
   }else if(details){details.append(make('summary','Definition JSON'),editor);body.append(details);}
   else body.append(editor);
-  controls.append(load);if(!options.readOnly)controls.append(save);
-  if(options.remove)controls.append(remove);
+  controls.append(load,find);if(!options.readOnly)controls.append(save);
+  if(operations.delete)controls.append(remove);
   if(options.discover)controls.append(discover);
   if(options.modelChoices)controls.append(chooseModel);
   const actions=(options.actions??[]).map(action=>[action,control('button',action.label)]);
   for(const [,button] of actions)controls.append(button);
   body.append(controls,status,result);
+  const writable=()=>loaded&&!busy&&!readOnly()&&(!dynamic||name.value===current);
+  createWebGUI({document,theme:null}).findReplace(find,{
+    host:body,search:operations.search,replace:operations.replace,
+    read:()=>array?array.value():[editor.value],writable,
+    write:parts=>{
+      if(!writable())throw Error('Selected draft is not writable');
+      if(array)array.set(parts);else editor.value=parts[0];
+      dirty=true;status.textContent='Unsaved';bindings?.load();state();
+    },
+    onError:error=>{capture(error,'Definition editor');status.textContent=error.message;}
+  });
   function state(){
     const same=!dynamic||name.value===current, mutable=loaded&&same&&!readOnly();
     load.disabled=busy||!!scope&&!scoped();save.disabled=busy||!mutable;
+    find.disabled=busy||!loaded;
     if(scope)scope.disabled=busy;
     remove.disabled=busy||!mutable||!exists();
     discover.disabled=busy||!loaded||dirty||!same||(dynamic&&!exists());
@@ -198,7 +212,7 @@ export function mountDefinitionEditor(host, options) {
   function clean(){return !dirty||confirm('Discard unsaved changes?');}
   async function inventory(){
     if(!dynamic)return;
-    let rows=await options.list();
+    let rows=await operations.list();
     if(scope){
       const previous=scoped();scopeRows=rows.items;
       scope.replaceChildren(new Option('Select entity',''),...rows.entities.map(row=>new Option(row.name,row.prefix)));
@@ -226,7 +240,7 @@ export function mountDefinitionEditor(host, options) {
     return value;
   }
   async function open(){
-    const id=checkedName(),value=await options.read(id,entries.get(id));
+    const id=checkedName(),value=await operations.edit(id,entries.get(id));
     current=id;if(dynamic){name.value=id;navigation.select(exists()?id:null);}
     original=value;
     if(options.routine){
@@ -245,7 +259,7 @@ export function mountDefinitionEditor(host, options) {
   }
   function reset(){
     current=null;loaded=false;dirty=false;original=null;routineSource=null;editor.value='';array?.set([]);name.value=scope?scoped():typeof options.newName==='function'?options.newName():options.newName??'';
-    navigation?.select(null);result.replaceChildren();bindings?.load();status.textContent='Name a definition, then Load';state();
+    navigation?.select(null);result.replaceChildren();bindings?.load();status.textContent='Name a definition, then Edit';state();
   }
   if(scope){
     scope.onchange=()=>{
@@ -257,16 +271,16 @@ export function mountDefinitionEditor(host, options) {
   name.oninput=state;
   load.onclick=()=>{if(clean())run(open);};
   save.onclick=()=>run(async()=>{
-    const value=parse();await options.save(current,value,original,exists());original=value;dirty=false;await inventory();
+    const value=parse();await operations.save(current,value,original,exists());original=value;dirty=false;await inventory();
     if(options.routine)await open();
     result.replaceChildren();status.textContent='Saved';
   });
-  if(options.remove)bindDefinitionRemoval(remove,body,{
+  if(operations.delete)bindDefinitionRemoval(remove,body,{
     describe:()=>({name:current,message:options.deleteMessage?.(current)??('Delete '+current+'?')}),
     remove:async selected=>{
       if(busy||selected!==current||!exists()||readOnly())throw Error('Refresh the selected definition');
       busy=true;state();
-      try{await options.remove(selected,original,true);reset();await inventory();status.textContent='Deleted';}
+      try{await operations.delete(selected,original,true);reset();await inventory();status.textContent='Deleted';}
       finally{busy=false;state();}
     },onError:error=>{capture(error,'Definition editor');status.textContent=error.message;}
   });

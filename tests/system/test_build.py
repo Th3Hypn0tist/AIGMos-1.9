@@ -3378,11 +3378,11 @@ def test_metamodule_chat_composition():
                 check(snapshot["projectors"]["/settings"]["settings"]["kind"] == "chat_settings",
                       "Settings page lost its selected projector")
                 memory = "/rest/panel/" + snapshot["projectors"]["/memory"]["shared_memory"]["route"] + "/"
-                check(json.loads(request(memory + "symbol_items")[1]) == ["#BOT:SM:note"],
+                check(json.loads(request(memory + "list")[1]) == ["#BOT:SM:note"],
                       "Viewer leaked sibling prefix or lost selected symbol")
-                item = "symbol_read-" + "#BOT:SM:note".encode("ascii").hex()
+                item = "item-" + "#BOT:SM:note".encode("ascii").hex()
                 check(json.loads(request(memory + item)[1]) == "shared", "Selected viewer read")
-                sibling = "symbol_read-" + "#BOT:SMother:note".encode("ascii").hex()
+                sibling = "item-" + "#BOT:SMother:note".encode("ascii").hex()
                 check(request(memory + sibling)[0] != 200, "Viewer read sibling prefix")
                 check(request(memory + item, "bad")[0] != 204, "Viewer write admitted")
                 def route(kind):
@@ -3408,25 +3408,26 @@ def test_metamodule_chat_composition():
                           "Popup trigger acquired execution or history authority")
                 check(request(export_route + "history", {})[0] != 204, "Export acquired write authority")
                 check(request(settings + "prompts")[0] != 200, "Run settings acquired prompt editor")
-                check(request(settings + "tools")[0] != 200, "Run settings acquired tool editor")
+                check(request(settings + "list")[0] != 200, "Run settings acquired definition inventory")
                 status, payload = request(routines + "save", {"name":"&MM.jeeves_chat.fixture.task", "value":"get $fixture"})
                 check(status == 204, "Native routine save: HTTP " + str(status) + " " + repr(payload))
-                status, payload = request(routines + "routines")
+                status, payload = request(routines + "list")
                 check(status == 200, "Native routine inventory: HTTP " + str(status) + " " + repr(payload))
+                check(request(routines + "routines")[0] != 200, "Retired routine inventory route admitted")
                 rows = [item for item in json.loads(payload) if item["name"] == "&MM.jeeves_chat.fixture.task"]
                 check(len(rows) == 1, "Saved native routine missing or duplicated")
-                status, payload = request(routines + "routine-" + rows[0]["key"])
+                status, payload = request(routines + "item-" + rows[0]["name"].encode("ascii").hex())
                 check(status == 200 and json.loads(payload) == {"lines":["get $fixture"],"calls":{}}, "Native routine read")
                 installed = [
-                    item for item in json.loads(request(routines + "routines")[1])
+                    item for item in json.loads(request(routines + "list")[1])
                     if item["name"] == "&MM.jeeves_chat.chat"]
                 check(len(installed) == 1 and not installed[0]["read_only"],
                       "Installed runner source not editable")
-                original_routine = json.loads(request(routines + "routine-" + installed[0]["key"])[1])["lines"]
+                original_routine = json.loads(request(routines + "item-" + installed[0]["name"].encode("ascii").hex())[1])["lines"]
                 edited = ["get $fixture", *original_routine]
                 check(request(routines + "save", {"name":installed[0]["name"], "value":"\n".join(edited)})[0] == 204,
                       "Installed routine save failed")
-                check(json.loads(request(routines + "routine-" + installed[0]["key"])[1])["lines"] == edited,
+                check(json.loads(request(routines + "item-" + installed[0]["name"].encode("ascii").hex())[1])["lines"] == edited,
                       "Installed routine edit not published")
                 check(request(routines + "save", {"name":installed[0]["name"], "value":"\n".join(original_routine)})[0] == 204,
                       "Restore installed fixture routine")
@@ -3434,12 +3435,12 @@ def test_metamodule_chat_composition():
                       "Foreign entity routine write admitted")
                 check(request(routines + "delete", {"name":installed[0]["name"]})[0] != 204,
                       "Installed runner source deleted")
-                check(request(routines + "routine-" + installed[0]["key"])[0] == 200,
+                check(request(routines + "item-" + installed[0]["name"].encode("ascii").hex())[0] == 200,
                       "Rejected delete lost installed routine")
                 check(request(routines + "delete", {"name":"&MM.jeeves_chat.fixture.task"})[0] == 204,
                       "Owned native routine delete")
                 check(not any(item["name"] == "&MM.jeeves_chat.fixture.task" for item in
-                              json.loads(request(routines + "routines")[1])), "Deleted routine still listed")
+                              json.loads(request(routines + "list")[1])), "Deleted routine still listed")
 
                 check(request("/rest/panel/999/send", "bad")[0] == 404, "Unknown panel admitted")
                 check(request(cs + "execute", "run set $fixture 42")[0] == 200, "CS command not dispatched")
@@ -3449,32 +3450,32 @@ def test_metamodule_chat_composition():
                       and not {"set", "delete", "qc", "run"}.intersection(json.loads(payload)),
                       "Tool handler command inventory did not honor effects")
                 check(request(mcp_route + "tool_commands")[0] != 200, "MCP acquired tool handler inventory")
-                status, payload = request(tools + "tool-example")
+                status, payload = request(tools + "item-" + "example".encode("ascii").hex())
                 check(status == 200 and json.loads(payload)["id"] == "jeeves_chat:example",
                       "Owned tool starter")
                 tool = json.loads(payload)
                 check(request(tools + "save", {"name":"example","value":tool})[0] == 204,
                       "Jeeves tool save")
-                check(request(tools + "tools")[0] == 200 and
-                      json.loads(request(tools + "tools")[1]) == ["example"], "Tool inventory")
+                check(request(tools + "list")[0] == 200 and
+                      json.loads(request(tools + "list")[1]) == ["example"], "Tool inventory")
                 bad = dict(tool, handler=dict(tool["handler"], ref="set"))
                 check(request(tools + "save", {"name":"example","value":bad})[0] != 204,
                       "Write handler admitted")
                 check(request(tools + "save", {"name":"system:unsafe","value":tool})[0] != 204,
                       "Cross-scope tool save")
-                check(json.loads(request(tools + "tool-example")[1]) == tool, "Rejected tool mutated definition")
+                check(json.loads(request(tools + "item-" + "example".encode("ascii").hex())[1]) == tool, "Rejected tool mutated definition")
                 nested = dict(tool, id="jeeves_chat:group:nested")
                 check(request(tools + "save", {"name":"group:nested","value":nested})[0] == 204,
                       "Nested tool save")
-                check(json.loads(request(tools + "tools")[1]) == ["example", "group:nested"],
+                check(json.loads(request(tools + "list")[1]) == ["example", "group:nested"],
                       "Canonical nested tool inventory")
-                check(json.loads(request(tools + "tool-group.nested")[1]) == nested,
+                check(json.loads(request(tools + "item-" + "group:nested".encode("ascii").hex())[1]) == nested,
                       "Nested tool read")
                 check(request(tools + "delete", {"name":"group:nested"})[0] == 204,
                       "Nested tool delete")
                 check(request(tools + "send", "bad")[0] != 204, "Tool projector acquired chat route")
                 check(request(tools + "delete", {"name":"example"})[0] == 204, "Owned tool delete")
-                check(request(tools + "tools")[1] == b"[]", "Tool not deleted")
+                check(request(tools + "list")[1] == b"[]", "Tool not deleted")
                 mcp = {"endpoint":"http://127.0.0.1:9999/mcp","tools":["read_file","missing"]}
                 check(request(mcp_route + "save", {"name":"fs","value":mcp})[0] == 204, "Owned MCP save")
                 check(request(mcp_route + "save", {"name":"fs","value":dict(mcp, endpoint="http://example.test:9999/mcp")})[0] != 204,
@@ -3484,7 +3485,7 @@ def test_metamodule_chat_composition():
                 found = json.loads(payload)
                 check(code == 200 and found["missing"] == ["missing"] and found["tools"][0]["name"] == "read_file",
                       "MCP discovery projection")
-                check(json.loads(request(mcp_route + "mcp-fs")[1]) == mcp, "Discovery modified selection")
+                check(json.loads(request(mcp_route + "item-" + "fs".encode("ascii").hex())[1]) == mcp, "Discovery modified selection")
                 check(request(mcp_route + "save", {"name":"example","value":tool})[0] != 204,
                       "MCP projector acquired tool mutation")
                 check(request(tools + "tool_save", {"name":"example","definition":tool})[0] != 204,
@@ -3498,7 +3499,7 @@ def test_metamodule_chat_composition():
                       "Owned prompt save")
                 check(request(prompts + "save", {"name":"fixture","value":"bad"})[0] != 204,
                       "Bare prompt alias accepted")
-                status, payload = request(prompts + "prompts")
+                status, payload = request(prompts + "list")
                 data = json.loads(payload)
                 check(status == 200 and data["write_root"] == "#P:bot:systemp"
                       and "#P:bot:systemp:fixture" in data["names"],
@@ -3507,16 +3508,16 @@ def test_metamodule_chat_composition():
                       "System prompt mutable")
                 check(request(prompts + "save", {"name":"#P:bot:systemp:group:nested","value":"NESTED"})[0] == 204,
                       "Nested prompt save")
-                status, payload = request(prompts + "prompts")
+                status, payload = request(prompts + "list")
                 check(status == 200 and "#P:bot:systemp:group:nested" in json.loads(payload)["names"], "Nested prompt inventory")
-                check(json.loads(request(prompts + "prompt_read-" + "#P:bot:systemp:group:nested".encode("ascii").hex())[1]) == "NESTED",
+                check(json.loads(request(prompts + "item-" + "#P:bot:systemp:group:nested".encode("ascii").hex())[1]) == "NESTED",
                       "Nested prompt read")
                 check(request(prompts + "prompt_bind", "#P:bot:systemp:group:nested")[0] == 204, "Nested prompt binding")
                 check(request(prompts + "delete", {"name":"#P:bot:systemp:group:nested"})[0] != 204, "Active prompt deleted")
                 check(request(prompts + "prompt_collection", "$custom_prompts")[0] == 204, "Custom flat prompt collection")
                 check(request(prompts + "save", {"name":"$custom_prompts:custom","value":"CUSTOM"})[0] == 204,
                       "Custom prompt save")
-                status, payload = request(prompts + "prompts")
+                status, payload = request(prompts + "list")
                 check(status == 200 and json.loads(payload)["write_root"] == "$custom_prompts",
                       "Selected custom write root not projected")
                 check(request(prompts + "save", {"name":"$unselected:custom","value":"bad"})[0] != 204,
@@ -3537,7 +3538,7 @@ def test_metamodule_chat_composition():
                 check(request(prompts + "prompt_collection", "")[0] == 204, "Restore default prompt list")
                 check(request(prompts + "prompt_bind", "#P:bot:systemp:fixture")[0] == 204, "Prompt binding")
                 check(request(prompts + "delete", {"name":"#P:bot:systemp:group:nested"})[0] == 204, "Nested prompt delete")
-                status, payload = request(prompts + "prompts")
+                status, payload = request(prompts + "list")
                 check(status == 200 and json.loads(payload)["active"] == "#P:bot:systemp:fixture", "Prompt inventory")
                 # Keep the selected fixture for the actual provider assertion.
                 status, payload = request(cs + "prompts")
