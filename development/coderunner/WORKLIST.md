@@ -1,3 +1,15 @@
+# 2026-12-29 — Implementation sequence, corrected P0 status
+
+Read [P0_IMPLEMENTATION_SEQUENCE_2026-12-29.md](P0_IMPLEMENTATION_SEQUENCE_2026-12-29.md) first for exact source evidence and staged owner changes. Baseline 5d120a76d981a5847661d0d70471e5c52f3d40a0. This supersedes older claims that reversible dotted key encoding and SQLite physical alias checks are missing; already implemented with source regression cases. Do NOT rewrite them. Static audit, no tests.
+
+- [x] Source-confirm existing MountRegistry inverse and entity key encoding, SQLite binding_keys collision checks, shared DWH/AC child construction, typed STATE tree; retain these mechanisms.
+- [ ] Phase 1 (startable now): close basic mount alternate & spelling (same physical key can bypass & writer/type), protect exact #MM operation publication, reconcile BOT qualified identity consumers and scoped navigation; preserve actual selected adapter/grant contracts.
+- [ ] Phase 2: one authoritative operation map, GET restricted EXP, POST existing event/runner/dispatch with trusted resource + input reservation and admitted operation snapshot; BOOT private local/auth guard wiring. Drop old native/override compiler/dispatch only in coherent cutover. TER event transfer, stop/flush/reload, nested once and cancellation drain all accounted for; cancel=True is not terminal Q completion.
+- [ ] Phase 3: typed INSTALL selected dependency closure through existing DAG/build validation and BOOT, generic HC.EXPOSE prerequisite start/control with full AC closure authorization, common stopped-port CS path, scoped SITE root, separate Studio/public exposure.
+- [ ] Phase 4: compose four initial packages symbol_editor, routine_editor, chat, studio, replace superseded handlers/seeds, Q owner profile and receipt projection, existing routine closure, no additional backend.
+- [ ] Phase 5: tracked manifest/regression fixture alignment and owner-run clean instance; back up actual changed complete package definitions. No autonomous testing.
+- [ ] Open authority decisions (not blockers to narrow phase 1): exact subtree BUSY overlap, trusted operation resource schema/map update and selected scope, explicit user module namespace/activation and shared service stop/restart; do not broaden active AC deletion. Do not report implementation or test readiness as complete.
+
 # 2026-12-29 — INSTALL and locked-source continuation
 
 Evidence: [INSTALL_DEPENDENCY_LOCKED_AUDIT_2026-12-29.md](INSTALL_DEPENDENCY_LOCKED_AUDIT_2026-12-29.md); audited baseline b113e23c2682d0f320985855b5bc319ea3010800. Static audit only.
