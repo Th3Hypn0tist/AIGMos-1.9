@@ -4028,6 +4028,24 @@ def test_metamodule_chat_composition():
             check(queued_a_started.is_set() and first.poll() is None,
                   "First queued Q turn did not reach active execution")
             second = boot.execute("q #BOT.jeeves_chat queued-b").require_success()
+            pin = boot.execute("get $jeeves_chat:model").require_success().value
+            invalid = dict(pin, digest="f" * 64)
+            boot.execute("set $invalid_model_fixture " + json.dumps(invalid)).require_success()
+            check(boot.execute("set $jeeves_chat:model " + json.dumps(invalid)).is_failure(),
+                  "Raw set bypassed selected BOT model pin")
+            check(boot.execute("cp $invalid_model_fixture $jeeves_chat:model").is_failure(),
+                  "Raw cp bypassed selected BOT model pin")
+            check(boot.execute("delete $jeeves_chat:model").is_failure(),
+                  "Model deletion silently reset selected pin")
+            check(boot.execute("get $jeeves_chat:model").require_success().value == pin,
+                  "Rejected model writes changed pin")
+            boot.execute("set $Q:alias:default:model null").require_success()
+            check(boot.execute("cp $invalid_model_fixture $Q:alias:default:model").is_failure(),
+                  "Raw cp bypassed alias model owner")
+            check(boot.execute("delete $Q:alias:default:model").is_failure(),
+                  "Alias model deletion bypassed explicit reset")
+            check(boot.execute("get $Q:alias:default:model").require_success().value is None,
+                  "Rejected alias write changed selection")
             boot.execute('set $jeeves_chat:model null').require_success()
             deadline = time.monotonic() + 8
             while time.monotonic() < deadline and (first.poll() is None or second.poll() is None):

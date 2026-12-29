@@ -768,18 +768,59 @@ def local_chat_store(q, state, selected, defaults, roles_selected=False):
         found, override = state.get_entry("$Q:alias:" + alias + ":model")
         return chat_model_profile(profiles.resolve(alias), override if found else None, q.locality)
 
+    def checked_selection(base, selection, *, chat=False):
+        if selection is None:
+            return None
+        checked = chat_model_profile(base, selection, q.locality)
+        provider = q.providers[checked["provider"]]
+        inventory = getattr(provider, "installed", None)
+        if (not callable(inventory) or (checked["model"], checked["digest"]) not in inventory()):
+            raise ValueError("Select an exact installed model and digest")
+        if chat:
+            if checked["view_thinking"] and not (checked["stream"] and checked["think"]):
+                raise ValueError("Thinking stream requires stream and think")
+            if not callable(getattr(provider, "stream_chat" if checked["stream"] else "chat", None)):
+                raise ValueError("Selected provider does not support requested streaming mode")
+        return {key: checked[key] for key in selection}
+
     def select_alias(alias, selection):
         from system.hc.cs.outcome import success
-        base = profiles.resolve(alias)
-        if selection is not None:
-            checked = chat_model_profile(base, selection, q.locality)
-            provider = q.providers[checked["provider"]]
-            inventory = getattr(provider, "installed", None)
-            if (not callable(inventory) or (checked["model"], checked["digest"]) not in inventory()):
-                raise ValueError("Select an exact installed model and digest")
-            selection = {key: checked[key] for key in selection}
-        state.set("$Q:alias:" + alias + ":model", selection)
+        state.set("$Q:alias:" + alias + ":model",
+                  checked_selection(profiles.resolve(alias), selection))
         return success()
+
+    def model_target(ref):
+        """Recognize only exact alias/selected BOT model selector addresses."""
+        from system.lib.contracts.symbol_syntax import bot_identity
+        if ref.startswith("$Q:alias:") and ref.endswith(":model") and ref.count(":") == 3:
+            alias = ref.split(":")[2]
+            profiles.resolve(alias)
+            return "alias", alias
+        if selected and ref.startswith("$") and ref.endswith(":model"):
+            identity = ref[1:-6]
+            if bot_identity(identity):
+                root = "#BOT." + identity
+                present, raw = state.get_entry(root)
+                if present:
+                    if (state.resource_identity(root, "storage")[0] != mount
+                            or type(raw) is not dict or raw.get("root") != root
+                            or raw.get("model_selection", ref) != ref):
+                        raise ValueError("Invalid selected BOT model owner")
+                    return "chat", raw["alias"]
+        return None
+
+    def publish_model(ref, selection):
+        target = model_target(ref)
+        if target is None:
+            return False
+        kind, alias = target
+        if kind == "alias":
+            select_alias(alias, selection)
+        else:
+            state.set(ref, checked_selection(alias_profile(alias), selection, chat=True))
+        return True
+
+    q.local_model_target, q.local_model_publication = model_target, publish_model
 
     q.alias_profile, q.alias_selection = alias_profile, select_alias
     q.local_tool_rows = lambda identity, grants: local_tool_rows(state, identity, grants)
@@ -864,6 +905,9 @@ def local_chat_store(q, state, selected, defaults, roles_selected=False):
         previous = rows.get(identity)
         rows[identity] = raw
         binding, row, _, _ = inspect(identity, raw, rows)
+        present, selection = state.get_entry(row["model_selection"])
+        if present:
+            checked_selection(alias_profile(row["alias"]), selection, chat=True)
         if row.get("routine") is not None and (previous is None or previous.get("routine") != row["routine"]):
             local_parent_routine(state, row)
         # A collection change cannot silently invalidate an active prompt.
@@ -899,7 +943,10 @@ def local_chat_store(q, state, selected, defaults, roles_selected=False):
             inspect(identity, rows[identity], rows, validate_history=False)
             return None
         rows[identity] = raw
-        inspect(identity, raw, rows)
+        _, row, _, _ = inspect(identity, raw, rows)
+        present, selection = state.get_entry(row["model_selection"])
+        if present:
+            checked_selection(alias_profile(row["alias"]), selection, chat=True)
         def apply():
             return publish(identity, raw)
         return apply
@@ -1636,7 +1683,25 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 except (ValueError, KeyError, TypeError):
                     errors.fail("Q_CONFIG", "Selected chat routine must end with its selected Q input", "Q")
 
+        def scoped_publication(ref, value):
+            if scope is not None and scope.publish(ref, value):
+                return True
+            if q is not None:
+                try:
+                    return q.local_model_publication(ref, value)
+                except (ValueError, KeyError, TypeError, OSError):
+                    errors.fail("Q_CONFIG", "Invalid model selection", "Q")
+            return False
+
         def before_delete(ref, context):
+            if q is not None and ref.startswith("$") and ref.endswith(":model"):
+                if scope is not None:
+                    scope._destination(ref)
+                try:
+                    if q.local_model_target(ref) is not None:
+                        errors.fail("Q_CONFIG", "Reset model selection explicitly with null", "Q", cs=context)
+                except (ValueError, KeyError, TypeError):
+                    errors.fail("Q_CONFIG", "Invalid model selection owner", "Q", cs=context)
             if not ref.startswith("&"):
                 return
             # A scoped BOT cannot obtain a routine deletion grant or inventory
@@ -1665,7 +1730,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
             validators["$studio"] = lambda ref, value, context: validate_draft(
                 errors, state, declared_site, ref, value, context)
         names = register(registry, errors, scope if scope is not None else state, ter, expose, expressions, validators=validators, writers=writers,
-                         scoped_publish=scope.publish if scope is not None else None,
+                         scoped_publish=scoped_publication,
                          before_delete=before_delete)
         register_expose(registry, errors, expose, execute)
         register_help(registry, errors)
@@ -1792,7 +1857,6 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
             elif kind == "rest":
                 result[name] = rest_binding(rows[name], port)
             elif rows[name].get("interactive") is True:
-                from system.cm.q.profiles import chat_model_profile
                 def inventory(provider_alias):
                     adapter = q.providers.get(provider_alias)
                     installed = getattr(adapter, "installed", None)
@@ -1814,15 +1878,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                     matches = [digest for model, digest in inventory(provider_alias) if model == value["model"]]
                     if len(matches) != 1:
                         raise ValueError("Select an exact installed model")
-                    base = q.alias_profile(row["alias"])
                     selection = dict(value, provider=provider_alias, digest=matches[0])
-                    checked = chat_model_profile(base, selection, q.locality)
-                    if checked["view_thinking"] and not (checked["stream"] and checked["think"]):
-                        raise ValueError("Thinking stream requires stream and think")
-                    adapter = q.providers[checked["provider"]]
-                    if not callable(getattr(adapter, "stream_chat" if checked["stream"] else "chat", None)):
-                        raise ValueError("Selected provider does not support requested streaming mode")
-                    selection = {key: checked[key] for key in selection}
                     return execute("set " + row["model_selection"] + " " +
                                    json.dumps(selection, ensure_ascii=True))
 
