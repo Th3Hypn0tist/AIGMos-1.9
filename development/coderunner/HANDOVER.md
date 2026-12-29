@@ -1,3 +1,7 @@
+## P0 — REST resource admission audit findings (2026-12-29)
+
+See `development/coderunner/REST_RESOURCE_ADMISSION_AUDIT.md`. Parser accepts approved dotted names; STATE # routing requires declared colon-boundary mounts. AC-free resource_identity exists; physical aliases and shared input slots require protection. TER contracts support lifecycle reservations; retain queued reservations on stop/reload. Next audit mount provisioning, target identity, composition wiring and complete regression inventory. Hierarchical conflict rule is proposed, not approved. Documentation only; no tests.
+
 ## P0 — resource BUSY lifecycle and operations address (owner approved 2026-12-29)
 
 Canonical operations map: `#MM.<instanceid>:operations` or `#MM.<iamid>.<instanceid>:operations`. IAM is process separation only. Same JSON for INSTALL registration and dispatch.

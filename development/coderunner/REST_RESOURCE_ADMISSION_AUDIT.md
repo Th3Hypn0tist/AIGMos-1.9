@@ -1,0 +1,28 @@
+# REST resource admission audit
+
+Evidence baseline: e9d1cb6bcb512fcf3cbb8b9e9d02c66574bd890d. Owner-approved operations addresses: #MM.<instanceid>:operations and #MM.<iamid>.<instanceid>:operations. IAM separates processes only.
+
+## Verified source findings
+
+- system/lib/contracts/symbol_syntax.py and system/hc/cs/parser.py: dots are valid within reference segments; colon separates hierarchy. No general parser change needed. Owner-specific is_hierarchical_name is stricter and must be checked at callers.
+- system/hc/state/engine.py: _route requires declared typed mounts for # addresses; resource_identity returns (mount identity, key), including without AC. Storage requires nonempty key; navigation may identify mount root.
+- system/lib/mount_registry.py: exact/colon-boundary longest matching, no dotted prefix inheritance. #MM does not cover #MM.jeeves:operations. Approved address needs a matching declared mount under current routing. Registry lifecycle and runtime INSTALL provisioning remain open; do not introduce implicit fallback.
+- system/cm/dwh/state.py: canonical_resource uses trusted declaration; optional DWH/AC composition cannot be a prerequisite for local BUSY.
+- system/library/adapters/sqlite.py: absolute path, kv table keyed by symbol; distinct mounts may alias same physical database/key. MEM instances own separate stores. Logical mount identity alone does not prove physical isolation. Verify composition rejects or identifies aliases; no adapter rewrite identified.
+- system/library/expose/rest.py: HTTP _busy ends before queued TER work completes. Shared POST input slot must also be protected when distinct targets share it.
+- system/hc/ter/engine.py: event snapshot includes actor and routine, not input. Existing event/runner queues, active jobs and PendingOutcome provide lifecycle points. A19-061–065 require volatile FIFO, reload snapshot preservation, per-runner serialization, cooperative stop, retained queue on stop and cleared queue on flush. Retain reservations for retained work; release discarded or truly terminal work, including failed admission. No new queue.
+- AIGMos.py expose_setup and system/boot.py: existing composition points for wiring; foundation_cp.py explicitly selects DWH with security. Exact callback wiring remains open.
+- GET uses restricted EXP, POST existing TER/dispatch. INSTALL currently has native/override operation shape; replace, not preserve. Existing dispatch map accepts single CS lines. HTTPServer is cooperative; this alone does not establish atomic admission across all bindings.
+
+## Proposed, not owner-approved
+
+Within one mount, equal resource keys or ancestor/descendant keys conflict at colon segment boundaries; siblings do not. Verify owner semantics, including tree operations, before implementing. Physical aliases and shared input slots must not bypass reservations.
+
+## Remaining implementation gates
+
+1. Audit Mount Registry → BOOT → INSTALL instance lifecycle and provisioning; preserve approved naming without inventing parallel routing.
+2. Verify trusted target identity derivation, physical alias policy, shared input slot protection, atomic reservation across bindings and all TER terminal paths.
+3. Complete regression dependency inventory. Known: tests/system/test_rest.py, test_build.py (METAMODULE.rest_bindings uses native/override), test_dwh.py; locate actual TER and EXP cases. Add owner-run conflict-before-write, retained stop/reload, flush, cancellation, deferred completion, failed admission, authorization and distinct resource cases.
+4. Implement shared operations map and BUSY lifecycle; remove superseded paths. No autonomous tests, legacy, fallback or new dependencies.
+
+Earlier 115–240 changed source line estimate is provisional and excludes mount lifecycle work. No source changes or tests in this audit.
