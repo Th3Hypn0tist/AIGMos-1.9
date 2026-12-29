@@ -3,6 +3,7 @@
 # target: MP
 """Selected get command. Trusted binding; UNLOCKED."""
 from system.hc.cs.outcome import success
+from system.hc.cs.parser import parse_arguments, is_symbol_reference
 
 
 def read_value(errors, state, address, expressions=None):
@@ -23,7 +24,41 @@ def read_value(errors, state, address, expressions=None):
     return value
 
 
-def bind(errors, state, one, expressions):
+def array_index(errors, address, token):
+    """One explicit zero-based selector, never part of a symbol address."""
+    if (not is_symbol_reference(address, "&") or type(token) is not str
+            or not 1 <= len(token) <= 10
+            or any(c not in "0123456789" for c in token)
+            or (len(token) > 1 and token[0] == "0")):
+        errors.fail("CS_ARGUMENT", "Invalid ordered array index", "CS.BASIC")
+    return int(token)
+
+
+def read_target(errors, raw):
+    try:
+        args = parse_arguments(raw, min_args=1, max_args=3)
+    except ValueError:
+        errors.fail("CS_ARGUMENT", "Invalid command arguments", "CS.BASIC")
+    if len(args) == 1 and args[0]:
+        return args[0], None
+    if len(args) == 3 and args[1] == "--index":
+        return args[0], array_index(errors, args[0], args[2])
+    errors.fail("CS_ARGUMENT", "Invalid command arguments", "CS.BASIC")
+
+
+def indexed_array(errors, state, address, index):
+    value = read_value(errors, state, address)
+    if type(value) is not list:
+        errors.fail("STATE_LIST", "Ordered list required", "CS.BASIC")
+    if not 0 <= index < len(value):
+        errors.fail("STATE_INDEX", "Ordered array index out of range", "CS.BASIC")
+    return value
+
+
+def bind(errors, state, expressions):
     def handle(raw, context):
-        return success(read_value(errors, state, one(raw), expressions))
+        address, index = read_target(errors, raw)
+        if index is None:
+            return success(read_value(errors, state, address, expressions))
+        return success(indexed_array(errors, state, address, index)[index])
     return handle

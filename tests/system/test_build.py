@@ -3029,9 +3029,11 @@ def test_metamodule_views():
             check(call("install all").require_success().value == result, "Batch reinstall differs")
             call("run.start batchprobe:main").require_success()
             call("event.emit batchprobe:go").require_success()
-            call('set &MM.batchprobe.main ["set $batchprobe:new true"]').require_success()
-            check(call('set &MM.batchprobe.main ["missing.command"]').is_failure(),
-                  "Invalid installed edit admitted")
+            call('set &MM.batchprobe.main --index 0 "set $batchprobe:new true"').require_success()
+            check(call('set &MM.batchprobe.main --index 0 "missing.command"').is_failure(),
+                  "Invalid indexed routine edit admitted")
+            check(call("delete &MM.batchprobe.main --index 0").is_failure(),
+                  "Installed runner admitted empty routine after index deletion")
             check(call("get &MM.batchprobe.main").require_success().value ==
                   ["set $batchprobe:new true"], "Rejected routine edit modified source")
             call("event.emit batchprobe:go").require_success()

@@ -56,17 +56,17 @@ def register(registry, errors, state, ter, expose, expressions=None, *, validato
         return parts[0]
 
     registry.register_source("/system/library/commands/get.py",
-                             bind_get(errors, state, one, expressions), effect="read")
+                             bind_get(errors, state, expressions), effect="read")
     registry.register_source("/system/library/commands/set.py",
                              bind_set(errors, state, fail, publish), effect="write")
     registry.register_source("/system/library/commands/add.py",
                              bind_add(errors, state, fail, publish), effect="write")
     registry.register_source("/system/library/commands/delete.py",
-                             bind_delete(state, one, before_delete), effect="write")
+                             bind_delete(errors, state, publish, before_delete), effect="write")
     registry.register_source("/system/library/commands/ls.py",
                              bind_ls(errors, state, expose, ter), effect="read")
     registry.register_source("/system/library/commands/cat.py",
-                             bind_cat(errors, state, one, expressions, ter), effect="read")
+                             bind_cat(errors, state, expressions, ter), effect="read")
     registry.register_source("/system/library/commands/cp.py",
                              bind_cp(errors, state, fail, publish, expressions), effect="write")
     registry.register_source("/system/library/commands/state/eq.py",

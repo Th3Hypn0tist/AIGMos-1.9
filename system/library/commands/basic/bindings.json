@@ -11,7 +11,7 @@
         },
         {
           "name": "value",
-          "type_ref": "literal string"
+          "type_ref": "literal string, or --json <JSON> for typed & array append"
         }
       ],
       "outputs": [],
@@ -26,6 +26,10 @@
         {
           "name": "address",
           "type_ref": "CS symbol reference"
+        },
+        {
+          "name": "index",
+          "type_ref": "optional --index <canonical zero-based decimal>, only exact & array symbols"
         }
       ],
       "outputs": [],
@@ -54,6 +58,10 @@
         {
           "name": "address",
           "type_ref": "CS symbol reference"
+        },
+        {
+          "name": "index",
+          "type_ref": "optional --index <canonical zero-based decimal>, only exact & array symbols"
         }
       ],
       "outputs": [
@@ -156,7 +164,7 @@
         },
         {
           "name": "value",
-          "type_ref": "JSON value or legacy literal assignment operand"
+          "type_ref": "JSON value or existing literal assignment operand; --index <zero-based decimal> <JSON> replaces an existing & array element"
         }
       ],
       "outputs": [],
@@ -226,6 +234,10 @@
         {
           "name": "address",
           "type_ref": "CS symbol reference"
+        },
+        {
+          "name": "index",
+          "type_ref": "optional --index <canonical zero-based decimal>, only exact & array symbols"
         }
       ],
       "outputs": [

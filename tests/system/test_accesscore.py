@@ -690,6 +690,27 @@ def test_ordered_list_authorization():
         assert state.get_entry("&jobs") == (True, ["updated"])
         assert b.execute("delete &jobs", "session-u").is_failure()
         assert state.get_entry("&jobs") == (True, ["updated"])
+        assert b.execute("get &jobs --index 0", "session-v").is_failure()
+        assert b.execute("delete &jobs --index 0", "session-v").is_failure()
+        policy = ac.snapshot()
+        policy["resources"]["$MEM:&jobs"] = {"read": {"user": ["u"]}}
+        ac.replace_policy(policy)
+        assert b.execute("get &jobs --index 0", "session-u").value == "updated"
+        assert b.execute('set &jobs --index 0 "denied"', "session-u").is_failure()
+        assert b.execute("delete &jobs --index 0", "session-u").is_failure()
+        policy["resources"]["$MEM:&jobs"] = {"write": {"user": ["u"]}}
+        ac.replace_policy(policy)
+        assert b.execute('set &jobs --index 0 "denied"', "session-u").is_failure()
+        assert b.execute("delete &jobs --index 0", "session-u").is_failure()
+        assert state.get_entry("&jobs") == (True, ["updated"])
+        policy["resources"]["$MEM:&jobs"] = {
+            "read": {"user": ["u"]}, "write": {"user": ["u"]}}
+        ac.replace_policy(policy)
+        assert not b.execute('set &jobs --index 0 "allowed"', "session-u").is_failure()
+        assert not b.execute("delete &jobs --index 0", "session-u").is_failure()
+        assert state.get_entry("&jobs") == (True, [])
+        # Ordinary active-AC storage deletion remains prohibited.
+        assert b.execute("delete &jobs", "session-u").is_failure()
     finally:
         mounts.close()
 

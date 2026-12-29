@@ -5,7 +5,7 @@
 import json
 from system.hc.cs.parser import is_symbol_reference
 from system.hc.cs.outcome import success
-from system.library.commands.get import read_value
+from system.library.commands.get import read_value, array_index, indexed_array
 
 
 def bind(errors, state, fail, publish=None):
@@ -16,6 +16,18 @@ def bind(errors, state, fail, publish=None):
         if len(parts) != 2:
             fail()
         address, raw_value = parts
+        if raw_value.split(None, 1)[0] == "--index":
+            selected = raw_value.split(None, 2)
+            if len(selected) != 3:
+                fail()
+            index = array_index(errors, address, selected[1])
+            try:
+                replacement = json.loads(selected[2])
+            except ValueError:
+                fail()
+            current = indexed_array(errors, state, address, index)
+            publish(address, current[:index] + [replacement] + current[index + 1:], context)
+            return success()
         if raw_value == "=" or raw_value.startswith("= "):
             if not is_symbol_reference(address, "$#"):
                 fail()

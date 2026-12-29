@@ -454,6 +454,29 @@ def test_ordered_list_storage():
                           "Non-array list value accepted")
                     check(boot.execute("get &jobs").value == expected,
                           "Invalid update changed list")
+                call = boot.execute
+                check(call("get &jobs --index 1").require_success().payload_present
+                      and call("get &jobs --index 1").value is None, "Null array entry lost")
+                check(call("cat &jobs --index 2").value is False, "Indexed cat differs from get")
+                check(call("get &jobs --index 3").value == 0, "Zero array entry lost")
+                call('set &jobs:0 ["separate symbol"]').require_success()
+                call('set &jobs --index 0 {"message":"typed value"}').require_success()
+                call("add &jobs --json [1,2]").require_success()
+                call("add &jobs --json false").require_success()
+                call("delete &jobs --index 1").require_success()
+                expected = [{"message": "typed value"}, False, 0, [1, 2], False]
+                check(call("get &jobs").value == expected, "Native index compaction or typed append")
+                check(call("get &jobs:0").value == ["separate symbol"], "Index aliases another symbol")
+                for command in ("get &jobs --index -1", "get &jobs --index 01",
+                                "get &jobs --index 5", "set &jobs --index 5 1",
+                                "delete &jobs --index 5", "set &jobs --index 0 not-json",
+                                "delete &missing --index 0", "get $jobs --index 0",
+                                "add $jobs --json 1"):
+                    check(call(command).is_failure(), "Invalid ordered-array operation admitted: " + command)
+                    check(call("get &jobs").value == expected, "Rejected index operation mutated array")
+                call("set &single [null]").require_success()
+                call("delete &single --index 0").require_success()
+                check(call("get &single").value == [], "Element deletion removed array symbol")
             finally:
                 boot.close()
             boot = fixture(root, backend, explicit=True)
