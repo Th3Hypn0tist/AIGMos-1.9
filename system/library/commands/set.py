@@ -27,7 +27,7 @@ def bind(errors, state, fail, publish=None):
                 if not is_symbol_reference(text, "$#"):
                     fail()
                 present, value = state.get_entry(text)
-                if not present or value is None:
+                if not present:
                     errors.fail("STATE_MISSING", "Assignment source unavailable", "CS.BASIC")
             else:
                 value = text

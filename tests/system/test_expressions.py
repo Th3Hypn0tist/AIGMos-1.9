@@ -90,6 +90,14 @@ def test_results():
             assert not result.is_failure() and result.payload_present
             assert type(result.value) is type(expected) and result.value == expected
         assert hits == ["nested", "value"] * 6
+        # Exact present-null assignment is not a missing source.
+        boot.execute("set $source null").require_success()
+        boot.execute("set $copied = $source").require_success()
+        result = boot.execute("get $copied")
+        assert result.payload_present and result.value is None
+        result = boot.execute("set $copied = $missing")
+        assert result.is_failure() and result.error.record["code"] == "STATE_MISSING"
+        assert boot.execute("get $copied").value is None
     finally:
         boot.close()
 
