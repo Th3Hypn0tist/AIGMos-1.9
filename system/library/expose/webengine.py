@@ -8,9 +8,9 @@ optionally a detached published SITE snapshot; no request-time CS, DWH/STATE,
 Python execution, credential handling or filesystem routing. Protected panel
 actions must use a separate selected authenticated ingress.
 """
-import errno
 import ipaddress
 import json
+import os
 from http.server import BaseHTTPRequestHandler
 from system.lib.public_http_cp import PublicHTTPBinding, PublicHTTPServer
 from pathlib import Path
@@ -1104,9 +1104,10 @@ class WebEngineBinding(PublicHTTPBinding):
         try:
             server = PublicHTTPServer((self._bind, self._port), _Handler)
         except OSError as error:
-            code = errno.errorcode.get(error.errno, "UNKNOWN")
+            detail = (f" (errno {error.errno}: {os.strerror(error.errno)})"
+                      if type(error.errno) is int else "")
             self._errors.fail("WEBENGINE_BIND",
-                              f"WebEngine HTTP bind failed at {self._bind}:{self._port} ({code})",
+                              f"WebEngine HTTP bind failed at {self._bind}:{self._port}" + detail,
                               "EXPOSE")
         server.assets = assets
         self._start_public(server, "webengine")

@@ -2250,10 +2250,17 @@ def test_local_expose():
             boot.execute("expose.stop >webengine").require_success()
             boot.execute("expose.start >static").require_success()
             check(request("/") == (200, b"static"), "Port not released")
+            with socket.socket() as probe:
+                try:
+                    probe.bind(("127.0.0.1", port))
+                except OSError as error:
+                    expected_errno = f"errno {error.errno}: {os.strerror(error.errno)}"
+                else:
+                    raise AssertionError("Occupied endpoint accepted second bind")
             rejected = boot.execute("expose.start >webengine")
             check(rejected.is_failure() and rejected.error.record["code"] == "WEBENGINE_BIND"
                   and "127.0.0.1:" + str(port) in rejected.error.record["message"]
-                  and "EADDRINUSE" in rejected.error.record["message"],
+                  and expected_errno in rejected.error.record["message"],
                   "WebEngine bind diagnostic lost endpoint or OS error")
             check(status()[">static"] == "RUNNING", "Failed WebEngine bind disturbed static owner")
         finally:
