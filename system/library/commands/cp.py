@@ -1,12 +1,13 @@
 # deps: ["HC.CS"]
 # libs: []
 # target: MP
-"""Canonical copy of a JSON STATE value between explicitly authorized symbols."""
+"""Copy a typed selected symbol result through the existing publication owner."""
 from system.hc.cs.parser import parse_arguments
 from system.hc.cs.outcome import success
+from system.library.commands.get import read_value
 
 
-def bind(errors, state, fail, publish=None):
+def bind(errors, state, fail, publish=None, expressions=None):
     if publish is None:
         publish = lambda address, value, context: state.set(address, value)
     def handle(raw, context):
@@ -14,9 +15,7 @@ def bind(errors, state, fail, publish=None):
             source, target = parse_arguments(raw, exact=2)
         except ValueError:
             fail()
-        present, value = state.get_entry(source)
-        if not present:
-            errors.fail("STATE_MISSING", "State entry does not exist", "CS.BASIC")
+        value = read_value(errors, state, source, expressions)
         publish(target, value, context)
         return success()
     return handle

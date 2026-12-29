@@ -5,6 +5,7 @@
 import json
 from system.hc.cs.parser import is_symbol_reference
 from system.hc.cs.outcome import success
+from system.library.commands.get import read_value
 
 
 def bind(errors, state, fail, publish=None):
@@ -26,9 +27,7 @@ def bind(errors, state, fail, publish=None):
             elif is_symbol_reference(text):
                 if not is_symbol_reference(text, "$#"):
                     fail()
-                present, value = state.get_entry(text)
-                if not present:
-                    errors.fail("STATE_MISSING", "Assignment source unavailable", "CS.BASIC")
+                value = read_value(errors, state, text)
             else:
                 value = text
         else:

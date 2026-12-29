@@ -896,6 +896,11 @@ class BotCommandScope:
                 self._actor.reset(token)
         return admitted
 
+    def authorize_expression(self, authorize, action, resource):
+        # Both get and result publication select EXP through this owner.
+        # Private BOT ingress has no admitted nested-execution capability.
+        return self._actor.get() is None and authorize(action, resource) is True
+
     def _address(self, address):
         if self._actor.get() is not None:
             if address == "#":
@@ -1553,8 +1558,10 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 finally:
                     adapter.close()
             definition_lookup = lookup
+            exp_authorize = (authorize if scope is None else
+                             lambda action, resource: scope.authorize_expression(authorize, action, resource))
             expressions = Expressions(config["exp"], {"lib": lambda path: definition_lookup},
-                                      execute, authorize, lambda address: address, errors)
+                                      execute, exp_authorize, lambda address: address, errors)
         def selected_parents(ref):
             if scope is not None:
                 for identity in local_bot_identities(state):

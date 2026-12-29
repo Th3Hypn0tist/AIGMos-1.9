@@ -178,8 +178,37 @@ def test_local_bot_tool_selection():
         else:
             raise AssertionError("Invalid local tool scope accepted")
 
+def test_local_bot_expression_admission():
+    from AIGMos import BotCommandScope
+    root = "#BOT.coder"
+    class State:
+        def get_entry(self, address):
+            assert address == root
+            return True, {"root": root}
+        def resource_identity(self, address, profile):
+            assert address == root and profile == "storage"
+            return "#BOT", ".coder"
+    scope = BotCommandScope(State(), None)
+    calls = []
+
+    def authorize(action, resource):
+        calls.append((action, resource))
+        return True
+
+    def execute(line):
+        return scope.authorize_expression(authorize, "read", "?value")
+
+    assert scope.authorize_expression(authorize, "read", "?value") is True
+    admitted = scope.capture("coder", execute)
+    assert admitted("get ?value") is False
+    assert admitted("cp ?value #BOT.coder:data") is False
+    assert calls == [("read", "?value")]
+    assert scope.authorize_expression(authorize, "read", "?value") is True
+
+
 CHAT_CASES = (("CHAT.turns", test_chat_turns),
               ("CHAT.failures", test_chat_failures),
               ("CHAT.history_validation", test_chat_history_validation),
               ("CHAT.bot_history_binding", test_bot_history_binding),
-              ("CHAT.local_bot_tool_selection", test_local_bot_tool_selection))
+              ("CHAT.local_bot_tool_selection", test_local_bot_tool_selection),
+              ("CHAT.local_bot_expression_admission", test_local_bot_expression_admission))

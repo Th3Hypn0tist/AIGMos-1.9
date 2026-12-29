@@ -20,7 +20,8 @@ def fixture(selected=True, ac=False, definitions=None, exp_config=None):
                        "unknown": "unknown", "empty": "empty",
                        "bad": [], "nested_write": "nested_write",
                        "unclassified": "unclassified", "direct": "direct",
-                       "multiline": "get $value\nset $value 9"}
+                       "multiline": "get $value\nset $value 9",
+                       "publish": "cp ?value $result"}
     config = {"state": {"bindings": {"$MEM": {"adapter": "mem", "config": {}}},
                         "backend": "mem"},
               "event": {"capacity": 4}, "runner": {"capacity": 4}}
@@ -35,10 +36,11 @@ def fixture(selected=True, ac=False, definitions=None, exp_config=None):
     def access_setup(root, components, state, errors):
         state.set("$value", False)
         policy = {"commands": {name: {"execute": {"all": True}}
-                   for name in ("get", "set", "empty", "direct", "nested_write")},
+                   for name in ("get", "set", "cp", "empty", "direct", "nested_write")},
                   "resources": {name: {"read": {"all": True}}
-                   for name in ("?value", "?nested", "?write", "?direct", "?nested_write", "$value")}}
+                   for name in ("?value", "?nested", "?write", "?direct", "?nested_write", "?publish", "$value", "$result")}}
         policy["resources"]["$value"]["write"] = {"all": True}
+        policy["resources"]["$result"]["write"] = {"all": True}
         engine = AccessCore("local", policy,
             lambda token: ("u", ()) if token == "valid" else None,
             lambda resource: (resource,), lambda *args: "allow")
@@ -102,6 +104,47 @@ def test_results():
         boot.close()
 
 
+def test_publication():
+    boot, _, _ = fixture()
+    try:
+        for encoded, expected in (("false", False), ("0", 0), ("null", None),
+                                  ('"ERROR"', "ERROR"), ("[]", []), ("{}", {})):
+            boot.execute("set $value " + encoded).require_success()
+            boot.execute("cp ?nested $result").require_success()
+            result = boot.execute("get $result")
+            assert result.payload_present and type(result.value) is type(expected)
+            assert result.value == expected
+        for expression, code in (("?missing", "EXP_MISSING"),
+                                 ("?empty", "EXP_RESULT"),
+                                 ("?write", "CS_EFFECT"),
+                                 ("?cycle", "EXP_RECURSION")):
+            result = boot.execute("cp " + expression + " $result")
+            assert result.is_failure() and result.error.record["code"] == code
+            assert boot.execute("get $result").value == {}
+        assert boot.execute("get ?publish").error.record["code"] == "CS_EFFECT"
+        assert boot.execute("get $result").value == {}
+    finally:
+        boot.close()
+
+    boot, hits, authority = fixture(ac=True)
+    try:
+        boot.execute("cp ?value $result", "valid").require_success()
+        assert boot.execute("get $result", "valid").value is False
+        policy = authority[0].snapshot()
+        policy["resources"]["$result"].pop("write")
+        authority[0].replace_policy(policy)
+        boot.execute("set $value 7", "valid").require_success()
+        assert boot.execute("cp ?value $result", "valid").error.record["code"] == "AC_DENIED"
+        assert boot.execute("get $result", "valid").value is False
+        policy["resources"].pop("?value")
+        authority[0].replace_policy(policy)
+        before = list(hits)
+        assert boot.execute("cp ?value $result", "valid").error.record["code"] == "AC_DENIED"
+        assert hits == before
+    finally:
+        boot.close()
+
+
 def test_failures():
     boot, hits, _ = fixture()
     try:
@@ -159,6 +202,8 @@ def test_unselected():
     boot, _, _ = fixture(selected=False)
     try:
         assert boot.execute("get ?value").is_failure()
+        assert boot.execute("cp ?value $result").is_failure()
+        assert boot.execute("get $result").is_failure()
         boot.execute("set $value 0").require_success()
         assert boot.execute("get $value").value == 0
     finally:
@@ -176,6 +221,7 @@ def test_config():
             raise AssertionError("Invalid selected EXP configuration accepted")
 
 
-EXP_CASES = (("EXP.results", test_results), ("EXP.failures", test_failures),
+EXP_CASES = (("EXP.results", test_results), ("EXP.publication", test_publication),
+             ("EXP.failures", test_failures),
              ("EXP.effects", test_effects), ("EXP.access", test_access),
              ("EXP.unselected", test_unselected), ("EXP.config", test_config))

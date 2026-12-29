@@ -68,7 +68,7 @@ def register(registry, errors, state, ter, expose, expressions=None, *, validato
     registry.register_source("/system/library/commands/cat.py",
                              bind_cat(errors, state, one, expressions, ter), effect="read")
     registry.register_source("/system/library/commands/cp.py",
-                             bind_cp(errors, state, fail, publish), effect="write")
+                             bind_cp(errors, state, fail, publish, expressions), effect="write")
     registry.register_source("/system/library/commands/state/eq.py",
                              bind_state_eq(state, fail), effect="compute")
     if ter is not None:

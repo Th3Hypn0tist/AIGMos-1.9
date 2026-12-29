@@ -207,7 +207,7 @@
       "inputs": [
         {
           "name": "source",
-          "type_ref": "CS symbol reference"
+          "type_ref": "Exact CS STATE symbol or selected EXP ? reference"
         },
         {
           "name": "target",
