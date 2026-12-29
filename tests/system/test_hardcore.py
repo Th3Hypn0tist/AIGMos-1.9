@@ -74,6 +74,43 @@ def test_state_routes():
         mounts.close()
 
 
+def test_state_basic_symbol_aliases():
+    with tempfile.TemporaryDirectory() as root:
+        for path in (None, os.path.join(root, "basic.db")):
+            _, mounts, state = fixture(path)
+            try:
+                state.set("&routine", ["record original"])
+                state.set("$scalar", 42)
+                state.set("$MEM:plain", "relative")
+                check(state.resource_identity("&routine", "storage") == ("$MEM", "&routine"),
+                      "Basic routine identity changed")
+                alias = "$MEM:&routine"
+                for operation in (lambda: state.get_entry(alias),
+                                  lambda: state.set(alias, {"bypass": True}),
+                                  lambda: state.delete(alias),
+                                  lambda: state.list_entries(alias),
+                                  lambda: state.resource_identity(alias, "storage"),
+                                  lambda: state.resource_identity(alias, "navigation")):
+                    rejects(operation, "STATE_ADDRESS")
+                rejects(lambda: state.set("&routine", 1), "STATE_LIST")
+                rejects(lambda: state.get_entry("$MEM:$scalar"), "STATE_ADDRESS")
+                check(state.get_entry("&routine") == (True, ["record original"]),
+                      "Alternate address changed routine")
+                check(state.get_entry("$scalar") == (True, 42), "Scalar lost")
+                check(state.get_entry("$MEM:plain") == (True, "relative"),
+                      "Explicit ordinary mount entry lost")
+                check(state.list_entries("$MEM") == ["plain"], "Physical keys exposed")
+                check(state.list_entries("&") == ["routine"], "Routine root hidden")
+                check(state.list_entries("$") == ["MEM", "scalar"], "Scalar root hidden")
+                check(state.list_references("$MEM") == ["$MEM:plain"],
+                      "Alternate reference exposed")
+                check(state.list_references("&") == ["&routine"], "Routine reference lost")
+                check(state.list_references("$") == ["$MEM:plain", "$scalar"],
+                      "Scalar reference lost or duplicated")
+            finally:
+                mounts.close()
+
+
 def test_state_sqlite():
     with tempfile.TemporaryDirectory() as root:
         path = os.path.join(root, "basic.db")
@@ -543,6 +580,7 @@ def test_state_typed_navigation():
 
 STATE_CASES = (
     ("HC.STATE.routes", test_state_routes),
+    ("HC.STATE.basic_symbol_aliases", test_state_basic_symbol_aliases),
     ("HC.STATE.entity_namespaces", test_state_entity_namespaces),
     ("HC.STATE.symbol_structure", test_state_symbol_structure),
     ("HC.STATE.typed_navigation", test_state_typed_navigation),

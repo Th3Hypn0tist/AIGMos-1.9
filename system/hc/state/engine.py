@@ -50,7 +50,12 @@ class State:
             self._address(address)
         selected = self._mounts.match_address(address)
         if selected is not None or address.startswith("#"):
-            return self._mounts.resolve_typed(address, profile)
+            identity, adapter, key = self._mounts.resolve_typed(address, profile)
+            # Full basic-symbol keys belong exclusively to their logical
+            # roots. A mount-relative spelling must not bypass that owner.
+            if identity == self._basic and key.startswith(("$", "&")):
+                self._fail("STATE_ADDRESS", "Reserved basic symbol key")
+            return identity, adapter, key
         # Unmounted dollar symbols and ordered lists use the explicitly bound basic store.
         # An unbound declaration or a failed adapter never reaches this branch.
         identity, adapter, _ = self._mounts.resolve_typed(self._basic, profile)
@@ -167,6 +172,8 @@ class State:
                 return self._visible_children(address, children)
         identity, adapter, key = self._route(address, "navigation")
         result = self._entries(adapter, key)
+        if address == identity == self._basic:
+            result = [item for item in result if not item.startswith(("$", "&"))]
         if address == identity and self._mounts.is_entity_namespace(identity):
             # Decode physical root entries; dotted instances are exposed
             # through the bare # root instead of as fictitious colon children.
@@ -256,21 +263,21 @@ class State:
                     self._fail("MOUNT_INTERFACE", "Typed navigation requires storage enumeration")
                 continue
             for key in self._call(adapter.list_symbols):
-                candidates = [self._mounts.address_for_key(mount, key)]
-                if basic and key.startswith(("$", "&")):
-                    candidates.append(key)
-                for ref in candidates:
-                    if ref is None or not ref.startswith(prefix):
-                        continue
-                    if subtree and prefix != "#" and ref != prefix and not ref.startswith(prefix + ":"):
-                        continue
-                    try:
-                        self._address(ref)
-                    except Error:
-                        continue
-                    selected = self._mounts.match_address(ref)
-                    if selected == mount or (basic and selected is None and ref == key):
-                        refs.add(ref)
+                # The basic store mixes full unmounted symbols and
+                # explicit mount-relative keys; each has exactly one inverse.
+                implicit = basic and key.startswith(("$", "&"))
+                ref = key if implicit else self._mounts.address_for_key(mount, key)
+                if ref is None or not ref.startswith(prefix):
+                    continue
+                if subtree and prefix != "#" and ref != prefix and not ref.startswith(prefix + ":"):
+                    continue
+                try:
+                    self._address(ref)
+                except Error:
+                    continue
+                selected = self._mounts.match_address(ref)
+                if (implicit and selected is None) or (not implicit and selected == mount):
+                    refs.add(ref)
         return sorted(refs)
 
     def replace_tree(self, address, entries, authorize=None):
