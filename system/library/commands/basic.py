@@ -64,7 +64,7 @@ def register(registry, errors, state, ter, expose, expressions=None, *, validato
     registry.register_source("/system/library/commands/delete.py",
                              bind_delete(state, one, before_delete), effect="write")
     registry.register_source("/system/library/commands/ls.py",
-                             bind_ls(errors, state, expose, one, ter), effect="read")
+                             bind_ls(errors, state, expose, ter), effect="read")
     registry.register_source("/system/library/commands/cat.py",
                              bind_cat(errors, state, one, expressions, ter), effect="read")
     registry.register_source("/system/library/commands/cp.py",

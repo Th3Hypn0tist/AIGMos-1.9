@@ -113,6 +113,11 @@ def test_exact_admission():
         # Logical navigation includes separately mounted, exactly declared
         # children, but not undeclared entries or unbound mounts.
         assert boot.execute("ls " + index).value == ["0001", "0002", "private"]
+        assert boot.execute("ls " + index + " --typed").value == [
+            {"name": "0001", "leaf": True, "branch": False},
+            {"name": "0002", "leaf": True, "branch": False},
+            {"name": "private", "leaf": None, "branch": None},
+        ]
         assert boot.execute("ls " + index + ":private").value == []
         private_key = (index + ":private", "")
         private_row = rows.pop(private_key)
@@ -138,6 +143,9 @@ def test_ac_intersection():
         assert boot.execute("get " + index + ":0001", "valid").value is False
         assert boot.execute("get " + index + ":0002", "valid").is_failure()
         assert boot.execute("ls " + index, "valid").value == ["0001"]
+        assert boot.execute("ls " + index + " --typed", "valid").value == [
+            {"name": "0001", "leaf": True, "branch": False}
+        ]
         # A grant cannot create a path or override a declared read-only resource.
         assert boot.execute("get " + index + ":unknown", "valid").is_failure()
         assert boot.execute("get " + index + ":private:secret", "valid").is_failure()
@@ -166,6 +174,9 @@ def test_provider_failure():
         assert all(("read", "0001") not in instance.calls for instance in instances)
         rows[key] = ("#IDX:0001", ("navigation",), ("read",))
         assert boot.execute("get #PSQL:index:chats:0001").error.record["code"] == "DWH_DENIED"
+        assert boot.execute("ls #PSQL:index:chats --typed").value[0] == {
+            "name": "0001", "leaf": None, "branch": None
+        }
     finally:
         boot.close()
 

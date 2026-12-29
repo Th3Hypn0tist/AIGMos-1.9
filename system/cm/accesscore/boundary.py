@@ -471,15 +471,29 @@ class _GuardedState:
         # Active delete authorization semantics remain unresolved.
         self._boundary._errors.fail("AC_DENIED", "Access denied", "AC")
 
-    def list_entries(self, address):
-        bare = address in ("$", "#", "&")
-        if not bare:
+    def _navigation_root(self, address):
+        if address not in ("$", "#", "&"):
             self._require("read", address, "navigation")
         elif not self._boundary._active or self._boundary._activation_failed:
             self._boundary._errors.fail("AC_DENIED", "Access denied", "AC")
+
+    def list_entries(self, address):
+        self._navigation_root(address)
         result = self._state.list_entries(address)
         return [item for item in result
                 if self._allowed("read", child_reference(address, item), "navigation")]
+
+    def list_nodes(self, address):
+        self._navigation_root(address)
+        visible = []
+        for row in self._state.list_nodes(address):
+            ref = child_reference(address, row["name"])
+            if not self._allowed("read", ref, "navigation"):
+                continue
+            leaf = row["leaf"] if self._allowed("read", ref, "storage") else None
+            visible.append({"name": row["name"], "leaf": leaf,
+                            "branch": row["branch"] if leaf is not None else None})
+        return visible
 
     def list_references(self, prefix):
         if prefix not in ("$", "#", "&"):

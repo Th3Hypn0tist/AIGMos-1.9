@@ -72,13 +72,13 @@
       "inputs": [
         {
           "name": "address",
-          "type_ref": "Optional symbol, root or prefix*"
+          "type_ref": "Optional symbol, root or prefix*; structured symbol accepts --typed"
         }
       ],
       "outputs": [
         {
           "name": "entries",
-          "type_ref": "list of child names or Expose inventory rows"
+          "type_ref": "list of child names, typed {name, leaf, branch} rows (boolean or null flags), or Expose inventory rows"
         }
       ],
       "result_contract": "CS internal Outcome / CSo; no new result envelope",

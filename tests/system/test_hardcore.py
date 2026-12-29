@@ -462,10 +462,35 @@ def test_sqlite_mount_aliases():
         attempt(path, os.path.join(root, "other.db"), False)
 
 
+def test_state_typed_navigation():
+    _, mounts, state = fixture()
+    try:
+        state.set("#KE:index:null", None)
+        state.set("#KE:index:empty", {})
+        state.set("#KE:index:mixed", [])
+        state.set("#KE:index:mixed:child", 1)
+        state.set("#KE:index:branch:leaf", False)
+        check(state.list_nodes("#KE:index") == [
+            {"name": "branch", "leaf": False, "branch": True},
+            {"name": "empty", "leaf": True, "branch": False},
+            {"name": "mixed", "leaf": True, "branch": True},
+            {"name": "null", "leaf": True, "branch": False},
+        ], "Structured navigation inferred shape from stored values")
+        check(state.list_entries("#KE") == ["index"], "Virtual parent missing")
+        check(state.list_nodes("#KE") == [
+            {"name": "index", "leaf": False, "branch": True}
+        ], "Virtual parent type")
+        rejects(lambda: state.get_entry("#KE"), "MOUNT_UNKNOWN")
+        rejects(lambda: state.list_nodes("#UNBOUND"), "MOUNT_UNKNOWN")
+    finally:
+        mounts.close()
+
+
 STATE_CASES = (
     ("HC.STATE.routes", test_state_routes),
     ("HC.STATE.entity_namespaces", test_state_entity_namespaces),
     ("HC.STATE.symbol_structure", test_state_symbol_structure),
+    ("HC.STATE.typed_navigation", test_state_typed_navigation),
     ("HC.STATE.atomic_tree", test_atomic_tree),
     ("HC.STATE.sqlite", test_state_sqlite),
     ("HC.STATE.sqlite_mount_aliases", test_sqlite_mount_aliases),

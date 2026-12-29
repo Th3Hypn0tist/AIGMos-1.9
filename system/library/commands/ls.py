@@ -3,6 +3,7 @@
 # target: MP
 """Selected ls command. Trusted binding; UNLOCKED."""
 from system.hc.cs.outcome import success
+from system.hc.cs.parser import parse_arguments
 
 
 ROOT_HELP = ("$  key-value state", "#  structured address / namespace",
@@ -10,11 +11,22 @@ ROOT_HELP = ("$  key-value state", "#  structured address / namespace",
              "!  triggers runtime", "@  events runtime", "|  layout runtime", ">  expose runtime")
 
 
-def bind(errors, state, expose, one, ter):
+def bind(errors, state, expose, ter):
     def handle(raw, context):
         if not raw.strip():
             return success(list(ROOT_HELP))
-        address = one(raw)
+        try:
+            arguments = parse_arguments(raw, min_args=1, max_args=2)
+        except ValueError:
+            errors.fail("CS_ARGUMENT", "Invalid command arguments", "CS.BASIC")
+        if not arguments[0]:
+            errors.fail("CS_ARGUMENT", "Invalid command arguments", "CS.BASIC")
+        address = arguments[0]
+        if len(arguments) == 2:
+            if (arguments[1] != "--typed" or not address.startswith("#")
+                    or "*" in address):
+                errors.fail("CS_ARGUMENT", "Invalid typed navigation arguments", "CS.BASIC")
+            return success(state.list_nodes(address))
         if address[0] in "!@%":
             if len(address) != 1 or ter is None:
                 errors.fail("CS_ARGUMENT", "Runtime target not listable", "CS.BASIC")

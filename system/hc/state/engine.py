@@ -155,6 +155,16 @@ class State:
                              if key.startswith(address) and len(key) > 1
                              and self._mounts.match_address(key) is None)
             return self._visible_children(address, names)
+        # An undeclared structured ancestor may be a virtual navigation
+        # branch of selected mounts. Never treat a declared unbound mount
+        # as virtual, and never permit storage through this branch.
+        self._address(address)
+        if address.startswith("#") and self._mounts.match_address(address) is None:
+            prefix = address + ":"
+            children = {mount[len(prefix):].split(":", 1)[0]
+                        for mount in self._mounts.names() if mount.startswith(prefix)}
+            if children:
+                return self._visible_children(address, children)
         identity, adapter, key = self._route(address, "navigation")
         result = self._entries(adapter, key)
         if address == identity and self._mounts.is_entity_namespace(identity):
@@ -170,6 +180,35 @@ class State:
         children = {mount[len(prefix):].split(":", 1)[0]
                     for mount in self._mounts.names() if mount.startswith(prefix)}
         return self._visible_children(address, set(result) | children)
+
+    def list_nodes(self, address):
+        """Typed immediate structured children, composed from existing navigation.
+
+        A leaf is an exact stored entry, even when its value is null or an
+        empty container. A branch is an addressable namespace/directory;
+        both flags can be true. Never infer shape from stored value types.
+        This is trusted STATE metadata; protected facades must filter it.
+        """
+        if type(address) is not str or not address.startswith("#"):
+            self._fail("STATE_ADDRESS", "Structured navigation required")
+        names = self.list_entries(address)
+        refs = set(self._references(address, subtree=True))
+        prefix = address if address == "#" else address + ":"
+        branches = set()
+        for ref in refs.union(self._mounts.names()):
+            if ref.startswith(prefix):
+                head, sep, _ = ref[len(prefix):].partition(":")
+                if sep:
+                    branches.add(head)
+        result = []
+        for name in names:
+            ref = child_reference(address, name)
+            leaf = ref in refs
+            # A listed non-leaf is a branch (including an empty LIB directory).
+            # A leaf may also have logical descendants or mounted children.
+            result.append({"name": name, "leaf": leaf,
+                           "branch": not leaf or name in branches})
+        return result
 
     def project_read_allowed(self, root, address, command):
         """Trusted ToolDispatch gate: no nested mount or alternate route."""
@@ -188,20 +227,33 @@ class State:
 
     def list_references(self, prefix):
         """Exact address prefix, not a physical store wildcard."""
+        return self._references(prefix)
+
+    def _references(self, prefix, subtree=False):
+        """One inverse projection; typed trees use exact colon boundaries."""
         if prefix not in ("$", "#", "&"):
             self._address(prefix)
         elif prefix == "#" and not self._structured:
             self._fail("STATE_STRUCTURE", "Structured facility not selected")
         refs = set()
+        selected_root = self._mounts.match_address(prefix) if subtree else None
         for mount in self._mounts.names():
             if "navigation" not in self._mounts.interfaces(mount):
                 continue
             basic = mount == self._basic
-            if not basic and not (mount.startswith(prefix) or prefix.startswith(mount)):
+            if subtree:
+                if not (mount.startswith("#") if prefix == "#" else
+                        mount == selected_root or mount.startswith(prefix + ":")):
+                    continue
+            elif not basic and not (mount.startswith(prefix) or prefix.startswith(mount)):
                 continue
             adapter = self._mounts.resolve(mount)
-            # Only adapters with the existing explicit enumeration operation.
-            if not callable(getattr(adapter, "list_symbols", None)):
+            # Typed navigation needs exact inventory, not guesses based on
+            # a missing storage profile or an unsupported enumeration method.
+            if ((subtree and "storage" not in self._mounts.interfaces(mount))
+                    or not callable(getattr(adapter, "list_symbols", None))):
+                if subtree:
+                    self._fail("MOUNT_INTERFACE", "Typed navigation requires storage enumeration")
                 continue
             for key in self._call(adapter.list_symbols):
                 candidates = [self._mounts.address_for_key(mount, key)]
@@ -209,6 +261,8 @@ class State:
                     candidates.append(key)
                 for ref in candidates:
                     if ref is None or not ref.startswith(prefix):
+                        continue
+                    if subtree and prefix != "#" and ref != prefix and not ref.startswith(prefix + ":"):
                         continue
                     try:
                         self._address(ref)

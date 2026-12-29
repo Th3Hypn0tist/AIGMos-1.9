@@ -79,22 +79,37 @@ class DWHState:
         self._resolve(address, "storage", "delete")
         self._state.delete(address)
 
-    def list_entries(self, address):
-        bare = address in ("$", "#", "&")
-        if not bare:
+    def _navigation_root(self, address):
+        if address not in ("$", "#", "&"):
             self._resolve(address, "navigation", "read")
+
+    def _read_admitted(self, address, profile):
+        try:
+            self._resolve(address, profile, "read")
+        except Error:
+            return False
+        return True
+
+    def list_entries(self, address):
+        self._navigation_root(address)
         entries = self._state.list_entries(address)
         if not address.startswith("#"):
             return entries
+        return [child for child in entries
+                if self._read_admitted(child_reference(address, child), "navigation")]
+
+    def list_nodes(self, address):
+        self._navigation_root(address)
         visible = []
-        for child in entries:
-            # Resolve each child through the real longest-match route.
-            # An unbound or incompatible child cannot inherit admission.
-            try:
-                self._resolve(child_reference(address, child), "navigation", "read")
-            except Error:
+        for row in self._state.list_nodes(address):
+            ref = child_reference(address, row["name"])
+            if not self._read_admitted(ref, "navigation"):
                 continue
-            visible.append(child)
+            # Navigation alone does not grant exact storage presence.
+            # Both flags must be unknown: branch=False would imply a leaf.
+            leaf = row["leaf"] if self._read_admitted(ref, "storage") else None
+            visible.append({"name": row["name"], "leaf": leaf,
+                            "branch": row["branch"] if leaf is not None else None})
         return visible
 
     def list_references(self, prefix):
