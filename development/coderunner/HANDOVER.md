@@ -1,3 +1,7 @@
+# Latest owner decisions — 2026-12-30
+
+Read [INSTANCE_SELF_REST_COMPOSITION_2026-12-30.md](INSTANCE_SELF_REST_COMPOSITION_2026-12-30.md) first for the instance-owned #SELF STATE, #REST instance registration, empty bindings, generic .tmpl sender/action/data protocol, editor composition and cross-instance write lock requirements. Supersedes conflicting development plans; locked contract reconciliation and implementation audit pending. No tests executed.
+
 # Current priority — 2026-12-29 session consolidation
 
 Read [SESSION_HANDOVER_2026-12-29.md](SESSION_HANDOVER_2026-12-29.md) first. It supersedes conflicting historical development instructions, not locked contracts. MCB-009 mandatory routine composition and all remaining gates are included there. Detailed evidence: REST_RESOURCE_ADMISSION_AUDIT.md.
