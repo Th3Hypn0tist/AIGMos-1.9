@@ -24,7 +24,9 @@ def bind(errors, state, draft_type, resolve_template, root_seed, editor_seed):
             elif path in templates:
                 source = templates[path]
                 saved = True
-            elif not templates and path == "index.tmpl":
+            elif path == "index.tmpl":
+                # Explicit new root draft; independent installed SITE roots
+                # do not constitute a published top-level index.
                 source = root_seed
                 saved = False
             else:

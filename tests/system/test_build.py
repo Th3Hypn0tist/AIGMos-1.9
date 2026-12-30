@@ -3405,9 +3405,20 @@ def test_metamodule_views():
             title, specs, _ = parse_layout(resolve_template(templates, "combined/view.tmpl"))
             check(title == "Combined" and len(specs) == 4, "Component view composition")
             check("undeclared" not in records and "bad_cycle" not in records, "Rejected plan persisted")
-            check(call("site.open index.tmpl").require_success().value["editor"]["raw"] ==
+            opened = call("site.open index.tmpl").require_success().value
+            check(opened["editor"]["raw"] ==
                   resolve_template(installed_views(records, "layout_editor"), "layout_editor/view.tmpl"),
                   "Installed layout host not selected")
+            check(not opened["saved"] and "routine_editor/index.tmpl" in opened["templates"]
+                  and "prompt_editor/index.tmpl" in opened["templates"]
+                  and "index.tmpl" not in opened["templates"]
+                  and call("get #SITE:index.tmpl").is_failure(),
+                  "Installed SITE roots blocked or implicitly published root draft")
+            check(call("site.open missing.tmpl").is_failure(),
+                  "Missing non-root source admitted")
+            selected = call("site.open routine_editor/index.tmpl").require_success().value
+            check(selected["saved"] and selected["draft"]["raw"] ==
+                  templates["routine_editor/index.tmpl"], "Installed SITE source not selected")
             check(call("get &combined:save").is_failure(), "View-only install admitted a routine")
             from system.view.engine import ViewEngine, PanelRegistry
             from system.view.layout_edit import LayoutDraft
