@@ -357,8 +357,11 @@ def test_symbol_dispatch():
             check(boot.execute("dispatch $selection #MAP:actions").require_success().value == 9,
                   "Routine dispatch not executed")
             boot.execute('set $selection "UNMATCHED"').require_success()
-            check(boot.execute("dispatch $selection #MAP:actions").is_failure(), "Unmatched selection admitted")
+            check(not boot.execute("dispatch $selection #MAP:actions").require_success().payload_present,
+                  "Unmatched selection must be a successful NO-OP")
             check(boot.execute("get $value").value == 9, "Unmatched selection changed state")
+            check(boot.execute("dispatch $selection #MAP:missing").is_failure(),
+                  "Missing mapping admitted")
             check(boot._cs.execute_restricted("dispatch $selection #MAP:actions").is_failure(),
                   "Restricted CS admitted dispatch")
         finally:

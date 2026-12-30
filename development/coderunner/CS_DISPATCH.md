@@ -22,8 +22,8 @@ Resolve the selection and mapping at execution time using existing STATE mechani
 
 The mapping is ordinary symbolic data, editable through the generic Symbol Editor. JIT resolution applies on every invocation. A button, sensor, QC result or routine can supply the selection. No polling, persistent state, new port/node type, adapter, runner, dependency, special editor or parallel mechanism.
 
-Existing authorization and command validation remain in force. The selection is data, never executable text; the admitted mapping supplies the command. Do not bypass existing authority boundaries. Exact matching is the proposed default; missing/malformed mapping and unmatched-value error semantics should follow existing CS conventions. No implicit fallback. Confirm command name availability and existing registration conventions before implementation.
+Existing authorization and command validation remain in force. The selection is data, never executable text; the admitted mapping supplies the command. Do not bypass existing authority boundaries. Exact string matching: an absent key is a successful NO-OP without a payload or Runner invocation. A missing/malformed input or mapping remains an argument error. No implicit fallback. Confirm command name availability and existing registration conventions before implementation.
 
 Example composition: QC produces a classification value, then dispatch selects an admitted command or routine. Skills routing is one possible use, not a separate mechanism.
 
-Status: documentation only; implementation and local manual acceptance pending. No autonomous tests.
+Status: implemented using existing TER run_once for matched keys (owner-approved for monitoring); local manual acceptance pending. No autonomous tests.
