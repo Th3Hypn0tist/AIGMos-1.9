@@ -2205,7 +2205,7 @@ def setup_local_chat(root, module, model, *, port=None, context=8192, max_tokens
     finally:
         for path in staged.values():
             path.unlink(missing_ok=True)
-    print("Selected " + name + " → " + entry["site"] + " at http://127.0.0.1:" + str(entry["port"]))
+    return entry
 
 
 def editable_local_q_owner(root):
@@ -2355,12 +2355,14 @@ def main(argv=None):
             return 0
         if args.setup_chat is not None:
             try:
-                setup_local_chat(root, *args.setup_chat, port=args.chat_port,
-                                 context=8192 if args.chat_context is None else args.chat_context,
-                                 max_tokens=4096 if args.chat_max_tokens is None else args.chat_max_tokens)
+                entry = setup_local_chat(root, *args.setup_chat, port=args.chat_port,
+                                         context=8192 if args.chat_context is None else args.chat_context,
+                                         max_tokens=4096 if args.chat_max_tokens is None else args.chat_max_tokens)
             except (OSError, ValueError, TypeError, KeyError) as error:
                 print("ERROR: Chat setup: " + str(error), file=sys.stderr)
                 return 1
+            print("Selected >" + args.setup_chat[0] + " → " + entry["site"] +
+                  " at http://" + entry["bind_ip"] + ":" + str(entry["port"]))
             print("Local chat configured. Start ordinary AIGMos, install the package, then open /expose.")
             return 0
         interactive = sys.stdin.isatty() and sys.stdout.isatty()
