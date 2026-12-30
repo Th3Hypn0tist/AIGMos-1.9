@@ -1809,9 +1809,10 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 return LocalRESTBinding(from_cs("$", restricted, errors), port)
             bindings = None
             reads = None
+            targets = {}
 
             def mapping_factory():
-                nonlocal bindings, reads
+                nonlocal bindings, reads, targets
                 targets = {}
                 if "rest_modules" in row:
                     if rest_binding_selection is None:
@@ -1854,8 +1855,21 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 site, specs = selected_site(restricted, target)
                 # The actual selected binding snapshot is the action authority.
                 # A template cannot grant an event or select raw CS.
+                def symbol_admitted(scope, read, save, delete):
+                    # Only the selected installed expression and exact scoped
+                    # native mutations may supply a definition editor. The
+                    # template is not an independent authorization source.
+                    from system.hc.cs.parser import is_symbol_reference
+                    if (not is_symbol_reference(scope, "$#&") or len(scope) > 256
+                            or definition_lookup("REST:" + read[len("/rest/"):].replace("/", ":"))
+                                 != "ls " + scope + " --snapshot"):
+                        return False
+                    if save is None and delete is None:
+                        return True
+                    return (targets.get(save) == {"scope": scope, "delete": False}
+                            and targets.get(delete) == {"scope": scope, "delete": True})
                 projectors = project_rest_panels(specs, lambda path: path in reads,
-                                                lambda path: path in bindings)
+                                                lambda path: path in bindings, symbol_admitted)
                 return public_assets(SOURCE_ROOT, site=site, projectors=projectors)
 
             return LocalRESTBinding(None, port, assets if "site" in row else None,

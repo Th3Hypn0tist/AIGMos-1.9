@@ -473,8 +473,40 @@ function mountRestList(slot,spec){
   }
   refresh.onclick=load;load();
 }
+function mountSymbolProjection(slot,spec,request){
+  const viewer=spec.kind==='symbolviewer',root=spec.scope,array=spec.array;
+  const namespace=['#','$','&'].includes(root),mapped=typeof spec.read==='string';
+  const options={title:viewer?'Symbol Viewer':'Symbol Editor',hierarchy:spec.hierarchy,
+    readOnly:viewer,viewer,refreshMs:1000,maxName:mapped?256:512,array,arrayJSON:array,
+    admissionOnly:mapped&&!viewer,
+    newName:()=>root?(namespace?root:array?(mapped?root+'.':root):root+':'):'',
+    validateName:name=>!viewer&&(mapped?
+      /^[$#&][A-Za-z0-9_.]+(?::[A-Za-z0-9_.]+)*$/.test(name)&&
+      (name===root||name.startsWith(root+(array?'.':':'))):
+      namespace?name.length>1&&name.startsWith(root):name===root||!array&&name.startsWith(root+':')),
+    operations:{list:mapped?async()=>{
+      const rows=await requestJSON(spec.read);
+      if(!Array.isArray(rows)||rows.some(row=>typeof row?.target!=='string'||typeof row.present!=='boolean'||!Object.hasOwn(row,'expected')))
+        throw Error('Invalid symbol snapshot projection');
+      return rows.filter(row=>row.present).map(row=>({name:row.target,expected:row.expected}));
+    }:()=>request('list'),
+      edit:(name,row)=>row?(mapped?row.expected:request(definitionItem(name))):array?[]:null},
+    format:value=>viewer&&typeof value==='string'?value:JSON.stringify(value,null,2),
+    parse:text=>JSON.parse(text)
+  };
+  if(!viewer){
+    const post=(path,value)=>requestJSON(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)});
+    options.operations.save=mapped?(target,value,expected,present)=>post(spec.save,{target,value,expected,present}):
+      (name,value,expected,present)=>request('save',{name,value,expected,present});
+    options.operations.delete=mapped?(target,expected,present)=>post(spec.delete,{target,expected,present}):
+      (name,expected,present)=>request('delete',{name,expected,present});
+  }
+  mountDefinitionEditor(slot,options);return true;
+}
 export function mountSiteProjector(slot, spec, resolveProjector) {
   if(spec.kind==='rest_list'){mountRestList(slot,spec);return true;}
+  if((spec.kind==='symbolviewer'||spec.kind==='symboleditor')&&typeof spec.read==='string')
+    return mountSymbolProjection(slot,spec,null);
   const selected=new URLSearchParams(location.hash.slice(1)).get('chat');
   const route=spec.instance_selection&&selected&&/^[A-Za-z0-9_-]{1,64}$/.test(selected)?spec.route+'.'+selected:spec.route;
   const request=(operation,value)=>siteRequest(route,operation,value);
@@ -537,25 +569,8 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
   if(spec.kind==='tool_editor'||spec.kind==='mcp_editor'){
     mountScopedEditor(slot,request,spec.kind.split('_')[0],spec.command_choices);return true;
   }
-  if((spec.kind==='symbolviewer'&&!spec.chat)||spec.kind==='symboleditor'){
-    const viewer=spec.kind==='symbolviewer',root=spec.scope,array=spec.array;
-    const namespace=['#','
-    const options={title:viewer?'Symbol Viewer':'Symbol Editor',hierarchy:spec.hierarchy,
-      readOnly:viewer,viewer,refreshMs:viewer?1000:0,maxName:512,array,arrayJSON:array,
-      newName:()=>root?(namespace||array?root:root+':'):'',
-      validateName:name=>!viewer&&(namespace?name.length>1&&name.startsWith(root):
-        name===root||!array&&name.startsWith(root+':')),
-      operations:{list:()=>request('list'),
-      edit:(name,row)=>row?request(definitionItem(name)):array?[]:null},
-      format:value=>viewer&&typeof value==='string'?value:JSON.stringify(value,null,2),
-      parse:text=>JSON.parse(text)
-    };
-    if(!viewer){
-      options.operations.save=(name,value,expected,present)=>request('save',{name,value,expected,present});
-      options.operations.delete=(name,expected,present)=>request('delete',{name,expected,present});
-    }
-    mountDefinitionEditor(slot,options);return true;
-  }
+  if((spec.kind==='symbolviewer'&&!spec.chat)||spec.kind==='symboleditor')
+    return mountSymbolProjection(slot,spec,request);
   if(spec.kind==='symbolviewer'){
     const view=document.createElement('div');slot.classList.add('wg-symbolviewer');view.className='wg-conversation-log';view.setAttribute('role','log');slot.append(view);
     const history=document.createElement('div'),pending=document.createElement('div'),debug=document.createElement('div'),answer=document.createElement('div');
@@ -947,8 +962,8 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
 """
 
 
-def project_rest_panels(specs, read_admitted, action_admitted):
-    """Project declarative REST list panels, with no business operations.
+def project_rest_panels(specs, read_admitted, action_admitted, symbol_admitted=None):
+    """Project declarative REST panels, with no business operations.
  
     The caller supplies admission from the selected EXP and event bindings.
     This is SITE geometry/binding projection, not REST dispatch.
@@ -959,579 +974,20 @@ def project_rest_panels(specs, read_admitted, action_admitted):
     for page, panels in specs.items():
         projectors[page] = {}
         for kind, panel, attrs in panels:
-            if kind != "rest_list":
-                raise ValueError("Unselected canonical REST panel: " + kind)
-            actions = {key[7:]: value for key, value in attrs.items() if key.startswith("action.")}
-            if (set(attrs) - {"read", "key", "columns"} - {"action." + label for label in actions}
-                    or not {"read", "key", "columns"}.issubset(attrs)
-                    or not field.fullmatch(attrs["key"]) or not read_admitted(attrs["read"])
-                    or len(actions) > 8
-                    or any(not 1 <= len(label) <= 32 or not action_admitted(route)
-                           for label, route in actions.items())):
-                raise ValueError("Unadmitted REST list binding")
-            columns = []
-            for entry in attrs["columns"].split(","):
-                key, sep, label = entry.partition(":")
-                if not sep or not field.fullmatch(key) or not 1 <= len(label) <= 40:
-                    raise ValueError("Invalid REST list column")
-                columns.append({"key": key, "label": label})
-            if not 1 <= len(columns) <= 12 or len({row["key"] for row in columns}) != len(columns):
-                raise ValueError("Invalid REST list columns")
-            projectors[page][panel] = {"kind": "rest_list", "read": attrs["read"],
-                "key": attrs["key"], "columns": columns, "actions": actions}
-    return projectors
-
-
-def site_assets(site, *, projectors=None, package_style=None, diagnostics=False):
-    """Serialize a trusted public projection; not raw templates or STATE."""
-    if type(site) is not dict or set(site) != {"tree", "layouts"}:
-        raise ValueError("Invalid public SITE projection")
-    tree, layouts = site["tree"], site["layouts"]
-    if tree is None or type(layouts) is not dict:
-        raise ValueError("No published SITE pages")
-    paths = set()
-
-    def visit(node):
-        path = node["path"]
-        if (path in paths or path == "/lib" or path == "/style" or
-                path.startswith(("/lib/", "/style/", "/rest/")) or path == "/rest"):
-            raise ValueError("Reserved or duplicate SITE route")
-        paths.add(path)
-        for child in node["children"]:
-            visit(child)
-
-    visit(tree)
-    if set(layouts) != paths or "/" not in paths:
-        raise ValueError("Incomplete public SITE projection")
-    # JSON string literal passed to JSON.parse avoids JS object-literal
-    # semantics. It is an external module, never interpolated into HTML.
-    payload = json.dumps(dict(site, projectors=projectors or {}), ensure_ascii=True, allow_nan=False, separators=(",", ":"))
-    data = ("export default JSON.parse(" + json.dumps(payload) + ");\n").encode("ascii")
-    shell = _SITE_INDEX
-    if diagnostics is True:
-        shell = shell.replace(b'src="/lib/webengine/diagnostics.js"',
-                              b'src="/lib/webengine/diagnostics.js" data-backend-errors="true"', 1)
-    style_assets = {}
-    if package_style is not None:
-        module, css = package_style
-        if (type(module) is not str or not 1 <= len(module) <= 64
-                or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in module)
-                or type(css) is not bytes or len(css) > 65536):
-            raise ValueError("Invalid selected package style")
-        route = "/module-style/" + module + ".css"
-        if route in paths:
-            raise ValueError("Conflicting package style URL")
-        link = ('<link rel="stylesheet" href="' + route + '">').encode("ascii")
-        shell = shell.replace(b"</head>", link + b"</head>", 1)
-        style_assets[route] = (_CSS, css)
-    assets = {path: (_HTML, shell) for path in paths}
-    assets.update(style_assets)
-    assets["/lib/webengine/site-data.js"] = (_JS, data)
-    assets["/lib/webengine/site-front.js"] = (_JS, _SITE_FRONT)
-    assets["/lib/webengine/site-projectors.js"] = (_JS, _SITE_PROJECTORS)
-    return validate_public_assets(assets)
-
-
-class _Handler(BaseHTTPRequestHandler):
-    def log_message(self, format, *args):
-        pass
-
-    def _reply(self, status, mime, body):
-        self.close_connection = True
-        self.send_response(status)
-        self.send_header("Content-Type", mime)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy",
-                         "default-src 'self'; script-src 'self'; style-src 'self'; "
-                         "connect-src 'self'; object-src 'none'; frame-ancestors 'none'; "
-                         "base-uri 'none'; form-action 'none'")
-        self.send_header("Connection", "close")
-        self.end_headers()
-        if getattr(self, "command", None) != "HEAD":
-            self.wfile.write(body)
-
-    def send_error(self, code, message=None, explain=None):
-        self._reply(code, "text/plain; charset=utf-8", b"Request rejected")
-
-    def _read(self):
-        # This is public HTTP, never an authenticated or CS transport.
-        if (self.headers.get_all("Authorization") or
-                self.headers.get_all("Transfer-Encoding") or
-                self.headers.get_all("Content-Length")):
-            return self.send_error(400)
-        request = self.requestline.split()
-        if len(request) != 3 or request[1] != self.path:
-            return self.send_error(400)
-        asset = self.server.assets.get(self.path)
-        if asset is None:
-            return self.send_error(404)
-        self._reply(200, *asset)
-
-    do_GET = _read
-    do_HEAD = _read
-
-    def do_POST(self):
-        self.send_error(405)
-
-
-class WebEngineBinding(PublicHTTPBinding):
-    """One public WebEngine endpoint. Does not start until Expose starts it."""
-    def __init__(self, source_root, bind_ip, port, errors, selected_pages=None,
-                 site_provider=None):
-        if (type(bind_ip) is not str or ipaddress.ip_address(bind_ip).version != 4
-                or type(port) is not int or not 1 <= port <= 65535):
-            raise ValueError("Invalid WebEngine endpoint")
-        self._source, self._bind, self._port = source_root, bind_ip, port
-        self._errors = errors
-        self._pages = None if selected_pages is None else validate_public_assets(selected_pages)
-        if site_provider is not None and not callable(site_provider):
-            raise ValueError("Invalid public SITE provider")
-        self._site_provider = site_provider
-        self._server = self._thread = None
-
-    def declared_endpoint(self):
-        return {"bind_ip": self._bind, "port": self._port, "transport": "tcp",
-                "scheme": "http", "service": "webengine", "authenticated": False}
-
-    def start(self):
-        if self._server is not None:
-            self._errors.fail("WEBENGINE_LIFECYCLE", "WebEngine already active", "EXPOSE")
-        try:
-            site = self._site_provider() if self._site_provider is not None else None
-            assets = public_assets(self._source, self._pages, site)
-        except (OSError, ValueError):
-            self._errors.fail("WEBENGINE_ASSETS", "Selected public WebEngine assets unavailable", "EXPOSE")
-        try:
-            server = PublicHTTPServer((self._bind, self._port), _Handler)
-        except OSError as error:
-            detail = (f" (errno {error.errno}: {os.strerror(error.errno)})"
-                      if type(error.errno) is int else "")
-            self._errors.fail("WEBENGINE_BIND",
-                              f"WebEngine HTTP bind failed at {self._bind}:{self._port}" + detail,
-                              "EXPOSE")
-        server.assets = assets
-        self._start_public(server, "webengine")
-,'&'].includes(root);
-    const options={title:viewer?'Symbol Viewer':'Symbol Editor',hierarchy:spec.hierarchy,
-      readOnly:viewer,viewer,refreshMs:viewer?1000:0,maxName:512,array,arrayJSON:array,
-      newName:()=>root?(array?root:root+':'):'',
-      validateName:name=>!viewer&&(name===root||!array&&name.startsWith(root+':')),
-      operations:{list:()=>request('list'),
-      edit:(name,row)=>row?request(definitionItem(name)):array?[]:null},
-      format:value=>viewer&&typeof value==='string'?value:JSON.stringify(value,null,2),
-      parse:text=>JSON.parse(text)
-    };
-    if(!viewer){
-      options.operations.save=(name,value,expected,present)=>request('save',{name,value,expected,present});
-      options.operations.delete=(name,expected,present)=>request('delete',{name,expected,present});
-    }
-    mountDefinitionEditor(slot,options);return true;
-  }
-  if(spec.kind==='symbolviewer'){
-    const view=document.createElement('div');slot.classList.add('wg-symbolviewer');view.className='wg-conversation-log';view.setAttribute('role','log');slot.append(view);
-    const history=document.createElement('div'),pending=document.createElement('div'),debug=document.createElement('div'),answer=document.createElement('div');
-    view.append(history,pending);if(spec.live)view.append(debug,answer);
-    const panels=new Map(),notice=document.createElement('small');debug.append(notice);
-    let last='',lastPrompt=null,busy=false,again=false,lastAnswer='';
-    function message(name,value){
-      const entry=document.createElement('div'),title=document.createElement('strong'),body=document.createElement('div');
-      entry.className='wg-message';entry.dataset.speaker=name==='You'?'user':'assistant';
-      title.textContent=name;renderMessage(body,value);entry.append(title,body);return entry;
-    }
-    function streamPanel(host,row,policy){
-      const box=document.createElement('details'),title=document.createElement('summary'),thoughts=document.createElement('pre'),result=document.createElement('pre'),tools=document.createElement('pre');
-      box.className='wg-thinking';title.textContent=row.kind==='qc'?row.command:'Thinking / runtime tools';
-      box.append(title,tools,thoughts,result);host.append(box);
-      const autoClose=row.kind==='qc'?policy.qc_auto_close:policy.thinking_auto_close;
-      const finished=row.done||(row.kind==='q'&&Boolean(row.response));
-      box.open=!finished||!autoClose;
-      return {box,thoughts,result,tools,finished};
-    }
-    function fillPanel(panel,row){
-      panel.thoughts.hidden=!row.thinking;
-      if(panel.thoughts.textContent!==row.thinking)panel.thoughts.textContent=row.thinking;
-      const output=row.kind==='qc'?row.response:'';
-      panel.result.hidden=!output;if(panel.result.textContent!==output)panel.result.textContent=output;
-      const trace=(row.tools??[]).map(event=>event.event==='request'?
-        'Round '+(event.round+1)+' - request tools: '+(event.tools.map(tool=>tool.wire+' -> '+tool.symbol).join(', ')||'none'):
-        'Round '+(event.round+1)+' - '+event.symbol+' - '+event.status).join('\n');
-      panel.tools.hidden=!trace;if(panel.tools.textContent!==trace)panel.tools.textContent=trace;
-    }
-    function storedDebug(host,row,policy){
-      if(!row.debug||!policy)return;
-      for(const stage of row.debug.streams){
-        if(stage.kind==='q'&&(policy.thinking==='hidden'||!stage.thinking)&&!stage.tools?.length)continue;
-        if(stage.kind==='qc'&&policy.qc==='hidden')continue;
-        const item={...stage,thinking:stage.kind==='q'&&policy.thinking==='hidden'?'':stage.thinking,done:true};fillPanel(streamPanel(host,item,policy),item);
-      }
-      if(row.debug.omitted&&policy.qc!=='hidden'){
-        const note=document.createElement('small');note.textContent=row.debug.omitted+' stream(s) omitted by the history limit';host.append(note);
-      }
-    }
-    function refreshLive(frame){
-      const policy=frame.stream_view,seen=new Set();let response='';
-      notice.textContent=frame.omitted?frame.omitted+' earlier stream(s) omitted by the debug limit':'';
-      for(const row of frame.streams){
-        if(row.kind==='q')response=row.response;
-        if(!row.thinking&&!row.tools?.length&&row.kind==='q')continue;
-        const id=row.request_id;seen.add(id);
-        let panel=panels.get(id);
-        const autoClose=row.kind==='qc'?policy.qc_auto_close:policy.thinking_auto_close;
-        const finished=row.done||(row.kind==='q'&&Boolean(row.response));
-        if(!panel){
-          panel=streamPanel(debug,row,policy);panels.set(id,panel);
-        }else if(!panel.finished&&finished&&autoClose){
-          panel.box.open=false;
-        }
-        panel.finished=finished;fillPanel(panel,row);
-      }
-      for(const [id,panel] of panels)if(!seen.has(id)){panel.box.remove();panels.delete(id);}
-      if(response!==lastAnswer){lastAnswer=response;answer.replaceChildren();if(response)answer.append(message(spec.role,response));}
-    }
-    async function refresh(){
-      if(busy){again=true;return;}busy=true;
-      try{
-        let data=await request('symbol'),frame=spec.live?await request('live'):null;
-        const prompt=frame?.pending_prompt??null;
-        // A terminal receipt can close between these two reads. Re-read only
-        // the authoritative history before removing its pending projection.
-        if(lastPrompt!==null&&prompt===null)data=await request('symbol');
-        const serial=JSON.stringify([data,frame?.stream_view]),atEnd=view.scrollHeight-view.scrollTop-view.clientHeight<48,scrollTop=view.scrollTop;
-        if(serial!==last){
-          last=serial;history.replaceChildren();
-          for(const key of Object.keys(data).sort((a,b)=>Number(a)-Number(b))){
-            const row=data[key];history.append(message('You',row.prompt));
-            storedDebug(history,row,frame?.stream_view);history.append(message(spec.role,row.response));
-          }
-        }
-        if(prompt!==lastPrompt){
-          lastPrompt=prompt;pending.replaceChildren();
-          if(prompt!==null)pending.append(message('You',prompt));
-        }
-        if(frame)refreshLive(frame);
-        view.scrollTop=atEnd?view.scrollHeight:scrollTop;
-      }catch(error){capture(error,'SITE projector');history.replaceChildren(document.createTextNode(error.message));last='';pending.replaceChildren();lastPrompt=null;answer.replaceChildren();lastAnswer='';}
-      finally{busy=false;if(again){again=false;refresh();}}
-    }
-    if(spec.live)document.addEventListener('aigmos-chat-admitted',refresh);
-    refresh();setInterval(refresh,spec.live?350:1000);return true;
-  }
-  if(spec.kind==='cs'){
-    const input=document.createElement('textarea'),send=document.createElement('button'),status=document.createElement('pre');
-    const bar=document.createElement('div'),run=document.createElement('button');
-    slot.classList.add('wg-cs-panel');bar.className='wg-cs-toolbar';
-    input.className='wg-input';input.rows=2;input.setAttribute('aria-label',spec.chat?'Message or CS command':'CS command');
-    input.placeholder=spec.chat?'Write a message...':'CS command';
-    send.className='wg-button';send.dataset.variant='primary';send.textContent=spec.chat?'Send':'Execute';
-    run.className='wg-button';run.textContent='Run CS';run.title='Execute the input as a human CS command';
-    status.setAttribute('role','status');slot.append(input,bar,status);
-    let picker=null,working=false,polling=false;
-    if(spec.prompt_selector){
-      picker=document.createElement('select');picker.className='wg-select';picker.setAttribute('aria-label','Prompt');
-      picker.append(new Option('No system prompt',''));bar.append(picker);picker.disabled=true;
-      async function refreshPrompt(){try{const data=await request('prompts');
-        picker.replaceChildren(new Option('No system prompt',''),...data.names.map(name=>new Option(name,name)));
-        picker.value=data.active;picker.disabled=false;
-      }catch(error){capture(error,'SITE projector');status.textContent=error.message;}}
-      refreshPrompt();
-      document.addEventListener('aigmos-prompts-changed',refreshPrompt);
-      picker.onchange=async()=>{if(working)return;picker.disabled=true;send.disabled=true;run.disabled=true;
-        try{await request('prompt_bind',picker.value);}catch(error){capture(error,'SITE projector');status.textContent=error.message;}
-        finally{await refreshPrompt();send.disabled=false;run.disabled=false;}};
-    }
-    bar.append(send);if(spec.chat)bar.append(run);
-    const gui=createWebGUI({document,theme:null}),traceButton=gui.button('Routine trace',{className:'wg-button'});
-    traceButton.hidden=true;bar.append(traceButton);
-    const traceText=gui.h('pre');
-    let traceBusy=false,tracePending=false;
-    async function refreshTrace(){
-      if(traceBusy)return;traceBusy=true;
-      try{
-        const data=await request('routine_trace');
-        tracePending=data.pending;traceButton.hidden=!data.commands.length;
-        traceText.textContent=data.commands.join('\n');
-      }catch(error){capture(error,'SITE projector');tracePending=false;traceText.textContent=error.message;}
-      finally{traceBusy=false;}
-    }
-    const tracePopup=gui.bindPopup(traceButton,{host:slot,title:'Routine trace',mount:content=>content.append(traceText),onOpen:refreshTrace});
-    setInterval(()=>{if(tracePending||tracePopup.dialog?.open)refreshTrace();},1000);
-    async function poll(){if(polling||!spec.chat)return;polling=true;try{
-      const state=await request('status');
-      if(!working&&typeof state==='string'&&state!=='ready'&&status.dataset.turn==='true')status.textContent=state;
-    }catch(error){capture(error,'SITE projector');if(status.dataset.turn==='true')status.textContent=error.message;}finally{polling=false;}}
-    async function submit(human){
-      if(working||!input.value.trim())return;working=true;send.disabled=true;run.disabled=true;
-      if(picker)picker.disabled=true;status.dataset.turn='false';
-      try{
-        if(spec.chat&&!human){await request('send',input.value);status.dataset.turn='true';status.textContent='pending';document.dispatchEvent(new Event('aigmos-chat-admitted'));}
-        else {const result=await request('execute',{command:input.value});status.textContent=typeof result==='string'?result:JSON.stringify(result,null,2);}
-        input.value='';
-      }catch(error){capture(error,'SITE projector');status.textContent=error.message;}
-      finally{working=false;send.disabled=false;run.disabled=false;if(picker)picker.disabled=false;}
-      refreshTrace();if(!human)poll();
-    }
-    send.onclick=()=>submit(!spec.chat);run.onclick=()=>submit(true);
-    input.onkeydown=event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();send.click();}};
-    if(spec.chat)setInterval(poll,1000);return true;
-  }
-  if (spec.kind !== 'chat' && spec.kind !== 'chat_settings') return false;
-  const settingsOnly=spec.kind==='chat_settings';
-  const heading=document.createElement('h2'), history=document.createElement('div'), label=document.createElement('label');
-  const input=document.createElement('textarea'), send=document.createElement('button'), status=document.createElement('p');
-  heading.textContent=spec.role; input.setAttribute('aria-label','Message'); label.append(input);
-  history.setAttribute('role','log'); status.setAttribute('role','status');
-  input.rows=4; send.textContent='Send'; send.disabled=true;
-  const context=document.createElement('p'), meter=document.createElement('progress');
-  context.textContent='Context: unknown'; meter.hidden=true; meter.setAttribute('aria-label','Context usage');
-  // A chat projector owns its internal presentation; SITE still chooses its placement.
-  const rail=document.createElement('nav'), center=document.createElement('section'), settings=document.createElement('aside');
-  const top=document.createElement('header'), composer=document.createElement('div'), toolbar=document.createElement('div');
-  const settingsTitle=document.createElement('h3'), railTitle=document.createElement('strong');
-  if(!settingsOnly){slot.classList.add('wg-workspace'); slot.closest('.we-shell')?.classList.add('we-workspace-shell');}else{slot.classList.add('wg-settings-panel');} rail.className='wg-workspace-nav'; rail.setAttribute('aria-label','Chat navigation');
-  center.className='wg-conversation'; settings.className='wg-workspace-settings'; settings.setAttribute('aria-label','Run settings');
-  top.className='wg-conversation-header'; history.className='wg-conversation-log';
-  composer.className='wg-composer'; toolbar.className='wg-composer-toolbar';
-  railTitle.textContent='AIGMos'; settingsTitle.textContent='Run settings';
-  heading.className='wg-conversation-title'; context.className='wg-status'; meter.className='wg-context-meter';
-  label.className='wg-field'; input.className='wg-input'; input.placeholder='Write a message...';
-  send.className='wg-button'; send.dataset.variant='primary'; status.className='wg-status';
-  const chatLink=document.createElement('button'); chatLink.className='wg-button wg-nav-link';
-  chatLink.textContent='Chat'; chatLink.onclick=()=>input.focus(); rail.append(railTitle,chatLink);
-  const settingsToggle=document.createElement('button'); settingsToggle.className='wg-button';
-  settingsToggle.textContent='Settings'; settingsToggle.setAttribute('aria-expanded','true');
-  settingsToggle.onclick=()=>{const hidden=slot.classList.toggle('wg-settings-hidden');settingsToggle.setAttribute('aria-expanded',String(!hidden));};
-  top.append(context,meter,settingsToggle); composer.append(label,toolbar,status);toolbar.append(send);
-  center.append(top,history,composer); settings.append(settingsTitle);
-  if(settingsOnly){slot.append(toolbar,settings,status);send.remove();}else{slot.append(rail,center,settings);}
-
-  let busy=false, loading=false, modelChanging=false, last='';
-  function editorLink(box,title){
-    const button=document.createElement('button');button.className='wg-button wg-nav-link';button.textContent=title;
-    button.onclick=()=>{slot.classList.remove('wg-settings-hidden');settingsToggle.setAttribute('aria-expanded','true');box.open=true;box.scrollIntoView({block:'nearest'});};
-    box.classList.add('wg-settings-section');rail.append(button);
-  }
-  if(spec.provider_editor)editorLink(mountProviderEditor(settings,request),'Provider aliases');
-  for(const mode of spec.definition_editors??[]){
-    const box=document.createElement('details'), summary=document.createElement('summary');
-    summary.textContent=mode==='tool'?'Tool Editor':'MCP Editor';
-    box.append(summary);settings.append(box);editorLink(box,summary.textContent);
-    box.ontoggle=()=>{if(box.open){box.ontoggle=null;mountScopedEditor(box,request,mode);}};
-  }
-  if(spec.stream_settings){
-    const routineSection=document.createElement('details'),routineTitle=document.createElement('summary'),routine=document.createElement('select'),
-      routineSave=document.createElement('button'),routineNote=document.createElement('p');
-    routineSection.className='wg-settings-section';routineSection.open=true;routineTitle.textContent='Chat routine';
-    routine.className='wg-select';routine.setAttribute('aria-label','Parent chat routine');
-    routineSave.className='wg-button';routineSave.textContent='Apply routine';routineSave.disabled=true;
-    routineNote.setAttribute('role','status');
-    routineSection.append(routineTitle,routine,routineSave,routineNote);settings.append(routineSection);
-    async function readRoutine(){try{
-      const data=await request('routine_selection');
-      routine.replaceChildren(new Option('Direct Q (no parent routine)',''),...data.routines.map(ref=>new Option(ref,ref)));
-      if(data.active&&!data.routines.includes(data.active))routine.append(new Option(data.active+' (missing)',data.active));
-      routine.value=data.active;routineSave.disabled=false;
-      routineNote.textContent='The parent routine must end with the selected chat Q command.';
-    }catch(error){capture(error,'SITE projector');routineNote.textContent=error.message;}}
-    routineSave.onclick=async()=>{routineSave.disabled=true;try{
-      await request('routine_selection',routine.value);routineNote.textContent='Selected for the next message.';
-    }catch(error){capture(error,'SITE projector');routineNote.textContent=error.message;}finally{routineSave.disabled=false;}};
-    readRoutine();
-    const box=document.createElement('details'),title=document.createElement('summary'),note=document.createElement('p'),save=document.createElement('button');
-    box.className='wg-settings-section';box.open=true;title.textContent='Chat streams';box.append(title);
-    const fields={};
-    for(const [key,label,choices] of [['response','Chat answer',['live','after']],['thinking','Thinking',['live','after','hidden']],['qc','QC routine debug',['live','after','hidden']]]){
-      const control=document.createElement('select'),line=document.createElement('label');
-      control.className='wg-select';control.append(...choices.map(value=>new Option({live:'Live',after:'After completion',hidden:'Hidden'}[value],value)));
-      line.className='wg-field';line.textContent=label;line.append(control);box.append(line);fields[key]=control;
-    }
-    for(const [key,label] of [['thinking_auto_close','Close thinking automatically'],['qc_auto_close','Close QC debug automatically']]){
-      const control=document.createElement('input'),line=document.createElement('label');control.type='checkbox';
-      line.append(control,document.createTextNode(label));box.append(line);fields[key]=control;
-    }
-    save.className='wg-button';save.textContent='Apply chat stream settings';save.disabled=true;note.setAttribute('role','status');box.append(save,note);settings.append(box);
-    async function readStreams(){try{const data=await request('stream_settings');for(const [key,control] of Object.entries(fields)){
-      if(control.type==='checkbox')control.checked=data[key]===true;else control.value=data[key];}save.disabled=false;
-      }catch(error){capture(error,'SITE projector');note.textContent=error.message;}}
-    save.onclick=async()=>{save.disabled=true;try{
-      await request('stream_settings',Object.fromEntries(Object.entries(fields).map(([key,control])=>[key,control.type==='checkbox'?control.checked:control.value])));
-      note.textContent='Saved for this chat.';document.dispatchEvent(new Event('aigmos-chat-admitted'));
-    }catch(error){capture(error,'SITE projector');note.textContent=error.message;}finally{save.disabled=false;}};
-    readStreams();
-  }
-  if(spec.model_selector){
-    const box=document.createElement('details'), summary=document.createElement('summary');
-    const panel=document.createElement('div'), list=document.createElement('div'), search=document.createElement('input');
-    const provider=document.createElement('select'), providerLabel=document.createElement('label'), note=document.createElement('p');
-    const options=document.createElement('details'), optionsTitle=document.createElement('summary');
-    const ctx=document.createElement('input'), budget=document.createElement('input'), apply=document.createElement('button');
-    const ctxLabel=document.createElement('label'), budgetLabel=document.createElement('label'), optionNote=document.createElement('p');
-    const sampling={},flags={};
-    for(const [key,title] of (spec.stream_settings?[['stream','Native stream transport'],['think','Model thinking']]:[['stream','Stream response'],['think','Thinking'],['view_thinking','Show thinking stream']])){
-      const label=document.createElement('label'),input=document.createElement('input');
-      input.type='checkbox';label.append(input,document.createTextNode(title));flags[key]={input,label};
-    }
-    function syncFlags(){
-      const show=flags.view_thinking?.input;
-      if(!show)return;
-      show.disabled=working||!flags.stream.input.checked||!flags.think.input.checked;
-      if(!flags.stream.input.checked||!flags.think.input.checked)show.checked=false;
-    }
-    flags.stream.input.onchange=flags.think.input.onchange=syncFlags;
-    for(const [key,min,max] of [['temperature',0,2],['top_p',0,1],['presence_penalty',-2,2]]){
-      const label=document.createElement('label'),input=document.createElement('input');label.textContent=key;
-      input.type='number';input.min=min;input.max=max;input.step='0.05';input.className='wg-input';input.placeholder='Provider default';
-      label.append(input);sampling[key]={input,label};
-    }
-    box.className='wg-picker'; summary.className='wg-picker-trigger'; summary.textContent='Select model';
-    panel.className='wg-picker-panel wg-stack'; list.className='wg-choice-list';
-    search.className='wg-input'; search.type='search'; search.placeholder='Search installed models'; search.setAttribute('aria-label','Search installed models');
-    provider.className='wg-select'; providerLabel.className='wg-field';providerLabel.textContent='Provider';providerLabel.append(provider);
-    note.className='wg-status';note.setAttribute('role','status');optionNote.className='wg-status';optionNote.setAttribute('role','status');
-    list.setAttribute('aria-label','Installed models');
-    panel.append(providerLabel,search,list,note);box.append(summary,panel);toolbar.prepend(box);
-    optionsTitle.textContent='Model parameters';options.className='wg-settings-section';options.open=true;
-    ctx.type='number';ctx.min=1;ctx.max=16777216;ctx.className='wg-input';ctxLabel.className='wg-field';ctxLabel.textContent='Context capacity';ctxLabel.append(ctx);
-    budget.type='number';budget.min=1;budget.max=1048576;budget.className='wg-input';budgetLabel.className='wg-field';budgetLabel.textContent='Output token limit';budgetLabel.append(budget);
-    apply.className='wg-button';apply.textContent='Apply parameters';apply.disabled=true;
-    options.append(optionsTitle,ctxLabel,budgetLabel,...Object.values(sampling).map(row=>row.label),...Object.values(flags).map(row=>row.label),apply,optionNote);settings.prepend(options);settings.prepend(settingsTitle);
-    let selected=null, rows=[], working=false;
-    function setWorking(value){
-      working=value;provider.disabled=value;search.disabled=value;ctx.disabled=value;budget.disabled=value;
-      for(const row of Object.values(flags))row.input.disabled=value;
-      syncFlags();apply.disabled=value||!selected;render();
-    }
-    function render(){
-      const term=search.value.trim().toLowerCase();
-      const matches=rows.filter(row=>[row.name,row.family,row.parameter_size,row.quantization].filter(Boolean).join(' ').toLowerCase().includes(term));
-      list.replaceChildren();
-      for(const row of matches){
-        const button=document.createElement('button'), title=document.createElement('strong'), meta=document.createElement('small');
-        button.type='button';button.className='wg-choice';button.disabled=working;
-        button.setAttribute('aria-pressed',String(selected?.provider===provider.value&&selected?.model===row.name));
-        title.textContent=row.name;
-        meta.textContent=[row.parameter_size,row.quantization,Number.isFinite(row.size_bytes)?(row.size_bytes/1073741824).toFixed(2)+' GiB':''].filter(Boolean).join(' / ');
-        button.append(title);if(meta.textContent)button.append(meta);
-        button.onclick=()=>selectModel(provider.value,row.name,selected.capacity,selected.max_tokens,note,true);
-        list.append(button);
-      }
-      if(!matches.length&&!working){const empty=document.createElement('small');empty.textContent=rows.length?'No matching models':'No installed models';list.append(empty);}
-    }
-    function showSelected(data){
-      selected=data;summary.textContent=data.model+' / '+data.provider;
-      ctx.value=data.capacity;budget.value=data.max_tokens;
-      for(const [key,row] of Object.entries(sampling))row.input.value=key==='presence_penalty'?(data.presence_penalty??0):(data.sampling?.[key]??'');
-      for(const [key,row] of Object.entries(flags))row.input.checked=data[key]===true;
-      syncFlags();
-    }
-    async function readModels(){
-      if(working)return;
-      setWorking(true);note.textContent='Reading installed models...';
-      try{
-        const data=await request('model');
-        showSelected(data);provider.replaceChildren(...data.providers.map(alias=>new Option(alias,alias)));
-        provider.value=data.provider;rows=data.catalog;
-        note.textContent=data.inventory_available?(rows.some(row=>row.name===data.model)?'':'Active model not installed'):'Provider inventory unavailable';
-      }catch(error){capture(error,'SITE projector');rows=[];note.textContent=error.message;}
-      finally{setWorking(false);}
-    }
-    box.ontoggle=()=>{if(box.open)readModels();};
-    search.oninput=render;
-    provider.onchange=async()=>{
-      if(working)return;
-      rows=[];setWorking(true);note.textContent='Reading installed models...';
-      try{rows=await request('catalog-'+provider.value);note.textContent='';}
-      catch(error){capture(error,'SITE projector');note.textContent=error.message;}
-      finally{setWorking(false);}
-    };
-    async function selectModel(alias,model,capacity,max,message,close){
-      if(working||busy||modelChanging||!selected)return;
-      if(!alias||!model||!Number.isInteger(capacity)||!Number.isInteger(max)||
-         capacity<1||capacity>16777216||max<1||max>1048576||max>capacity){
-        message.textContent='Invalid context or output limit';return;
-      }
-      modelChanging=true;send.disabled=true;setWorking(true);
-      try{
-        const params={};
-        for(const [key,row] of Object.entries(sampling)){
-          if(row.input.value==='')continue;
-          const val=Number(row.input.value);
-          if(!Number.isFinite(val)||val<Number(row.input.min)||val>Number(row.input.max))throw Error('Invalid '+key);
-          params[key]=val;
-        }
-        const streamFlags=Object.fromEntries(Object.entries(flags).map(([key,row])=>[key,row.input.checked]));
-        if(spec.stream_settings)streamFlags.view_thinking=false;
-        await request('model_select',{provider:alias,model,num_ctx:capacity,max_tokens:max,...params,...streamFlags});
-        showSelected({...selected,...streamFlags,provider:alias,model,capacity,max_tokens:max,sampling:params,presence_penalty:params.presence_penalty??0});
-        meter.hidden=true;context.textContent='Context: unknown';
-        message.textContent='Selected for next turn; history retained.';
-        if(close)box.open=false;
-      }catch(error){capture(error,'SITE projector');message.textContent=error.message;}
-      finally{modelChanging=false;setWorking(false);await refresh();}
-    }
-    apply.onclick=()=>{if(selected)selectModel(selected.provider,selected.model,Number(ctx.value),Number(budget.value),optionNote,false);};
-    readModels();
-  }
-  async function refresh(){
-    const dialog=slot.closest('dialog');
-    if(loading||busy||(dialog&&!dialog.open))return;
-    loading=true;
-    try{
-      const state=await request('status'), rows=settingsOnly?{}:await request('history'), info=await request('context');
-      const usage=info.measurement;
-      meter.hidden=!usage;
-      if(usage){
-        meter.max=usage.capacity; meter.value=usage.used;
-        context.textContent=usage.model+' | Context: '+usage.used+'/'+usage.capacity+' tokens ('+
-          (100*usage.used/usage.capacity).toFixed(1)+'%), '+usage.remaining+' remaining'+
-          (info.stale?' | previous turn':' | last inference');
-      }else{
-        context.textContent=(info.model?info.model+' | ':'')+'Context: unknown'+
-          (info.capacity?' / configured '+info.capacity:'');
-      }
-      const serial=JSON.stringify(rows);
-      if(serial!==last){
-        history.replaceChildren();
-        for(const key of Object.keys(rows).sort((a,b)=>Number(a)-Number(b))){
-          for(const [name,value] of [['You',rows[key].prompt],[spec.role,rows[key].response]]){
-            const entry=document.createElement('div'), title=document.createElement('strong'), body=document.createElement('p');
-            entry.className='wg-message';entry.dataset.speaker=name==='You'?'user':'assistant';
-            title.textContent=name; body.textContent=value; entry.append(title,body); history.append(entry);
-          }
-        }
-        last=serial;history.scrollTop=history.scrollHeight;
-      }
-      status.textContent=state;
-      send.disabled=(!spec.instance_selection&&state==='pending')||modelChanging;
-    }catch(error){capture(error,'SITE projector');status.textContent=error.message; send.disabled=true;}
-    finally{loading=false;}
-  }
-  send.onclick=async()=>{
-    if(busy||modelChanging||!input.value.trim())return;
-    busy=true; send.disabled=true; status.textContent='Sending...';
-    try{await request('send',input.value); input.value='';}
-    catch(error){capture(error,'SITE projector');status.textContent=error.message;}
-    finally{busy=false;await refresh();}
-  };
-  input.onkeydown=event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();if(!send.disabled)send.click();}};
-  refresh();setInterval(refresh,1000);return true;
-}
-"""
-
-
-def project_rest_panels(specs, read_admitted, action_admitted):
-    """Project declarative REST list panels, with no business operations.
- 
-    The caller supplies admission from the selected EXP and event bindings.
-    This is SITE geometry/binding projection, not REST dispatch.
-    """
-    import re
-    field = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*\Z")
-    projectors = {}
-    for page, panels in specs.items():
-        projectors[page] = {}
-        for kind, panel, attrs in panels:
+            if kind in ("symbolviewer", "symboleditor"):
+                editing = kind == "symboleditor"
+                fields = {"symbol", "read"} | ({"save", "delete"} if editing else set())
+                if (set(attrs) != fields or not callable(symbol_admitted)
+                        or not read_admitted(attrs["read"])
+                        or (editing and (not action_admitted(attrs["save"]) or not action_admitted(attrs["delete"])))
+                        or not symbol_admitted(attrs["symbol"], attrs["read"], attrs.get("save"), attrs.get("delete"))):
+                    raise ValueError("Unadmitted REST symbol binding")
+                root = attrs["symbol"]
+                projectors[page][panel] = {"kind": kind, "scope": root,
+                    "hierarchy": root.startswith("#"), "array": root.startswith("&"), "read": attrs["read"]}
+                if editing:
+                    projectors[page][panel].update(save=attrs["save"], delete=attrs["delete"])
+                continue
             if kind != "rest_list":
                 raise ValueError("Unselected canonical REST panel: " + kind)
             actions = {key[7:]: value for key, value in attrs.items() if key.startswith("action.")}

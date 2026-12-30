@@ -1197,7 +1197,7 @@ def test_metamodule_rest_bindings():
         provision_user_libraries(root)
         cfg = configuration(32, 32)
         cfg["state"]["bindings"].update(base_library_bindings())
-        for symbol, filename in (("#REST", "rest.sqlite"), ("#MM", "mm.sqlite")):
+        for symbol, filename in (("#REST", "rest.sqlite"), ("#MM", "mm.sqlite"), ("#SITE", "site.sqlite")):
             cfg["state"]["bindings"][symbol] = {"adapter": "sqlite", "config": {"path": filename}}
         cfg["exp"] = {"source": "lib", "path": "library/expressions"}
         exp_root = root / "library/expressions"
@@ -1207,7 +1207,8 @@ def test_metamodule_rest_bindings():
         with socket.socket() as reserve:
             reserve.bind(("127.0.0.1", 0))
             port = reserve.getsockname()[1]
-        row = {"type": "rest", "mode": "#", "port": port, "rest_modules": ["rest_demo", "scoped_demo"]}
+        row = {"type": "rest", "mode": "#", "port": port, "rest_modules": ["rest_demo", "scoped_demo"],
+               "site": "#SITE:scoped_demo"}
         owner = {"instances": {">rest": row}, "boot_order": []}
         (root / "config/exposes.json").write_text(json.dumps(owner), encoding="utf-8")
         rejects(lambda: expose_options({"instances": {">rest": dict(row, post_events={})},
@@ -1232,9 +1233,13 @@ def test_metamodule_rest_bindings():
                     rest_operations=operations, rest_resources=resources)
         scoped = root / "library/metamodules/scoped_demo"
         (scoped / "views").mkdir(parents=True)
-        (scoped / "views/view.tmpl").write_text((package / "views/view.tmpl").read_text(), encoding="utf-8")
+        (scoped / "views/index.tmpl").write_text(
+            '<layout title="Scoped symbols"><row><symboleditor id="edit" symbol="$scoped_demo:data" '
+            'read="/rest/scoped_demo/list" save="/rest/scoped_demo/save" delete="/rest/scoped_demo/delete">'
+            '</row><row><symbolviewer id="view" symbol="$scoped_demo:data" '
+            'read="/rest/scoped_demo/list"></row></layout>', encoding="utf-8")
         scoped_manifest = scoped / "install.json"
-        scoped_plan = dict(plan, module="scoped_demo",
+        scoped_plan = dict(plan, module="scoped_demo", views=["index.tmpl"], site="scoped_demo",
             rest_operations={"list": "ls $scoped_demo:data --snapshot",
                              "save": "cp --selected #REST:scoped_demo:save",
                              "delete": "delete --selected #REST:scoped_demo:delete"},
@@ -1298,7 +1303,17 @@ def test_metamodule_rest_bindings():
             call("run.start rest_demo:rest_save").require_success()
             call("run.start rest_demo:rest_replace").require_success()
             call("expose.start >rest").require_success()
-            mapping = boot._expose.bindings[">rest"]._mapping
+            binding = boot._expose.bindings[">rest"]
+            mapping = binding._mapping
+            assets = binding._server.public_assets
+            projected = assets["/lib/webengine/site-data.js"][1]
+            check(b"symboleditor" in projected and b"symbolviewer" in projected
+                  and b"/rest/scoped_demo/list" in projected and b"/rest/scoped_demo/save" in projected,
+                  "Named scoped REST editor and viewer not projected")
+            javascript = assets["/lib/webengine/site-projectors.js"][1]
+            check(b"const namespace=['#','$','&'].includes(root)" in javascript
+                  and javascript.count(b"function mountSymbolProjection(") == 1,
+                  "Symbol projector source truncated or duplicated")
             call("set $rest_demo:result 0").require_success()
             payload = b'{"value":"set $unrelated 9"}'
             check(mapping.handle("POST", "/rest/rest_demo/open", b"0", "application/json")[0] == 404,
@@ -1474,6 +1489,15 @@ def test_metamodule_expose_projection():
         {"read": "/rest/expose/status", "key": "identity", "columns": "identity:Expose",
          "action.Start": "/rest/foreign/start"})]}, lambda path: True, lambda path: False),
         "Unadmitted REST list binding")
+    symbol_panel = {"symbol": "$demo:data", "read": "/rest/demo/list",
+                    "save": "/rest/demo/save", "delete": "/rest/demo/delete"}
+    specs = {"/": [("symboleditor", "editor", symbol_panel)]}
+    rejects(lambda: project_rest_panels(specs, lambda path: True, lambda path: True),
+            "Unadmitted REST symbol binding")
+    rejects(lambda: project_rest_panels(specs, lambda path: True, lambda path: False,
+                                       lambda *_: True), "Unadmitted REST symbol binding")
+    rejects(lambda: project_rest_panels(specs, lambda path: True, lambda path: True,
+                                       lambda *_: False), "Unadmitted REST symbol binding")
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         import_system_library(root, SOURCE_ROOT)
