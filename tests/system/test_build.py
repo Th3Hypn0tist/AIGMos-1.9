@@ -823,6 +823,9 @@ def test_expose_share_session():
         raise AssertionError("Listener setup invoked CS")
     mapping = from_cs("$", no_read, ErrorSystem())
     binding = ShareableRESTBinding(mapping, 8886, lambda: {}, selected)
+    check(binding.declared_endpoint()["service"] == "rest" and
+          all(row["service"] == "rest" for row in binding.declared_endpoint()["sharing_endpoints"].values()),
+          "Interactive SITE listener misreported its REST transport")
     from system.view.cs_host import ConsoleSession
     panel = ConsoleSession(lambda _: None, lambda: None, "fixture")
     panel.expose_rows = [({"identity": ">chat", "status": "STOPPED",
@@ -935,6 +938,8 @@ def test_expose_share_session():
         check(request("POST", "/_expose/login", headers, payload)[0] == 401, "Password replay accepted")
         auth = {"Cookie": cookie.split(";", 1)[0]}
         check(request("GET", "/rest/history", auth)[1] == b'"private"', "Selected session rejected")
+        check(request("GET", "/favicon.ico", auth)[0] == 404,
+              "Missing SITE asset reached the REST action mapping")
         check(request("POST", "/rest/send", dict(auth, **{"Content-Type":"application/json"}), '"x"')[0] == 403,
               "POST without same-origin proof admitted")
         server.share.close()

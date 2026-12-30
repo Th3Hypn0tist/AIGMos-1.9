@@ -103,6 +103,10 @@ class _Handler(BaseHTTPRequestHandler):
         if len(body) != length:
             return self._reply(mapping.reject(400, "REST_BODY"))
         content_type = types[0] if len(types) == 1 else None
+        # A missing public page or browser asset is not a REST operation.
+        # Keep the actual REST namespace on the existing validation path.
+        if assets and self.path != "/rest" and not self.path.startswith("/rest/"):
+            return self._reply((404, b""))
         if self.server.scheme == "https" and not getattr(self.server, "share", None):
             self._reply(mapping.handle(self.command, self.path, body,
                                        content_type, credential=credential))
@@ -133,7 +137,7 @@ class _Server(HTTPServer):
 
 
 class LocalRESTBinding:
-    def __init__(self, mapping, port, public_assets=None, service=None, *,
+    def __init__(self, mapping, port, public_assets=None, *,
                  mapping_factory=None, mode=None):
         if isinstance(mapping, AuthenticatedRest):
             raise ValueError("Authenticated REST requires TLS")
@@ -153,7 +157,6 @@ class LocalRESTBinding:
         if public_assets is not None and not callable(public_assets):
             raise ValueError("Invalid local public asset provider")
         self._asset_provider = public_assets
-        self._service = service
         self._server = None
 
     def start(self):
@@ -177,9 +180,6 @@ class LocalRESTBinding:
         self._server = server
 
     def declared_endpoint(self):
-        if getattr(self, "_service", None) == "webengine":
-            return {"bind_ip": "127.0.0.1", "port": self._port, "transport": "tcp",
-                    "scheme": "http", "service": "webengine", "authenticated": False}
         return {"bind_ip": "127.0.0.1", "port": self._port, "transport": "tcp",
                 "scheme": "http", "service": "rest", "mode": self._mode,
                 "authenticated": False}
@@ -320,7 +320,7 @@ class _ShareHandler(_Handler):
 class ShareableRESTBinding(LocalRESTBinding):
     """Explicit local SITE sharing; no arbitrary REST/CS or AC identity grants."""
     def __init__(self, mapping, port, public_assets, sharing):
-        super().__init__(mapping, port, public_assets, service="webengine")
+        super().__init__(mapping, port, public_assets)
         self._sharing = {mode: dict(row) for mode, row in sharing.items()}
         if "public" in self._sharing:
             self._sharing["public"]["bind_ip"] = "0.0.0.0"
@@ -399,7 +399,7 @@ class ShareableRESTBinding(LocalRESTBinding):
         choices = {}
         for mode, row in self._sharing.items():
             choice = {"bind_ip": row["bind_ip"], "port": self._port,
-                      "scheme": row.get("scheme", "https"), "authenticated": True, "service": "webengine"}
+                      "scheme": row.get("scheme", "https"), "authenticated": True, "service": "rest"}
             if "hosts" in row:
                 choice["hosts"] = list(row["hosts"])
             else:
