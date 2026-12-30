@@ -24,6 +24,13 @@ def read_value(errors, state, address, expressions=None):
     return value
 
 
+def read_snapshot(errors, state, address):
+    if not is_symbol_reference(address, "$#&"):
+        errors.fail("CS_ARGUMENT", "Invalid snapshot symbol", "CS.BASIC")
+    present, value = state.get_entry(address)
+    return {"present": present, "expected": value}
+
+
 def read_mutation_request(errors, state, source, deleting=False):
     if not is_symbol_reference(source, "$#&"):
         errors.fail("CS_ARGUMENT", "Invalid mutation input symbol", "CS.BASIC")
@@ -32,8 +39,8 @@ def read_mutation_request(errors, state, source, deleting=False):
         target, value = mutation_request(request, deleting)
     except ValueError:
         errors.fail("CS_ARGUMENT", "Invalid selected mutation request", "CS.BASIC")
-    present, current = state.get_entry(target)
-    if not snapshot_matches(request["present"], request["expected"], present, current):
+    current = read_snapshot(errors, state, target)
+    if not snapshot_matches(request["present"], request["expected"], current["present"], current["expected"]):
         errors.fail("STATE_CHANGED", "Selected symbol changed", "CS.BASIC")
     return target, value
 
@@ -80,11 +87,7 @@ def bind(errors, state, expressions):
         except ValueError:
             errors.fail("CS_ARGUMENT", "Invalid command arguments", "CS.BASIC")
         if len(args) == 2 and args[1] == "--snapshot":
-            address = args[0]
-            if not is_symbol_reference(address, "$#&"):
-                errors.fail("CS_ARGUMENT", "Invalid snapshot symbol", "CS.BASIC")
-            present, value = state.get_entry(address)
-            return success({"present": present, "expected": value})
+            return success(read_snapshot(errors, state, args[0]))
         address, index = target_arguments(errors, args)
         if index is None:
             return success(read_value(errors, state, address, expressions))

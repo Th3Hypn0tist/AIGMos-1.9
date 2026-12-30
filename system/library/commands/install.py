@@ -13,7 +13,7 @@ import os
 import re
 import stat
 from pathlib import Path
-from system.hc.cs.parser import parse_arguments, parse_line, mutation_request
+from system.hc.cs.parser import parse_arguments, parse_line, mutation_request, scope_contains
 from system.hc.cs.outcome import success
 
 _RECORD = "$system.install:modules"
@@ -558,9 +558,7 @@ def rest_resource_targets(declaration, value):
         raise InstallDefinitionError("Invalid selected resource declaration")
     scope = declaration["scope"]
     target, _ = mutation_request(value, declaration["delete"])
-    separator = "." if scope.startswith("&") else ":"
-    if (not _operation_symbol(target)
-            or not (target == scope or target.startswith(scope + separator))):
+    if not _operation_symbol(target) or not scope_contains(scope, target):
         raise ValueError("Selected mutation target outside admitted scope")
     return (target,)
 

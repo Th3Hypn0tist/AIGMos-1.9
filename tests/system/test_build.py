@@ -1235,7 +1235,8 @@ def test_metamodule_rest_bindings():
         (scoped / "views/view.tmpl").write_text((package / "views/view.tmpl").read_text(), encoding="utf-8")
         scoped_manifest = scoped / "install.json"
         scoped_plan = dict(plan, module="scoped_demo",
-            rest_operations={"save": "cp --selected #REST:scoped_demo:save",
+            rest_operations={"list": "ls $scoped_demo:data --snapshot",
+                             "save": "cp --selected #REST:scoped_demo:save",
                              "delete": "delete --selected #REST:scoped_demo:delete"},
             rest_resources={"save": {"scope": "$scoped_demo:data"},
                             "delete": {"scope": "$scoped_demo:data"}})
@@ -1365,6 +1366,13 @@ def test_metamodule_rest_bindings():
                                       json.dumps(data).encode(), "application/json")[0]
             one, two = "$scoped_demo:data:one", "$scoped_demo:data:two"
             call("set " + two + " 17").require_success()
+            call("set $scoped_demo:database 42").require_success()
+            status, body = mapping.handle("GET", "/rest/scoped_demo/list")
+            check(status == 200 and json.loads(body) == [{"target":two,"present":True,"expected":17}],
+                  "Named scoped projection leaked a sibling or lost a typed value")
+            check(mapping.handle("GET", "/rest/scoped_demo/list/other")[0] == 404,
+                  "Scoped list admitted an undeclared GET route")
+            check(call("ls $ --snapshot").is_failure(), "Bare snapshot scope admitted")
             def snapshot(ref):
                 return call("get " + ref + " --snapshot").require_success().value
             def save_req(ref, value):
@@ -1399,6 +1407,10 @@ def test_metamodule_rest_bindings():
             advance_rest_event("Scoped operations failed")
             check(call("get " + one).value == {"text":"set $other 8"}
                   and call("get " + two).is_failure(), "Scoped native mutation did not complete")
+            status, body = mapping.handle("GET", "/rest/scoped_demo/list")
+            check(status == 200 and json.loads(body) == [
+                  {"target":one,"present":True,"expected":{"text":"set $other 8"}}],
+                  "Scoped GET did not project latest committed STATE")
             check(scoped_post("delete", delete_req(one)) == 204, "Scoped lease did not release")
             advance_rest_event("Scoped delete failed")
             check(call("get " + one).is_failure() and call("get $other").is_failure(),

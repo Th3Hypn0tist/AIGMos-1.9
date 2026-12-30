@@ -3,7 +3,8 @@
 # target: MP
 """Selected ls command. Trusted binding; UNLOCKED."""
 from system.hc.cs.outcome import success
-from system.hc.cs.parser import parse_arguments
+from system.hc.cs.parser import parse_arguments, is_symbol_reference, scope_contains
+from system.library.commands.get import read_snapshot
 
 
 ROOT_HELP = ("$  key-value state", "#  structured address / namespace",
@@ -23,6 +24,19 @@ def bind(errors, state, expose, ter):
             errors.fail("CS_ARGUMENT", "Invalid command arguments", "CS.BASIC")
         address = arguments[0]
         if len(arguments) == 2:
+            if arguments[1] == "--snapshot":
+                # Named collection only. Enumerate via the ordinary selected
+                # STATE facade, then apply the same scope boundary as REST
+                # mutations; re-enter exact read authority for every value.
+                if not is_symbol_reference(address, "$#&"):
+                    errors.fail("CS_ARGUMENT", "Invalid snapshot scope", "CS.BASIC")
+                rows = []
+                for ref in state.list_references(address):
+                    if scope_contains(address, ref):
+                        row = read_snapshot(errors, state, ref)
+                        row["target"] = ref
+                        rows.append(row)
+                return success(rows)
             if (arguments[1] != "--typed" or not address.startswith("#")
                     or "*" in address):
                 errors.fail("CS_ARGUMENT", "Invalid typed navigation arguments", "CS.BASIC")

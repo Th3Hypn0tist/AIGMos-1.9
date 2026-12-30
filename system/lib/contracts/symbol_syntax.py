@@ -80,6 +80,14 @@ def is_symbol_reference(text, roots=LEGACY_REFERENCE_ROOTS):
         return False
     return all(is_reference_segment(part) for part in parts)
 
+def scope_contains(scope, address):
+    """Exact named editor scope; not a prefix wildcard or an authority grant."""
+    if not is_symbol_reference(scope, "$#&") or not is_symbol_reference(address, "$#&"):
+        return False
+    separator = "." if scope.startswith("&") else ":"
+    return address == scope or address.startswith(scope + separator)
+
+
 def is_hierarchical_name(value, max_length=256, max_segment=64):
     """Colon-separated owned names, distinct from dotted document members."""
     alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"

@@ -13,7 +13,7 @@ HELP = {
     "set": ("set <address> [--index N] <JSON>", "Write a typed value or replace an existing & element. Literal assignment: $name:key = text."),
     "add": ("add <target> <value> | add &array --json <JSON>", "Append a literal or typed & value; numeric-key objects retain literal append."),
     "delete": ("delete <address> [--index N] | delete --selected <request>", "Delete a STATE entry, snapshot-checked selected target or & array element."),
-    "ls": ("ls [address|prefix*|>]", "List roots, immediate children, prefix matches or runtime inventory."),
+    "ls": ("ls [address|prefix*|>] | ls <scope> --snapshot", "List roots, children, prefix matches, runtime inventory or named scope snapshots."),
     "cat": ("cat <address> [--index N]", "Inspect an exact symbol through its owner."),
     "state.eq": ("state.eq <address> <JSON>", "Compare a STATE entry."),
     "run.start": ("run.start <runner>", "Request execution of a defined Runner."),
