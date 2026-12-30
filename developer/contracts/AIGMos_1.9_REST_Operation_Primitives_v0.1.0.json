@@ -58,7 +58,7 @@
     "Five operations require actual owner implementations or an explicit override; no generic native mechanism currently selected.",
     "MetaModule composition migration and WebGUI operation surfaces are deferred.",
     "Audit central dotted namespace resolution and locked mount contracts, key preservation, nested boundaries and BUSY identity; dynamic instance mount provisioning is superseded.",
-    "Owner-run verify exact resource reservation, dynamic target selection, nested snapshot semantics, non-storage lifecycle targets, external/deferred owner effect admission, authenticated production map selection and hierarchical overlap policy."
+    "Owner-run verify exact scoped/fixed resource reservation, nested snapshots, non-storage lifecycle targets, external/deferred owner effects, authenticated production map selection and hierarchical overlap. Broad namespace edit policy, stale-draft handling and scoped GET remain open."
   ],
   "implementation": {
     "manifest_field": "rest_operations",
@@ -80,10 +80,34 @@
     "route": "/rest/<module>/<operation>",
     "method": "Existing operation vocabulary selects GET or POST; GET must have read/compute/result effect.",
     "projection": "INSTALL derives existing EXP and TER definitions from the single owner-controlled map; its installed record is an integrity snapshot, not an independent editable action source. EXP lookup rejects a differing projection. TER captures the selected CS line in its runner snapshot, not a mutable HTTP-selected dispatch key.",
-    "native_write_scope": "Fixed cp and delete mutations matching declared exact storage targets, or explicit owned routine reference. Other capability effects require an admitted owned routine and trusted resource declaration; arbitrary routine effects are not inferred.",
+    "native_write_scope": "Fixed cp/delete matching exact declarations, explicit owned routine reference, or explicitly scoped save/replace/delete using native --selected input. Scoped request is strictly target/value or target, and & save requires list. Other effects require owner admission.",
     "resource_admission": "BOOT checks exact declared targets and input storage identity, then TER reserves before writing. BOOT binds the same TER reservation admission to underlying STATE exact set/delete, INPUT and atomic tree actual affected keys. The admitted invocation carries the private lease through nested TER execution, poll/cancel/drain. Unlisted writes in that context and independent writes to held keys fail. Existing actor/effect checks remain independent.",
     "direct_event_selection": "The separately declared direct-event delta remains selected only for an explicitly direct binding, including the existing expose package. Mixing map POST and direct-event POST on the same listener is rejected, not a fallback. Dynamic service identities are not yet storage resources.",
-    "status": "Shared fixed-target package map and exact canonical STATE mutation reservation implemented in source; selected native STATE mutations and run/dispatch compose through existing TER. Unsupported reserved write/control owners fail closed. Owner-run acceptance, dynamic scope selection, lease-aware asynchronous publication and other direct adapter effects remain open."
+    "status": "Fixed and named-scope local package POST admission implemented in source using one protected map, native CS and exact canonical STATE/TER lease. Owner-run acceptance, authenticated production map selection, scoped read projection, stale edit handling, deferred owner effects and other direct adapter effects remain open.",
+    "scoped_resource_shape": {
+      "rest_operations": {
+        "save": "cp --selected #REST:module:save",
+        "delete": "delete --selected #REST:module:delete"
+      },
+      "rest_resources": {
+        "save": {
+          "scope": "$module:data"
+        },
+        "delete": {
+          "scope": "$module:data"
+        }
+      },
+      "request": {
+        "save": {
+          "target": "$module:data:item",
+          "value": null
+        },
+        "delete": {
+          "target": "$module:data:item"
+        }
+      },
+      "selection": "Exact named scope or colon-delimited descendant for #/$; exact or dot-delimited descendant for &. No bare root/wildcard. Exact typed target selected before BOOT canonical resolution; no subtree lease. Scope is not a permission grant."
+    }
   },
   "target": {
     "operation_map": {

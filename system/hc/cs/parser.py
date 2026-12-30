@@ -106,3 +106,15 @@ def parse_assignment(line):
     if not is_symbol_reference(target, "$#"):
         raise ValueError("Invalid assignment target")
     return target, value.strip()
+
+
+def mutation_request(value, deleting=False):
+    """Decode a typed, exact target selection; never parse its data as CS."""
+    fields = {"target"} if deleting else {"target", "value"}
+    if (type(value) is not dict or set(value) != fields
+            or not is_symbol_reference(value["target"], "$#&")
+            or len(value["target"]) > 256):
+        raise ValueError("Invalid selected mutation request")
+    if not deleting and value["target"].startswith("&") and type(value["value"]) is not list:
+        raise ValueError("Selected ordered array requires a list")
+    return value["target"], value.get("value")

@@ -3,7 +3,7 @@
 # target: MP
 """Selected get command. Trusted binding; UNLOCKED."""
 from system.hc.cs.outcome import success
-from system.hc.cs.parser import parse_arguments, is_symbol_reference
+from system.hc.cs.parser import parse_arguments, is_symbol_reference, mutation_request
 
 
 def read_value(errors, state, address, expressions=None):
@@ -24,6 +24,15 @@ def read_value(errors, state, address, expressions=None):
     return value
 
 
+def read_mutation_request(errors, state, source, deleting=False):
+    if not is_symbol_reference(source, "$#&"):
+        errors.fail("CS_ARGUMENT", "Invalid mutation input symbol", "CS.BASIC")
+    try:
+        return mutation_request(read_value(errors, state, source), deleting)
+    except ValueError:
+        errors.fail("CS_ARGUMENT", "Invalid selected mutation request", "CS.BASIC")
+
+
 def array_index(errors, address, token):
     """One explicit zero-based selector, never part of a symbol address."""
     if (not is_symbol_reference(address, "&") or type(token) is not str
@@ -39,6 +48,10 @@ def read_target(errors, raw):
         args = parse_arguments(raw, min_args=1, max_args=3)
     except ValueError:
         errors.fail("CS_ARGUMENT", "Invalid command arguments", "CS.BASIC")
+    return target_arguments(errors, args)
+
+
+def target_arguments(errors, args):
     if len(args) == 1 and args[0]:
         return args[0], None
     if len(args) == 3 and args[1] == "--index":

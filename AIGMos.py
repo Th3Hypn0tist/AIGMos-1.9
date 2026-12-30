@@ -1468,7 +1468,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
     expression_effect = None
     rest_binding_selection = None
     from system.library.commands.install import (bind as bind_install, installed_definitions,
-                                                 installed_views, installed_rest_bindings,
+                                                 installed_views, installed_rest_bindings, rest_resource_targets,
                                                  InstallDefinitionError, publish_routine, guard_routine_delete,
                                                  guard_metadata_write, admitted_rest_expression)
 
@@ -1828,7 +1828,13 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                     path = "/rest/" + address[len("#REST:"):].replace(":", "/")
                     if path not in targets or selected_posts.get(path) != event:
                         errors.fail("REST_CONFIG", "Unselected REST operation", "REST")
-                    return admit_post(address, event, targets[path], value)
+                    try:
+                        resolved = rest_resource_targets(targets[path], value)
+                    except InstallDefinitionError as error:
+                        errors.fail("REST_CONFIG", str(error), "REST")
+                    except ValueError:
+                        errors.fail("REST_TARGET", "Invalid selected mutation target", "REST")
+                    return admit_post(address, event, resolved, value)
 
                 return from_cs("#", restricted, errors, execute,
                                lambda address: (selected_reads is None or

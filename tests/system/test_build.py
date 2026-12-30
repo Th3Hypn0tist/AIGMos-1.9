@@ -1207,7 +1207,7 @@ def test_metamodule_rest_bindings():
         with socket.socket() as reserve:
             reserve.bind(("127.0.0.1", 0))
             port = reserve.getsockname()[1]
-        row = {"type": "rest", "mode": "#", "port": port, "rest_modules": ["rest_demo"]}
+        row = {"type": "rest", "mode": "#", "port": port, "rest_modules": ["rest_demo", "scoped_demo"]}
         owner = {"instances": {">rest": row}, "boot_order": []}
         (root / "config/exposes.json").write_text(json.dumps(owner), encoding="utf-8")
         rejects(lambda: expose_options({"instances": {">rest": dict(row, post_events={})},
@@ -1230,6 +1230,16 @@ def test_metamodule_rest_bindings():
         resources = {"save": ["$rest_demo:result"], "replace": ["$rest_demo:result"]}
         full = dict(plan, routines={"&MM.rest_demo.replace": "routines/replace.cs"},
                     rest_operations=operations, rest_resources=resources)
+        scoped = root / "library/metamodules/scoped_demo"
+        (scoped / "views").mkdir(parents=True)
+        (scoped / "views/view.tmpl").write_text((package / "views/view.tmpl").read_text(), encoding="utf-8")
+        scoped_manifest = scoped / "install.json"
+        scoped_plan = dict(plan, module="scoped_demo",
+            rest_operations={"save": "cp --selected #REST:scoped_demo:save",
+                             "delete": "delete --selected #REST:scoped_demo:delete"},
+            rest_resources={"save": {"scope": "$scoped_demo:data"},
+                            "delete": {"scope": "$scoped_demo:data"}})
+        scoped_manifest.write_text(json.dumps(scoped_plan), encoding="utf-8")
         boot = build(root, test_enabled=False)
         try:
             boot.start()
@@ -1273,6 +1283,17 @@ def test_metamodule_rest_bindings():
                           "Metadata owner bypass: " + line)
             check(call("get $system.install:modules").require_success().value == installed,
                   "Generic command rewrote installed registry")
+            for invalid in (
+                    dict(scoped_plan, rest_resources={"save": {"scope": "$"},
+                         "delete": {"scope": "$scoped_demo:data"}}),
+                    dict(scoped_plan, rest_operations={"save": "cp --selected #REST:other:save",
+                         "delete": "delete --selected #REST:scoped_demo:delete"})):
+                scoped_manifest.write_text(json.dumps(invalid), encoding="utf-8")
+                check(call("install metamodule scoped_demo").is_failure(), "Invalid dynamic scope admitted")
+            scoped_manifest.write_text(json.dumps(scoped_plan), encoding="utf-8")
+            call("install metamodule scoped_demo").require_success()
+            call("run.start scoped_demo:rest_save").require_success()
+            call("run.start scoped_demo:rest_delete").require_success()
             call("run.start rest_demo:rest_save").require_success()
             call("run.start rest_demo:rest_replace").require_success()
             call("expose.start >rest").require_success()
@@ -1337,6 +1358,34 @@ def test_metamodule_rest_bindings():
             check(mapping.handle("POST", "/rest/rest_demo/replace", b"2", "application/json")[0] == 204,
                   "Hard fail leaked reserved resources")
             advance_rest_event("Restored owned routine operation failed")
+            # Same REST map and TER lease owner, request selects a concrete
+            # target instead of a fixed manifest target. No client CS.
+            def scoped_post(op, data):
+                return mapping.handle("POST", "/rest/scoped_demo/" + op,
+                                      json.dumps(data).encode(), "application/json")[0]
+            one, two = "$scoped_demo:data:one", "$scoped_demo:data:two"
+            call("set " + two + " 17").require_success()
+            for bad in ({"target":"$scoped_demo:database", "value":1},
+                        {"target":"$other", "value":1},
+                        {"target":"$scoped_demo:data:one\nset $other", "value":1},
+                        {"target":one, "value":1, "command":"set $other 8"}):
+                check(scoped_post("save", bad) == 400, "Unadmitted target/request accepted")
+            check(call("get #REST:scoped_demo:save").is_failure(), "Rejected scope published input")
+            check(scoped_post("save", {"target":one,"value":{"text":"set $other 8"}}) == 204,
+                  "Scoped save admission failed")
+            check(scoped_post("delete", {"target":one}) == 409, "Scoped resource overlap not BUSY")
+            check(scoped_post("save", {"target":two,"value":2}) == 409, "Shared scoped input not BUSY")
+            check(scoped_post("delete", {"target":two}) == 204, "Independent selected resource blocked")
+            check(call("set " + one + " 9").error.record["code"] == "TER_RESOURCE_BUSY",
+                  "Direct CS overwrote selected target")
+            check(call("get " + two).value == 17, "Scoped admission executed before TER")
+            advance_rest_event("Scoped operations failed")
+            check(call("get " + one).value == {"text":"set $other 8"}
+                  and call("get " + two).is_failure(), "Scoped native mutation did not complete")
+            check(scoped_post("delete", {"target":one}) == 204, "Scoped lease did not release")
+            advance_rest_event("Scoped delete failed")
+            check(call("get " + one).is_failure() and call("get $other").is_failure(),
+                  "Scoped delete/payload isolation failed")
             # Existing operation keys and effects are sealed; no implicit remap.
             manifest.write_text(json.dumps(dict(full, rest_operations=dict(operations, open="get $different"))),
                                 encoding="utf-8")
@@ -1348,6 +1397,7 @@ def test_metamodule_rest_bindings():
         # Restore installed map/definitions, not package source files.
         routine_source.unlink()
         manifest.unlink()
+        scoped_manifest.unlink()
         boot = build(root, test_enabled=False)
         try:
             boot.start()
@@ -1355,6 +1405,8 @@ def test_metamodule_rest_bindings():
             mapping = boot._expose.bindings[">rest"]._mapping
             check(mapping.handle("GET", "/rest/rest_demo/open") == (200, b"2"), "Installed map restore")
             check(boot.execute("get #MM.rest_demo:operations").value == operations, "Restored map differs")
+            check(boot.execute("get #MM.scoped_demo:operations").value == scoped_plan["rest_operations"],
+                  "Restored scoped map differs")
         finally:
             boot.close()
 

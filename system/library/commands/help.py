@@ -8,11 +8,11 @@ from system.hc.cs.outcome import success
 HELP = {
     "install": ("install metamodule <identity> [site|composition] | install all", "Install declared MetaModule component closure; explicit migration only."),
     "run": ("run <command|symbol>", "Execute existing CS or ordered symbolic routine."),
-    "cp": ("cp <source> <target>", "Copy a selected STATE entry."),
+    "cp": ("cp <source> <target> | cp --selected <request>", "Copy a STATE entry or publish a typed target/value request."),
     "get": ("get <address> [--index N]", "Read a STATE entry or one & array element."),
     "set": ("set <address> [--index N] <JSON>", "Write a typed value or replace an existing & element. Literal assignment: $name:key = text."),
     "add": ("add <target> <value> | add &array --json <JSON>", "Append a literal or typed & value; numeric-key objects retain literal append."),
-    "delete": ("delete <address> [--index N]", "Delete a STATE entry or compact an & array after element removal."),
+    "delete": ("delete <address> [--index N] | delete --selected <request>", "Delete a STATE entry, selected target or & array element."),
     "ls": ("ls [address|prefix*|>]", "List roots, immediate children, prefix matches or runtime inventory."),
     "cat": ("cat <address> [--index N]", "Inspect an exact symbol through its owner."),
     "state.eq": ("state.eq <address> <JSON>", "Compare a STATE entry."),

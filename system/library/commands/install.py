@@ -13,7 +13,7 @@ import os
 import re
 import stat
 from pathlib import Path
-from system.hc.cs.parser import parse_arguments, parse_line
+from system.hc.cs.parser import parse_arguments, parse_line, mutation_request
 from system.hc.cs.outcome import success
 
 _RECORD = "$system.install:modules"
@@ -97,6 +97,11 @@ def _operation_symbol(value):
                      and value.split(":", 2)[1] == "operations"))
 
 
+def _resource_scope(targets):
+    return (type(targets) is dict and set(targets) == {"scope"}
+            and _operation_symbol(targets["scope"]))
+
+
 def _operation_line(module, op, line, targets, plan):
     if (type(line) is not str or not line or len(line) > 4096
             or any(c in line for c in ("\r", "\n", "\x00"))):
@@ -106,6 +111,14 @@ def _operation_line(module, op, line, targets, plan):
         if op in _READ_OPERATIONS:
             # Effect admission is performed through the selected EXP owner.
             return
+        if _resource_scope(targets):
+            # One ordinary executable CS line, with an explicit symbolic
+            # input. The manifest selects scope, never a request-selected verb.
+            expected = "delete" if op == "delete" else "cp"
+            if (op in ("save", "replace", "delete") and name == expected
+                    and parse_arguments(raw, exact=2) == ["--selected", "#REST:" + module + ":" + op]):
+                return
+            raise InstallDefinitionError("Scoped POST requires selected native mutation: " + op)
         if name == "run":
             routine, = parse_arguments(raw, exact=1)
             if _routine_target(module, routine) and routine in plan["routines"]:
@@ -148,11 +161,11 @@ def _operation_projection(module, plan):
     lines = {}
     for op, line in operations.items():
         targets = resources.get(op, [])
-        if op in _WRITE_OPERATIONS and (type(targets) is not list
-                or not 1 <= len(targets) <= 256
-                or any(not _operation_symbol(target) for target in targets)
-                or len(set(targets)) != len(targets)):
-            raise InstallDefinitionError("POST requires exact declared storage targets: " + op)
+        if op in _WRITE_OPERATIONS and not _resource_scope(targets):
+            if (type(targets) is not list or not 1 <= len(targets) <= 256
+                    or any(not _operation_symbol(target) for target in targets)
+                    or len(set(targets)) != len(targets)):
+                raise InstallDefinitionError("POST requires exact targets or a named storage scope: " + op)
         _operation_line(module, op, line, targets, plan)
         path = "/rest/" + module + "/" + op
         expression = "?REST:" + module + ":" + op
@@ -520,12 +533,36 @@ def installed_rest_bindings(state, modules):
                 raise InstallDefinitionError("Duplicate installed REST event binding")
             posts[path] = event
         for op, targets in record.get("rest_resources", {}).items():
-            resources["/rest/" + module + "/" + op] = tuple(targets)
+            resources["/rest/" + module + "/" + op] = (
+                {"scope": targets["scope"], "delete": op == "delete"}
+                if _resource_scope(targets) else tuple(targets))
     # Direct-event is an independently selected transport contract, not a
     # fallback for a map operation. A listener cannot mix POST admission modes.
     if resources and set(resources) != set(posts):
         raise InstallDefinitionError("Cannot mix reserved operation and direct-event POST bindings")
     return frozenset(reads), posts, resources
+
+
+def rest_resource_targets(declaration, value):
+    """Project the installed scope into one exact target before admission.
+
+    Fixed resource declarations are already exact; scoped declarations use
+    the same typed request decoder as native CS. No wildcard, expression,
+    recursive subtree mutation, or client-selected verb is admitted.
+    """
+    if type(declaration) is tuple:
+        return declaration
+    if (type(declaration) is not dict or set(declaration) != {"scope", "delete"}
+            or not _operation_symbol(declaration["scope"])
+            or type(declaration["delete"]) is not bool):
+        raise InstallDefinitionError("Invalid selected resource declaration")
+    scope = declaration["scope"]
+    target, _ = mutation_request(value, declaration["delete"])
+    separator = "." if scope.startswith("&") else ":"
+    if (not _operation_symbol(target)
+            or not (target == scope or target.startswith(scope + separator))):
+        raise ValueError("Selected mutation target outside admitted scope")
+    return (target,)
 
 
 def _additive_bindings(old, new):
@@ -765,8 +802,11 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *,
                 state.resource_identity(address, "storage")
                 for op, targets in plan.get("rest_resources", {}).items():
                     state.resource_identity("#REST:" + module + ":" + op, "storage")
-                    for target in targets:
-                        state.resource_identity(target, "storage")
+                    if _resource_scope(targets):
+                        state.resource_identity(targets["scope"], "navigation")
+                    else:
+                        for target in targets:
+                            state.resource_identity(target, "storage")
                 found, existing = state.get_entry(address)
                 prior = previous.get(module, {}).get("rest_operations", {})
                 if found and (not prior or existing != prior):

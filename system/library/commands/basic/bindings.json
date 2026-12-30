@@ -25,7 +25,7 @@
       "inputs": [
         {
           "name": "address",
-          "type_ref": "CS symbol reference"
+          "type_ref": "CS symbol reference or --selected <STATE request symbol> with target object"
         },
         {
           "name": "index",
@@ -215,11 +215,11 @@
       "inputs": [
         {
           "name": "source",
-          "type_ref": "Exact CS STATE symbol or selected EXP ? reference"
+          "type_ref": "Exact CS STATE symbol or selected EXP ? reference; or --selected <STATE request symbol> with target/value object"
         },
         {
           "name": "target",
-          "type_ref": "CS symbol reference"
+          "type_ref": "CS symbol reference (in --selected form the second operand is the request symbol)"
         }
       ],
       "outputs": [],
