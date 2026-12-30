@@ -1235,12 +1235,14 @@ def test_metamodule_rest_bindings():
         (scoped / "views").mkdir(parents=True)
         (scoped / "views/index.tmpl").write_text(
             '<layout title="Scoped symbols"><row><symboleditor id="edit" symbol="$scoped_demo:data" '
-            'read="/rest/scoped_demo/list" save="/rest/scoped_demo/save" delete="/rest/scoped_demo/delete">'
+            'read="/rest/scoped_demo/list" save="/rest/scoped_demo/save" delete="/rest/scoped_demo/delete" '
+            'receipts="/rest/scoped_demo/refresh">'
             '</row><row><symbolviewer id="view" symbol="$scoped_demo:data" '
             'read="/rest/scoped_demo/list"></row></layout>', encoding="utf-8")
         scoped_manifest = scoped / "install.json"
         scoped_plan = dict(plan, module="scoped_demo", views=["index.tmpl"], site="scoped_demo",
             rest_operations={"list": "ls $scoped_demo:data --snapshot",
+                             "refresh": "ls %scoped_demo --receipts",
                              "save": "cp --selected #REST:scoped_demo:save",
                              "delete": "delete --selected #REST:scoped_demo:delete"},
             rest_resources={"save": {"scope": "$scoped_demo:data"},
@@ -1376,9 +1378,20 @@ def test_metamodule_rest_bindings():
             advance_rest_event("Restored owned routine operation failed")
             # Same REST map and TER lease owner, request selects a concrete
             # target instead of a fixed manifest target. No client CS.
+            receipt_serial = 0
+            def next_receipt():
+                nonlocal receipt_serial
+                receipt_serial += 1
+                return format(receipt_serial, "032x")
             def scoped_post(op, data):
+                if "receipt" not in data:
+                    data = dict(data, receipt=next_receipt())
                 return mapping.handle("POST", "/rest/scoped_demo/" + op,
                                       json.dumps(data).encode(), "application/json")[0]
+            def receipts():
+                status, body = mapping.handle("GET", "/rest/scoped_demo/refresh")
+                check(status == 200, "Receipt EXP failed")
+                return {row["id"]: row for row in json.loads(body)}
             one, two = "$scoped_demo:data:one", "$scoped_demo:data:two"
             call("set " + two + " 17").require_success()
             call("set $scoped_demo:database 42").require_success()
@@ -1391,9 +1404,9 @@ def test_metamodule_rest_bindings():
             def snapshot(ref):
                 return call("get " + ref + " --snapshot").require_success().value
             def save_req(ref, value):
-                return dict(snapshot(ref), target=ref, value=value)
+                return dict(snapshot(ref), target=ref, value=value, receipt=next_receipt())
             def delete_req(ref):
-                return dict(snapshot(ref), target=ref)
+                return dict(snapshot(ref), target=ref, receipt=next_receipt())
             check(snapshot(one) == {"present":False,"expected":None}, "Missing snapshot incorrect")
             absent = {"present":False, "expected":None}
             for bad in (dict(absent, target="$scoped_demo:database", value=1),
@@ -1404,22 +1417,37 @@ def test_metamodule_rest_bindings():
                         dict(absent, target=one, value=1, present=0),
                         dict(absent, target=one, value=1, expected=8)):
                 check(scoped_post("save", bad) == 400, "Unadmitted target/request accepted")
-            stale = dict(absent, target=two, value=2)
+            check(mapping.handle("POST", "/rest/scoped_demo/save",
+                  json.dumps(dict(absent, target=one, value=1)).encode(), "application/json")[0] == 400,
+                  "Missing correlation admitted")
+            check(scoped_post("save", dict(absent, target=one, value=1, receipt="bad")) == 400,
+                  "Malformed correlation admitted")
+            stale = dict(absent, target=two, value=2, receipt=next_receipt())
             result = mapping.handle("POST", "/rest/scoped_demo/save",
                                     json.dumps(stale).encode(), "application/json")
             check(result[0] == 409 and json.loads(result[1])["error"]["code"] == "STATE_CHANGED",
                   "Stale draft not rejected by reservation admission")
             check(call("get #REST:scoped_demo:save").is_failure(), "Rejected scope/draft published input")
-            check(scoped_post("save", save_req(one, {"text":"set $other 8"})) == 204,
-                  "Scoped save admission failed after stale draft")
+            check(not receipts(), "Rejected draft created a receipt")
+            saving = save_req(one, {"text":"set $other 8"})
+            check(scoped_post("save", saving) == 204, "Scoped save admission failed after stale draft")
+            check(receipts()[saving["receipt"]]["status"] == "pending", "Admission claimed completion")
+            duplicate = mapping.handle("POST", "/rest/scoped_demo/save",
+                                       json.dumps(saving).encode(), "application/json")
+            check(duplicate[0] == 409 and json.loads(duplicate[1])["error"]["code"] == "TER_RECEIPT_EXISTS",
+                  "Duplicate receipt admitted")
             check(scoped_post("delete", {"target":one,"present":True,"expected":None}) == 409,
                   "Scoped resource overlap not BUSY")
             check(scoped_post("save", save_req(two, 2)) == 409, "Shared scoped input not BUSY")
-            check(scoped_post("delete", delete_req(two)) == 204, "Independent selected resource blocked")
+            deleting = delete_req(two)
+            check(scoped_post("delete", deleting) == 204, "Independent selected resource blocked")
+            check(receipts()[deleting["receipt"]]["status"] == "pending", "Premature delete completion")
             check(call("set " + one + " 9").error.record["code"] == "TER_RESOURCE_BUSY",
                   "Direct CS overwrote selected target")
             check(call("get " + two).value == 17, "Scoped admission executed before TER")
             advance_rest_event("Scoped operations failed")
+            check(receipts()[saving["receipt"]]["status"] == "ok"
+                  and receipts()[deleting["receipt"]]["status"] == "ok", "Actual TER completion missing")
             check(call("get " + one).value == {"text":"set $other 8"}
                   and call("get " + two).is_failure(), "Scoped native mutation did not complete")
             status, body = mapping.handle("GET", "/rest/scoped_demo/list")
@@ -1490,7 +1518,8 @@ def test_metamodule_expose_projection():
          "action.Start": "/rest/foreign/start"})]}, lambda path: True, lambda path: False),
         "Unadmitted REST list binding")
     symbol_panel = {"symbol": "$demo:data", "read": "/rest/demo/list",
-                    "save": "/rest/demo/save", "delete": "/rest/demo/delete"}
+                    "save": "/rest/demo/save", "delete": "/rest/demo/delete",
+                    "receipts": "/rest/demo/refresh"}
     specs = {"/": [("symboleditor", "editor", symbol_panel)]}
     rejects(lambda: project_rest_panels(specs, lambda path: True, lambda path: True),
             "Unadmitted REST symbol binding")

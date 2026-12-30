@@ -426,7 +426,8 @@ class Boot:
                     if not snapshot_matches(value["present"], value["expected"], present, current):
                         self._fail("STATE_CHANGED", "Selected symbol changed")
                 return execute(line)
-            return ter.emit_reserved(event, resources, publish_input)
+            return ter.emit_reserved(event, resources, publish_input,
+                                     receipt=value["receipt"] if selected_mutation else None)
 
         def local_admit_post(address, event, targets, value, *, selected_mutation=False):
             return reserve_post(address, event, targets, value, lambda line: self._cs.execute(line),

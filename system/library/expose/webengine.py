@@ -478,7 +478,6 @@ function mountSymbolProjection(slot,spec,request){
   const namespace=['#','$','&'].includes(root),mapped=typeof spec.read==='string';
   const options={title:viewer?'Symbol Viewer':'Symbol Editor',hierarchy:spec.hierarchy,
     readOnly:viewer,viewer,refreshMs:1000,maxName:mapped?256:512,array,arrayJSON:array,
-    admissionOnly:mapped&&!viewer,
     newName:()=>root?(namespace?root:array?(mapped?root+'.':root):root+':'):'',
     validateName:name=>!viewer&&(mapped?
       /^[$#&][A-Za-z0-9_.]+(?::[A-Za-z0-9_.]+)*$/.test(name)&&
@@ -495,7 +494,23 @@ function mountSymbolProjection(slot,spec,request){
     parse:text=>JSON.parse(text)
   };
   if(!viewer){
-    const post=(path,value)=>requestJSON(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)});
+    const post=async(path,value)=>{
+      const receipt=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+      try{
+        await requestJSON(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...value,receipt})});
+        return {id:receipt,accepted:true};
+      }catch(error){
+        // A transport failure can occur after admission. Keep the original
+        // correlation and look it up, never send a second mutation.
+        if(error.status>=400&&error.status<500)throw error;
+        return {id:receipt,accepted:false};
+      }
+    };
+    if(mapped)options.operations.receipt=async id=>{
+      const rows=await requestJSON(spec.receipts);
+      if(!Array.isArray(rows))throw Error('Invalid TER receipt projection');
+      return rows.find(row=>row.id===id)??null;
+    };
     options.operations.save=mapped?(target,value,expected,present)=>post(spec.save,{target,value,expected,present}):
       (name,value,expected,present)=>request('save',{name,value,expected,present});
     options.operations.delete=mapped?(target,expected,present)=>post(spec.delete,{target,expected,present}):
@@ -976,17 +991,19 @@ def project_rest_panels(specs, read_admitted, action_admitted, symbol_admitted=N
         for kind, panel, attrs in panels:
             if kind in ("symbolviewer", "symboleditor"):
                 editing = kind == "symboleditor"
-                fields = {"symbol", "read"} | ({"save", "delete"} if editing else set())
+                fields = {"symbol", "read"} | ({"save", "delete", "receipts"} if editing else set())
                 if (set(attrs) != fields or not callable(symbol_admitted)
                         or not read_admitted(attrs["read"])
-                        or (editing and (not action_admitted(attrs["save"]) or not action_admitted(attrs["delete"])))
-                        or not symbol_admitted(attrs["symbol"], attrs["read"], attrs.get("save"), attrs.get("delete"))):
+                        or (editing and (not action_admitted(attrs["save"]) or not action_admitted(attrs["delete"])
+                                         or not read_admitted(attrs["receipts"])))
+                        or not symbol_admitted(attrs["symbol"], attrs["read"], attrs.get("save"),
+                                               attrs.get("delete"), attrs.get("receipts"))):
                     raise ValueError("Unadmitted REST symbol binding")
                 root = attrs["symbol"]
                 projectors[page][panel] = {"kind": kind, "scope": root,
                     "hierarchy": root.startswith("#"), "array": root.startswith("&"), "read": attrs["read"]}
                 if editing:
-                    projectors[page][panel].update(save=attrs["save"], delete=attrs["delete"])
+                    projectors[page][panel].update(save=attrs["save"], delete=attrs["delete"], receipts=attrs["receipts"])
                 continue
             if kind != "rest_list":
                 raise ValueError("Unselected canonical REST panel: " + kind)

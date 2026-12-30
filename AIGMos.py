@@ -1855,7 +1855,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 site, specs = selected_site(restricted, target)
                 # The actual selected binding snapshot is the action authority.
                 # A template cannot grant an event or select raw CS.
-                def symbol_admitted(scope, read, save, delete):
+                def symbol_admitted(scope, read, save, delete, receipts):
                     # Only the selected installed expression and exact scoped
                     # native mutations may supply a definition editor. The
                     # template is not an independent authorization source.
@@ -1864,10 +1864,18 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                             or definition_lookup("REST:" + read[len("/rest/"):].replace("/", ":"))
                                  != "ls " + scope + " --snapshot"):
                         return False
-                    if save is None and delete is None:
+                    if save is None and delete is None and receipts is None:
                         return True
-                    return (targets.get(save) == {"scope": scope, "delete": False}
-                            and targets.get(delete) == {"scope": scope, "delete": True})
+                    if (targets.get(save) != {"scope": scope, "delete": False}
+                            or targets.get(delete) != {"scope": scope, "delete": True}):
+                        return False
+                    # Receipt lookup is a fixed read expression on the same
+                    # module's TER runner scope; never a request-selected route.
+                    module = save.split("/")[2]
+                    return (delete.split("/")[2] == module
+                            and receipts == "/rest/" + module + "/refresh"
+                            and definition_lookup("REST:" + module + ":refresh")
+                                == "ls %" + module + " --receipts")
                 projectors = project_rest_panels(specs, lambda path: path in reads,
                                                 lambda path: path in bindings, symbol_admitted)
                 return public_assets(SOURCE_ROOT, site=site, projectors=projectors)

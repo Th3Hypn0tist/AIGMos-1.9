@@ -69,6 +69,7 @@ export async function requestJSON(path, options = {}) {
         if (typeof payload?.error?.code === 'string' && /^[A-Z0-9_]{1,64}$/.test(payload.error.code)) code = payload.error.code;
       } catch { /* The HTTP status remains the actual failure. */ }
       const error = new Error('Request rejected (' + response.status + ')' + (code ? ': ' + code : ''));
+      error.status=response.status;
       capture(error, 'REST', {location: safeLocation(path), status: response.status, code});
       throw error;
     }

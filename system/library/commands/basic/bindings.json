@@ -25,7 +25,7 @@
       "inputs": [
         {
           "name": "address",
-          "type_ref": "CS symbol reference or --selected <STATE request symbol> with target/present/expected object"
+          "type_ref": "CS symbol reference or --selected <STATE request symbol> with target/present/expected object including receipt (32 lowercase hex)"
         },
         {
           "name": "index",
@@ -80,13 +80,13 @@
       "inputs": [
         {
           "name": "address",
-          "type_ref": "Optional symbol, root or prefix*; structured symbol accepts --typed; named $/#/& scope accepts --snapshot"
+          "type_ref": "Optional symbol, root or prefix*; structured symbol accepts --typed; named $/#/& scope accepts --snapshot; named %runner scope accepts --receipts"
         }
       ],
       "outputs": [
         {
           "name": "entries",
-          "type_ref": "list of child names, typed {name, leaf, branch} rows (boolean or null flags), named scope snapshot rows {target, present, expected}, or Expose inventory rows"
+          "type_ref": "list of child names, typed {name, leaf, branch} rows (boolean or null flags), named scope snapshot rows {target, present, expected}, or Expose inventory rows; admitted job rows {id, runner, status, code}"
         }
       ],
       "result_contract": "CS internal Outcome / CSo; no new result envelope",
@@ -215,7 +215,7 @@
       "inputs": [
         {
           "name": "source",
-          "type_ref": "Exact CS STATE symbol or selected EXP ? reference; or --selected <STATE request symbol> with target/present/expected/value object"
+          "type_ref": "Exact CS STATE symbol or selected EXP ? reference; or --selected <STATE request symbol> with target/present/expected/value object including receipt (32 lowercase hex)"
         },
         {
           "name": "target",

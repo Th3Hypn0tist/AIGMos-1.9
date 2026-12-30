@@ -3,7 +3,7 @@
 # target: MP
 """Cooperative TER, once-mode development ABI. UNLOCKED."""
 from system.lib.contracts.errors import Error
-from system.hc.cs.parser import parse_line
+from system.hc.cs.parser import parse_line, valid_receipt_id
 from system.hc.cs.outcome import PendingOutcome, success, failure
 from system.lib.contracts.symbol_syntax import split_reference, is_reference_segment
 
@@ -50,6 +50,11 @@ class TER:
         self.runners = {}
         # Only admitted, live exact STATE resources; no independent queue.
         self._reservations = {}
+        # Correlation records are only a projection of admitted reserved
+        # jobs. Live receipts are never evicted; terminal history is bounded
+        # by the existing queue capacities, not a second scheduler or STATE.
+        self._receipts = {}
+        self._terminal_receipts = []
         # Private cooperative execution context, not an actor or a grant.
         self._active_lease = None
         self.definitions = ({}, {}, {})
@@ -184,7 +189,7 @@ class TER:
         for name in r:
             if name not in self.runners:
                 self.runners[name] = {"started": False, "queue": [], "job": None,
-                                      "index": 0, "pending": None, "drain": None}
+                                      "index": 0, "pending": None, "drain": None, "failure": None}
         self.definitions = (t, e, r)
         self.previous = previous
         self._trigger_actors = trigger_actors
@@ -224,7 +229,7 @@ class TER:
             self.fail("TER_EVENT_FULL")
         self.events.append(event + (None,))
 
-    def emit_reserved(self, name, resources, publish):
+    def emit_reserved(self, name, resources, publish, *, receipt=None):
         """Private trusted admission of exact resolved storage identities.
 
         The caller must authorize every resource before entering this method.
@@ -241,6 +246,11 @@ class TER:
                        for key in resources)
                 or not callable(publish)):
             self.fail("TER_RESERVATION")
+        if receipt is not None:
+            if not valid_receipt_id(receipt):
+                self.fail("TER_RECEIPT")
+            if receipt in self._receipts:
+                self.fail("TER_RECEIPT_EXISTS")
         for command in event[2]:
             self._check_reserved_command(command)
         keys = tuple(dict.fromkeys(resources))
@@ -254,7 +264,7 @@ class TER:
         if len(runner["queue"]) >= self.runner_capacity:
             self.fail("TER_RUNNER_FULL")
         token = object()
-        lease = (token, keys)
+        lease = (token, keys, receipt)
         for key in keys:
             self._reservations[key] = token
         try:
@@ -265,18 +275,53 @@ class TER:
             # or silently overflow the existing queue on reentrant admission.
             if len(self.events) >= self.event_capacity:
                 self.fail("TER_EVENT_FULL")
+            if receipt is not None:
+                self._receipts[receipt] = {"id": receipt, "runner": "%" + event[1],
+                                           "status": "pending", "code": None}
             self.events.append(event + (lease,))
         except BaseException:
+            if receipt is not None:
+                self._receipts.pop(receipt, None)
             self._release(lease)
             raise
         return True
 
     def _release(self, lease):
         if lease is not None:
-            token, keys = lease
+            token, keys, _ = lease
             for key in keys:
                 if self._reservations.get(key) is token:
                     del self._reservations[key]
+
+    @staticmethod
+    def _failure_code(error):
+        return error.record["code"] if isinstance(error, Error) else "TER_EXECUTION"
+
+    def _complete(self, lease, status, code=None):
+        """One terminal release for the actual admitted job, including discard."""
+        if lease is not None:
+            receipt = lease[2]
+            if receipt is not None:
+                row = self._receipts[receipt]
+                if row["status"] != "pending":
+                    self.fail("TER_RECEIPT")
+                row["status"], row["code"] = status, code
+                self._terminal_receipts.append(receipt)
+                while len(self._terminal_receipts) > self.event_capacity + self.runner_capacity:
+                    del self._receipts[self._terminal_receipts.pop(0)]
+        self._release(lease)
+
+    def receipts(self, scope):
+        """Read only status/correlation for exact or colon-child runners.
+
+        The existing runner read authority filters every row. No commands,
+        inputs, credentials, targets or application result data are exposed.
+        """
+        if type(scope) is not str or not scope.startswith("%") or not _valid_name("%", scope[1:]):
+            self.fail("TER_RECEIPT")
+        return [dict(row) for row in self._receipts.values()
+                if (row["runner"] == scope or row["runner"].startswith(scope + ":"))
+                and self._read_allowed("%", row["runner"][1:])]
 
     def routine_context(self):
         return self._once_invocation
@@ -421,19 +466,25 @@ class TER:
             self.fail("TER_RUNNER")
         self.runners[name]["started"] = True
 
-    def _finish_runner(self, runner):
+    def _finish_runner(self, runner, status, code=None):
         if runner["job"] is not None:
-            self._release(runner["job"][3])
+            self._complete(runner["job"][3], status, code)
         runner["pending"] = None
         runner["job"] = None
         runner["index"] = 0
         runner["drain"] = None
+        runner["failure"] = None
 
-    def _discard_runner(self, runner, *, failed=False):
+    def _finish_discard(self, runner):
+        code = runner["failure"]
+        self._finish_runner(runner, "error" if code else "cancelled",
+                            code or "TER_CANCELLED")
+
+    def _discard_runner(self, runner, *, failure_code=None):
         lease = runner["job"][3] if runner["job"] is not None else None
-        return self._within_lease(lease, self._discard_runner_job, runner, failed)
+        return self._within_lease(lease, self._discard_runner_job, runner, failure_code)
 
-    def _discard_runner_job(self, runner, failed):
+    def _discard_runner_job(self, runner, failure_code):
         """Fence once, retain live work in its existing runner until terminal.
 
         A refused explicit stop leaves the runner untouched. A failed
@@ -442,10 +493,11 @@ class TER:
         """
         pending = runner["pending"]
         previous = runner["drain"]
-        if failed and previous is None:
+        if failure_code is not None and previous is None:
+            runner["failure"] = failure_code
             runner["drain"] = "unfenced"
         if pending is None or pending.poll() is not None:
-            self._finish_runner(runner)
+            self._finish_discard(runner)
             return True
         if previous is not None:
             return previous == "fenced"
@@ -466,7 +518,7 @@ class TER:
         runner["started"] = False
         if flush:
             for job in runner["queue"]:
-                self._release(job[3])
+                self._complete(job[3], "cancelled", "TER_FLUSHED")
             runner["queue"][:] = []
 
     def admit(self, name, routine):
@@ -494,8 +546,8 @@ class TER:
             try:
                 self._authorize(actor, "event", event)
                 self._admit(name, routine, actor, event, lease)
-            except BaseException:
-                self._release(lease)
+            except BaseException as error:
+                self._complete(lease, "error", self._failure_code(error))
                 raise
 
     def runner_step(self):
@@ -516,7 +568,7 @@ class TER:
             # another command. Restart may not overtake this completion.
             lease = runner["job"][3]
             if self._within_lease(lease, runner["pending"].poll) is not None:
-                self._finish_runner(runner)
+                self._finish_discard(runner)
             return
         if not runner["started"]:
             return
@@ -545,11 +597,11 @@ class TER:
                 if isinstance(result, PendingOutcome):
                     runner["pending"] = result
                     return
-        except Exception:
-            if not self._discard_runner(runner, failed=True):
+        except Exception as error:
+            if not self._discard_runner(runner, failure_code=self._failure_code(error)):
                 self.fail("TER_INFLIGHT")
             raise
         if runner["job"] is not None:
             runner["index"] += 1
             if runner["index"] >= len(runner["job"][0]):
-                self._finish_runner(runner)
+                self._finish_runner(runner, "ok")

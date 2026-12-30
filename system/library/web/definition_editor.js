@@ -124,7 +124,7 @@ function routineCall(line, documentValue){
 
 export function mountDefinitionEditor(host, options) {
   const operations=options.operations;
-  const fixed=options.fixed??null, dynamic=typeof operations.list==='function';
+  const fixed=options.fixed??null, dynamic=typeof operations.list==='function', tracked=typeof operations.receipt==='function';
   const controls=make('div'), status=make('p'), editor=control('textarea'), result=make('div');
   const load=control('button',options.viewer?'View':'Edit'), save=control('button','Save'), remove=control('button','Delete');
   const find=control('button',options.viewer?'Find':'Find / Replace'), refresh=control('button','Refresh');
@@ -198,13 +198,13 @@ export function mountDefinitionEditor(host, options) {
   function state(){
     const same=!dynamic||name.value===current, mutable=loaded&&same&&!readOnly()&&!awaiting;
     load.disabled=busy||!!scope&&!scoped();save.disabled=busy||!mutable;
-    refresh.disabled=busy;find.disabled=busy||!loaded||awaiting;
+    refresh.disabled=busy;find.disabled=busy||!loaded||!!awaiting;
     if(scope)scope.disabled=busy;
     remove.disabled=busy||!mutable||!exists();
     discover.disabled=busy||!loaded||dirty||!same||(dynamic&&!exists());
     chooseModel.disabled=busy||!mutable||!exists();
-    array?.setState(busy||!loaded||awaiting,readOnly());
-    editor.disabled=busy||!loaded||awaiting;editor.readOnly=readOnly();navigation?.setDisabled(busy);name.disabled=busy;
+    array?.setState(busy||!loaded||!!awaiting,readOnly());
+    editor.disabled=busy||!loaded||!!awaiting;editor.readOnly=readOnly();navigation?.setDisabled(busy);name.disabled=busy;
     bindings?.disable(busy||!mutable);
     for(const [action,button] of actions)button.disabled=busy||
       (!action.global&&(!loaded||!same||dirty||!exists()||(action.enabled&&!action.enabled(entries.get(current)))));
@@ -213,7 +213,7 @@ export function mountDefinitionEditor(host, options) {
     if(busy)return;busy=true;state();
     try{await fn();}catch(error){capture(error,'Definition editor');status.textContent=error.message;}finally{busy=false;state();}
   }
-  function clean(){return !dirty&&!awaiting||confirm(awaiting?'Reload current STATE? Admission is not a completion receipt.':'Discard unsaved changes?');}
+  function clean(){return !dirty&&!awaiting||confirm(awaiting?'Leave this admitted job? It may still execute.':'Discard unsaved changes?');}
   async function inventory(){
     if(!dynamic)return;
     let rows=await operations.list();
@@ -281,11 +281,12 @@ export function mountDefinitionEditor(host, options) {
     else if(selected){reset();status.textContent='Entry not present in current STATE';}
   }
   refresh.onclick=()=>{if(clean())run(refreshCommitted);};
-  load.onclick=()=>{if(clean())run(async()=>{if(options.admissionOnly)await inventory();await open();});};
+  load.onclick=()=>{if(clean())run(async()=>{if(tracked)await inventory();await open();});};
   save.onclick=()=>run(async()=>{
-    const value=parse();await operations.save(current,value,original,originalPresent);
-    if(options.admissionOnly){
-      awaiting=true;dirty=true;status.textContent='Save admitted. Refresh to inspect committed STATE.';return;
+    const value=parse(), receipt=await operations.save(current,value,original,originalPresent);
+    if(tracked){
+      awaiting={id:receipt.id,operation:'Save'};dirty=true;
+      status.textContent=receipt.accepted?'Save admitted; waiting for TER':'Save admission unknown; checking TER';return;
     }
     original=value;originalPresent=true;dirty=false;await inventory();
     if(options.routine)await open();
@@ -297,9 +298,10 @@ export function mountDefinitionEditor(host, options) {
       if(busy||awaiting||selected!==current||!originalPresent||!exists()||readOnly())throw Error('Refresh the selected definition');
       busy=true;state();
       try{
-        await operations.delete(selected,original,originalPresent);
-        if(options.admissionOnly){
-          awaiting=true;status.textContent='Delete admitted. Refresh to inspect committed STATE.';return;
+        const receipt=await operations.delete(selected,original,originalPresent);
+        if(tracked){
+          awaiting={id:receipt.id,operation:'Delete'};
+          status.textContent=receipt.accepted?'Delete admitted; waiting for TER':'Delete admission unknown; checking TER';return;
         }
         reset();await inventory();status.textContent='Deleted';
       }finally{busy=false;state();}
@@ -350,10 +352,27 @@ export function mountDefinitionEditor(host, options) {
       if(initial&&entries.has(initial)){name.value=initial;await open();}else reset();}
     else await open();
   });
+  async function pollReceipt(){
+    const job=awaiting;
+    const receipt=await operations.receipt(job.id);
+    if(!receipt){status.textContent=job.operation+' receipt unavailable; do not retry automatically';return;}
+    if(receipt.status==='pending'){status.textContent=job.operation+' admitted; waiting for TER';return;}
+    if(!['ok','error','cancelled'].includes(receipt.status))throw Error('Invalid TER completion');
+    awaiting=false;
+    if(receipt.status!=='ok'){
+      dirty=true;
+      status.textContent=job.operation+' '+receipt.status+(receipt.code?': '+receipt.code:'');
+      return;
+    }
+    dirty=false;
+    if(job.operation==='Delete'){reset();await inventory();status.textContent='Deleted';}
+    else {await refreshCommitted();status.textContent='Saved (TER completed)';}
+  }
   if(options.refreshMs)setInterval(()=>{
-    // Do not change the snapshot or replace an unsaved/new/pending draft.
-    // The selected read projection is live only while it is safe to reload.
-    if(!host.isConnected||busy||dirty||awaiting||current&&(!originalPresent||name.value!==current))return;
+    if(!host.isConnected||busy)return;
+    if(awaiting){run(pollReceipt);return;}
+    // Do not change the snapshot or replace an unsaved/new draft.
+    if(dirty||current&&(!originalPresent||name.value!==current))return;
     run(refreshCommitted);
   },options.refreshMs);
   return {changeCollection(update){if(busy||!clean())return;return run(async()=>{await update();await inventory();reset();});}};

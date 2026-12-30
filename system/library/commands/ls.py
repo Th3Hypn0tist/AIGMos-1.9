@@ -24,6 +24,10 @@ def bind(errors, state, expose, ter):
             errors.fail("CS_ARGUMENT", "Invalid command arguments", "CS.BASIC")
         address = arguments[0]
         if len(arguments) == 2:
+            if arguments[1] == "--receipts":
+                if ter is None or not is_symbol_reference(address, "%"):
+                    errors.fail("CS_ARGUMENT", "Named runner scope required", "CS.BASIC")
+                return success(ter.receipts(address))
             if arguments[1] == "--snapshot":
                 # Named collection only. Enumerate via the ordinary selected
                 # STATE facade, then apply the same scope boundary as REST

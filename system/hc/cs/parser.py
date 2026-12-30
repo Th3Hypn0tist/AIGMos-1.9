@@ -108,14 +108,20 @@ def parse_assignment(line):
     return target, value.strip()
 
 
+def valid_receipt_id(value):
+    """Opaque correlation, not an authority grant or a command."""
+    return type(value) is str and len(value) == 32 and all(c in "0123456789abcdef" for c in value)
+
+
 def mutation_request(value, deleting=False):
     """Decode a typed, exact target selection; never parse its data as CS."""
-    fields = {"target", "present", "expected"}
+    fields = {"target", "present", "expected", "receipt"}
     if not deleting:
         fields.add("value")
     if (type(value) is not dict or set(value) != fields
             or not is_symbol_reference(value["target"], "$#&")
             or len(value["target"]) > 256
+            or not valid_receipt_id(value["receipt"])
             or type(value["present"]) is not bool
             or (not value["present"] and value["expected"] is not None)
             or (deleting and not value["present"])):

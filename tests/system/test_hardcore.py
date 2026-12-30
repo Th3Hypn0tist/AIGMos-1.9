@@ -693,6 +693,9 @@ def deferred_ter_fixture():
         def execute(self, actor, command):
             return execute(command)
 
+        def authorize_read(self, actor, root, name):
+            return authority[0]
+
     ter = TER(errors, execute, 4, 4, lambda command, read_only: True,
               execution_context=Context(), validate_reserved_command=lambda line: True)
     ter.reload({}, {"e": "r"}, {"r": ["hold", "runner tail"]})
@@ -870,6 +873,70 @@ def test_ter_reserved_failure_release():
     check(observed == ["old"] and not ter._reservations, "Reload changed admitted snapshot")
 
 
+def test_ter_receipt_lifecycle():
+    ter, observed, held, authority = deferred_ter_fixture()
+    ter.reload({}, {"e": "demo:r", "other": "demox:r"},
+               {"demo:r": ["hold", "tail"], "demox:r": ["other"]})
+    ter.start("demo:r")
+    ter.start("demox:r")
+    first, second, third = ("1"*32, "2"*32, "3"*32)
+    a, b, c = (("#A", "a"), ("#A", "b"), ("#A", "c"))
+
+    def rows():
+        return {row["id"]: row for row in ter.receipts("%demo")}
+
+    check(ter.emit_reserved("e", (a,), success, receipt=first), "Receipt admission")
+    check(ter.emit_reserved("e", (b,), success, receipt=second), "Second receipt admission")
+    check(ter.emit_reserved("other", (c,), success, receipt=third), "Sibling receipt admission")
+    check(set(rows()) == {first, second} and rows()[first]["status"] == "pending",
+          "Receipt scope or pending state")
+    rejects(lambda: ter.emit_reserved("e", (c,), success, receipt=first), "TER_RECEIPT_EXISTS")
+    authority[0] = False
+    check(not rows(), "Denied runner read disclosed receipt")
+    authority[0] = True
+    ter.event_step()
+    ter.event_step()
+    ter.event_step()
+    ter.runner_step()
+    check(len(held) == 1, "Deferred command missing")
+    ter.stop("demo:r", flush=True)
+    check(rows()[first]["status"] == "pending" and rows()[second]["status"] == "cancelled",
+          "Fence or flushed receipt incorrectly projected")
+    held[0]["terminal"] = success()
+    for _ in range(4):
+        ter.runner_step()
+    check(rows()[first]["status"] == "cancelled"
+          and ter.receipts("%demox")[0]["status"] == "ok", "Drain or independent completion missing")
+    ter.start("demo:r")
+    ter.reload({}, {"e": "demo:r", "other": "demox:r"},
+               {"demo:r": ["tail"], "demox:r": ["other"]})
+    failed = "4"*32
+    check(ter.emit_reserved("e", (a,), success, receipt=failed), "Failure fixture admission")
+    ter.stop("demo:r")
+    rejects(ter.event_step, "TER_STOPPED")
+    check(rows()[failed]["status"] == "error" and rows()[failed]["code"] == "TER_STOPPED",
+          "Handoff failure receipt missing")
+    ter.start("demo:r")
+    # Terminal history is bounded; current pending jobs cannot be evicted.
+    live = "5"*32
+    check(ter.emit_reserved("e", (a,), success, receipt=live), "Live receipt admission")
+    ter.event_step()
+    ter.stop("demo:r")  # queued work is retained, no active job.
+    for index in range(10, 22):
+        identity = format(index, "032x")
+        check(ter.emit_reserved("other", (c,), success, receipt=identity), "Retention fixture admission")
+        ter.event_step()
+        for _ in range(2):
+            ter.runner_step()
+    check(rows()[live]["status"] == "pending" and not rows().get(first)
+          and len(ter._terminal_receipts) <= ter.event_capacity + ter.runner_capacity,
+          "Terminal retention evicted live work or exceeded capacity")
+    ter.start("demo:r")
+    for _ in range(2):
+        ter.runner_step()
+    check(rows()[live]["status"] == "ok" and not ter._reservations, "Retained receipt did not complete")
+
+
 def test_ter_shared_mutation_admission():
     errors = ErrorSystem()
     adapters = AdapterRegistry(errors)
@@ -943,9 +1010,11 @@ def test_ter_shared_mutation_admission():
         state.set("#A:scope:held", 5)
 
         ter.reload({}, {"e": "r"}, {"r": ["invalid"]})
-        check(ter.emit_reserved("e", resources, publish), "Second admission failed")
+        check(ter.emit_reserved("e", resources, publish, receipt="f"*32), "Second admission failed")
         ter.event_step()
         rejects(ter.runner_step, "TER_RESOURCE_SCOPE")
+        check(ter.receipts("%r") == [{"id":"f"*32,"runner":"%r","status":"error","code":"TER_RESOURCE_SCOPE"}],
+              "Runner failure did not produce the actual error receipt")
         check(state.get_entry("$outside") == (True, 4)
               and not ter._reservations, "Out-of-scope write or leaked lease")
         state.set("$outside", 6)
@@ -970,6 +1039,7 @@ TER_CASES = (
     ("HC.TER.revoked_drain", test_ter_revoked_drain),
     ("HC.TER.nested_once_drain", test_ter_nested_once_drain),
     ("HC.TER.resource_reservation", test_ter_resource_reservation),
+    ("HC.TER.receipt_lifecycle", test_ter_receipt_lifecycle),
     ("HC.TER.shared_mutation_admission", test_ter_shared_mutation_admission),
     ("HC.TER.reserved_failure_release", test_ter_reserved_failure_release),
     ("HC.TER.round_robin", test_ter_round_robin),
