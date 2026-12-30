@@ -149,7 +149,7 @@ export function mountDefinitionEditor(host, options) {
   const format=options.format??(value=>JSON.stringify(value,null,2));
   let array=null;
   function parse(){
-    if(array)return options.arrayJSON?array.value().map(item=>JSON.parse(item)):array.value().join('\n');
+    if(array)return options.arrayJSON?array.value().map(item=>JSON.parse(item)):options.arrayText?array.value():array.value().join('\n');
     if(options.parse)return options.parse(editor.value);
     const value=JSON.parse(editor.value);
     if(!object(value))throw Error('JSON object required');
@@ -255,6 +255,7 @@ export function mountDefinitionEditor(host, options) {
       if(!Array.isArray(value))throw Error('Ordered array required');
       array.set(value.map(item=>JSON.stringify(item)));
     }else if(array){
+      if(options.arrayText&&(!Array.isArray(value)||value.some(line=>typeof line!=='string')))throw Error('Ordered CS command array required');
       if(!Array.isArray(value)&&typeof value!=='string')throw Error('Ordered array required');
       array.set(Array.isArray(value)?value:value?value.replace(/\r\n/g,'\n').replace(/\n$/,'').split('\n'):[]);
     }

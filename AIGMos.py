@@ -1470,6 +1470,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
     from system.library.commands.install import (bind as bind_install, installed_definitions,
                                                  installed_views, installed_rest_bindings, rest_resource_targets,
                                                  InstallDefinitionError, publish_routine, guard_routine_delete,
+                                                 routine_operation_targets,
                                                  guard_metadata_write, admitted_rest_expression)
 
     def dependencies(config, components):
@@ -1728,7 +1729,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 errors, state, declared_site, ref, value, context)
         names = register(registry, errors, scope if scope is not None else state, ter, expose, expressions, validators=validators, writers=writers,
                          scoped_publish=scoped_publication,
-                         before_delete=before_delete)
+                         before_delete=before_delete, routine_operations=lambda: routine_operation_targets(state))
         register_expose(registry, errors, expose, execute)
         register_help(registry, errors)
         if test_enabled:
@@ -1864,14 +1865,15 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                     # native mutations may supply a definition editor. The
                     # template is not an independent authorization source.
                     from system.hc.cs.parser import is_symbol_reference
-                    if scope in ("#", "$", "&"):
+                    root = scope in ("#", "$", "&")
+                    line = definition_lookup("REST:" + read[len("/rest/"):].replace("/", ":"))
+                    if not root and (not is_symbol_reference(scope, "$#&") or len(scope) > 256):
+                        return False
+                    if item is not None:
                         if (item not in read_targets or scope not in read_targets[item]
-                                or definition_lookup("REST:" + read[len("/rest/"):].replace("/", ":"))
-                                    != "ls --editor"):
+                                or line != ("ls --editor" if root else "ls " + scope + " --editor")):
                             return False
-                    elif (item is not None or not is_symbol_reference(scope, "$#&") or len(scope) > 256
-                            or definition_lookup("REST:" + read[len("/rest/"):].replace("/", ":"))
-                                 != "ls " + scope + " --snapshot"):
+                    elif root or line != "ls " + scope + " --snapshot":
                         return False
                     if save is None and delete is None and receipts is None:
                         return True

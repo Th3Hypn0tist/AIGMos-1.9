@@ -6,7 +6,36 @@
   "events": {},
   "runners": {},
   "views": [
-    "view.tmpl"
+    "view.tmpl",
+    "index.tmpl",
+    "library.tmpl"
   ],
-  "components": []
+  "components": [],
+  "site": "routine_editor",
+  "rest_operations": {
+    "list": "ls &MM --editor",
+    "browse": "ls #R --editor",
+    "open": "get --snapshot",
+    "save": "cp --selected #REST:routine_editor:save",
+    "delete": "delete --selected #REST:routine_editor:delete",
+    "refresh": "ls %routine_editor --receipts"
+  },
+  "rest_resources": {
+    "open": {
+      "scopes": [
+        "&MM",
+        "#R"
+      ]
+    },
+    "save": {
+      "scopes": [
+        "&MM"
+      ]
+    },
+    "delete": {
+      "scopes": [
+        "&MM"
+      ]
+    }
+  }
 }

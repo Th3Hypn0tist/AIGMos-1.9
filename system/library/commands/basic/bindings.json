@@ -80,7 +80,7 @@
       "inputs": [
         {
           "name": "address",
-          "type_ref": "Optional symbol, root or prefix*; structured symbol accepts --typed; named $/#/& scope accepts --snapshot; named %runner scope accepts --receipts; --editor returns existing root inventory with generic owner flags"
+          "type_ref": "Optional symbol, root or prefix*; structured symbol accepts --typed; named $/#/& scope accepts --snapshot; named %runner scope accepts --receipts; --editor returns existing root or named scope inventory with owner flags"
         }
       ],
       "outputs": [

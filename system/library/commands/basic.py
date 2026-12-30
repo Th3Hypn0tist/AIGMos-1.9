@@ -26,7 +26,7 @@ from system.library.commands.run.validate import bind as bind_run_validate
 from system.library.commands.event.emit import bind as bind_event_emit
 
 
-def register(registry, errors, state, ter, expose, expressions=None, *, validators=None, writers=None, scoped_publish=None, before_delete=None):
+def register(registry, errors, state, ter, expose, expressions=None, *, validators=None, writers=None, scoped_publish=None, before_delete=None, routine_operations=None):
     validation = dict(validators or {})
     owners = dict(writers or {})
 
@@ -64,7 +64,7 @@ def register(registry, errors, state, ter, expose, expressions=None, *, validato
     registry.register_source("/system/library/commands/delete.py",
                              bind_delete(errors, state, publish, before_delete), effect="write")
     registry.register_source("/system/library/commands/ls.py",
-                             bind_ls(errors, state, expose, ter), effect="read")
+                             bind_ls(errors, state, expose, ter, routine_operations), effect="read")
     registry.register_source("/system/library/commands/cat.py",
                              bind_cat(errors, state, expressions, ter), effect="read")
     registry.register_source("/system/library/commands/cp.py",

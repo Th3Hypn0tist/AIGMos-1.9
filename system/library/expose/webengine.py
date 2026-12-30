@@ -474,21 +474,21 @@ function mountRestList(slot,spec){
   refresh.onclick=load;load();
 }
 function mountSymbolProjection(slot,spec,request){
-  const viewer=spec.kind==='symbolviewer',root=spec.scope,array=spec.array;
+  const viewer=spec.kind==='symbolviewer',root=spec.scope,array=spec.array,commands=spec.format==='commands';
   const namespace=['#','$','&'].includes(root),mapped=typeof spec.read==='string',exact=typeof spec.item==='string';
-  const options={title:viewer?'Symbol Viewer':'Symbol Editor',hierarchy:spec.hierarchy,
-    readOnly:viewer,viewer,refreshMs:1000,maxName:mapped?256:512,array,arrayJSON:array,
+  const options={title:commands?(viewer?'Routine Library':'Routine Editor'):(viewer?'Symbol Viewer':'Symbol Editor'),hierarchy:spec.hierarchy,
+    readOnly:viewer,viewer,refreshMs:1000,maxName:mapped?256:512,array,arrayJSON:array&&!commands,arrayText:commands,
     newName:()=>root?(namespace?root:array?(mapped?root+'.':root):root+':'):'',
     validateName:name=>!viewer&&(mapped?
       /^[$#&][A-Za-z0-9_.]+(?::[A-Za-z0-9_.]+)*$/.test(name)&&
-      (namespace?name.length>1&&name.startsWith(root):name===root||name.startsWith(root+(array?'.':':'))):
+      (namespace?name.length>1&&name.startsWith(root):(!commands&&name===root)||name.startsWith(root+(array?'.':':'))):
       namespace?name.length>1&&name.startsWith(root):name===root||!array&&name.startsWith(root+':')),
     operations:{list:mapped?async()=>{
       const rows=await requestJSON(spec.read);
       if(exact){
         if(!Array.isArray(rows)||rows.some(row=>typeof row?.name!=='string'||typeof row.read_only!=='boolean'))
           throw Error('Invalid symbol inventory');
-        return rows.filter(row=>row.name.startsWith(root));
+        return rows.filter(row=>namespace?row.name.startsWith(root):row.name===root||row.name.startsWith(root+(root.startsWith('&')?'.':':')));
       }
       if(!Array.isArray(rows)||rows.some(row=>typeof row?.target!=='string'||typeof row.present!=='boolean'||!Object.hasOwn(row,'expected')))
         throw Error('Invalid symbol snapshot projection');
@@ -1004,10 +1004,13 @@ def project_rest_panels(specs, read_admitted, action_admitted, symbol_admitted=N
             if kind in ("symbolviewer", "symboleditor"):
                 editing = kind == "symboleditor"
                 root = attrs.get("symbol")
-                exact = root in ("#", "$", "&")
+                exact = "item" in attrs
+                commands = attrs.get("format") == "commands"
                 fields = {"symbol", "read"} | ({"item"} if exact else set()) | (
-                    {"save", "delete", "receipts"} if editing else set())
-                if (set(attrs) != fields or not callable(symbol_admitted)
+                    {"save", "delete", "receipts"} if editing else set()) | ({"format"} if commands else set())
+                if (set(attrs) != fields or (commands and (not exact or not (
+                        root == "&MM" or isinstance(root, str) and root.startswith("&MM.")
+                        or not editing and root == "#R"))) or not callable(symbol_admitted)
                         or not read_admitted(attrs["read"])
                         or (editing and (not action_admitted(attrs["save"]) or not action_admitted(attrs["delete"])
                                          or not read_admitted(attrs["receipts"])))
@@ -1016,7 +1019,9 @@ def project_rest_panels(specs, read_admitted, action_admitted, symbol_admitted=N
                     raise ValueError("Unadmitted REST symbol binding")
                 root = attrs["symbol"]
                 projectors[page][panel] = {"kind": kind, "scope": root,
-                    "hierarchy": root.startswith("#"), "array": root.startswith("&"), "read": attrs["read"]}
+                    "hierarchy": root.startswith("#"), "array": root.startswith("&") or commands, "read": attrs["read"]}
+                if commands:
+                    projectors[page][panel]["format"] = "commands"
                 if exact:
                     projectors[page][panel]["item"] = attrs["item"]
                 if editing:

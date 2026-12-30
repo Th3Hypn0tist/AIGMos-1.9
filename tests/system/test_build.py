@@ -1205,15 +1205,19 @@ def test_metamodule_rest_bindings():
         exp_root.mkdir(exist_ok=True)
         (root / "config").mkdir()
         (root / "config/config.json").write_text(json.dumps(cfg), encoding="utf-8")
-        with socket.socket() as reserve, socket.socket() as reserve_editor:
+        with socket.socket() as reserve, socket.socket() as reserve_editor, socket.socket() as reserve_routine:
             reserve.bind(("127.0.0.1", 0))
             reserve_editor.bind(("127.0.0.1", 0))
+            reserve_routine.bind(("127.0.0.1", 0))
             port, editor_port = reserve.getsockname()[1], reserve_editor.getsockname()[1]
+            routine_port = reserve_routine.getsockname()[1]
         row = {"type": "rest", "mode": "#", "port": port, "rest_modules": ["rest_demo", "scoped_demo"],
                "site": "#SITE:scoped_demo"}
         editor_row = {"type":"rest", "mode":"#", "port":editor_port,
                       "rest_modules":["symbol_editor"], "site":"#SITE:symbol_editor"}
-        owner = {"instances": {">rest": row, ">editor": editor_row}, "boot_order": []}
+        routine_row = {"type":"rest", "mode":"#", "port":routine_port,
+                       "rest_modules":["routine_editor"], "site":"#SITE:routine_editor"}
+        owner = {"instances": {">rest": row, ">editor": editor_row, ">routine": routine_row}, "boot_order": []}
         (root / "config/exposes.json").write_text(json.dumps(owner), encoding="utf-8")
         rejects(lambda: expose_options({"instances": {">rest": dict(row, post_events={})},
                                          "boot_order": []}), "Select package REST events")
@@ -1238,6 +1242,9 @@ def test_metamodule_rest_bindings():
         editor_package = root / "library/metamodules/symbol_editor"
         if not editor_package.exists():
             shutil.copytree(SOURCE_ROOT / "library/metamodules/symbol_editor", editor_package)
+        routine_package = root / "library/metamodules/routine_editor"
+        if not routine_package.exists():
+            shutil.copytree(SOURCE_ROOT / "library/metamodules/routine_editor", routine_package)
         scoped = root / "library/metamodules/scoped_demo"
         (scoped / "views").mkdir(parents=True)
         (scoped / "views/index.tmpl").write_text(
@@ -1529,6 +1536,48 @@ def test_metamodule_rest_bindings():
                                   "application/json")[0] == 204, "Generic root write not admitted")
             advance_rest_event("Generic root mutation failed")
             check(call("get $symbol_fixture").value == 7, "Generic root mutation did not complete")
+            # Independently installed Routine Editor: exact name inventory and
+            # canonical CS arrays, not an editor-owned routine representation.
+            call("install metamodule routine_editor").require_success()
+            call("run.start routine_editor:rest_save").require_success()
+            call("run.start routine_editor:rest_delete").require_success()
+            call("expose.start >routine").require_success()
+            routine = boot._expose.bindings[">routine"]
+            routine_ui = routine._server.public_assets
+            check("/" in routine_ui and "/library" in routine_ui
+                  and b'"format":"commands"' in routine_ui["/lib/webengine/site-data.js"][1].replace(b'\\\"', b'"'),
+                  "Routine Editor standalone command presentation missing")
+            routine_map = routine._mapping
+            active = "&MM.routine_editor.fixture"
+            call('set ' + active + ' ["get $symbol_fixture"]').require_success()
+            status, body = routine_map.handle("GET", "/rest/routine_editor/list")
+            rows = {row["name"]: row for row in json.loads(body)}
+            check(status == 200 and rows[active] == {"name": active, "read_only": False}
+                  and rows["&MM.routine_editor.rest_save"]["read_only"]
+                  and "&symbol_fixture" not in rows, "Incorrect routine owner inventory")
+            def routine_item(ref):
+                return "/rest/routine_editor/open/item-" + ref.encode("ascii").hex()
+            status, body = routine_map.handle("GET", routine_item(active))
+            check(status == 200 and json.loads(body) ==
+                  {"present": True, "expected": ["get $symbol_fixture"]}, "Routine array snapshot")
+            check(routine_map.handle("GET", routine_item("&symbol_fixture"))[0] == 404,
+                  "Non-routine selected read admitted")
+            call('set #R:routine_editor_fixture ["get $symbol_fixture"]').require_success()
+            status, body = routine_map.handle("GET", "/rest/routine_editor/browse")
+            check(status == 200 and any(row == {"name":"#R:routine_editor_fixture", "read_only":True}
+                  for row in json.loads(body)), "Routine library read-only inventory")
+            status, body = routine_map.handle("GET", routine_item("#R:routine_editor_fixture"))
+            check(status == 200 and json.loads(body)["expected"] == ["get $symbol_fixture"],
+                  "Routine library exact source read")
+            req = save_req(active, ["get $symbol_fixture", "get $scoped_demo:data"])
+            check(routine_map.handle("POST", "/rest/routine_editor/save", json.dumps(req).encode(),
+                                    "application/json")[0] == 204, "Routine edit admission failed")
+            advance_rest_event("Routine edit failed")
+            check(call("get " + active).value == req["value"], "Routine editor did not publish actual STATE array")
+            bad = {"target":"#R:routine_editor_fixture", "present":True, "expected":["get $symbol_fixture"],
+                   "value":[], "receipt":next_receipt()}
+            check(routine_map.handle("POST", "/rest/routine_editor/save", json.dumps(bad).encode(),
+                                    "application/json")[0] == 400, "Library write admitted through active editor")
             # Existing operation keys and effects are sealed; no implicit remap.
             manifest.write_text(json.dumps(dict(full, rest_operations=dict(operations, open="get $different"))),
                                 encoding="utf-8")
@@ -3176,6 +3225,10 @@ def test_metamodule_views():
             source = SOURCE_ROOT / "library/metamodules" / module
             shutil.copytree(source, package)
             for definition in (package / "views").iterdir():
+                # Standalone REST SITE templates live in the package only;
+                # the retained local View components have provisioned mirrors.
+                if module == "routine_editor" and definition.name in ("index.tmpl", "library.tmpl"):
+                    continue
                 check(definition.read_bytes() == (root / "system/library/views" / module / definition.name).read_bytes(),
                       "MetaModule package and provisioned view differ")
 
@@ -3206,7 +3259,10 @@ def test_metamodule_views():
         owned.unlink()
         cfg = configuration(32, 32)
         cfg["state"]["bindings"].update(library_bindings())
-        cfg["state"]["bindings"]["#SITE"] = {"adapter": "sqlite", "config": {"path": "site.sqlite"}}
+        for symbol, filename in (("#REST", "rest.sqlite"), ("#MM", "mm.sqlite"), ("#SITE", "site.sqlite")):
+            cfg["state"]["bindings"][symbol] = {"adapter": "sqlite", "config": {"path": filename}}
+        cfg["exp"] = {"source": "lib", "path": "library/expressions"}
+        (root / "library/expressions").mkdir(exist_ok=True)
         (root / "config").mkdir()
         (root / "config/config.json").write_text(json.dumps(cfg))
         (root / "config/exposes.json").write_text(json.dumps(default_exposes()))
@@ -3286,6 +3342,7 @@ def test_metamodule_views():
             records = call("get $system.install:modules").require_success().value
             templates = installed_views(records, "combined")
             check(set(templates) == {"combined/view.tmpl", "routine_editor/view.tmpl",
+                                    "routine_editor/index.tmpl", "routine_editor/library.tmpl",
                                     "prompt_editor/view.tmpl"}, "Unselected view leaked")
             title, specs, _ = parse_layout(resolve_template(templates, "combined/view.tmpl"))
             check(title == "Combined" and len(specs) == 4, "Component view composition")

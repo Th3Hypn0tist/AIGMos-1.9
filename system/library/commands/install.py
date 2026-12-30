@@ -673,6 +673,14 @@ def installed_definitions(state, *, expression_store=None, expression_effect=Non
             store.close()
 
 
+def routine_operation_targets(state, records=None):
+    """Owner-controlled operation routines, shared by publication and inventory."""
+    records = _records(state) if records is None else records
+    return frozenset(target for module, record in records.items()
+                     for target in _operation_projection(module, record)[1]
+                     if target.startswith("&"))
+
+
 def publish_routine(errors, state, ter, target, value, context, *, validate_parent=None):
     """Publish active STATE arrays; refresh selected routine snapshots."""
     if type(value) is not list:
@@ -680,7 +688,7 @@ def publish_routine(errors, state, ter, target, value, context, *, validate_pare
     records = _records(state)
     admitted = any(target in _operation_projection(module, record)[0]["routines"]
                    for module, record in records.items())
-    if any(target in _operation_projection(module, record)[1] for module, record in records.items()):
+    if target in routine_operation_targets(state, records):
         errors.fail("INSTALL_DEFINITION", "REST operation projection is owner-controlled", "INSTALL", cs=context)
     if admitted or (target.startswith("&MM.") and value):
         ter.validate_routine(value)
