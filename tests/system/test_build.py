@@ -1256,7 +1256,7 @@ def test_metamodule_rest_bindings():
         scoped = root / "library/metamodules/scoped_demo"
         (scoped / "views").mkdir(parents=True)
         (scoped / "views/index.tmpl").write_text(
-            '<layout title="Scoped symbols"><row><symboleditor id="edit" symbol="$scoped_demo:data" '
+            '<layout id="scoped_demo" title="Scoped symbols"><row><symboleditor id="edit" symbol="$scoped_demo:data" '
             'read="/rest/scoped_demo/list" save="/rest/scoped_demo/save" delete="/rest/scoped_demo/delete" '
             'receipts="/rest/scoped_demo/refresh">'
             '</row><row><symbolviewer id="view" symbol="$scoped_demo:data" '
@@ -3267,7 +3267,8 @@ def test_metamodule_views():
             for definition in (package / "views").iterdir():
                 # Standalone REST SITE templates live in the package only;
                 # the retained local View components have provisioned mirrors.
-                if module == "routine_editor" and definition.name in ("index.tmpl", "library.tmpl"):
+                if ((module == "routine_editor" and definition.name in ("index.tmpl", "library.tmpl"))
+                        or (module == "prompt_editor" and definition.name == "index.tmpl")):
                     continue
                 check(definition.read_bytes() == (root / "system/library/views" / module / definition.name).read_bytes(),
                       "MetaModule package and provisioned view differ")
@@ -3383,7 +3384,8 @@ def test_metamodule_views():
             templates = installed_views(records, "combined")
             check(set(templates) == {"combined/view.tmpl", "routine_editor/view.tmpl",
                                     "routine_editor/index.tmpl", "routine_editor/library.tmpl",
-                                    "prompt_editor/view.tmpl"}, "Unselected view leaked")
+                                    "prompt_editor/view.tmpl", "prompt_editor/index.tmpl"},
+                  "Unselected view leaked")
             title, specs, _ = parse_layout(resolve_template(templates, "combined/view.tmpl"))
             check(title == "Combined" and len(specs) == 4, "Component view composition")
             check("undeclared" not in records and "bad_cycle" not in records, "Rejected plan persisted")

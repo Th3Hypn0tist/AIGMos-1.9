@@ -41,7 +41,9 @@ def fixture(root, backend="sqlite", target="CP", explicit=False,
             else {"root": root, "directory": "data",
                   "documents": {"$I:sensor:data": "input.json",
                                 "$SYSTEM.boot:ready": "boot.json",
-                                "&jobs": "jobs.json"}}
+                                "&jobs": "jobs.json",
+                                "&jobs:0": "jobs_index_symbol.json",
+                                "&single": "single.json"}}
             if backend == "file" else {})}},
         "structured": False},
         "event": {"capacity": 4}, "runner": {"capacity": 4}}

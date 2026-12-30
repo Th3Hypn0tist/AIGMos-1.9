@@ -903,7 +903,7 @@ def test_ter_receipt_lifecycle():
     check(rows()[first]["status"] == "pending" and rows()[second]["status"] == "cancelled",
           "Fence or flushed receipt incorrectly projected")
     held[0]["terminal"] = success()
-    for _ in range(4):
+    for _ in range(len(ter.runners)):
         ter.runner_step()
     check(rows()[first]["status"] == "cancelled"
           and ter.receipts("%demox")[0]["status"] == "ok", "Drain or independent completion missing")
@@ -926,13 +926,18 @@ def test_ter_receipt_lifecycle():
         identity = format(index, "032x")
         check(ter.emit_reserved("other", (c,), success, receipt=identity), "Retention fixture admission")
         ter.event_step()
-        for _ in range(2):
+        # Reload retains old runner slots for admitted snapshots. A full
+        # scheduler round visits each slot, including stopped runners.
+        for _ in range(len(ter.runners)):
             ter.runner_step()
+        check(any(row["id"] == identity and row["status"] == "ok"
+                  for row in ter.receipts("%demox")) and c not in ter._reservations,
+              "Retention fixture did not complete and release its resource")
     check(rows()[live]["status"] == "pending" and not rows().get(first)
           and len(ter._terminal_receipts) <= ter.event_capacity + ter.runner_capacity,
           "Terminal retention evicted live work or exceeded capacity")
     ter.start("demo:r")
-    for _ in range(2):
+    for _ in range(len(ter.runners)):
         ter.runner_step()
     check(rows()[live]["status"] == "ok" and not ter._reservations, "Retained receipt did not complete")
 
