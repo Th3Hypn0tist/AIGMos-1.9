@@ -1834,7 +1834,8 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                         errors.fail("REST_CONFIG", str(error), "REST")
                     except ValueError:
                         errors.fail("REST_TARGET", "Invalid selected mutation target", "REST")
-                    return admit_post(address, event, resolved, value)
+                    return admit_post(address, event, resolved, value,
+                                      selected_mutation=type(targets[path]) is dict)
 
                 return from_cs("#", restricted, errors, execute,
                                lambda address: (selected_reads is None or

@@ -23,7 +23,7 @@ from system.hc.expose.engine import Expose
 from system.scheduler import Scheduler
 from system.hc.cs.command_registry import CommandRegistry
 from system.hc.cs.dispatcher import Dispatcher
-from system.hc.cs.parser import parse_line
+from system.hc.cs.parser import parse_line, snapshot_matches
 
 
 def _boot_script(root):
@@ -394,13 +394,14 @@ class Boot:
             if type(name) is not str or registry.resolve(name) is None:
                 self._fail("BOOT_COMMAND", "Unknown predicate command")
             read_only.add(name)
-        def reserve_post(address, event, targets, value, execute, authorize=None):
+        def reserve_post(address, event, targets, value, execute, authorize=None, *, selected_mutation=False):
             """Trusted route binding -> canonical STATE resource -> TER lease."""
             if self._phase != "active":
                 self._fail("BOOT_LIFECYCLE", "Runtime not active")
             if (type(address) is not str or not address.startswith("#REST:")
                     or type(targets) not in (tuple, list) or not 1 <= len(targets) <= 256
                     or any(type(target) is not str for target in targets)
+                    or type(selected_mutation) is not bool
                     or registry.resolve("set") is None or registry.resolve("event.emit") is None):
                 self._fail("REST_CONFIG", "Invalid selected POST resource admission")
             # All declared targets and the input slot are checked before
@@ -413,10 +414,23 @@ class Boot:
             resources = tuple(selected_state.resource_identity(ref, "storage") for ref in refs)
             line = "set " + address + " " + json.dumps(
                 value, allow_nan=False, ensure_ascii=True, separators=(",", ":"))
-            return ter.emit_reserved(event, resources, lambda: execute(line))
+            def publish_input():
+                if selected_mutation:
+                    # The trusted INSTALL selector already decoded this exact
+                    # request. Compare after the lease is acquired, before
+                    # publishing its input or admitting the event. Use the
+                    # selected command state so read authority is not bypassed.
+                    if len(targets) != 1 or value["target"] != targets[0]:
+                        self._fail("REST_CONFIG", "Invalid selected mutation scope")
+                    present, current = command_state.get_entry(targets[0])
+                    if not snapshot_matches(value["present"], value["expected"], present, current):
+                        self._fail("STATE_CHANGED", "Selected symbol changed")
+                return execute(line)
+            return ter.emit_reserved(event, resources, publish_input)
 
-        def local_admit_post(address, event, targets, value):
-            return reserve_post(address, event, targets, value, lambda line: self._cs.execute(line))
+        def local_admit_post(address, event, targets, value, *, selected_mutation=False):
+            return reserve_post(address, event, targets, value, lambda line: self._cs.execute(line),
+                                selected_mutation=selected_mutation)
 
         if self._expose_setup is not None:
             if not callable(self._expose_setup):
@@ -445,7 +459,7 @@ class Boot:
             def authenticated(credential):
                 return self._phase == "active" and boundary.authenticated(credential)
 
-            def authenticated_admit_post(address, event, targets, value, credential):
+            def authenticated_admit_post(address, event, targets, value, credential, *, selected_mutation=False):
                 if not authenticated(credential):
                     self._fail("AC_DENIED", "Access denied")
                 admission = getattr(boundary, "admit_authenticated", None)
@@ -453,7 +467,8 @@ class Boot:
                 if ter_context is None or not callable(admission) or not callable(authorize):
                     self._fail("BOOT_AC_TER", "Authenticated POST admission unavailable")
                 return admission(credential, lambda execute: reserve_post(
-                    address, event, targets, value, execute, authorize))
+                    address, event, targets, value, execute, authorize,
+                    selected_mutation=selected_mutation))
 
             bindings = self._authenticated_expose_setup(
                 root, components, self._errors, ingress, restricted_ingress, authenticated,

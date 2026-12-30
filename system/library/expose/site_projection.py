@@ -12,7 +12,7 @@ when AC is selected.
 import json
 import hashlib
 from system.hc.cs.outcome import PendingOutcome, success
-from system.hc.cs.parser import is_hierarchical_name
+from system.hc.cs.parser import is_hierarchical_name, snapshot_matches
 from system.library.expose.definition_projection import routine_inventory, routine_name, routine_value, routine_document, tool_template, prompt_inventory, error_report
 from system.lib.contracts.symbol_syntax import reference_owner
 from system.library.expose.rest import Rest
@@ -517,10 +517,9 @@ class SiteProjection:
         if existing.is_failure():
             if existing.error.record["code"] != "STATE_MISSING":
                 existing.require_success()
-            if value["present"] or deleting:
+            if deleting or not snapshot_matches(value["present"], value["expected"], False, None):
                 raise ValueError("Selected symbol changed")
-        elif (not value["present"] or json.dumps(existing.value, sort_keys=True, allow_nan=False)
-                != json.dumps(value["expected"], sort_keys=True, allow_nan=False)):
+        elif not snapshot_matches(value["present"], value["expected"], True, existing.value):
             raise ValueError("Selected symbol changed")
         if not deleting and ref.startswith("&") and type(value["value"]) is not list:
             raise ValueError("Ordered array required")

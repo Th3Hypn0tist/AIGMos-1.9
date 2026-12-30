@@ -3,7 +3,7 @@
 # target: MP
 """Selected get command. Trusted binding; UNLOCKED."""
 from system.hc.cs.outcome import success
-from system.hc.cs.parser import parse_arguments, is_symbol_reference, mutation_request
+from system.hc.cs.parser import parse_arguments, is_symbol_reference, mutation_request, snapshot_matches
 
 
 def read_value(errors, state, address, expressions=None):
@@ -27,10 +27,15 @@ def read_value(errors, state, address, expressions=None):
 def read_mutation_request(errors, state, source, deleting=False):
     if not is_symbol_reference(source, "$#&"):
         errors.fail("CS_ARGUMENT", "Invalid mutation input symbol", "CS.BASIC")
+    request = read_value(errors, state, source)
     try:
-        return mutation_request(read_value(errors, state, source), deleting)
+        target, value = mutation_request(request, deleting)
     except ValueError:
         errors.fail("CS_ARGUMENT", "Invalid selected mutation request", "CS.BASIC")
+    present, current = state.get_entry(target)
+    if not snapshot_matches(request["present"], request["expected"], present, current):
+        errors.fail("STATE_CHANGED", "Selected symbol changed", "CS.BASIC")
+    return target, value
 
 
 def array_index(errors, address, token):
@@ -70,7 +75,17 @@ def indexed_array(errors, state, address, index):
 
 def bind(errors, state, expressions):
     def handle(raw, context):
-        address, index = read_target(errors, raw)
+        try:
+            args = parse_arguments(raw, min_args=1, max_args=3)
+        except ValueError:
+            errors.fail("CS_ARGUMENT", "Invalid command arguments", "CS.BASIC")
+        if len(args) == 2 and args[1] == "--snapshot":
+            address = args[0]
+            if not is_symbol_reference(address, "$#&"):
+                errors.fail("CS_ARGUMENT", "Invalid snapshot symbol", "CS.BASIC")
+            present, value = state.get_entry(address)
+            return success({"present": present, "expected": value})
+        address, index = target_arguments(errors, args)
         if index is None:
             return success(read_value(errors, state, address, expressions))
         return success(indexed_array(errors, state, address, index)[index])

@@ -110,11 +110,34 @@ def parse_assignment(line):
 
 def mutation_request(value, deleting=False):
     """Decode a typed, exact target selection; never parse its data as CS."""
-    fields = {"target"} if deleting else {"target", "value"}
+    fields = {"target", "present", "expected"}
+    if not deleting:
+        fields.add("value")
     if (type(value) is not dict or set(value) != fields
             or not is_symbol_reference(value["target"], "$#&")
-            or len(value["target"]) > 256):
+            or len(value["target"]) > 256
+            or type(value["present"]) is not bool
+            or (not value["present"] and value["expected"] is not None)
+            or (deleting and not value["present"])):
         raise ValueError("Invalid selected mutation request")
     if not deleting and value["target"].startswith("&") and type(value["value"]) is not list:
         raise ValueError("Selected ordered array requires a list")
     return value["target"], value.get("value")
+
+
+def _same_json(left, right):
+    """Typed structural equality: bool/int and nested values stay distinct."""
+    if type(left) is not type(right):
+        return False
+    if type(left) is dict:
+        return (len(left) == len(right)
+                and all(key in right and _same_json(left[key], right[key]) for key in left))
+    if type(left) is list:
+        return len(left) == len(right) and all(_same_json(a, b) for a, b in zip(left, right))
+    return left == right
+
+
+def snapshot_matches(present, expected, actual_present, actual):
+    """Compare a captured exact symbol snapshot, including absent versus null."""
+    return present is actual_present and (
+        _same_json(expected, actual) if present else expected is None)

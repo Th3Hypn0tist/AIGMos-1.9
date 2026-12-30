@@ -196,6 +196,8 @@ class Rest:
                 return self._error(403, "AC_DENIED")
             if code == "REST_TARGET":
                 return self._error(400, "REST_TARGET")
+            if code == "STATE_CHANGED":
+                return self._error(409, "STATE_CHANGED")
             if code == "EXP_MISSING":
                 return self._error(404, "REST_RESPONSE_NOT_FOUND")
             return self._error(500, "REST_EXECUTION")

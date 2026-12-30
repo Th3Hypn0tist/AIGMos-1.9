@@ -1365,27 +1365,65 @@ def test_metamodule_rest_bindings():
                                       json.dumps(data).encode(), "application/json")[0]
             one, two = "$scoped_demo:data:one", "$scoped_demo:data:two"
             call("set " + two + " 17").require_success()
-            for bad in ({"target":"$scoped_demo:database", "value":1},
-                        {"target":"$other", "value":1},
-                        {"target":"$scoped_demo:data:one\nset $other", "value":1},
-                        {"target":one, "value":1, "command":"set $other 8"}):
+            def snapshot(ref):
+                return call("get " + ref + " --snapshot").require_success().value
+            def save_req(ref, value):
+                return dict(snapshot(ref), target=ref, value=value)
+            def delete_req(ref):
+                return dict(snapshot(ref), target=ref)
+            check(snapshot(one) == {"present":False,"expected":None}, "Missing snapshot incorrect")
+            absent = {"present":False, "expected":None}
+            for bad in (dict(absent, target="$scoped_demo:database", value=1),
+                        dict(absent, target="$other", value=1),
+                        dict(absent, target="$scoped_demo:data:one\nset $other", value=1),
+                        dict(absent, target=one, value=1, command="set $other 8"),
+                        {"target":one, "value":1},
+                        dict(absent, target=one, value=1, present=0),
+                        dict(absent, target=one, value=1, expected=8)):
                 check(scoped_post("save", bad) == 400, "Unadmitted target/request accepted")
-            check(call("get #REST:scoped_demo:save").is_failure(), "Rejected scope published input")
-            check(scoped_post("save", {"target":one,"value":{"text":"set $other 8"}}) == 204,
-                  "Scoped save admission failed")
-            check(scoped_post("delete", {"target":one}) == 409, "Scoped resource overlap not BUSY")
-            check(scoped_post("save", {"target":two,"value":2}) == 409, "Shared scoped input not BUSY")
-            check(scoped_post("delete", {"target":two}) == 204, "Independent selected resource blocked")
+            stale = dict(absent, target=two, value=2)
+            result = mapping.handle("POST", "/rest/scoped_demo/save",
+                                    json.dumps(stale).encode(), "application/json")
+            check(result[0] == 409 and json.loads(result[1])["error"]["code"] == "STATE_CHANGED",
+                  "Stale draft not rejected by reservation admission")
+            check(call("get #REST:scoped_demo:save").is_failure(), "Rejected scope/draft published input")
+            check(scoped_post("save", save_req(one, {"text":"set $other 8"})) == 204,
+                  "Scoped save admission failed after stale draft")
+            check(scoped_post("delete", {"target":one,"present":True,"expected":None}) == 409,
+                  "Scoped resource overlap not BUSY")
+            check(scoped_post("save", save_req(two, 2)) == 409, "Shared scoped input not BUSY")
+            check(scoped_post("delete", delete_req(two)) == 204, "Independent selected resource blocked")
             check(call("set " + one + " 9").error.record["code"] == "TER_RESOURCE_BUSY",
                   "Direct CS overwrote selected target")
             check(call("get " + two).value == 17, "Scoped admission executed before TER")
             advance_rest_event("Scoped operations failed")
             check(call("get " + one).value == {"text":"set $other 8"}
                   and call("get " + two).is_failure(), "Scoped native mutation did not complete")
-            check(scoped_post("delete", {"target":one}) == 204, "Scoped lease did not release")
+            check(scoped_post("delete", delete_req(one)) == 204, "Scoped lease did not release")
             advance_rest_event("Scoped delete failed")
             check(call("get " + one).is_failure() and call("get $other").is_failure(),
                   "Scoped delete/payload isolation failed")
+            # Missing and stored null are distinct, and nested comparisons
+            # are typed. A stale mutation must not change its target or input.
+            call("set " + one + " null").require_success()
+            check(snapshot(one) == {"present":True,"expected":None}, "Stored null lost presence")
+            check(scoped_post("save", dict(absent, target=one, value=8)) == 409,
+                  "Absent draft overwrote stored null")
+            call("set " + one + " " + json.dumps({"nested":[True]})).require_success()
+            check(scoped_post("save", {"target":one,"present":True,"expected":{"nested":[1]},"value":8}) == 409,
+                  "Typed nested snapshot comparison collapsed bool/int")
+            req = save_req(one, ["next"])
+            call("set $selected_fixture " + json.dumps(req)).require_success()
+            call("set " + one + " 42").require_success()
+            rejected = call("cp --selected $selected_fixture")
+            check(rejected.is_failure() and rejected.error.record["code"] == "STATE_CHANGED",
+                  "Direct selected CS bypassed snapshot comparison")
+            check(call("get " + one).value == 42, "Stale selected CS mutated after rejection")
+            check(scoped_post("save", save_req(one, None)) == 204, "Fresh selected save was rejected")
+            advance_rest_event("Fresh selected save failed")
+            check(snapshot(one) == {"present":True,"expected":None}, "Fresh selected save failed")
+            check(scoped_post("delete", delete_req(one)) == 204, "Null selected delete was rejected")
+            advance_rest_event("Null selected delete failed")
             # Existing operation keys and effects are sealed; no implicit remap.
             manifest.write_text(json.dumps(dict(full, rest_operations=dict(operations, open="get $different"))),
                                 encoding="utf-8")

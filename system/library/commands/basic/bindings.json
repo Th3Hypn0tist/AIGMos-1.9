@@ -25,7 +25,7 @@
       "inputs": [
         {
           "name": "address",
-          "type_ref": "CS symbol reference or --selected <STATE request symbol> with target object"
+          "type_ref": "CS symbol reference or --selected <STATE request symbol> with target/present/expected object"
         },
         {
           "name": "index",
@@ -61,13 +61,13 @@
         },
         {
           "name": "index",
-          "type_ref": "optional --index <canonical zero-based decimal>, only exact & array symbols"
+          "type_ref": "optional --snapshot for exact $/#/& symbol, or --index <canonical zero-based decimal> for an exact & array"
         }
       ],
       "outputs": [
         {
           "name": "value",
-          "type_ref": "JSON value or selected expression result"
+          "type_ref": "JSON value, selected expression result, or --snapshot object {present, expected}"
         }
       ],
       "result_contract": "CS internal Outcome / CSo; no new result envelope",
@@ -215,7 +215,7 @@
       "inputs": [
         {
           "name": "source",
-          "type_ref": "Exact CS STATE symbol or selected EXP ? reference; or --selected <STATE request symbol> with target/value object"
+          "type_ref": "Exact CS STATE symbol or selected EXP ? reference; or --selected <STATE request symbol> with target/present/expected/value object"
         },
         {
           "name": "target",
