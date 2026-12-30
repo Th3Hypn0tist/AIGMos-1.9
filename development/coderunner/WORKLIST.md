@@ -1,3 +1,7 @@
+# Latest owner decisions — 2026-12-30
+
+Read [INSTANCE_SELF_REST_COMPOSITION_2026-12-30.md](INSTANCE_SELF_REST_COMPOSITION_2026-12-30.md) first for the instance-owned #SELF STATE, #REST instance registration, empty bindings, generic .tmpl sender/action/data protocol, editor composition and cross-instance write lock requirements. Supersedes conflicting development plans; locked contract reconciliation and implementation audit pending. No tests executed.
+
 # 2026-12-29 — Implementation sequence, corrected P0 status
 
 Read [P0_IMPLEMENTATION_SEQUENCE_2026-12-29.md](P0_IMPLEMENTATION_SEQUENCE_2026-12-29.md) first for exact source evidence and staged owner changes. Baseline 5d120a76d981a5847661d0d70471e5c52f3d40a0. This supersedes older claims that reversible dotted key encoding and SQLite physical alias checks are missing; already implemented with source regression cases. Do NOT rewrite them. Static audit, no tests.
