@@ -3,7 +3,7 @@
 # target: MP
 """Selected ls command. Trusted binding; UNLOCKED."""
 from system.hc.cs.outcome import success
-from system.hc.cs.parser import parse_arguments, is_symbol_reference, scope_contains
+from system.hc.cs.parser import parse_arguments, is_symbol_reference, scope_contains, editor_reference, generic_data_target
 from system.library.commands.get import read_snapshot
 
 
@@ -23,6 +23,11 @@ def bind(errors, state, expose, ter):
         if not arguments[0]:
             errors.fail("CS_ARGUMENT", "Invalid command arguments", "CS.BASIC")
         address = arguments[0]
+        if arguments == ["--editor"]:
+            # General local editor inventory is names and owner flags only.
+            refs = sorted({ref for root in ("#", "$", "&") for ref in state.list_references(root)
+                           if editor_reference(ref) and scope_contains(root, ref)})
+            return success([{"name": ref, "read_only": not generic_data_target(ref)} for ref in refs])
         if len(arguments) == 2:
             if arguments[1] == "--receipts":
                 if ter is None or not is_symbol_reference(address, "%"):

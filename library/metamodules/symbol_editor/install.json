@@ -11,5 +11,35 @@
     "arrays.tmpl"
   ],
   "components": [],
-  "site": "symbol_editor"
+  "site": "symbol_editor",
+  "rest_operations": {
+    "list": "ls --editor",
+    "open": "get --snapshot",
+    "save": "cp --selected #REST:symbol_editor:save",
+    "delete": "delete --selected #REST:symbol_editor:delete",
+    "refresh": "ls %symbol_editor --receipts"
+  },
+  "rest_resources": {
+    "open": {
+      "scopes": [
+        "#",
+        "$",
+        "&"
+      ]
+    },
+    "save": {
+      "scopes": [
+        "#",
+        "$",
+        "&"
+      ]
+    },
+    "delete": {
+      "scopes": [
+        "#",
+        "$",
+        "&"
+      ]
+    }
+  }
 }

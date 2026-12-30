@@ -72,7 +72,7 @@ def _event_bindings(post_events):
 class Rest:
     def __init__(self, mode, read, errors, write=None, responds=None,
                  max_body_bytes=1048576, post_events=None, emit=None, *,
-                 admitted_reads=None, admit_post=None):
+                 admitted_reads=None, admit_post=None, selected_reads=None):
         if (mode not in ("$", "#") or not callable(read)
                 or type(max_body_bytes) is not int or max_body_bytes <= 0
                 or (mode == "$" and (write is not None or responds is not None))
@@ -96,6 +96,13 @@ class Rest:
             self._admitted_reads = frozenset(route_suffix(path) for path in admitted_reads)
         else:
             self._admitted_reads = None
+        # A selected read operation has exactly one canonical item token,
+        # not arbitrary suffixes, query arguments or dynamic registrations.
+        if selected_reads is not None and (admitted_reads is None
+                or type(selected_reads) not in (set, frozenset)
+                or set(selected_reads).intersection(admitted_reads)):
+            raise ValueError("Invalid selected REST read scope")
+        self._selected_reads = frozenset(route_suffix(path) for path in (selected_reads or ()))
         self._emit = emit
         self._admit_post = admit_post
         self.mode = mode
@@ -119,6 +126,12 @@ class Rest:
             self._fail(code, "REST request rejected")
         except Error:
             return self._error(status, code)
+
+    def _selected_read(self, suffix):
+        base, sep, token = suffix.rpartition(":")
+        return (bool(sep) and base in self._selected_reads and token.startswith("item-")
+                and 4 <= len(token[5:]) <= 1024 and len(token[5:]) % 2 == 0
+                and all(c in "0123456789abcdef" for c in token[5:]))
 
     def _read_json(self, suffix, read):
         outcome = read("?REST:" + suffix).require_success()
@@ -149,8 +162,8 @@ class Rest:
             except ValueError:
                 return self.reject(400, "REST_PATH")
             if self._admitted_reads is not None:
-                admitted = (suffix in self._admitted_reads if method == "GET"
-                            else suffix in self._post_events)
+                admitted = (suffix in self._admitted_reads or self._selected_read(suffix)
+                            if method == "GET" else suffix in self._post_events)
                 if not admitted:
                     return self.reject(404, "REST_OPERATION_NOT_REGISTERED")
             if type(body) is not bytes:
@@ -208,7 +221,7 @@ class Rest:
 
 
 def from_cs(mode, execute_restricted, errors, execute=None, responds=None,
-            max_body_bytes=1048576, post_events=None, *, admitted_reads=None, admit_post=None):
+            max_body_bytes=1048576, post_events=None, *, admitted_reads=None, admit_post=None, selected_reads=None):
     """Trusted composition only; no raw executor is exposed to HTTP callers.
 
     Both command heads and roots are fixed by the mapping. JSON is encoded
@@ -224,7 +237,7 @@ def from_cs(mode, execute_restricted, errors, execute=None, responds=None,
 
     if mode == "$":
         if (execute is not None or responds is not None or post_events is not None
-                or admitted_reads is not None or admit_post is not None):
+                or admitted_reads is not None or admit_post is not None or selected_reads is not None):
             raise ValueError("Read-only REST cannot receive write capability")
         return Rest(mode, read, errors, max_body_bytes=max_body_bytes)
     if mode != "#" or not callable(execute):
@@ -235,7 +248,8 @@ def from_cs(mode, execute_restricted, errors, execute=None, responds=None,
 
     emit = (lambda name: execute("event.emit " + name)) if post_events is not None and admit_post is None else None
     return Rest(mode, read, errors, write, responds, max_body_bytes,
-                post_events, emit, admitted_reads=admitted_reads, admit_post=admit_post)
+                post_events, emit, admitted_reads=admitted_reads, admit_post=admit_post,
+                selected_reads=selected_reads)
 
 
 def _valid_credential(credential):

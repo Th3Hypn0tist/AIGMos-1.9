@@ -58,7 +58,7 @@
     "Five operations require actual owner implementations or an explicit override; no generic native mechanism currently selected.",
     "MetaModule package migration and remaining WebGUI operation surfaces are deferred.",
     "Audit central dotted namespace resolution and locked mount contracts, key preservation, nested boundaries and BUSY identity; dynamic instance mount provisioning is superseded.",
-    "Owner-run verify exact scoped/fixed resource reservation, nested snapshots, non-storage lifecycle targets, external/deferred owner effects, authenticated production map selection and hierarchical overlap. Broad namespace edit policy, parameterized exact GET remain open."
+    "Owner-run verify exact scoped/fixed resource reservation, nested snapshots, non-storage lifecycle targets, external/deferred owner effects, authenticated production map selection and hierarchical overlap. Authenticated production root admission and owner-run acceptance remain open."
   ],
   "implementation": {
     "manifest_field": "rest_operations",
@@ -93,10 +93,14 @@
       },
       "rest_resources": {
         "save": {
-          "scope": "$module:data"
+          "scopes": [
+            "$module:data"
+          ]
         },
         "delete": {
-          "scope": "$module:data"
+          "scopes": [
+            "$module:data"
+          ]
         }
       },
       "request": {
@@ -114,10 +118,10 @@
           "receipt": "fedcba9876543210fedcba9876543210"
         }
       },
-      "selection": "Exact named scope or colon-delimited descendant for #/$; exact or dot-delimited descendant for &. No bare root/wildcard. Exact typed target selected before BOOT canonical resolution; no subtree lease. Scope is not a permission grant.",
+      "selection": "Explicit scopes list selects named exact/descendant scopes (#/$ colon; & dot) or generic bare #/$/& roots. Bare root mutations must pass shared generic data owner policy; specialized owners remain read-only. No overlapping root plus named scope in a declaration, arbitrary CS or subtree reservation. Ordinary owner validation and authority remain independent.",
       "snapshot": "get <exact $/#/& symbol> --snapshot -> {present, expected}; missing is {present:false, expected:null}, stored null is {present:true, expected:null}. Strict typed structural comparison shared by native selected CS and prior local symbol projection. BOOT compares after reservation and before input publication. Stale returns 409 STATE_CHANGED, no input/event, lease released. Native selected commands recheck at actual publication and use existing owner. Fixed-target requests are unchanged; 204 is admission only.",
-      "read_projection": "Fixed map GET list -> ?REST:<module>:list -> restricted EXP -> ls <named scope> --snapshot. Returns exact scoped {target,present,expected} rows through existing navigation and exact read authority. Sibling prefixes are excluded by the same scope predicate as selected writes. No dynamic endpoint or query argument. Single-target parameterized GET remains open.",
-      "webgui": "Named REST SITE symboleditor selects symbol, read, save, delete and receipts attributes; symbolviewer selects symbol and read only. Startup validates exact installed ls <scope> --snapshot expression, the same-module scoped native write declarations, and fixed /rest/<module>/refresh -> ls %<module> --receipts. Existing common editor submits an opaque 32 lowercase hex receipt, polls that fixed read projection, and accepts only actual TER terminal status. 204 is admission only. Transport uncertainty does not retry the write.",
+      "read_projection": "Named bulk snapshot remains an explicit fixed EXP list operation. Broad editor uses ls --editor (names + generic read_only flags only) and one explicitly scoped open operation. GET /rest/<module>/open/item-<canonical lowercase hex concrete reference> maps to ?REST:<module>:open:item-<hex>. The installed get --snapshot selector is verified against the actual EXP base definition, then produces exactly get <admitted reference> --snapshot via restricted CS. Base open without item and undeclared/malformed suffixes fail; no arbitrary command, query parameter or route registration. No bulk root value dump.",
+      "webgui": "Named REST SITE symboleditor selects symbol, read, save, delete and receipts attributes; symbolviewer selects symbol and read only. Startup validates exact installed ls <scope> --snapshot expression, the same-module scoped native write declarations, and fixed /rest/<module>/refresh -> ls %<module> --receipts. Existing common editor submits an opaque 32 lowercase hex receipt, polls that fixed read projection, and accepts only actual TER terminal status. 204 is admission only. Transport uncertainty does not retry the write. Broad root editor uses explicit item route and same shared editor inventory; local REST SITE only.",
       "completion": "TER's existing admitted lease carries the supplied receipt id. Receipt rows {id,runner,status,code} are volatile and projected via named runner read authority; no targets, payload, credentials or command text. States pending/ok/error/cancelled; only actual terminal completion, handoff rejection or discarded jobs finalize; stop cancellation fences do not finalize until drain. Rejected preadmission creates no receipt, duplicate retained id returns 409. Terminal retention bounded by event_capacity + runner_capacity, live receipts are not evicted. Unknown/evicted/restarted receipt is not a success or a retry instruction. Direct selected CS requires the same typed correlation field but does not publish an async receipt; fixed/direct-event operations retain their existing contract."
     }
   },

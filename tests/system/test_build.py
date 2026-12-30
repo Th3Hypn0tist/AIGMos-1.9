@@ -1186,6 +1186,7 @@ def test_local_rest_and_boot_script():
 
 def test_metamodule_rest_bindings():
     import json
+    import shutil
     import socket
     from AIGMos import build, SOURCE_ROOT, expose_options
     from system.lib.onboarding import (configuration, import_system_library,
@@ -1204,12 +1205,15 @@ def test_metamodule_rest_bindings():
         exp_root.mkdir(exist_ok=True)
         (root / "config").mkdir()
         (root / "config/config.json").write_text(json.dumps(cfg), encoding="utf-8")
-        with socket.socket() as reserve:
+        with socket.socket() as reserve, socket.socket() as reserve_editor:
             reserve.bind(("127.0.0.1", 0))
-            port = reserve.getsockname()[1]
+            reserve_editor.bind(("127.0.0.1", 0))
+            port, editor_port = reserve.getsockname()[1], reserve_editor.getsockname()[1]
         row = {"type": "rest", "mode": "#", "port": port, "rest_modules": ["rest_demo", "scoped_demo"],
                "site": "#SITE:scoped_demo"}
-        owner = {"instances": {">rest": row}, "boot_order": []}
+        editor_row = {"type":"rest", "mode":"#", "port":editor_port,
+                      "rest_modules":["symbol_editor"], "site":"#SITE:symbol_editor"}
+        owner = {"instances": {">rest": row, ">editor": editor_row}, "boot_order": []}
         (root / "config/exposes.json").write_text(json.dumps(owner), encoding="utf-8")
         rejects(lambda: expose_options({"instances": {">rest": dict(row, post_events={})},
                                          "boot_order": []}), "Select package REST events")
@@ -1231,6 +1235,9 @@ def test_metamodule_rest_bindings():
         resources = {"save": ["$rest_demo:result"], "replace": ["$rest_demo:result"]}
         full = dict(plan, routines={"&MM.rest_demo.replace": "routines/replace.cs"},
                     rest_operations=operations, rest_resources=resources)
+        editor_package = root / "library/metamodules/symbol_editor"
+        if not editor_package.exists():
+            shutil.copytree(SOURCE_ROOT / "library/metamodules/symbol_editor", editor_package)
         scoped = root / "library/metamodules/scoped_demo"
         (scoped / "views").mkdir(parents=True)
         (scoped / "views/index.tmpl").write_text(
@@ -1245,8 +1252,8 @@ def test_metamodule_rest_bindings():
                              "refresh": "ls %scoped_demo --receipts",
                              "save": "cp --selected #REST:scoped_demo:save",
                              "delete": "delete --selected #REST:scoped_demo:delete"},
-            rest_resources={"save": {"scope": "$scoped_demo:data"},
-                            "delete": {"scope": "$scoped_demo:data"}})
+            rest_resources={"save": {"scopes": ["$scoped_demo:data"]},
+                            "delete": {"scopes": ["$scoped_demo:data"]}})
         scoped_manifest.write_text(json.dumps(scoped_plan), encoding="utf-8")
         boot = build(root, test_enabled=False)
         try:
@@ -1292,8 +1299,8 @@ def test_metamodule_rest_bindings():
             check(call("get $system.install:modules").require_success().value == installed,
                   "Generic command rewrote installed registry")
             for invalid in (
-                    dict(scoped_plan, rest_resources={"save": {"scope": "$"},
-                         "delete": {"scope": "$scoped_demo:data"}}),
+                    dict(scoped_plan, rest_resources={"save": {"scopes": ["$", "$scoped_demo:data"]},
+                         "delete": {"scopes": ["$scoped_demo:data"]}}),
                     dict(scoped_plan, rest_operations={"save": "cp --selected #REST:other:save",
                          "delete": "delete --selected #REST:scoped_demo:delete"})):
                 scoped_manifest.write_text(json.dumps(invalid), encoding="utf-8")
@@ -1479,6 +1486,49 @@ def test_metamodule_rest_bindings():
             check(snapshot(one) == {"present":True,"expected":None}, "Fresh selected save failed")
             check(scoped_post("delete", delete_req(one)) == 204, "Null selected delete was rejected")
             advance_rest_event("Null selected delete failed")
+            # Actual production package: one local REST SITE, one operation
+            # map and three root presentations. Inventory contains no values.
+            call("install metamodule symbol_editor").require_success()
+            call("run.start symbol_editor:rest_save").require_success()
+            call("run.start symbol_editor:rest_delete").require_success()
+            call("expose.start >editor").require_success()
+            editor = boot._expose.bindings[">editor"]
+            ui = editor._server.public_assets
+            check(all(path in ui for path in ("/", "/flat", "/arrays")),
+                  "Symbol Editor root pages not published")
+            check(b"/rest/symbol_editor/open" in ui["/lib/webengine/site-data.js"][1],
+                  "Exact root read not selected")
+            root_map = editor._mapping
+            call("set $symbol_fixture 1").require_success()
+            call("set &symbol_fixture [1,2]").require_success()
+            status, body = root_map.handle("GET", "/rest/symbol_editor/list")
+            inventory = {row["name"]: row for row in json.loads(body)}
+            check(status == 200 and inventory["$symbol_fixture"] == {"name":"$symbol_fixture","read_only":False}
+                  and inventory["$system.install:modules"]["read_only"]
+                  and inventory["&MM.symbol_editor.rest_save"]["read_only"],
+                  "Shared generic inventory missing or protected owner editable")
+            def item(ref):
+                return "/rest/symbol_editor/open/item-" + ref.encode("ascii").hex()
+            for ref, expected in (("$symbol_fixture", 1), ("&symbol_fixture", [1,2])):
+                status, body = root_map.handle("GET", item(ref))
+                check(status == 200 and json.loads(body) == {"present":True,"expected":expected},
+                      "Exact selected root snapshot missing")
+            check(root_map.handle("GET", "/rest/symbol_editor/open")[0] == 404
+                  and root_map.handle("GET", item("$symbol_fixture") + "/extra")[0] == 404
+                  and root_map.handle("GET", item("$symbol_fixture\nset $other 1"))[0] == 404,
+                  "Unselected open or injected target admitted")
+            for ref in ("$system.install:modules", "#MM.symbol_editor:operations",
+                        "&MM.symbol_editor.rest_save", "$bot:input", "#ROLE:system:jeeves"):
+                bad = {"target":ref,"present":False,"expected":None,"value":[],
+                       "receipt":next_receipt()}
+                check(root_map.handle("POST", "/rest/symbol_editor/save", json.dumps(bad).encode(),
+                                      "application/json")[0] == 400, "Protected owner admitted: " + ref)
+            check(call("get #REST:symbol_editor:save").is_failure(), "Rejected generic write published input")
+            req = save_req("$symbol_fixture", 7)
+            check(root_map.handle("POST", "/rest/symbol_editor/save", json.dumps(req).encode(),
+                                  "application/json")[0] == 204, "Generic root write not admitted")
+            advance_rest_event("Generic root mutation failed")
+            check(call("get $symbol_fixture").value == 7, "Generic root mutation did not complete")
             # Existing operation keys and effects are sealed; no implicit remap.
             manifest.write_text(json.dumps(dict(full, rest_operations=dict(operations, open="get $different"))),
                                 encoding="utf-8")

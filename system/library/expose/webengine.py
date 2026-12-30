@@ -475,21 +475,33 @@ function mountRestList(slot,spec){
 }
 function mountSymbolProjection(slot,spec,request){
   const viewer=spec.kind==='symbolviewer',root=spec.scope,array=spec.array;
-  const namespace=['#','$','&'].includes(root),mapped=typeof spec.read==='string';
+  const namespace=['#','$','&'].includes(root),mapped=typeof spec.read==='string',exact=typeof spec.item==='string';
   const options={title:viewer?'Symbol Viewer':'Symbol Editor',hierarchy:spec.hierarchy,
     readOnly:viewer,viewer,refreshMs:1000,maxName:mapped?256:512,array,arrayJSON:array,
     newName:()=>root?(namespace?root:array?(mapped?root+'.':root):root+':'):'',
     validateName:name=>!viewer&&(mapped?
       /^[$#&][A-Za-z0-9_.]+(?::[A-Za-z0-9_.]+)*$/.test(name)&&
-      (name===root||name.startsWith(root+(array?'.':':'))):
+      (namespace?name.length>1&&name.startsWith(root):name===root||name.startsWith(root+(array?'.':':'))):
       namespace?name.length>1&&name.startsWith(root):name===root||!array&&name.startsWith(root+':')),
     operations:{list:mapped?async()=>{
       const rows=await requestJSON(spec.read);
+      if(exact){
+        if(!Array.isArray(rows)||rows.some(row=>typeof row?.name!=='string'||typeof row.read_only!=='boolean'))
+          throw Error('Invalid symbol inventory');
+        return rows.filter(row=>row.name.startsWith(root));
+      }
       if(!Array.isArray(rows)||rows.some(row=>typeof row?.target!=='string'||typeof row.present!=='boolean'||!Object.hasOwn(row,'expected')))
         throw Error('Invalid symbol snapshot projection');
       return rows.filter(row=>row.present).map(row=>({name:row.target,expected:row.expected}));
     }:()=>request('list'),
-      edit:(name,row)=>row?(mapped?row.expected:request(definitionItem(name))):array?[]:null},
+      edit:async(name,row)=>{
+        if(!row)return array?[]:null;
+        if(!mapped)return request(definitionItem(name));
+        if(!exact)return row.expected;
+        const value=await requestJSON(spec.item+'/'+definitionItem(name));
+        if(value?.present!==true||!Object.hasOwn(value,'expected'))throw Error('Selected symbol changed; refresh inventory');
+        return value.expected;
+      }},
     format:value=>viewer&&typeof value==='string'?value:JSON.stringify(value,null,2),
     parse:text=>JSON.parse(text)
   };
@@ -991,17 +1003,22 @@ def project_rest_panels(specs, read_admitted, action_admitted, symbol_admitted=N
         for kind, panel, attrs in panels:
             if kind in ("symbolviewer", "symboleditor"):
                 editing = kind == "symboleditor"
-                fields = {"symbol", "read"} | ({"save", "delete", "receipts"} if editing else set())
+                root = attrs.get("symbol")
+                exact = root in ("#", "$", "&")
+                fields = {"symbol", "read"} | ({"item"} if exact else set()) | (
+                    {"save", "delete", "receipts"} if editing else set())
                 if (set(attrs) != fields or not callable(symbol_admitted)
                         or not read_admitted(attrs["read"])
                         or (editing and (not action_admitted(attrs["save"]) or not action_admitted(attrs["delete"])
                                          or not read_admitted(attrs["receipts"])))
                         or not symbol_admitted(attrs["symbol"], attrs["read"], attrs.get("save"),
-                                               attrs.get("delete"), attrs.get("receipts"))):
+                                               attrs.get("delete"), attrs.get("receipts"), attrs.get("item"))):
                     raise ValueError("Unadmitted REST symbol binding")
                 root = attrs["symbol"]
                 projectors[page][panel] = {"kind": kind, "scope": root,
                     "hierarchy": root.startswith("#"), "array": root.startswith("&"), "read": attrs["read"]}
+                if exact:
+                    projectors[page][panel]["item"] = attrs["item"]
                 if editing:
                     projectors[page][panel].update(save=attrs["save"], delete=attrs["delete"], receipts=attrs["receipts"])
                 continue

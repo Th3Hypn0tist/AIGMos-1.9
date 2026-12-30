@@ -13,7 +13,7 @@ import os
 import re
 import stat
 from pathlib import Path
-from system.hc.cs.parser import parse_arguments, parse_line, mutation_request, scope_contains
+from system.hc.cs.parser import parse_arguments, parse_line, mutation_request, scope_contains, editor_reference, generic_data_target
 from system.hc.cs.outcome import success
 
 _RECORD = "$system.install:modules"
@@ -98,8 +98,30 @@ def _operation_symbol(value):
 
 
 def _resource_scope(targets):
-    return (type(targets) is dict and set(targets) == {"scope"}
-            and _operation_symbol(targets["scope"]))
+    if type(targets) is not dict or set(targets) != {"scopes"}:
+        return False
+    scopes = targets["scopes"]
+    return (type(scopes) is list and 1 <= len(scopes) <= 256
+            and all(scope in ("#", "$", "&") or _operation_symbol(scope) for scope in scopes)
+            and len(set(scopes)) == len(scopes)
+            and not any(scope not in ("#", "$", "&") and scope[0] in scopes for scope in scopes))
+
+
+def _selected_open(op, line, targets):
+    """Only one typed argument binding, never request-selected CS."""
+    return op == "open" and line == "get --snapshot" and _resource_scope(targets)
+
+
+def _selected_read_target(scopes, token):
+    if (type(token) is not str or not token.startswith("item-")
+            or not 4 <= len(token[5:]) <= 1024 or len(token[5:]) % 2
+            or any(c not in "0123456789abcdef" for c in token[5:])):
+        return None
+    try:
+        target = bytes.fromhex(token[5:]).decode("ascii")
+    except (ValueError, UnicodeError):
+        return None
+    return target if editor_reference(target) and any(scope_contains(scope, target) for scope in scopes) else None
 
 
 def _operation_line(module, op, line, targets, plan):
@@ -109,7 +131,13 @@ def _operation_line(module, op, line, targets, plan):
     try:
         name, raw = parse_line(line)
         if op in _READ_OPERATIONS:
-            # Effect admission is performed through the selected EXP owner.
+            # A selected open is the only parameterized read. Its installed
+            # command head and selector are fixed; the exact target is admitted
+            # by the existing EXP lookup before native get executes.
+            if targets and not _selected_open(op, line, targets):
+                raise InstallDefinitionError("Invalid selected REST read")
+            if line == "get --snapshot" and not _selected_open(op, line, targets):
+                raise InstallDefinitionError("Selected open scope required")
             return
         if _resource_scope(targets):
             # One ordinary executable CS line, with an explicit symbolic
@@ -150,7 +178,10 @@ def _operation_projection(module, plan):
     if (type(operations) is not dict or len(operations) > 20
             or type(resources) is not dict
             or any(op not in _READ_OPERATIONS | _WRITE_OPERATIONS for op in operations)
-            or set(resources) != set(operations).intersection(_WRITE_OPERATIONS)):
+            or not set(operations).intersection(_WRITE_OPERATIONS).issubset(resources)
+            or set(resources) - set(operations)
+            or any(op in _READ_OPERATIONS and not _selected_open(op, operations[op], targets)
+                   for op, targets in resources.items())):
         raise InstallDefinitionError("Invalid REST operation map or resource selection")
     if operations and (plan.get("rest_events") or any(
             key.startswith("?REST:") for key in plan.get("expressions", {}))):
@@ -372,21 +403,36 @@ def _records(state):
     return records
 
 
-def admitted_rest_expression(state, key, value):
-    """Reject a changed EXP projection at its actual lookup boundary."""
+def admitted_rest_expression(state, key, read_source):
+    """Verify the actual selected EXP source, then bind one exact read target."""
     if type(key) is not str or not key.startswith("REST:"):
-        return value
+        return read_source(key)
     parts = key.split(":")
     if len(parts) < 3:
-        return value
-    operations = _records(state).get(parts[1], {}).get("rest_operations", {})
+        return read_source(key)
+    record = _records(state).get(parts[1], {})
+    operations = record.get("rest_operations", {})
     if not operations:
-        return value  # explicitly selected direct-expression contract
-    if len(parts) != 3 or parts[2] not in _READ_OPERATIONS or parts[2] not in operations:
+        return read_source(key)  # explicitly selected direct-expression contract
+    op = parts[2]
+    if op not in _READ_OPERATIONS or op not in operations:
         return None
-    if value != operations[parts[2]]:
+    line = operations[op]
+    targets = record.get("rest_resources", {}).get(op)
+    if _selected_open(op, line, targets):
+        if len(parts) != 4:
+            return None
+        target = _selected_read_target(targets["scopes"], parts[3])
+        if target is None:
+            return None
+        if read_source(":".join(parts[:3])) != line:
+            raise InstallDefinitionError("REST operation EXP projection differs")
+        return "get " + target + " --snapshot"
+    if len(parts) != 3:
+        return None
+    if read_source(key) != line:
         raise InstallDefinitionError("REST operation EXP projection differs")
-    return value
+    return line
 
 
 def _view_selection(records, module):
@@ -517,7 +563,7 @@ def installed_rest_bindings(state, modules):
     """Exact selected route projection and declared POST resources."""
     modules = rest_module_selection(modules)
     records = _records(state)
-    reads, posts, resources = set(), {}, {}
+    reads, posts, resources, selected_reads = set(), {}, {}, {}
     for module in modules:
         if module not in records:
             raise InstallDefinitionError("REST module not installed: " + module)
@@ -533,14 +579,18 @@ def installed_rest_bindings(state, modules):
                 raise InstallDefinitionError("Duplicate installed REST event binding")
             posts[path] = event
         for op, targets in record.get("rest_resources", {}).items():
-            resources["/rest/" + module + "/" + op] = (
-                {"scope": targets["scope"], "delete": op == "delete"}
-                if _resource_scope(targets) else tuple(targets))
+            path = "/rest/" + module + "/" + op
+            if _selected_open(op, record["rest_operations"][op], targets):
+                reads.remove(path)
+                selected_reads[path] = tuple(targets["scopes"])
+            else:
+                resources[path] = ({"scopes": tuple(targets["scopes"]), "delete": op == "delete"}
+                                   if _resource_scope(targets) else tuple(targets))
     # Direct-event is an independently selected transport contract, not a
     # fallback for a map operation. A listener cannot mix POST admission modes.
     if resources and set(resources) != set(posts):
         raise InstallDefinitionError("Cannot mix reserved operation and direct-event POST bindings")
-    return frozenset(reads), posts, resources
+    return frozenset(reads), posts, resources, selected_reads
 
 
 def rest_resource_targets(declaration, value):
@@ -552,14 +602,17 @@ def rest_resource_targets(declaration, value):
     """
     if type(declaration) is tuple:
         return declaration
-    if (type(declaration) is not dict or set(declaration) != {"scope", "delete"}
-            or not _operation_symbol(declaration["scope"])
+    if (type(declaration) is not dict or set(declaration) != {"scopes", "delete"}
+            or type(declaration["scopes"]) is not tuple
+            or not _resource_scope({"scopes": list(declaration["scopes"])})
             or type(declaration["delete"]) is not bool):
         raise InstallDefinitionError("Invalid selected resource declaration")
-    scope = declaration["scope"]
+    scopes = declaration["scopes"]
     target, _ = mutation_request(value, declaration["delete"])
-    if not _operation_symbol(target) or not scope_contains(scope, target):
-        raise ValueError("Selected mutation target outside admitted scope")
+    if (not _operation_symbol(target)
+            or not any(scope_contains(scope, target) and
+                       (scope not in ("#", "$", "&") or generic_data_target(target)) for scope in scopes)):
+        raise ValueError("Selected mutation target outside admitted scope or protected owner")
     return (target,)
 
 
@@ -799,9 +852,12 @@ def bind(errors, state, ter, root, resolve_view=None, site_enabled=False, *,
                 address = _operation_address(module)
                 state.resource_identity(address, "storage")
                 for op, targets in plan.get("rest_resources", {}).items():
-                    state.resource_identity("#REST:" + module + ":" + op, "storage")
+                    if op in _WRITE_OPERATIONS:
+                        state.resource_identity("#REST:" + module + ":" + op, "storage")
                     if _resource_scope(targets):
-                        state.resource_identity(targets["scope"], "navigation")
+                        for scope in targets["scopes"]:
+                            if scope not in ("#", "$", "&"):
+                                state.resource_identity(scope, "navigation")
                     else:
                         for target in targets:
                             state.resource_identity(target, "storage")

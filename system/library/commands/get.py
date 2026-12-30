@@ -3,7 +3,7 @@
 # target: MP
 """Selected get command. Trusted binding; UNLOCKED."""
 from system.hc.cs.outcome import success
-from system.hc.cs.parser import parse_arguments, is_symbol_reference, mutation_request, snapshot_matches
+from system.hc.cs.parser import parse_arguments, is_symbol_reference, mutation_request, snapshot_matches, editor_reference
 
 
 def read_value(errors, state, address, expressions=None):
@@ -25,7 +25,7 @@ def read_value(errors, state, address, expressions=None):
 
 
 def read_snapshot(errors, state, address):
-    if not is_symbol_reference(address, "$#&"):
+    if not editor_reference(address):
         errors.fail("CS_ARGUMENT", "Invalid snapshot symbol", "CS.BASIC")
     present, value = state.get_entry(address)
     return {"present": present, "expected": value}

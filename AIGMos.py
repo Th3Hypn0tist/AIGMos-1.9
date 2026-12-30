@@ -1650,9 +1650,11 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
             def lookup(key):
                 adapter = expression_store("R")
                 try:
-                    present, value = adapter.get_entry(key)
+                    def read_source(address):
+                        present, value = adapter.get_entry(address)
+                        return value if present else None
                     try:
-                        return admitted_rest_expression(state, key, value if present else None)
+                        return admitted_rest_expression(state, key, read_source)
                     except InstallDefinitionError as error:
                         errors.fail("REST_CONFIG", str(error), "REST")
                 finally:
@@ -1810,15 +1812,16 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
             bindings = None
             reads = None
             targets = {}
+            read_targets = {}
 
             def mapping_factory():
-                nonlocal bindings, reads, targets
-                targets = {}
+                nonlocal bindings, reads, targets, read_targets
+                targets, read_targets = {}, {}
                 if "rest_modules" in row:
                     if rest_binding_selection is None:
                         errors.fail("REST_CONFIG", "REST package installation capability not selected", "REST")
                     try:
-                        reads, bindings, targets = rest_binding_selection(row["rest_modules"])
+                        reads, bindings, targets, read_targets = rest_binding_selection(row["rest_modules"])
                     except InstallDefinitionError as error:
                         errors.fail("REST_CONFIG", str(error), "REST")
                 else:
@@ -1843,6 +1846,7 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                                                 "/rest/" + address[len("?REST:"):].replace(":", "/") in selected_reads)
                                                and definition_lookup(address[1:]) is not None,
                                post_events=selected_posts, admitted_reads=selected_reads,
+                               selected_reads=frozenset(read_targets) if selected_reads is not None else None,
                                admit_post=reserve if targets else None)
 
             def assets():
@@ -1855,19 +1859,26 @@ def build(root, interactive=False, view_info=None, test_enabled=True, *, q_provi
                 site, specs = selected_site(restricted, target)
                 # The actual selected binding snapshot is the action authority.
                 # A template cannot grant an event or select raw CS.
-                def symbol_admitted(scope, read, save, delete, receipts):
+                def symbol_admitted(scope, read, save, delete, receipts, item):
                     # Only the selected installed expression and exact scoped
                     # native mutations may supply a definition editor. The
                     # template is not an independent authorization source.
                     from system.hc.cs.parser import is_symbol_reference
-                    if (not is_symbol_reference(scope, "$#&") or len(scope) > 256
+                    if scope in ("#", "$", "&"):
+                        if (item not in read_targets or scope not in read_targets[item]
+                                or definition_lookup("REST:" + read[len("/rest/"):].replace("/", ":"))
+                                    != "ls --editor"):
+                            return False
+                    elif (item is not None or not is_symbol_reference(scope, "$#&") or len(scope) > 256
                             or definition_lookup("REST:" + read[len("/rest/"):].replace("/", ":"))
                                  != "ls " + scope + " --snapshot"):
                         return False
                     if save is None and delete is None and receipts is None:
                         return True
-                    if (targets.get(save) != {"scope": scope, "delete": False}
-                            or targets.get(delete) != {"scope": scope, "delete": True}):
+                    saving, deleting = targets.get(save), targets.get(delete)
+                    if (type(saving) is not dict or type(deleting) is not dict
+                            or scope not in saving["scopes"] or scope not in deleting["scopes"]
+                            or saving["delete"] or not deleting["delete"]):
                         return False
                     # Receipt lookup is a fixed read expression on the same
                     # module's TER runner scope; never a request-selected route.

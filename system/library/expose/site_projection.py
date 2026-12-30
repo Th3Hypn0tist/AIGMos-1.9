@@ -14,7 +14,7 @@ import hashlib
 from system.hc.cs.outcome import PendingOutcome, success
 from system.hc.cs.parser import is_hierarchical_name, snapshot_matches
 from system.library.expose.definition_projection import routine_inventory, routine_name, routine_value, routine_document, tool_template, prompt_inventory, error_report
-from system.lib.contracts.symbol_syntax import reference_owner
+from system.lib.contracts.symbol_syntax import editor_reference, generic_data_target, scope_contains
 from system.library.expose.rest import Rest
 from system.library.expose.rest_http_cp import ShareableRESTBinding
 
@@ -474,34 +474,9 @@ class SiteProjection:
             return name
         raise ValueError("Routine requires the selected entity prefix")
 
-    @staticmethod
-    def _symbol_name(ref):
-        return (type(ref) is str and 2 <= len(ref) <= 512 and ref[0] in "#$&"
-                and all(part and all(c.isascii() and (c.isalnum() or c in "_.-") for c in part)
-                        for part in ref[1:].split(":")))
-
-    @classmethod
-    def _symbol_writable_scope(cls, root):
-        # Generic data editing cannot substitute for definition/publication
-        # owners. This predicate checks concrete targets, not namespace selectors.
-        if not cls._symbol_name(root):
-            return False
-        head = reference_owner(root).casefold()
-        if root.startswith("#"):
-            if root.casefold().startswith("#mm."):
-                return False
-            return (root == "#BOT:SM" or root.startswith("#BOT:SM:")
-                    or head not in ("#bot", "#chat", "#role", "#roles", "#t", "#mcp", "#p",
-                                    "#site", "#setups", "#system", "#config", "#iam", "#ac", "#r", "#mm", "#rest"))
-        if root.startswith("$"):
-            return (head not in ("$q", "$sqlite", "$mem", "$studio", "$definition_editor", "$system")
-                    and not head.startswith("$system."))
-        return not root.casefold().startswith("&mm.")
-
-    @classmethod
-    def _symbol_writable_ref(cls, ref):
-        return cls._symbol_writable_scope(ref) and not (
-            ref.startswith("$") and ref.split(":")[-1] in ("model", "input"))
+    _symbol_name = staticmethod(editor_reference)
+    _symbol_writable_scope = staticmethod(generic_data_target)
+    _symbol_writable_ref = staticmethod(generic_data_target)
 
     def _symbol_target(self, route, deleting, value):
         root = self.symbols[route]
@@ -510,8 +485,8 @@ class SiteProjection:
         ref = value["name"]
         namespace = root in ("#", "$", "&")
         if (not (namespace or self._symbol_writable_scope(root)) or not self._symbol_writable_ref(ref)
-                or not (ref == root or namespace and ref.startswith(root)
-                        or not root.startswith("&") and ref.startswith(root + ":"))):
+                or not scope_contains(root, ref)
+                or (root.startswith("&") and not namespace and ref != root)):
             raise ValueError("Unselected writable symbol")
         existing = self.restricted("get " + ref)
         if existing.is_failure():
@@ -533,8 +508,7 @@ class SiteProjection:
             raise ValueError("Invalid selected symbol inventory")
         result = []
         for ref in refs:
-            if (self._symbol_name(ref) and ref.startswith(root[0])
-                    and (ref == root or root in ("#", "$", "&") or ref.startswith(root + ":"))):
+            if scope_contains(root, ref):
                 result.append(ref)
         return result
 

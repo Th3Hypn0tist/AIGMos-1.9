@@ -80,13 +80,13 @@
       "inputs": [
         {
           "name": "address",
-          "type_ref": "Optional symbol, root or prefix*; structured symbol accepts --typed; named $/#/& scope accepts --snapshot; named %runner scope accepts --receipts"
+          "type_ref": "Optional symbol, root or prefix*; structured symbol accepts --typed; named $/#/& scope accepts --snapshot; named %runner scope accepts --receipts; --editor returns existing root inventory with generic owner flags"
         }
       ],
       "outputs": [
         {
           "name": "entries",
-          "type_ref": "list of child names, typed {name, leaf, branch} rows (boolean or null flags), named scope snapshot rows {target, present, expected}, or Expose inventory rows; admitted job rows {id, runner, status, code}"
+          "type_ref": "list of child names, typed {name, leaf, branch} rows (boolean or null flags), named scope snapshot rows {target, present, expected}, or Expose inventory rows; admitted job rows {id, runner, status, code}; editor rows {name, read_only}"
         }
       ],
       "result_contract": "CS internal Outcome / CSo; no new result envelope",

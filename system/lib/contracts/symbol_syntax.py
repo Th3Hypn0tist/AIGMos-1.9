@@ -80,12 +80,45 @@ def is_symbol_reference(text, roots=LEGACY_REFERENCE_ROOTS):
         return False
     return all(is_reference_segment(part) for part in parts)
 
+def editor_reference(address):
+    """Bounded concrete symbol projection; includes read-only library names."""
+    return (type(address) is str and 2 <= len(address) <= 512 and address[0] in "#$&"
+            and all(part and all(c in REFERENCE_ALPHABET + "-" for c in part)
+                    for part in address[1:].split(":")))
+
+
 def scope_contains(scope, address):
-    """Exact named editor scope; not a prefix wildcard or an authority grant."""
-    if not is_symbol_reference(scope, "$#&") or not is_symbol_reference(address, "$#&"):
+    """Exact root or named editor scope, not an authority grant."""
+    if not editor_reference(address):
+        return False
+    if scope in ("#", "$", "&"):
+        return address.startswith(scope)
+    if not editor_reference(scope):
         return False
     separator = "." if scope.startswith("&") else ":"
     return address == scope or address.startswith(scope + separator)
+
+
+def generic_data_target(address):
+    """Generic editor may not replace specialized definition owners.
+    
+    This is selection policy, not write authority. Native publication and
+    adapter admission still execute independently at the actual target.
+    """
+    if not is_symbol_reference(address, "$#&") or len(address) > 256:
+        return False
+    head = reference_owner(address).casefold()
+    if address.startswith("#"):
+        if address == "#BOT:SM" or address.startswith("#BOT:SM:"):
+            return True
+        protected = ("#bot", "#chat", "#role", "#roles", "#t", "#mcp", "#p", "#site",
+                     "#setups", "#system", "#config", "#iam", "#ac", "#r", "#mm", "#rest")
+        return not any(head == root or head.startswith(root + ".") for root in protected)
+    if address.startswith("$"):
+        protected = ("$q", "$sqlite", "$mem", "$studio", "$definition_editor", "$system")
+        return (not any(head == root or head.startswith(root + ".") for root in protected)
+                and address.split(":")[-1].casefold() not in ("model", "input"))
+    return not (address.casefold() == "&mm" or address.casefold().startswith("&mm."))
 
 
 def is_hierarchical_name(value, max_length=256, max_segment=64):
