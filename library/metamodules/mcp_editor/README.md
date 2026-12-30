@@ -28,3 +28,7 @@ local/trusted LAN sessions, with the extended library mounts selected.
 Explicit discovery returns tools/list schemas; selecting discovered names only edits the draft until Save. No tools/call.
 The matching System Library view is a provisioning copy, not a second
 authoritative definition.
+
+## Chat integration — 2026-12-30
+
+Fresh explicit chat setup provisions the declared extended libraries. Save an actual loopback connection, Discover, choose offered tool names, apply to draft and Save. The System prompts popup inserts the instance #MCP scope into an editable draft; Save and Bind select it for JIT resolution of the existing allowlist. No generated stage BOT, no automatic endpoint discovery or grant. For an explicit QC stage use the existing parent routine and model alias. See the Jeeves package workflow. Existing standalone TUI/Studio and scoped WebEngine projection retained until common REST-map cutover.

@@ -3590,7 +3590,7 @@ def test_metamodule_chat_composition():
     import threading
     import time
     import http.client
-    from AIGMos import build, SOURCE_ROOT, default_exposes, expose_options, edit_local_provider, setup_local_editors, select_local_q_model
+    from AIGMos import build, SOURCE_ROOT, default_exposes, expose_options, edit_local_provider, setup_local_editors, setup_local_chat, select_local_q_model
     from system.lib.onboarding import (configuration, import_system_library, provision_user_libraries,
                                        library_bindings, base_library_bindings)
     from system.lib.build.local_profile import Q_CP_ROOTS
@@ -3856,6 +3856,15 @@ def test_metamodule_chat_composition():
                   for name, spec in library_bindings().items()), "Extended editor mount migration")
         setup_local_editors(root)
         check(json.loads((root / "config/config.json").read_text()) == migrated_editors, "Editor setup not idempotent")
+        # A fresh chat setup explicitly selects the same declared editor
+        # library closure; no separate --setup-editors required.
+        from unittest.mock import patch
+        (root / "config/config.json").write_text(json.dumps(cfg))
+        with patch("AIGMos.local_provider_adapters", return_value={"ollama": Provider("ollama")}):
+            setup_local_chat(root, "jeeves_chat", "fixture", port=port, context=4096, max_tokens=1024)
+        chat_setup = json.loads((root / "config/config.json").read_text())
+        check(all(chat_setup["state"]["bindings"][name] == spec
+                  for name, spec in library_bindings().items()), "Chat setup omitted declared tool/MCP mounts")
         (root / "config/q.json").write_text(json.dumps({"default": {"provider": "ollama",
             "model": "fixture", "digest": digest, "num_ctx": 4096, "max_tokens": 1024,
             "timeout_seconds": 10, "stream": False, "think": False, "view_thinking": False}}))
@@ -3978,6 +3987,9 @@ def test_metamodule_chat_composition():
                 check(status == 200 and json.loads(payload)["id"] == "jeeves_chat:example",
                       "Owned tool starter")
                 tool = json.loads(payload)
+                check(tool["status"] == "inactive" and tool["handler"]["ref"] == "ls"
+                      and tool["scope_contract"]["resources"] == ["#BOT:SM"],
+                      "Local native tool draft does not match allowed runtime resource")
                 check(request(tools + "save", {"name":"example","value":tool})[0] == 204,
                       "Jeeves tool save")
                 check(request(tools + "list")[0] == 200 and
@@ -4026,6 +4038,7 @@ def test_metamodule_chat_composition():
                 status, payload = request(prompts + "list")
                 data = json.loads(payload)
                 check(status == 200 and data["write_root"] == "#P:bot:systemp"
+                      and data["capability_scopes"] == ["#MCP:jeeves_chat", "#T:jeeves_chat"]
                       and "#P:bot:systemp:fixture" in data["names"],
                       "Saved prompt identity changed between save and inventory")
                 check(request(prompts + "save", {"name":"#P:system:bot:systemp:development","value":"bad"})[0] != 204,
@@ -4074,6 +4087,17 @@ def test_metamodule_chat_composition():
                       "Explicit human Run not admitted")
                 status, payload = request(cs + "execute", {"command":"get $fixture:human"})
                 check(status == 200 and json.loads(payload) is True, "Human Run did not use ordinary CS")
+                status, payload = request(settings + "roles")
+                roles = json.loads(payload)
+                check(status == 200 and roles["active"] == "#ROLE:system:jeeves"
+                      and any(row["name"] == "#ROLE:system:jeeves" and row["tool_grants"] == []
+                              for row in roles["roles"]), "Chat role/grant projection missing")
+                check(request(settings + "role_select", "#ROLE:missing")[0] != 204, "Unselected role admitted")
+                check(request(tools + "role_select", "#ROLE:system:jeeves")[0] != 204, "Tool editor acquired role selection")
+                check(request(settings + "role_select", "#ROLE:system:coder")[0] == 204, "Selected role not published")
+                check(json.loads(request(settings + "roles")[1])["active"] == "#ROLE:system:coder",
+                      "Chat role not projected from actual owner")
+                check(request(settings + "role_select", "#ROLE:system:jeeves")[0] == 204, "Restore selected role")
                 status, payload = request(settings + "routine_selection")
                 check(status == 200 and "&MM.jeeves_chat.chat" in json.loads(payload)["routines"],
                       "Chat routine selector missing installed parent")
@@ -4612,7 +4636,10 @@ def test_metamodule_chat_composition():
             check(inert.value["message"] == "Hello inert capability text", "Interpolated data granted tools")
             call("delete #BOT:SM:inert").require_success()
             check(call("set #BOT.coder " + json.dumps(dict(coder, role="#ROLE:coder_tools", tools=["#T:other:shared_list"]))).is_failure(), "Sibling tool accepted")
-            call('set #P:bot:systemp:coder_tools "Use #T:coder:shared_list"').require_success()
+            # Inactive drafts are inert under a selected namespace. They
+            # must not turn a valid active/granted native tool into a failure.
+            call("set #T:coder:draft " + json.dumps(dict(tool, id="coder:draft", status="inactive"))).require_success()
+            call('set #P:bot:systemp:coder_tools "Use #T:coder"').require_success()
             job = call('q.send {"chat":"coder","prompt":"list shared memory"}').require_success()
             deadline = time.monotonic() + 8
             while job.poll() is None and time.monotonic() < deadline:

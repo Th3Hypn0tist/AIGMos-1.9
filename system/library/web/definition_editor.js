@@ -376,5 +376,18 @@ export function mountDefinitionEditor(host, options) {
     if(dirty||current&&(!originalPresent||name.value!==current))return;
     run(refreshCommitted);
   },options.refreshMs);
-  return {changeCollection(update){if(busy||!clean())return;return run(async()=>{await update();await inventory();reset();});}};
+  return {
+    changeCollection(update){if(busy||!clean())return;return run(async()=>{await update();await inventory();reset();});},
+    insertText(text){
+      if(array||!options.parse||!writable()){
+        status.textContent='Open a writable draft first';return;
+      }
+      if(typeof text!=='string'||!text)return;
+      // Edit the draft only; normal Save and binding remain explicit.
+      const currentText=editor.value.trimEnd();
+      if(currentText.split(/\s+/).includes(text))return;
+      editor.value=currentText+(currentText?'\n':'')+text+'\n';
+      dirty=true;status.textContent='Unsaved';bindings?.load();state();editor.focus();
+    }
+  };
 }

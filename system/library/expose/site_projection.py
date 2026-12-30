@@ -255,6 +255,10 @@ class SiteProjection:
                     return alias, operation
                 if local and self.runtime_chats and kind == "chat_settings" and operation in ("stream_settings", "routine_selection"):
                     return alias, operation
+                if local and self.runtime_chats and kind == "chat_settings" and (
+                        prefix == "?REST:panel:" and operation == "roles"
+                        or prefix == "#REST:panel:" and operation == "role_select"):
+                    return alias, operation
                 if local and kind == "chat_settings" and operation.startswith(("models-", "catalog-")):
                     return alias, operation
                 if local and kind == "context_meter" and prefix == "?REST:panel:" and operation in ("status", "context"):
@@ -392,8 +396,9 @@ class SiteProjection:
             return outcome
         if mode == "mcp":
             return success({"endpoint": "http://127.0.0.1:9999/mcp", "tools": []})
-        target = self.chats[alias]["input"]
-        return success(tool_template(ref, target))
+        if self.runtime_chats:
+            return success(tool_template(ref, "#BOT:SM", listing=True))
+        return success(tool_template(ref, self.chats[alias]["input"]))
 
     def _discover(self, alias, name):
         if not self.runtime_chats and self._status(alias) == "pending":
@@ -403,6 +408,22 @@ class SiteProjection:
         result = self.execute("mcp.discover " + ref).require_success()
         self._discovery_response = (alias, result.value)
         return success()
+
+    def _role_inventory(self, alias):
+        # The existing selected ROLE library and BOT publication own this
+        # capability. Do not copy role definitions or grant any tool here.
+        active = self.chats[alias]["role"]
+        refs = self.restricted("ls #ROLE*").require_success().value
+        if type(refs) is not list:
+            raise ValueError("Invalid selected role inventory")
+        rows = []
+        for ref in sorted(set(ref for ref in refs if type(ref) is str
+                              and ref.startswith("#ROLE:") and is_hierarchical_name(ref[6:]))):
+            role = self.restricted("get " + ref).require_success().value
+            if (type(role) is dict and type(role.get("system_prompt")) is str
+                    and "output_schema" not in role):
+                rows.append({"name": ref, "tool_grants": role.get("tool_grants", [])})
+        return {"active": active, "roles": rows}
 
     def _model_catalog(self, provider):
         if not callable(self.models):
@@ -528,7 +549,10 @@ class SiteProjection:
         roots = self._prompt_roots(alias)
         collection = chat.get("prompt_collection")
         default = collection or ("#P:bot:systemp" if self._bot_prompt(alias) else roots[0])
+        capabilities = [chat[mode + "_scope"] for mode in ("mcp", "tool")
+                        if self._definition_allowed(alias, mode)]
         return success({"names": names, "active": active if active in names else "",
+                        "capability_scopes": capabilities,
                         "collection": collection, "roots": list(roots),
                         "write_root": default if self._prompt_writable(alias, default + ":entry") else None,
                         "writable_roots": [root for root in roots if self._prompt_writable(alias, root + ":entry")],
@@ -594,6 +618,9 @@ class SiteProjection:
                                  "deletable": identity != self.site_identity}
                                 for identity in sorted(self.chats)])
             return success([{"label": self.chats[alias]["label"], "active": True}])
+        if operation == "roles":
+            alias, _ = self._select(address, "?REST:panel:", (operation,))
+            return success(self._role_inventory(alias))
         if operation == "routine_selection":
             alias, _ = self._select(address, "?REST:panel:", (operation,))
             return success({"active": self.chats[alias].get("routine", ""),
@@ -840,7 +867,7 @@ class SiteProjection:
     def write(self, address, value):
         alias, operation = self._select(address, "#REST:panel:", (
             "execute", "send", "save", "delete", "prompt_bind", "prompt_collection",
-            "model_select", "stream_settings", "routine_selection", "mcp_discover"))
+            "model_select", "stream_settings", "routine_selection", "mcp_discover", "role_select"))
         if operation in ("save", "delete"):
             return self._mutate(address, alias, operation, value)
         if operation == "execute":
@@ -863,6 +890,15 @@ class SiteProjection:
             return success()
         if operation == "mcp_discover":
             return self._discover(alias, value)
+        if operation == "role_select":
+            if self._status(alias) == "pending":
+                raise ValueError("Finish or cancel the current chat turn first")
+            if type(value) is not str or value not in {
+                    row["name"] for row in self._role_inventory(alias)["roles"]}:
+                raise ValueError("Unselected chat role")
+            root = self.chats[alias]["root"]
+            declaration = self.restricted("get " + root).require_success().value
+            return self.execute("set " + root + " " + json.dumps(dict(declaration, role=value), ensure_ascii=True))
         if operation == "routine_selection":
             if type(value) is not str or (value and value not in self._routine_inventory(alias)):
                 raise ValueError("Unselected parent routine")

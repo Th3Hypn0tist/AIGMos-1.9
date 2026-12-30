@@ -1234,8 +1234,17 @@ def attach_local_q(q, registry, execute, restricted, components, errors, jobs):
                             instance(ref, definition)
                             if definition["tools"]:
                                 connections.append(ref)
+                            elif ref == scope_ref:
+                                raise ValueError("Selected MCP connection has no admitted tools")
                         else:
-                            native.append(ref)
+                            present, definition = read(ref)
+                            if not present:
+                                raise ValueError("Missing selected native tool")
+                            descriptor = Tools({ref: definition}).resolve(ref)
+                            if descriptor["status"] == "active":
+                                native.append(ref)
+                            elif ref == scope_ref:
+                                raise ValueError("Selected native tool is inactive")
                 native, connections = tuple(dict.fromkeys(native)), tuple(dict.fromkeys(connections))
                 if len(native) + len(connections) > 32 or not set(native).issubset(grants):
                     raise ValueError("Unadmitted native tools or scope exceeds bound")
@@ -2158,8 +2167,12 @@ def setup_local_chat(root, module, model, *, port=None, context=8192, max_tokens
     config["state"]["bindings"].setdefault("#BOT", {"adapter": "sqlite", "config": {"path": "bot.sqlite"}})
     config["state"]["bindings"].setdefault("#MM", {"adapter": "sqlite", "config": {"path": "mm.sqlite"}})
     provision_user_libraries(root)
-    for mount, spec in {**role_library_bindings(), **system_prompt_bindings()}.items():
-        config["state"]["bindings"].setdefault(mount, spec)
+    # The explicitly selected package declares editor scopes. Provision the
+    # existing complete library selection, not an implicit runtime tool grant.
+    selected_libraries = (library_bindings() if chats[module].get("tool_scope")
+                          or chats[module].get("mcp_scope") else base_library_bindings())
+    for mount, spec in {**selected_libraries, **role_library_bindings(), **system_prompt_bindings()}.items():
+        bindings.setdefault(mount, spec)
     config["state"]["structured"] = True
     expose = chat_expose_catalog(expose, config.get("ip", "127.0.0.1"))
     name = ">" + module

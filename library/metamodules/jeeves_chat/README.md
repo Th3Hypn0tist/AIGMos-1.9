@@ -1,3 +1,33 @@
+# Chat + MCP + native #T — current local workflow
+
+Fresh checkout: stop AIGMos, run the explicit owner setup with the exact installed Ollama model:
+
+```bash
+python3 AIGMos.py --setup-chat jeeves_chat <installed-model>
+```
+
+This now provisions the complete existing library selection when the selected chat declares Tool/MCP scopes. Existing chat installations can use the offline `--setup-editors` command, then restart. In AIGMos:
+
+```cs
+install metamodule jeeves_chat
+expose.start >jeeves_chat
+```
+
+For an existing installed SITE, stop Expose and explicitly run `install metamodule jeeves_chat site` before restarting it. Existing local edits and history remain protected.
+
+- **MCP**: create an instance (e.g. `AIGMos`, endpoint `http://127.0.0.1:9997/mcp`, or `fsmcp`, endpoint `http://127.0.0.1:9999/mcp`). Save the connection, Discover tools, select actual offered names, apply to draft, and Save. No MCP endpoint is automatically contacted or tool granted by setup.
+- **Tools (#T)**: the new inactive draft lists shared symbolic memory via native `ls #BOT:SM`. Edit the exact descriptor, set status to active and Save. The pinned chat role must also admit the exact symbol in its `tool_grants` (use a user role, not the protected system-role original). Choose that role under Chat settings; this is ordinary validated BOT publication. The role itself does not activate a scope.
+- **System prompts**: open/create a writable prompt, use **Insert #MCP:jeeves_chat** and/or **Insert #T:jeeves_chat** to insert the exact scope token into the draft. Save and Bind to chat. A saved but unbound prompt has no effect; the next Q resolves the selected prompt, existing MCP allowlists and native role grants JIT. An empty allowlist/inactive native draft is inert in a scope; an explicitly selected empty/inactive leaf fails. Active ungranted native tools still fail admission. Do not select a whole #T scope containing active ungranted definitions; an exact granted leaf may be selected instead.
+- **Chat settings**: select the model or an explicit role, and keep direct Q or select an existing parent routine. To use the separate E4B model for MCP, the existing explicit QC parent routine can contain `qc.e4b #BOT.jeeves_chat:mcp_result #MCP:jeeves_chat $jeeves_chat:input` followed by `q #BOT.jeeves_chat $jeeves_chat:input`; the selected system prompt may contain `#BOT.jeeves_chat:mcp_result` instead of directly selecting the MCP scope. Configure the installed e4b alias explicitly first. No additional BOT is created.
+- Native example for the initial tool: create it as `shared_list`, then use Role Editor or human CS to save a user role with `tool_grants: ["#T:jeeves_chat:shared_list"]`. For example:
+  `set #ROLE:jeeves_tools {"kind":"role","protocol":"AIGMOS_CODERUNNER_VERTICAL_V1","version":1,"role_id":"jeeves","system_prompt":"You are Jeeves, a concise engineering collaborator. Use only admitted capabilities.","tool_grants":["#T:jeeves_chat:shared_list"]}`
+  Select `#ROLE:jeeves_tools` in Chat settings. No system role is changed. The actual native subset remains read-only, scoped to approved BOT payload/shared memory.
+- Use the existing runtime trace to see actual provider request tools and actual calls; model text alone is not a runtime diagnostic.
+
+Owner acceptance pending. No live MCP/Ollama endpoints or tests were run in development. Existing local/trusted LAN WebEngine projection is retained until REST-map consumer migration; public and AC boundaries are unchanged.
+
+---
+
 ## Canonical BOT storage (2026-12-27)
 
 New installs require the selected SQLite `#BOT` mount via existing chat setup. The owner definition is `#BOT.jeeves_chat` and completed history is `#BOT.jeeves_chat:chat`. The native routine selects that root. Fresh development installations use the dotted BOT namespace. Existing SITE snapshots and routines require the ordinary explicit package upgrade with local-edit protection.

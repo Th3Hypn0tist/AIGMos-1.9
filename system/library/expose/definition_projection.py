@@ -194,13 +194,14 @@ def component_tokens(directory, module):
     return '.authoring-page[data-module="' + module + '"]{' + "".join(rules) + "}\n"
 
 
-def tool_template(ref, target):
+def tool_template(ref, target, *, listing=False):
     """Inactive draft only; Tool owner validates before publication."""
     return {"kind":"AIGMOS_TOOL", "protocol":"AIGMOS_TOOL_V1", "version":1,
-            "id":ref[3:], "status":"inactive", "summary":"Read the selected symbol",
-            "handler":{"kind":"command_module","ref":"get","arguments":[{"literal":target}]},
+            "id":ref[3:], "status":"inactive", "summary":"List shared symbolic memory" if listing else "Read the selected symbol",
+            "handler":{"kind":"command_module","ref":"ls" if listing else "get","arguments":[{"literal":target}]},
             "input_schema":{"type":"object","properties":{},"required":[],"additionalProperties":False},
-            "output_schema":{"type":"string"}, "scope_contract":{"resources":[target]},
+            "output_schema":({"type":"array","items":{"type":"string"}} if listing else {"type":"string"}),
+            "scope_contract":{"resources":[target]},
             "effect_contract":{"effect_class":"read_only","confirmation_policy":"none_when_role_granted","dry_run_supported":True},
             "permission_contract":{"permissions":["read"]},
             "runtime_limits":{"timeout_ms":5000,"calls_per_minute":4,"concurrency":1,

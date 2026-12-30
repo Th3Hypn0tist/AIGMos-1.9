@@ -279,7 +279,8 @@ function mountPromptEditor(slot,request){
   const gui=createWebGUI({document,theme:null}),scope=gui.h('input'),apply=gui.button('Use collection',{className:'wg-button'});
   scope.className='wg-input';scope.placeholder='#P:custom or $custom';scope.setAttribute('aria-label','Prompt collection');
   const row=gui.h('div');row.className='wg-definition-heading';row.append(scope,apply);
-  const activeLabel=document.createElement('p');slot.append(row,activeLabel);
+  const activeLabel=document.createElement('p'),capabilityRefs=document.createElement('div');
+  slot.append(row,activeLabel,capabilityRefs);
   const segment=part=>/^[A-Za-z0-9_-]{1,64}$/.test(part);
   const validLeaf=(root,name)=>{
     if(!name.startsWith(root+':'))return false;
@@ -302,6 +303,12 @@ function mountPromptEditor(slot,request){
     list:async()=>{const data=await request('list');active=data.active;collection=data.collection??'';
       writeRoot=data.write_root;writableRoots=data.writable_roots;scope.value=collection;
       activeLabel.textContent='Active: '+(active||'none');
+      capabilityRefs.replaceChildren();
+      for(const ref of data.capability_scopes??[]){
+        const button=gui.button('Insert '+ref,{className:'wg-button'});
+        button.onclick=()=>editor.insertText(ref);
+        capabilityRefs.append(button);
+      }
       return data.names.map(name=>({name,read_only:data.read_only.includes(name)}));},
     edit:(name,row)=>row?request(definitionItem(name)):'',
     save:(name,text)=>change('save',{name,value:text}),
@@ -789,6 +796,29 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
     box.ontoggle=()=>{if(box.open){box.ontoggle=null;mountScopedEditor(box,request,mode);}};
   }
   if(spec.stream_settings){
+    const roleSection=document.createElement('details'),roleTitle=document.createElement('summary'),
+      rolePicker=document.createElement('select'),roleSave=document.createElement('button'),roleNote=document.createElement('p');
+    roleSection.className='wg-settings-section';roleSection.open=true;roleTitle.textContent='Chat role';
+    rolePicker.className='wg-select';rolePicker.setAttribute('aria-label','Chat role');
+    roleSave.className='wg-button';roleSave.textContent='Apply role';roleSave.disabled=true;
+    roleNote.setAttribute('role','status');
+    roleSection.append(roleTitle,rolePicker,roleSave,roleNote);settings.append(roleSection);
+    let roles=[];
+    function roleGrants(){
+      const selected=roles.find(row=>row.name===rolePicker.value);
+      roleNote.textContent=selected?.tool_grants?.length?'Native grants: '+selected.tool_grants.join(', '):'No native tool grants';
+    }
+    rolePicker.onchange=roleGrants;
+    async function readRoles(){try{
+      const data=await request('roles');roles=data.roles;
+      rolePicker.replaceChildren(...roles.map(row=>new Option(row.name,row.name)));
+      rolePicker.value=data.active;roleSave.disabled=!roles.some(row=>row.name===data.active);
+      roleGrants();
+    }catch(error){capture(error,'SITE projector');roleNote.textContent=error.message;}}
+    roleSave.onclick=async()=>{roleSave.disabled=true;try{
+      await request('role_select',rolePicker.value);roleGrants();roleNote.textContent+=' — selected for next turn.';roleSave.disabled=false;
+    }catch(error){capture(error,'SITE projector');roleNote.textContent=error.message;roleSave.disabled=false;}};
+    readRoles();
     const routineSection=document.createElement('details'),routineTitle=document.createElement('summary'),routine=document.createElement('select'),
       routineSave=document.createElement('button'),routineNote=document.createElement('p');
     routineSection.className='wg-settings-section';routineSection.open=true;routineTitle.textContent='Chat routine';

@@ -29,3 +29,7 @@ local/trusted LAN sessions, with the extended library mounts selected.
 New definitions start inactive and use the exact Tool V1 descriptor. Saving does not grant model access.
 The matching System Library view is a provisioning copy, not a second
 authoritative definition.
+
+## Chat integration — 2026-12-30
+
+The existing chat popup now starts a valid inactive native shared-memory list draft. Save an active descriptor deliberately, admit its exact reference in a user role and select that role under Chat settings. The System prompts popup inserts the actual instance #T scope into an editable draft; Save and Bind are explicit. Inactive descriptors in a selected scope are inert. No grant is created by editing. See the Jeeves package workflow. Existing standalone TUI/Studio and scoped WebEngine projection retained until common REST-map cutover.
