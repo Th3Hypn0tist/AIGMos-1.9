@@ -1,3 +1,7 @@
+# Owner correction — authoritative over earlier proposed implementation below
+
+Dispatch is a universal conditional CS command selector, not a TER execution mechanism. Direct key lookup: match -> execute the selected single CS line through normal CS ingress; no match -> successful NO-OP. A selected line may itself be run &routine, in which case existing run owns routine execution. No unconditional ter.run_once wrapper, no separate runner/event/queue for dispatch, no REST-specific dispatch variant. Invalid definition is distinct from absent key. Exact typed key conversion (including boolean) and argument syntax remain to be verified; do not invent coercion. REST unknown route remains transport 404, not dispatch failure. REST should consume the same JSON action definition; retain existing transport admission, restricted EXP reads and reserved TER POST semantics where required by existing contracts. Remove redundant action selection and generated wrappers wherever proven unnecessary; do not replace them with a new abstraction layer. Preserve actor, lease, pending outcome, command validation and admitted snapshot semantics through normal CS execution. Audit current CS re-entry and effect enforcement before replacing ter.run_once. No implementation or tests yet.
+
 # REST / Dispatch consolidation audit — 2026-12-30
 
 Source baseline: coderunner 43533e7799572ae98b66c7d208c6cd5f3d5350d6. Static source review; no tests executed.
