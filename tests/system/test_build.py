@@ -1205,19 +1205,24 @@ def test_metamodule_rest_bindings():
         exp_root.mkdir(exist_ok=True)
         (root / "config").mkdir()
         (root / "config/config.json").write_text(json.dumps(cfg), encoding="utf-8")
-        with socket.socket() as reserve, socket.socket() as reserve_editor, socket.socket() as reserve_routine:
+        with socket.socket() as reserve, socket.socket() as reserve_editor, socket.socket() as reserve_routine, socket.socket() as reserve_prompt:
             reserve.bind(("127.0.0.1", 0))
             reserve_editor.bind(("127.0.0.1", 0))
             reserve_routine.bind(("127.0.0.1", 0))
             port, editor_port = reserve.getsockname()[1], reserve_editor.getsockname()[1]
             routine_port = reserve_routine.getsockname()[1]
+            reserve_prompt.bind(("127.0.0.1", 0))
+            prompt_port = reserve_prompt.getsockname()[1]
         row = {"type": "rest", "mode": "#", "port": port, "rest_modules": ["rest_demo", "scoped_demo"],
                "site": "#SITE:scoped_demo"}
         editor_row = {"type":"rest", "mode":"#", "port":editor_port,
                       "rest_modules":["symbol_editor"], "site":"#SITE:symbol_editor"}
         routine_row = {"type":"rest", "mode":"#", "port":routine_port,
                        "rest_modules":["routine_editor"], "site":"#SITE:routine_editor"}
-        owner = {"instances": {">rest": row, ">editor": editor_row, ">routine": routine_row}, "boot_order": []}
+        prompt_row = {"type":"rest", "mode":"#", "port":prompt_port,
+                      "rest_modules":["prompt_editor"], "site":"#SITE:prompt_editor"}
+        owner = {"instances": {">rest": row, ">editor": editor_row, ">routine": routine_row,
+                               ">prompt": prompt_row}, "boot_order": []}
         (root / "config/exposes.json").write_text(json.dumps(owner), encoding="utf-8")
         rejects(lambda: expose_options({"instances": {">rest": dict(row, post_events={})},
                                          "boot_order": []}), "Select package REST events")
@@ -1245,6 +1250,9 @@ def test_metamodule_rest_bindings():
         routine_package = root / "library/metamodules/routine_editor"
         if not routine_package.exists():
             shutil.copytree(SOURCE_ROOT / "library/metamodules/routine_editor", routine_package)
+        prompt_package = root / "library/metamodules/prompt_editor"
+        if not prompt_package.exists():
+            shutil.copytree(SOURCE_ROOT / "library/metamodules/prompt_editor", prompt_package)
         scoped = root / "library/metamodules/scoped_demo"
         (scoped / "views").mkdir(parents=True)
         (scoped / "views/index.tmpl").write_text(
@@ -1578,6 +1586,38 @@ def test_metamodule_rest_bindings():
                    "value":[], "receipt":next_receipt()}
             check(routine_map.handle("POST", "/rest/routine_editor/save", json.dumps(bad).encode(),
                                     "application/json")[0] == 400, "Library write admitted through active editor")
+            # Prompt Editor reuses the same exact snapshot and receipt path.
+            call("install metamodule prompt_editor").require_success()
+            call("run.start prompt_editor:rest_save").require_success()
+            call("run.start prompt_editor:rest_delete").require_success()
+            call("expose.start >prompt").require_success()
+            prompt = boot._expose.bindings[">prompt"]
+            prompt_map = prompt._mapping
+            prompt_ref = "#P:editor_fixture"
+            system_ref = "#P:system:coder_prompt"
+            call("set " + prompt_ref + " " + json.dumps("original")).require_success()
+            status, body = prompt_map.handle("GET", "/rest/prompt_editor/list")
+            rows = {row["name"]: row for row in json.loads(body)}
+            check(status == 200 and rows[prompt_ref]["read_only"] is False
+                  and rows[system_ref]["read_only"] is True, "Prompt inventory owner flags")
+            item_path = "/rest/prompt_editor/open/item-" + prompt_ref.encode("ascii").hex()
+            check(json.loads(prompt_map.handle("GET", item_path)[1]) ==
+                  {"present":True,"expected":"original"}, "Prompt snapshot missing")
+            bad = {"target":system_ref,"present":False,"expected":None,"value":"blocked",
+                   "receipt":next_receipt()}
+            check(prompt_map.handle("POST", "/rest/prompt_editor/save", json.dumps(bad).encode(),
+                                    "application/json")[0] == 400, "System prompt mutation admitted")
+            check(call("get #REST:prompt_editor:save").is_failure(), "Denied prompt published input")
+            req = save_req(prompt_ref, "New prompt\nSecond line")
+            check(prompt_map.handle("POST", "/rest/prompt_editor/save", json.dumps(req).encode(),
+                                    "application/json")[0] == 204, "Prompt save not admitted")
+            advance_rest_event("Prompt save failed")
+            check(call("get " + prompt_ref).value == req["value"], "Prompt text not published")
+            req = delete_req(prompt_ref)
+            check(prompt_map.handle("POST", "/rest/prompt_editor/delete", json.dumps(req).encode(),
+                                    "application/json")[0] == 204, "Prompt delete not admitted")
+            advance_rest_event("Prompt delete failed")
+            check(call("get " + prompt_ref).is_failure(), "Prompt deletion did not complete")
             # Existing operation keys and effects are sealed; no implicit remap.
             manifest.write_text(json.dumps(dict(full, rest_operations=dict(operations, open="get $different"))),
                                 encoding="utf-8")

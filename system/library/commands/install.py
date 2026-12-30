@@ -13,7 +13,7 @@ import os
 import re
 import stat
 from pathlib import Path
-from system.hc.cs.parser import parse_arguments, parse_line, mutation_request, scope_contains, editor_reference, generic_data_target
+from system.hc.cs.parser import parse_arguments, parse_line, mutation_request, scope_contains, editor_reference, generic_data_target, prompt_editor_target
 from system.hc.cs.outcome import success
 
 _RECORD = "$system.install:modules"
@@ -611,7 +611,8 @@ def rest_resource_targets(declaration, value):
     target, _ = mutation_request(value, declaration["delete"])
     if (not _operation_symbol(target)
             or not any(scope_contains(scope, target) and
-                       (scope not in ("#", "$", "&") or generic_data_target(target)) for scope in scopes)):
+                       (prompt_editor_target(target) if scope == "#P" else
+                        scope not in ("#", "$", "&") or generic_data_target(target)) for scope in scopes)):
         raise ValueError("Selected mutation target outside admitted scope or protected owner")
     return (target,)
 

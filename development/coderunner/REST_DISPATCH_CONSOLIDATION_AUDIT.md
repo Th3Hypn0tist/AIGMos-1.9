@@ -32,3 +32,7 @@ Dispatch is a universal CS mechanism, independent of REST. REST consumes the sel
 
 ## Remaining gates
 Static feasibility confirmed for shared selection, not runtime equivalence. Exact dependency placement, all dispatch callers, locked contract comparison, authenticated listener parity, STATE mutation hook coverage, step control and full regression inventory remain open. No source changes or MetaModule package changes in this audit.
+
+## Prompt Editor standalone increment
+
+- Actual package selects #P inventory and exact read/save/delete/receipt operations; existing Symbol Editor panel now supports plain text for #P. No new backend, executor, or command. Shared dedicated scope predicate marks user prompt leaves writable and rejects system originals before selected reservation/input publication. Generic ROOT editor is unchanged. Existing native text library enforces value type and own adapter mode. Fresh instance required; older installed package snapshot is not silently migrated. Existing Studio/TUI/Chat consumers are not yet replaced. Regression source extended; no tests executed.

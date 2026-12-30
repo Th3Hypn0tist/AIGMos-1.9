@@ -3,7 +3,7 @@
 # target: MP
 """Selected ls command. Trusted binding; UNLOCKED."""
 from system.hc.cs.outcome import success
-from system.hc.cs.parser import parse_arguments, is_symbol_reference, scope_contains, editor_reference, generic_data_target
+from system.hc.cs.parser import parse_arguments, is_symbol_reference, scope_contains, editor_reference, generic_data_target, prompt_editor_target
 from system.library.commands.get import read_snapshot
 
 
@@ -37,7 +37,7 @@ def bind(errors, state, expose, ter, routine_operations=None):
                            and (not routine_scope or ref.startswith("&MM."))})
             return success([{"name": ref, "read_only": (
                 ref in protected or not is_symbol_reference(ref, "&") or len(ref) > 256
-                if routine_scope else not generic_data_target(ref))} for ref in refs])
+                if routine_scope else not (prompt_editor_target(ref) if address == "#P" else generic_data_target(ref)))} for ref in refs])
         if len(arguments) == 2:
             if arguments[1] == "--receipts":
                 if ter is None or not is_symbol_reference(address, "%"):

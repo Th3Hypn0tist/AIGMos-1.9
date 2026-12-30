@@ -474,9 +474,9 @@ function mountRestList(slot,spec){
   refresh.onclick=load;load();
 }
 function mountSymbolProjection(slot,spec,request){
-  const viewer=spec.kind==='symbolviewer',root=spec.scope,array=spec.array,commands=spec.format==='commands';
+  const viewer=spec.kind==='symbolviewer',root=spec.scope,array=spec.array,commands=spec.format==='commands',textFormat=spec.format==='text';
   const namespace=['#','$','&'].includes(root),mapped=typeof spec.read==='string',exact=typeof spec.item==='string';
-  const options={title:commands?(viewer?'Routine Library':'Routine Editor'):(viewer?'Symbol Viewer':'Symbol Editor'),hierarchy:spec.hierarchy,
+  const options={title:commands?(viewer?'Routine Library':'Routine Editor'):textFormat?'Prompt Editor':(viewer?'Symbol Viewer':'Symbol Editor'),hierarchy:spec.hierarchy,
     readOnly:viewer,viewer,refreshMs:1000,maxName:mapped?256:512,array,arrayJSON:array&&!commands,arrayText:commands,
     newName:()=>root?(namespace?root:array?(mapped?root+'.':root):root+':'):'',
     validateName:name=>!viewer&&(mapped?
@@ -502,8 +502,8 @@ function mountSymbolProjection(slot,spec,request){
         if(value?.present!==true||!Object.hasOwn(value,'expected'))throw Error('Selected symbol changed; refresh inventory');
         return value.expected;
       }},
-    format:value=>viewer&&typeof value==='string'?value:JSON.stringify(value,null,2),
-    parse:text=>JSON.parse(text)
+    format:value=>textFormat?(value===null?'':value):viewer&&typeof value==='string'?value:JSON.stringify(value,null,2),
+    parse:text=>textFormat?text:JSON.parse(text)
   };
   if(!viewer){
     const post=async(path,value)=>{
@@ -1006,9 +1006,11 @@ def project_rest_panels(specs, read_admitted, action_admitted, symbol_admitted=N
                 root = attrs.get("symbol")
                 exact = "item" in attrs
                 commands = attrs.get("format") == "commands"
+                text_format = attrs.get("format") == "text"
                 fields = {"symbol", "read"} | ({"item"} if exact else set()) | (
-                    {"save", "delete", "receipts"} if editing else set()) | ({"format"} if commands else set())
-                if (set(attrs) != fields or (commands and (not exact or not (
+                    {"save", "delete", "receipts"} if editing else set()) | ({"format"} if commands or text_format else set())
+                if (set(attrs) != fields or (text_format and (not exact or root != "#P"))
+                        or (commands and (not exact or not (
                         root == "&MM" or isinstance(root, str) and root.startswith("&MM.")
                         or not editing and root == "#R"))) or not callable(symbol_admitted)
                         or not read_admitted(attrs["read"])
@@ -1020,8 +1022,8 @@ def project_rest_panels(specs, read_admitted, action_admitted, symbol_admitted=N
                 root = attrs["symbol"]
                 projectors[page][panel] = {"kind": kind, "scope": root,
                     "hierarchy": root.startswith("#"), "array": root.startswith("&") or commands, "read": attrs["read"]}
-                if commands:
-                    projectors[page][panel]["format"] = "commands"
+                if commands or text_format:
+                    projectors[page][panel]["format"] = attrs["format"]
                 if exact:
                     projectors[page][panel]["item"] = attrs["item"]
                 if editing:

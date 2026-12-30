@@ -6,7 +6,33 @@
   "events": {},
   "runners": {},
   "views": [
-    "view.tmpl"
+    "view.tmpl",
+    "index.tmpl"
   ],
-  "components": []
+  "components": [],
+  "site": "prompt_editor",
+  "rest_operations": {
+    "list": "ls #P --editor",
+    "open": "get --snapshot",
+    "save": "cp --selected #REST:prompt_editor:save",
+    "delete": "delete --selected #REST:prompt_editor:delete",
+    "refresh": "ls %prompt_editor --receipts"
+  },
+  "rest_resources": {
+    "open": {
+      "scopes": [
+        "#P"
+      ]
+    },
+    "save": {
+      "scopes": [
+        "#P"
+      ]
+    },
+    "delete": {
+      "scopes": [
+        "#P"
+      ]
+    }
+  }
 }

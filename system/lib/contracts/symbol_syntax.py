@@ -99,6 +99,13 @@ def scope_contains(scope, address):
     return address == scope or address.startswith(scope + separator)
 
 
+def prompt_editor_target(address):
+    """User prompt leaf selected by the dedicated #P editor, never a grant."""
+    return (is_symbol_reference(address, "#") and len(address) <= 256
+            and address.startswith("#P:")
+            and address.split(":", 2)[1].split(".", 1)[0].casefold() != "system")
+
+
 def generic_data_target(address):
     """Generic editor may not replace specialized definition owners.
     
