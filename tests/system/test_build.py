@@ -19,6 +19,13 @@ def check(condition, message):
         raise AssertionError(message)
 
 
+def runner_round_steps(boot, rounds):
+    """Bound fixture advancement in complete TER runner scheduling rounds."""
+    steps = boot._scheduler.steps
+    ter = next(step.__self__ for step in steps if step.__name__ == "runner_step")
+    return rounds * len(steps) * max(1, len(ter.runners))
+
+
 def rejects(operation, fragment):
     try:
         operation()
@@ -1275,7 +1282,7 @@ def test_metamodule_rest_bindings():
             boot.start()
             call = boot.execute
             def advance_rest_event(label):
-                for _ in range(5 * len(boot._scheduler.steps)):
+                for _ in range(runner_round_steps(boot, 5)):
                     check(not isinstance(boot.step(), Error), label)
             check(call("expose.start >rest").is_failure(), "Uninstalled REST package admitted")
             call("install metamodule rest_demo").require_success()
@@ -1388,7 +1395,7 @@ def test_metamodule_rest_bindings():
             check(mapping.handle("POST", "/rest/rest_demo/replace", b"4", "application/json")[0] == 204,
                   "Operation admission failed")
             failures = []
-            for _ in range(5 * len(boot._scheduler.steps)):
+            for _ in range(runner_round_steps(boot, 5)):
                 outcome = boot.step()
                 if isinstance(outcome, Error):
                     failures.append(outcome.record["code"])
@@ -1410,8 +1417,8 @@ def test_metamodule_rest_bindings():
                     data = dict(data, receipt=next_receipt())
                 return mapping.handle("POST", "/rest/scoped_demo/" + op,
                                       json.dumps(data).encode(), "application/json")[0]
-            def receipts():
-                status, body = mapping.handle("GET", "/rest/scoped_demo/refresh")
+            def receipts(binding=mapping, module="scoped_demo"):
+                status, body = binding.handle("GET", "/rest/" + module + "/refresh")
                 check(status == 200, "Receipt EXP failed")
                 return {row["id"]: row for row in json.loads(body)}
             one, two = "$scoped_demo:data:one", "$scoped_demo:data:two"
@@ -1543,6 +1550,8 @@ def test_metamodule_rest_bindings():
             check(root_map.handle("POST", "/rest/symbol_editor/save", json.dumps(req).encode(),
                                   "application/json")[0] == 204, "Generic root write not admitted")
             advance_rest_event("Generic root mutation failed")
+            check(receipts(root_map, "symbol_editor")[req["receipt"]]["status"] == "ok",
+                  "symbol_editor execution receipt not completed")
             check(call("get $symbol_fixture").value == 7, "Generic root mutation did not complete")
             # Independently installed Routine Editor: exact name inventory and
             # canonical CS arrays, not an editor-owned routine representation.
@@ -1581,6 +1590,8 @@ def test_metamodule_rest_bindings():
             check(routine_map.handle("POST", "/rest/routine_editor/save", json.dumps(req).encode(),
                                     "application/json")[0] == 204, "Routine edit admission failed")
             advance_rest_event("Routine edit failed")
+            check(receipts(routine_map, "routine_editor")[req["receipt"]]["status"] == "ok",
+                  "routine_editor execution receipt not completed")
             check(call("get " + active).value == req["value"], "Routine editor did not publish actual STATE array")
             bad = {"target":"#R:routine_editor_fixture", "present":True, "expected":["get $symbol_fixture"],
                    "value":[], "receipt":next_receipt()}
@@ -1612,11 +1623,15 @@ def test_metamodule_rest_bindings():
             check(prompt_map.handle("POST", "/rest/prompt_editor/save", json.dumps(req).encode(),
                                     "application/json")[0] == 204, "Prompt save not admitted")
             advance_rest_event("Prompt save failed")
+            check(receipts(prompt_map, "prompt_editor")[req["receipt"]]["status"] == "ok",
+                  "prompt_editor execution receipt not completed")
             check(call("get " + prompt_ref).value == req["value"], "Prompt text not published")
             req = delete_req(prompt_ref)
             check(prompt_map.handle("POST", "/rest/prompt_editor/delete", json.dumps(req).encode(),
                                     "application/json")[0] == 204, "Prompt delete not admitted")
             advance_rest_event("Prompt delete failed")
+            check(receipts(prompt_map, "prompt_editor")[req["receipt"]]["status"] == "ok",
+                  "prompt_editor execution receipt not completed")
             check(call("get " + prompt_ref).is_failure(), "Prompt deletion did not complete")
             # Existing operation keys and effects are sealed; no implicit remap.
             manifest.write_text(json.dumps(dict(full, rest_operations=dict(operations, open="get $different"))),
@@ -2881,7 +2896,7 @@ def test_metamodule_install():
             boot.execute('set $coder:prompt:draft "Prompt draft"').require_success()
             for name in ("routine", "prompt"):
                 boot.execute("event.emit coder:" + name + ".save").require_success()
-            for _ in range(20):
+            for _ in range(runner_round_steps(boot, 3)):
                 result = boot.step()
                 check(not isinstance(result, Error), "Installed editor routine failed")
             check(boot.execute("get &MM.coder.draft").require_success().value == ["get $example"],
@@ -3250,6 +3265,7 @@ def test_metamodule_views():
     from system.lib.onboarding import (configuration, import_system_library,
         provision_user_libraries, library_bindings)
     from system.library.commands.install import installed_views
+    from system.lib.contracts.errors import Error
     from system.view.engine import resolve_template, parse_layout
     if os.name != "posix":
         return
@@ -3364,8 +3380,8 @@ def test_metamodule_views():
             check(call("get &MM.batchprobe.main").require_success().value ==
                   ["set $batchprobe:new true"], "Rejected routine edit modified source")
             call("event.emit batchprobe:go").require_success()
-            for _ in range(20):
-                boot.step()
+            for _ in range(runner_round_steps(boot, 3)):
+                check(not isinstance(boot.step(), Error), "Batch snapshot execution failed")
             check(call("get $batchprobe:ran").require_success().value is True
                   and call("get $batchprobe:new").require_success().value is True,
                   "TER did not retain old snapshot and admit edited snapshot")
