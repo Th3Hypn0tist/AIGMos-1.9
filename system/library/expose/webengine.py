@@ -816,7 +816,7 @@ export function mountSiteProjector(slot, spec, resolveProjector) {
       roleGrants();
     }catch(error){capture(error,'SITE projector');roleNote.textContent=error.message;}}
     roleSave.onclick=async()=>{roleSave.disabled=true;try{
-      await request('role_select',rolePicker.value);roleGrants();roleNote.textContent+=' — selected for next turn.';roleSave.disabled=false;
+      await request('role_select',rolePicker.value);roleGrants();roleNote.textContent+=' - selected for next turn.';roleSave.disabled=false;
     }catch(error){capture(error,'SITE projector');roleNote.textContent=error.message;roleSave.disabled=false;}};
     readRoles();
     const routineSection=document.createElement('details'),routineTitle=document.createElement('summary'),routine=document.createElement('select'),
